@@ -9,3 +9,9 @@ Tous les modèles de `assets/` sont dans le domaine public (licence CC0 1.0) :
 
 Ils ont été convertis depuis l'OBJ d'origine vers un format binaire compact
 (positions, normales, couleurs par sommet). `vendor/` contient three.js r160 (licence MIT).
+
+## Bâtiments 3D détaillés (`assets/mint/`)
+54 bâtiments issus de la bibliothèque gratuite de Mint (https://mint.gg/free-3d-models), sous licence
+**CC0 1.0** (domaine public : usage libre, modification et redistribution autorisées, sans attribution obligatoire).
+Ils ont été allégés pour le jeu (maillage simplifié à ~4–8 k triangles, texture réduite à 384 px).
+La liste complète figure dans `assets/mint/index.json`.

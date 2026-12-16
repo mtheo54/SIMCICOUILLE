@@ -10,6 +10,7 @@ import {applyProjects,animateProjects,projColliders} from './projects.js';
 import {buildAssembly,asmHeight,insideAsm,asmColliders,seats,setCutaway,ASM,drawScreen} from './assembly.js';
 import {buildPrison,PRISON,PRISON_ROAD,inPrison} from './landscape.js';
 import {buildLinks,onLink} from './links.js';
+import {loadMintIndex} from './mint.js';
 import {initTraffic,updTraffic,refreshZoneCars,train,initTrain,drive,makePlayerCar,trainOn} from './traffic.js';
 import {Person,sitY,defaultLook,sanitizeLook,stripPremium,labelSprite,bubbleSprite,TRAITS} from './people.js';
 import {lampU} from './textures.js';
@@ -21,6 +22,15 @@ import {$,clamp,lerp,rng,pick,hash,TAU,angDiff,MOBILE,segDist} from './util.js';
 export const G=window.__G={mode:'explore',player:null,me:null,npcs:[],citizens:[],zoneAt:null,keys:{},walkTo:null,seat:null,riding:false,ui:{},started:false,time:0};
 export const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.dampingFactor=.1;controls.maxPolarAngle=1.48;controls.minDistance=2.5;controls.maxDistance=70;controls.enablePan=false;controls.rotateSpeed=.6;
+/* molette : zoom maison, un cran = 12 %, en douceur (la version de three.js divise par zéro si le zoom
+   du navigateur est sous 100 %, et certaines souris envoient des crans énormes) */
+G.zoomT=null;
+addEventListener('wheel',e=>{if(e.target!==renderer.domElement)return;e.stopImmediatePropagation();e.preventDefault();if(!controls.enabled)return;
+ const d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?600:1),n=clamp(d/100,-1,1);if(!n)return;
+ const cur=G.zoomT??camera.position.distanceTo(controls.target);G.zoomT=clamp(cur*Math.pow(1.12,n),controls.minDistance,controls.maxDistance)},{capture:true,passive:false});
+const _zo=new THREE.Vector3();
+function applyZoom(dt){if(G.zoomT==null)return;_zo.subVectors(camera.position,controls.target);const d=_zo.length();if(!(d>0)){G.zoomT=null;return}
+ const tz=clamp(G.zoomT,controls.minDistance,controls.maxDistance),nd=d+(tz-d)*Math.min(1,dt*12);_zo.setLength(nd);camera.position.copy(controls.target).add(_zo);if(Math.abs(nd-tz)<.02)G.zoomT=null}
 
 /* ===== Démarrage ===== */
 const THEME_LOOK={
@@ -35,7 +45,7 @@ export const DATA=()=>data.DATA;
 
 export async function boot(progress){
  if(!G.loaded)load();{const pq=new URLSearchParams(location.search).get('proj');if(pq)S.projects=pq==='all'?['train','aeroport','routes','eolien','barrage','universite','festival','hopital','activites','parcnat']:pq.split(',')}
- await loadAssets(p=>progress(.1+p*.5,'Arbres, voitures et trains…'));
+ await Promise.all([loadAssets(p=>progress(.1+p*.5,'Arbres, voitures et trains…')),loadMintIndex()]);
  progress(.62,'Relief, rivières et autoroute…');await tick();
  propCfg.near=Q.P.near;propCfg.far=Q.P.far;
  buildWorld(projectOn('train'));buildAssembly(DATA().server.name);buildPrison();
@@ -211,7 +221,7 @@ export function loop(){if(G.shotFrames!=null&&--G.shotFrames<0){window.__ready=t
  windU.value=G.time;waterT.value=G.time;
  if(G.started){updTime(dt);if(G.mode==='explore')updPlayer(dt);else G.builder?.update(dt);updPeople(dt)}
  animate(dt);animateProjects(dt);updTraffic(dt,controls.target);
- if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}controls.update();camGuard();setFocus(controls.target.x,controls.target.z);flushProps();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
+ if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}applyZoom(dt);controls.update();camGuard();setFocus(controls.target.x,controls.target.z);flushProps();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
  renderer.render(scene,camera);autoQ(dt)}
 
 /* caméra : plan proche adapté à la distance (évite le scintillement en zoomant / dézoomant),

@@ -440,6 +440,7 @@ export const STATS={pavillon:[4,0],chalet:[4,0],maisonsdeville:[12,0],villa:[5,0
 /* Construit un bâtiment : renvoie {m: Mesher (façades), n: Mesher (néons), props, anim, animN, smoke, h} */
 export function generate(id,variant,pal,theme){
  const t=typeOf(id);if(!t)return null;const W=t.w*TILE,D=t.d*TILE;
+ if(t.mint)return{m:new Mesher(),n:new Mesher(),props:[],anim:[],animN:[],smoke:[],h:t.h,W,D,mint:t.mint};
  const R=rng((variant*2654435761+id.length*97+id.charCodeAt(0)*13)>>>0);
  const ctx={R,W,D,pal,props:[],anim:[],trees:theme?.trees,snow:theme?.snow,neon:theme?.neon,neons:theme?.neons};
  const M=new Mesher(),N=new Mesher();

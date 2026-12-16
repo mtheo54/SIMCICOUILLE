@@ -8,6 +8,7 @@ import {zones,T,generateTown} from './city.js';
 import {generate,typeOf,TILE,PALETTES,autoPalette} from './buildings.js';
 import {buildingMaterial} from './textures.js';
 import {MODELS,modelMat,setProps,flushProps} from './assets.js';
+import {mintNow,mintModel} from './mint.js';
 import {ROAD_TYPES,buildRoadMeshes,roadTex,samplePts,bez} from './roads.js';
 import {refreshZoneCars} from './traffic.js';
 import {getAux,studio} from './aux.js';
@@ -52,8 +53,9 @@ function makeGrid(z){if(grid){vis.remove(grid);grid.geometry.dispose()}const p=[
 const tm=new THREE.Matrix4();
 function highlight(z,cells,col){hl.count=Math.min(cells.length,1024);cells.slice(0,1024).forEach(([x,y],i)=>{tm.makeTranslation(z.ox+(x+.5)*TILE,z.hl((x+.5)*TILE,(y+.5)*TILE)+.15,z.oz+(y+.5)*TILE);hl.setMatrixAt(i,tm);hl.setColorAt(i,col)});hl.instanceMatrix.needsUpdate=true;if(hl.instanceColor)hl.instanceColor.needsUpdate=true}
 function footY(z,x,y,w,d){const N=z.n+1;let mx=-1e9,s=0,c=0;for(let j=y;j<=y+d;j++)for(let i=x;i<=x+w;i++){const h=z.h[clamp(j,0,z.n)*N+clamp(i,0,z.n)];mx=Math.max(mx,h);s+=h;c++}return Math.max(s/c,mx-1.2)}
-function setGhost(z,t,x,y,r,v,p,ok){const key=t+v+p+r;if(key!==ghostKey){ghostKey=key;while(ghost.children.length){const c=ghost.children.pop();if(c.geometry!==MODELS[c.userData.m])c.geometry.dispose()}
+function setGhost(z,t,x,y,r,v,p,ok){const key=t+v+p+r;if(key!==ghostKey){ghostKey=key;while(ghost.children.length){const c=ghost.children.pop();if(c.geometry!==MODELS[c.userData.m]&&!c.material?.map)c.geometry.dispose()}
   const th=z.T,pal=p>=0?PALETTES[p]:autoPalette(th,v),gen=generate(t,v,{w:pal.w,r:pal.r,a:pal.a},th);ghost.add(new THREE.Mesh(gen.m.geometry(),ghostMat));
+  if(gen.mint){const mm=mintNow(gen.mint);if(mm)ghost.add(new THREE.Mesh(mm.geo,mm.ghost));else mintModel(gen.mint).then(()=>{ghostKey=''})}
   for(const pr of gen.props.slice(0,40)){const g=MODELS[pr.m];if(!g)continue;const m=new THREE.Mesh(g,ghostMat);m.userData.m=pr.m;m.position.set(pr.x,pr.y||0,pr.z);m.rotation.y=pr.r||0;m.scale.setScalar(pr.s||1);ghost.add(m)}}
  const ty=typeOf(t),[w,d]=r%2?[ty.d,ty.w]:[ty.w,ty.d];ghost.position.set(z.ox+(x+w/2)*TILE,footY(z,x,y,w,d)+.02,z.oz+(y+d/2)*TILE);ghost.rotation.y=r*Math.PI/2;
  ghostMat.emissive.set(ok?0x2a7a3a:0xa02020);ghost.visible=true;const cells=[];for(let k=0;k<d;k++)for(let j=0;j<w;j++)cells.push([x+j,y+k]);highlight(z,cells,ok?C_OK:C_BAD)}
@@ -72,7 +74,7 @@ export function enterBuild(){const z=myZone();if(!z)return false;if(G.seat)G.ui.
 export function exitBuild(){B.on=false;G.mode='explore';vis.visible=false;cancelMove();cancelRoad();hl.count=0;ghost.visible=false;brush.visible=false;B.sel=-1;B.selRoad=-1;
  controls.minDistance=2.5;controls.maxDistance=70;controls.maxPolarAngle=1.48;controls.enablePan=false;controls.mouseButtons=saved.mb||controls.mouseButtons;controls.touches=saved.tc||controls.touches;
  const p=G.player.group.position;const d=new THREE.Vector3(-8,6,12);tween(new THREE.Vector3(p.x,p.y+1.15,p.z),new THREE.Vector3(p.x,p.y+1.15,p.z).add(d));emit()}
-let tw=null;function tween(tgt,pos){tw={t:0,a:controls.target.clone(),b:tgt,pa:camera.position.clone(),pb:pos};if(G.shotFrames!=null){controls.target.copy(tgt);camera.position.copy(pos);tw=null}}
+let tw=null;function tween(tgt,pos){G.zoomT=null;tw={t:0,a:controls.target.clone(),b:tgt,pa:camera.position.clone(),pb:pos};if(G.shotFrames!=null){controls.target.copy(tgt);camera.position.copy(pos);tw=null}}
 
 /* ----- Outils ----- */
 export function setTool(t){cancelMove();cancelRoad();B.tool=t;if(t!=='place')B.type=null;B.sel=-1;B.selRoad=-1;B.selLink=-1;hl.count=0;ghost.visible=false;brush.visible=false;emit()}
@@ -256,7 +258,7 @@ G.builder={update};
 
 /* ----- Vignettes ----- */
 const thumbs=new Map();let thumbScene=null;const queue=[];let busy=false;
-export function thumb(id,theme){const key=id+theme;if(thumbs.has(key))return Promise.resolve(thumbs.get(key));return new Promise(res=>{queue.push({id,theme,key,res});pump()})}
+export function thumb(id,theme){const tt=typeOf(id);if(tt?.th)return Promise.resolve(tt.th);const key=id+theme;if(thumbs.has(key))return Promise.resolve(thumbs.get(key));return new Promise(res=>{queue.push({id,theme,key,res});pump()})}
 function pump(){if(busy||!queue.length)return;busy=true;requestAnimationFrame(()=>{const {id,theme,key,res}=queue.shift();
  if(!thumbScene)thumbScene=studio();const th=TH[theme]||TH.metropole,v=7,pal=autoPalette(th,v),gen=generate(id,v,{w:pal.w,r:pal.r,a:pal.a},th);
  const g=new THREE.Group();g.add(new THREE.Mesh(gen.m.geometry(),buildingMaterial()));for(const p of gen.props){const geo=MODELS[p.m];if(!geo)continue;const m=new THREE.Mesh(geo,modelMat);m.position.set(p.x,p.y||0,p.z);m.rotation.y=p.r||0;m.scale.setScalar(p.s||1);g.add(m)}

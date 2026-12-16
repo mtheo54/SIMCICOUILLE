@@ -105,11 +105,11 @@ function renderBuild(){const z=myZone();
  else fly.hidden=true;
  renderInspector()}
 function renderInspector(){const el=$('#inspect');const z=myZone();let b=null,title='',desc='';
- if(B.tool==='place'&&B.type){const t=typeOf(B.type);title=t.name;desc=t.desc}else if(B.sel>=0&&z){b=z.b[B.sel];const t=typeOf(b.t);title=t.name;desc=t.desc}
+ let mint=false;if(B.tool==='place'&&B.type){const t=typeOf(B.type);title=t.name;desc=t.desc;mint=!!t.mint}else if(B.sel>=0&&z){b=z.b[B.sel];const t=typeOf(b.t);title=t.name;desc=t.desc;mint=!!t.mint}
  if(!title){el.hidden=true;return}el.hidden=false;const pal=b?b.p:B.pal;
  el.innerHTML=`<b>${esc(title)}</b><p>${esc(desc)}</p>
- <div class="row"><button class="btn sm" id="i-rot">${ico('rot')}Pivoter <kbd>R</kbd></button><button class="btn sm" id="i-var">${ico('dice')}Variante <kbd>V</kbd></button></div>
- <div class="pals"><button class="pal${pal<0?' on':''}" data-pal="-1" title="Automatique (selon l’ambiance)">Auto</button>${PALETTES.map((p,i)=>`<button class="pal${pal===i?' on':''}" data-pal="${i}" title="${esc(p.n)}" style="--a:#${p.w.toString(16).padStart(6,'0')};--b:#${p.r.toString(16).padStart(6,'0')}"></button>`).join('')}</div>
+ <div class="row"><button class="btn sm" id="i-rot">${ico('rot')}Pivoter <kbd>R</kbd></button>${mint?'':`<button class="btn sm" id="i-var">${ico('dice')}Variante <kbd>V</kbd></button>`}</div>
+ ${mint?'<p class="hint">Modèle 3D (CC0, mint.gg) : couleurs d’origine.</p>':`<div class="pals"><button class="pal${pal<0?' on':''}" data-pal="-1" title="Automatique (selon l’ambiance)">Auto</button>${PALETTES.map((p,i)=>`<button class="pal${pal===i?' on':''}" data-pal="${i}" title="${esc(p.n)}" style="--a:#${p.w.toString(16).padStart(6,'0')};--b:#${p.r.toString(16).padStart(6,'0')}"></button>`).join('')}</div>`}
  ${b?`<div class="row"><button class="btn sm" id="i-move">${ico('move')}Déplacer</button><button class="btn sm danger" id="i-del">${ico('trash')}Supprimer</button></div>`:`<p class="hint">Clique sur le terrain pour poser. Échap pour annuler.</p>`}`}
 B.listeners.add(()=>{if(G.mode==='build')renderBuild()});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-tool]');if(t){setTool(t.dataset.tool);if(t.dataset.tool!=='deco')cat=cat;renderBuild();return}

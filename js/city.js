@@ -10,6 +10,7 @@ import {setProps} from './assets.js';
 import {waterMat,glowMat,slotOrigin,SLOT,CAP,groundAt} from './world.js';
 import {ROAD_TYPES,buildRoadMeshes,roadDressing,samplePts,bez} from './roads.js';
 import {TH,S} from './data.js';
+import {mintNow,mintModel} from './mint.js';
 import {rng,pick,clamp,TAU,hash,fbm,smooth,lerp} from './util.js';
 
 export const T={GRASS:0,ROAD:1,PATH:2,WATER:3,PAVE:4};
@@ -92,7 +93,7 @@ export class Zone{
    lo.setIndex(li);for(const a of ['position','uv','color','normal'])if(g.attributes[a])lo.setAttribute(a,g.attributes[a]);this.groundLowGeo=lo}
   this.updateGround();if(!this.groundLowGeo.attributes.normal)this.groundLowGeo.setAttribute('normal',this.groundGeo.attributes.normal);this.groundLowGeo.boundingSphere=null;this.groundLowGeo.boundingBox=null;return this.groundGeo}
  build(){
-  this.refreshOcc();const g=this.group;while(g.children.length){const c=g.children.pop();c.traverse?.(o=>{if(o.geometry&&o.geometry!==this.groundGeo&&o.geometry!==this.groundLowGeo)o.geometry.dispose()})}
+  this.refreshOcc();const g=this.group;while(g.children.length){const c=g.children.pop();c.traverse?.(o=>{if(o.geometry&&o.geometry!==this.groundGeo&&o.geometry!==this.groundLowGeo&&!o.userData.shared)o.geometry.dispose()})}
   for(let i=animated.length-1;i>=0;i--)if(animated[i].zone===this)animated.splice(i,1);
   const n=this.n,th=this.T,hl=(x,z)=>this.hl(x,z),N1=n+1;
   const add=(geo,mat,cast=false,recv=true)=>{const m=new THREE.Mesh(geo,mat);m.position.set(this.ox,0,this.oz);m.castShadow=cast;m.receiveShadow=recv;g.add(m);return m};
@@ -111,7 +112,7 @@ export class Zone{
   // routes
   for(const m of buildRoadMeshes(this.roads,hl)){m.position.set(this.ox,0,this.oz);g.add(m)}
   // bâtiments (un seul maillage fusionné + néons)
-  const M=new Mesher(),N=new Mesher(),props=[],r=rng(hash(this.id+'dress'));
+  const M=new Mesher(),N=new Mesher(),props=[],r=rng(hash(this.id+'dress')),waitMint=new Set(),bv=this._bv=(this._bv||0)+1;
   roadDressing(this.roads,hl,M,N,props,r);for(const p of props){p.x+=this.ox;p.z+=this.oz}
   this.b.forEach((b,i)=>{const pal=b.p>=0&&PALETTES[b.p]?PALETTES[b.p]:autoPalette(th,b.v),key=b.t+'|'+b.v+'|'+(b.p??-1)+'|'+this.theme;
    let gen=cache.get(key);if(!gen){gen=generate(b.t,b.v,{w:pal.w,r:pal.r,a:pal.a},th);cache.set(key,gen);if(cache.size>600)cache.delete(cache.keys().next().value)}
@@ -121,12 +122,15 @@ export class Zone{
    if(y-mn>.1)M.box(cx,mn-.5,cz,w*TILE-.2,y-mn+.56,d*TILE-.2,{c:CELL.STONE,col:0xb8b2a6,top:0xc8c2b6});
    const mat=new THREE.Matrix4().compose(V(cx,y,cz),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),ry),V(1,1,1));
    M.append(gen.m,mat);N.append(gen.n,mat);
+   if(gen.mint){const mm=mintNow(gen.mint);if(mm){const o=new THREE.Mesh(mm.geo,mm.mat);o.position.set(this.ox+cx,y,this.oz+cz);o.rotation.y=ry;o.castShadow=true;o.receiveShadow=true;o.userData.shared=true;o.userData.zone=this.id;g.add(o)}
+    else{waitMint.add(gen.mint);M.box(cx,y,cz,w*TILE-3,Math.min(gen.h,30),d*TILE-3,{col:0xd8d4cc,top:0xb0aca4})}}
    const c=Math.cos(ry),s=Math.sin(ry);
    for(const p of gen.props)props.push({m:p.m,x:this.ox+cx+p.x*c+p.z*s,z:this.oz+cz-p.x*s+p.z*c,y:y+(p.y||0),r:(p.r||0)+ry,s:p.s||1,b:i});
    for(const a of gen.anim.concat(gen.animN)){const geo=a.geo.geometry(),mesh=new THREE.Mesh(geo,gen.animN.includes(a)?neonMat:buildingMaterial());const piv=new THREE.Group();
     piv.position.set(this.ox+cx+a.x*c+a.z*s,y+a.y,this.oz+cz-a.x*s+a.z*c);piv.rotation.y=ry;const spin=new THREE.Group();piv.add(spin);spin.add(mesh);mesh.castShadow=true;g.add(piv);animated.push({zone:this,o:spin,axis:a.axis,speed:a.speed})}
    b._h=gen.h});
   if(M.count){const bm=add(M.geometry(),buildingMaterial(),true,true);bm.userData.zone=this.id}
+  if(waitMint.size)Promise.all([...waitMint].map(mintModel)).then(()=>{if(this._bv===bv){this.build();import('./assets.js').then(a=>a.flushProps())}});
   if(N.count)add(N.geometry(),glowMat);
   // les arbres des autres quartiers suivent le réglage de qualité (le sien reste complet)
   const keep=this.owner===S.me?1:Math.min(1,(Q.P.trees??1)*1.1);
@@ -142,6 +146,10 @@ export class Zone{
 const cache=new Map();
 export function animate(dt){for(const a of animated){a.o.rotation[a.axis]+=a.speed*dt}}
 
+// quelques bâtiments 3D détaillés dans les villes générées (liste courte : peu de téléchargements)
+const MT=l=>l.map(x=>'m_'+x.replace(/-/g,'_'));
+const MINT_TOWN=MT(['low-poly-suburban-house','yellow-suburban-house','blue-suburban-house','red-suburban-house','two-storey-house','modern-house','corner-cafe-building','brick-bakery-shop','fast-food-restaurant','low-poly-shop-building','residential-building','small-apartment-building']);
+const MINT_CAP=MT(['parisian-apartment-building','art-deco-apartment-building','glass-office-building','modern-office-building','corner-cafe-building','neoclassical-bank-building','modern-shopping-mall','brownstone-townhouse']);
 const treeName=(r,th)=>{const sp=pick(r,th.trees);return sp+'_'+(1+Math.floor(r()*(sp.includes('Snow')?3:sp==='PalmTree'?2:5)))};
 /* ---------- Villes de départ, au tracé organique ---------- */
 export function generateTown(z,level=10,seed=1){
@@ -171,7 +179,7 @@ export function generateTown(z,level=10,seed=1){
  z.tiles[z.idx(clamp(pt.x+1,0,n-1),clamp(pt.z+1,0,n-1))]=0;tryPlace(z.prem&&r()<.6?pick(r,['holo','arche']):pick(r,['kiosque','statue','place']),pt.x+1,pt.z+1);
  const tries=n*n*(.22+dens*.2);
  for(let i=0;i<tries;i++){const x=Math.floor(r()*n),y=Math.floor(r()*n),k=z.idx(x,y);if(z.tiles[k]!==0||z.occ[k]>=0||z.rocc[k])continue;
-  const ic=inCore(x,y);if(!ic&&r()<.9)continue;if(!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*(ic?2.3:1.3)))continue;tryPlace(pick(r,pref),x,y)||tryPlace(pick(r,['pavillon','boutique','parc','immeuble']),x,y)}
+  const ic=inCore(x,y);if(!ic&&r()<.9)continue;if(!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*(ic?2.3:1.3)))continue;(r()<.14&&tryPlace(pick(r,MINT_TOWN),x,y))||tryPlace(pick(r,pref),x,y)||tryPlace(pick(r,['pavillon','boutique','parc','immeuble']),x,y)}
  for(let i=0;i<n*n;i++){const x=i%n,y=Math.floor(i/n);if(z.tiles[i]!==0||z.occ[i]>=0||z.rocc[i])continue;const fo=fbm((z.ox+x*TILE)*.012,(z.oz+y*TILE)*.012,2);if(r()<(fo>.58?.4:inCore(x,y,1.1)?.07:.03)){const k=1+Math.floor(r()*2);for(let j=0;j<k;j++)z.d.push({m:treeName(r,th),x:(x+.2+r()*.6)*TILE,z:(y+.2+r()*.6)*TILE,r:r()*TAU,s:.6+r()*.35})}}
 }
 /* terrain vierge : prairie, bosquets et rochers, à aménager soi-même */
@@ -207,6 +215,7 @@ export function capitalZone(){const z=new Zone('__capital',{slot:CAP,size:SLOT,t
  for(let y=14;y<20;y++)for(let x=28;x<36;x++)if(!z.rocc[z.idx(x,y)]&&z.occ[z.idx(x,y)]<0)z.tiles[z.idx(x,y)]=T.PAVE;
  for(let i=0;i<1600;i++){const x=Math.floor(r()*n),y=Math.floor(r()*n);if(z.tiles[z.idx(x,y)])continue;if((x>=27&&x<=36&&y<20)||(x>=47&&x<=53&&y>=28&&y<=35))continue;
   const d=Math.hypot((x+.5)*TILE-C,(y+.5)*TILE-C);if(!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*1.4))continue;
+  if(r()<.16&&put(pick(r,MINT_CAP),x,y))continue;
   put(d<R2+20?pick(r,['haussmann','haussmann','immeuble','bureaux','boutique','cafe','haussmann','maisonsdeville','haussmann']):pick(r,['immeuble','residence','maisonsdeville','pavillon','boutique','parc','cafe']),x,y)}
  for(let i=0;i<n*n;i++){const x=i%n,y=Math.floor(i/n);if(z.tiles[i]!==0||z.occ[i]>=0||z.rocc[i])continue;if(r()<.3)z.d.push({m:'CommonTree_'+(1+Math.floor(r()*5)),x:(x+.3+r()*.4)*TILE,z:(y+.3+r()*.4)*TILE,r:r()*TAU,s:.55+r()*.25})}
  return z}
