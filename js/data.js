@@ -12,7 +12,7 @@ export const TH={
 };
 
 /* Taille du terrain (en tuiles de 8 m) selon le rang */
-export const ZONE_SIZE=[16,24,32];
+export const ZONE_SIZE=[64,64,64];
 
 /* ===== Données d'exemple (remplacées par le city.json du bot) ===== */
 export const SAMPLE={
@@ -73,8 +73,8 @@ export function normalize(d){
 }
 
 /* ===== État (sauvegardé dans le navigateur) ===== */
-const STORE='ville-serveur-v5';
-export const S={me:null,cities:{},slots:{},looks:{},pp:{},prem:{},themes:{},projects:null,data:null,opt:{quality:'auto',hour:15,cycle:true}};
+const STORE='ville-serveur-v6';
+export const S={me:null,cities:{},slots:{},looks:{},pp:{},prem:{},themes:{},projects:null,links:[],data:null,opt:{quality:'auto',hour:15,cycle:true}};
 export let DATA=null;
 export function load(){
  try{const o=JSON.parse(localStorage.getItem(STORE)||'null');if(o)Object.assign(S,o,{opt:{...S.opt,...(o.opt||{})}})}catch(e){}

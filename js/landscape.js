@@ -20,6 +20,6 @@ export function buildPrison(){const {x,z,w,d}=PRISON,y=SITES.prison.y??groundAt(
  const m=new THREE.Mesh(M.geometry(),buildingMaterial());m.castShadow=m.receiveShadow=true;scene.add(m);scene.add(new THREE.Mesh(N.geometry(),glowMat));
  // route : de l'autoroute, par le couloir entre les terrains, jusqu'au portail
  const gx=gap(5);let hz=HW.P[0];for(const p of HW.P)if(Math.abs(p.x-gx)<Math.abs(hz.x-gx))hz=p;
- PRISON_ROAD.push({t:'rue',a:[gx,hz.z+HW.w/2-1],b:[gx,1720],c:null},{t:'rue',a:[gx,1720],b:[x,z-d/2-6],c:[gx,z-d/2-60]});
+ PRISON_ROAD.push({t:'rue',a:[gx,hz.z+HW.w/2-1],b:[gx,3100],c:null},{t:'rue',a:[gx,3100],b:[x,z-d/2-6],c:[gx,z-d/2-60]});
  for(const r of buildRoadMeshes(PRISON_ROAD,(px,pz)=>groundAt(px,pz)+.05,{caps:true}))scene.add(r)}
 export const inPrison=(px,pz)=>Math.abs(px-PRISON.x)<PRISON.w/2&&Math.abs(pz-PRISON.z)<PRISON.d/2;

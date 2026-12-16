@@ -7,7 +7,7 @@ import {generate,autoPalette} from './buildings.js';
 import {buildingMaterial} from './textures.js';
 import {Mesher,V} from './mesher.js';
 import {setProps} from './assets.js';
-import {SITES,RAIL,HW,RIVERS,LAKE,AIRPORT,gap,groundAt,solidMat,glowMat,railMat,ribbon,rebuildRelief,setNatureHoles,WATER_Y,PITCH} from './world.js';
+import {SITES,RAIL,HW,RIVERS,LAKE,AIRPORT,gap,groundAt,solidMat,glowMat,railMat,ribbon,rebuildRelief,setNatureHoles,WATER_Y,PITCH,roadH} from './world.js';
 import {buildRoadMeshes} from './roads.js';
 import {TH,projectOn,setProject} from './data.js';
 import {rng,pick,TAU,canvas,clamp} from './util.js';
@@ -73,13 +73,13 @@ const B={
   M.cyl(s.x+120,s.y,s.z-80,2.6,28,{seg:12,c:14,col:0xe8e4dc});M.cyl(s.x+120,s.y+28,s.z-80,5,4,{seg:12,c:5,col:0x8fb4cc});M.cyl(s.x+120,s.y+32,s.z-80,5.4,.5,{seg:12,col:0x3a3f4a});N.box(s.x+120,s.y+33,s.z-80,.6,.6,.6,{col:0xff3030});
   for(const k of [0,1])put('entrepot',s.x+60+k*30,s.y,s.z-100,0);for(let k=0;k<6;k++)put('parking',s.x-130+k*9,s.y,s.z-104,0,false);
   colliderBox(id,s.x-40,s.z-90,62,22);finish(id,g,M,N,props,F);holes.set(id,[rect(s)])},
- routes(){const id='routes',list=[],L=4*PITCH-176+40;for(const x of [gap(2),gap(6)])list.push({t:'avenue',w:14,a:[x,-L],b:[x,L],c:null});for(const z of [gap(2),gap(6)])list.push({t:'avenue',w:14,a:[-L,z],b:[gap(7)-30,z],c:null});
-  const g=new THREE.Group();for(const r of list)for(const m of buildRoadMeshes([r],(x,z)=>groundAt(x,z)+.1,{caps:true}))g.add(m);scene.add(g);groups.set(id,g);
+ routes(){const id='routes',list=[],L=4*PITCH-256+40;for(const x of [gap(2),gap(7)])list.push({t:'avenue',w:14,a:[x,-L],b:[x,L],c:null});for(const z of [gap(2),gap(7)])list.push({t:'avenue',w:14,a:[-L,z],b:[L,z],c:null});
+  const g=new THREE.Group();for(const r of list)for(const m of buildRoadMeshes([r],roadH,{caps:true}))g.add(m);scene.add(g);groups.set(id,g);
   holes.set(id,list.map(r=>({x0:Math.min(r.a[0],r.b[0])-9,x1:Math.max(r.a[0],r.b[0])+9,z0:Math.min(r.a[1],r.b[1])-9,z1:Math.max(r.a[1],r.b[1])+9})))},
  eolien(){const id='eolien',g=new THREE.Group(),M=new Mesher(),N=new Mesher(),props=[],put=placer(id,M,N,g,props),r=rng(77);let n=0;
-  for(let k=0;k<200&&n<12;k++){const x=1500+r()*1500,z=-2200+r()*900,h=groundAt(x,z);if(h<20||h>200)continue;put('eolienne',x,h-.2,z,Math.PI/2+.3);n++}
+  for(let k=0;k<200&&n<12;k++){const x=2800+r()*1400,z=-3500+r()*700,h=groundAt(x,z);if(h<20||h>200)continue;put('eolienne',x,h-.2,z,Math.PI/2+.3);n++}
   finish(id,g,M,N,props)},
- barrage(){const id='barrage',R=RIVERS[1],p=R.P.find(q=>q.z>-2450)||R.P[20],g=new THREE.Group(),M=new Mesher(),N=new Mesher(),props=[];
+ barrage(){const id='barrage',R=RIVERS[1],p=R.P.find(q=>q.z>-3600)||R.P[20],g=new THREE.Group(),M=new Mesher(),N=new Mesher(),props=[];
   const ang=Math.atan2(p.tx,p.tz),H=26,W=110,top=p.lv+H;
   M.at(p.x,0,p.z,ang,m=>{m.box(0,p.lv-6,0,W,H+6,12,{c:14,col:0xd2ccc0,top:0xbab4a8});m.box(0,top,0,W+4,1.2,14,{col:0xc0bab0});for(let k=-4;k<=4;k++)m.box(k*11,top+1.2,6.6,.3,1,.3,{col:0x6a6e72});
    m.box(0,p.lv,10,24,8,10,{c:5,col:0xe0e4e8,t:11,top:0x9aa0a6});m.box(0,p.lv-.6,-4-70,W*.9,.1,140,{col:0x2b5f72});

@@ -10,37 +10,38 @@ import {buildRoadMeshes} from './roads.js';
 import {fbm,ridged,rng,clamp,smooth,lerp,canvas,TAU,pick} from './util.js';
 
 /* ----- Grille des terrains ----- */
-export const NS=9,SLOT=32,PITCH=352,CAP=[4,4],HALF=3520;
-export const slotOrigin=(i,j)=>({x:(i-4)*PITCH-128,z:(j-4)*PITCH-128});
+export const NS=9,SLOT=64,PITCH=608,CAP=[4,4],HALF=4608;
+export const slotOrigin=(i,j)=>({x:(i-4)*PITCH-256,z:(j-4)*PITCH-256});
 export const slotCenter=(i,j)=>({x:(i-4)*PITCH,z:(j-4)*PITCH});
-export const gap=k=>(k-4)*PITCH-176;              // axe du couloir avant la colonne/rangée k
-export const REGION=4*PITCH+128;                   // demi-largeur de la zone des terrains
+export const gap=k=>(k-4)*PITCH-PITCH/2;              // axe du couloir avant la colonne/rangée k
+export const REGION=4*PITCH+256;                   // demi-largeur de la zone des terrains
 export const WATER_Y=-6;
-export const LAKE={x:-2620,z:480,rx:540,rz:390};
-export const AIRPORT={x:2560,z:-720};
-export const PRISON_P={x:0,z:2000};
+export const LAKE={x:-3900,z:800,rx:540,rz:390};
+export const AIRPORT={x:3650,z:-1300};
+export const PRISON_P={x:0,z:3350};
 /* emplacements réservés aux grands projets (aplanis) */
 export const SITES={
- capitale:{x:0,z:0,hw:128,hd:128,blend:130,y:0},
+ capitale:{x:0,z:0,hw:200,hd:200,blend:260,y:0},
  prison:{x:PRISON_P.x,z:PRISON_P.z,hw:55,hd:45,blend:90},
  aeroport:{x:AIRPORT.x,z:AIRPORT.z,hw:270,hd:150,blend:150},
- universite:{x:-2050,z:1350,hw:110,hd:90,blend:100},
- festival:{x:-950,z:2050,hw:100,hd:80,blend:100},
- hopital:{x:-1950,z:-820,hw:80,hd:60,blend:90},
- activites:{x:2080,z:520,hw:120,hd:90,blend:100}};
+ universite:{x:-3550,z:2100,hw:110,hd:90,blend:110},
+ festival:{x:-1300,z:3450,hw:100,hd:80,blend:110},
+ hopital:{x:-1500,z:-3250,hw:80,hd:60,blend:110},
+ activites:{x:3500,z:1300,hw:120,hd:90,blend:110}};
 
 /* ----- Rivières (amont -> aval), autoroute, voie ferrée ----- */
 const RIV=[
- {w0:10,w1:24,pts:[[-1750,-3520],[-1900,-2900],[-2100,-2300],[-2200,-1700],[-2050,-1100],[-2200,-500],[-2460,160],[-2560,380]]},
- {w0:10,w1:28,pts:[[960,-3520],[905,-2700],[882,-1900],[880,-1500],[874,-900],[886,-300],[878,300],[874,900],[880,1500],[960,2100],[1240,2700],[1520,3520]]}];
-const HWPTS=[[-3560,-700],[-3000,-330],[-2500,-60],[-2000,120],[-1600,172],[-1000,168],[-400,182],[0,176],[400,170],[1000,182],[1600,176],[2000,120],[2400,-110],[2900,-330],[3560,-520]];
-export const RAILPTS=[[-2900,-470],[-2400,-300],[-1800,-182],[-1200,-170],[0,-176],[1200,-170],[1700,-190],[2150,-290],[2400,-430]];
+ {w0:10,w1:26,pts:[[-2950,-4600],[-3100,-3800],[-3300,-3000],[-3200,-2200],[-3350,-1400],[-3250,-600],[-3550,200],[-3750,560]]},
+ {w0:10,w1:30,pts:[[1100,-4600],[960,-3700],[915,-2900],[912,-2000],[910,-1200],[914,-400],[910,400],[912,1200],[908,2000],[930,2800],[1200,3600],[1550,4600]]}];
+const HWPTS=[[-4650,-1000],[-4000,-520],[-3400,-160],[-2950,230],[-2500,300],[-1800,306],[-1000,302],[0,304],[1000,302],[1800,306],[2500,300],[2950,230],[3400,-60],[4000,-500],[4650,-900]];
+export const RAILPTS=[[-4300,-950],[-3700,-560],[-3100,-340],[-2600,-306],[-1800,-304],[0,-304],[1800,-304],[2600,-306],[3100,-360],[3450,-700],[3600,-1000]];
 
 /* ----- Relief de base ----- */
-function raw(x,z){const r=Math.hypot(x,z),amp=lerp(3,24,smooth(180,1500,r))+smooth(1700,3200,r)*40;
- let h=(fbm(x*.0013+3.1,z*.0013+7.7,4)-.5)*2.2*amp+(fbm(x*.007,z*.007,2)-.5)*2;
- h+=smooth(-1650,-2800,z)*(ridged(x*.0009,z*.0009,5)*430+50);                     // montagnes au nord
- h+=smooth(2300,3500,Math.max(Math.abs(x),z))*ridged(x*.0012+5,z*.0012,4)*160;     // collines au bord
+function raw(x,z){const r=Math.hypot(x,z),amp=lerp(12,64,smooth(200,1600,r))+smooth(2600,4300,r)*70;
+ let h=(fbm(x*.0011+3.1,z*.0011+7.7,4)-.5)*2.4*amp+(fbm(x*.0042+11,z*.0042-4,3)-.5)*lerp(8,46,smooth(200,1300,r))+(fbm(x*.012,z*.012,2)-.5)*3;
+ h+=smooth(700,2000,r)*Math.pow(ridged(x*.0016+2,z*.0016+9,4),2)*95;              // crêtes et plateaux
+ h+=smooth(-2500,-3900,z)*(ridged(x*.0008,z*.0008,5)*520+60);                     // montagnes au nord
+ h+=smooth(3200,4500,Math.max(Math.abs(x),z))*ridged(x*.0011+5,z*.0011,4)*180;     // collines au bord
  const reg=1-smooth(REGION,REGION+260,Math.max(Math.abs(x),Math.abs(z)));h=Math.max(h,lerp(-40,-2.5,reg));
  const ld=Math.hypot((x-LAKE.x)/LAKE.rx,(z-LAKE.z)/LAKE.rz);return lerp(-17,h,smooth(.75,1.25,ld))}
 function base(x,z){let h=raw(x,z);
@@ -53,7 +54,7 @@ function curve(pts,step){const c=new THREE.CatmullRomCurve3(pts.map(([x,z])=>new
 export const RIVERS=RIV.map(r=>({...r,P:curve(r.pts,10)}));
 export const HW={w:24,P:curve(HWPTS,8)};
 export const RAIL={P:curve(RAILPTS,8),stations:[],on:false};
-RAIL.stations=[['Gare Ouest',-1500],['Gare Centrale',0],['Gare de l’Aéroport',2330]].map(([n,x])=>{let i=0;RAIL.P.forEach((p,k)=>{if(Math.abs(p.x-x)<Math.abs(RAIL.P[i].x-x))i=k});const p=RAIL.P[i];return{n,i,x:p.x,z:p.z,s:p.s}});
+RAIL.stations=[['Gare Ouest',-2000],['Gare Centrale',0],['Gare de l’Aéroport',3420]].map(([n,x])=>{let i=0;RAIL.P.forEach((p,k)=>{if(Math.abs(p.x-x)<Math.abs(RAIL.P[i].x-x))i=k});const p=RAIL.P[i];return{n,i,x:p.x,z:p.z,s:p.s}});
 function smoothProfile(y,win,pass=2){for(let p=0;p<pass;p++){const o=y.slice();for(let i=0;i<y.length;i++){let s=0,n=0;for(let k=-win;k<=win;k++){const j=i+k;if(j>=0&&j<y.length){s+=o[j];n++}}y[i]=s/n}}}
 function gradeClamp(y,g){for(let i=1;i<y.length;i++)y[i]=clamp(y[i],y[i-1]-g,y[i-1]+g);for(let i=y.length-2;i>=0;i--)y[i]=clamp(y[i],y[i+1]-g,y[i+1]+g)}
 function riverNear(x,z){let best={d:1e9};for(const R of RIVERS)for(const p of R.P){if(Math.abs(p.x-x)>200||Math.abs(p.z-z)>200)continue;const e=Math.hypot(p.x-x,p.z-z);if(e<best.d)best={d:e,p,R}}return best}
@@ -83,6 +84,9 @@ export const gridK=(x,z)=>{const r=G.res,i=Math.round((x+HALF)/r),j=Math.round((
 /* tablier de l'autoroute / de la voie ferrée sous ce point (ponts compris) */
 export function deckAt(x,z){const k=gridK(x,z);if(k<0)return null;if(G.dHw[k]<HW.w/2+1)return G.yHw[k]+.12;if(RAIL.on&&G.dRl[k]<5)return G.yRl[k]+.4;return null}
 export function inRiver(x,z){const k=gridK(x,z);return k>=0&&G.dRv[k]<G.wRv[k]*.45}
+/* hauteur d'une route posée hors quartier : suit le sol, passe en pont au-dessus de l'eau */
+export function roadH(x,z){const k=gridK(x,z),g=groundAt(x,z);let h=Math.max(g,WATER_Y+1.2);if(k>=0&&G.dRv[k]<G.wRv[k]*.5+6)h=Math.max(h,G.lvRv[k]+2.2);return h+.08}
+export const terrainMesh=()=>terrain;
 
 /* ----- Matériaux ----- */
 export const groundMat=new THREE.MeshStandardMaterial({map:grassTex,vertexColors:true,roughness:.95});
@@ -149,13 +153,13 @@ function buildHighway(){const P=HW.P,w=HW.w;world.add(ribbon(P,w,p=>p.y+.12,24,h
   if(i%7===0){M.cyl(a.x,y0+.8,a.z,.14,10,{seg:6,col:0x6a6e72});for(const sd of [1,-1]){M.beam(a.x,y0+10.8,a.z,a.x+nx*sd*4,y0+11.2,a.z+nz*sd*4,.12,0x6a6e72);N.box(a.x+nx*sd*4.2,y0+11,a.z+nz*sd*4.2,1,.16,.5,{col:0xfff0c8})}}}
  const m=new THREE.Mesh(M.geometry(),solidMat);m.castShadow=m.receiveShadow=true;world.add(m);world.add(new THREE.Mesh(N.geometry(),glowMat))}
 /* bretelle de la capitale : de l'autoroute au bord sud de la capitale */
-export const SPUR={t:'avenue',w:16,a:[0,128],c:null,b:[0,160]};
+export const SPUR={t:'avenue',w:16,a:[0,SLOT*4],c:null,b:[0,SLOT*4+40]};
 function buildCapitalLink(){let best=HW.P[0];for(const p of HW.P)if(Math.abs(p.x)<Math.abs(best.x))best=p;SPUR.b=[0,best.z-HW.w/2+1];
  for(const m of buildRoadMeshes([SPUR],(x,z)=>Math.max(groundAt(x,z),0),{}))world.add(m)}
 
 /* ----- Nature : forêts, rochers, prairies (hors quartiers, routes, rivières) ----- */
 let natureAll=[],natureRects=[];
-function scatterNature(){const r=rng(1234),list=[],dens=Q.P.trees??1,N=Math.round(32000*dens);
+function scatterNature(){const r=rng(1234),list=[],dens=Q.P.trees??1,N=Math.round(52000*dens);
  for(let i=0;i<N;i++){const x=(r()-.5)*2*(HALF-40),z=(r()-.5)*2*(HALF-40);const h=groundAt(x,z);if(h<WATER_Y+.8||h>230)continue;
   const k=gridK(x,z);if(G.dHw[k]<HW.w/2+10||G.dRv[k]<G.wRv[k]*.5+4)continue;
   let site=false;for(const s of Object.values(SITES))if(Math.abs(x-s.x)<s.hw+8&&Math.abs(z-s.z)<s.hd+8)site=true;if(site)continue;
@@ -168,5 +172,6 @@ function scatterNature(){const r=rng(1234),list=[],dens=Q.P.trees??1,N=Math.roun
  for(let i=0;i<500*dens;i++){const a=r()*TAU,d=1.05+r()*.3,x=LAKE.x+Math.cos(a)*LAKE.rx*d,z=LAKE.z+Math.sin(a)*LAKE.rz*d,h=groundAt(x,z);if(h<WATER_Y+.3||h>4)continue;list.push({m:pick(r,['Willow_1','Willow_3','Grass_2','Grass','Bush_1']),x,y:h,z,s:.8+r()*.4,r:r()*TAU})}
  natureAll=list;refreshNature()}
 /* zones à laisser vides (quartiers, chantiers des projets) */
+let natureFilter=null;export function setNatureFilter(f){natureFilter=f;refreshNature()}
 export function setNatureHoles(rects){natureRects=rects;refreshNature()}
-export function refreshNature(){if(!natureAll.length)return;setProps('nature',natureAll.filter(p=>!natureRects.some(R=>p.x>R.x0-4&&p.x<R.x1+4&&p.z>R.z0-4&&p.z<R.z1+4)&&!(RAIL.on&&G.dRl[gridK(p.x,p.z)]<12)).map(p=>(p.y=groundAt(p.x,p.z)-.1,p)))}
+export function refreshNature(){if(!natureAll.length)return;setProps('nature',natureAll.filter(p=>!natureRects.some(R=>p.x>R.x0-4&&p.x<R.x1+4&&p.z>R.z0-4&&p.z<R.z1+4)&&!(natureFilter&&natureFilter(p.x,p.z))&&!(RAIL.on&&G.dRl[gridK(p.x,p.z)]<12)).map(p=>(p.y=groundAt(p.x,p.z)-.1,p)))}

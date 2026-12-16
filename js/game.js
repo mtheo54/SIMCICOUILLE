@@ -9,6 +9,7 @@ import {Zone,generateTown,wildZone,capitalZone,zones,animate,T} from './city.js'
 import {applyProjects,animateProjects,projColliders} from './projects.js';
 import {buildAssembly,asmHeight,insideAsm,asmColliders,seats,setCutaway,ASM,drawScreen} from './assembly.js';
 import {buildPrison,PRISON,PRISON_ROAD,inPrison} from './landscape.js';
+import {buildLinks,onLink} from './links.js';
 import {initTraffic,updTraffic,refreshZoneCars,train,initTrain,drive,makePlayerCar,trainOn} from './traffic.js';
 import {Person,sitY,defaultLook,sanitizeLook,stripPremium,labelSprite,bubbleSprite,TRAITS} from './people.js';
 import {lampU} from './textures.js';
@@ -33,7 +34,7 @@ export function lookOf(m){const base=defaultLook(m.id+'look',THEME_LOOK[themeOf(
 export const DATA=()=>data.DATA;
 
 export async function boot(progress){
- load();{const pq=new URLSearchParams(location.search).get('proj');if(pq)S.projects=pq==='all'?['train','aeroport','routes','eolien','barrage','universite','festival','hopital','activites','parcnat']:pq.split(',')}
+ if(!G.loaded)load();{const pq=new URLSearchParams(location.search).get('proj');if(pq)S.projects=pq==='all'?['train','aeroport','routes','eolien','barrage','universite','festival','hopital','activites','parcnat']:pq.split(',')}
  await loadAssets(p=>progress(.1+p*.5,'Arbres, voitures et trains…'));
  progress(.62,'Relief, rivières et autoroute…');await tick();
  propCfg.near=Q.P.near;propCfg.far=Q.P.far;
@@ -43,7 +44,7 @@ export async function boot(progress){
  progress(.8,'Les quartiers des membres…');await tick();
  assignSlots();buildMemberZones();
  progress(.9,'Grands projets, circulation, habitants…');await tick();
- updateHoles(true);
+ updateHoles(true);buildLinks();
  for(const z of zones.values())refreshZoneCars(z);
  initTraffic();initTrain();flushProps();
  setHour(S.opt.hour);setQuality(S.opt.quality||'auto');resize();
@@ -79,11 +80,11 @@ export function blocked(x,z,r=.35){
  for(const c of colliders){if(c.circle){if(Math.hypot(c.x-x,c.z-z)<c.r+r)return true}else if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return true}
  for(const c of projColliders)if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return true;
  if(Math.hypot(x-ASM.x,z-ASM.z)<ASM.R+1)for(const s of asmColliders)if(segDist(x,z,s.ax,s.az,s.bx,s.bz)<r+.25)return true;
- if(!zn){const d=deckAt(x,z);if(d==null&&(inRiver(x,z)||groundAt(x,z)<WATER_Y+.15))return true}
+ if(!zn){const d=deckAt(x,z);if(d==null&&onLink(x,z)==null&&(inRiver(x,z)||groundAt(x,z)<WATER_Y+.15))return true}
  return false}
 export function groundY(x,z){const a=asmHeight(x,z);if(a!=null)return a;const zn=zoneOf(x,z);
  if(zn){const t=zn.toTile(x,z),o=zn.inside(t.x,t.z)?zn.occ[zn.idx(t.x,t.z)]:-1;const h=zn.hAt(x,z);return o>=0&&zn.b[o]?._y!=null?Math.max(h,zn.b[o]._y+.06):h}
- const d=deckAt(x,z),g=groundAt(x,z);return d!=null&&d>g-1.5?Math.max(d,g):Math.max(g,WATER_Y)}
+ const d=deckAt(x,z),g=groundAt(x,z);if(d!=null&&d>g-1.5)return Math.max(d,g);const l=onLink(x,z);if(l!=null)return Math.max(l,g);return Math.max(g,WATER_Y)}
 
 /* ===== Personnages ===== */
 const npcGroup=new THREE.Group();scene.add(npcGroup);
@@ -210,8 +211,16 @@ export function loop(){if(G.shotFrames!=null&&--G.shotFrames<0){window.__ready=t
  windU.value=G.time;waterT.value=G.time;
  if(G.started){updTime(dt);if(G.mode==='explore')updPlayer(dt);else G.builder?.update(dt);updPeople(dt)}
  animate(dt);animateProjects(dt);updTraffic(dt,controls.target);
- if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}controls.update();setFocus(controls.target.x,controls.target.z);flushProps();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
+ if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}controls.update();camGuard();setFocus(controls.target.x,controls.target.z);flushProps();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
  renderer.render(scene,camera);autoQ(dt)}
+
+/* caméra : plan proche adapté à la distance (évite le scintillement en zoomant / dézoomant),
+   jamais sous le relief ; quartiers lointains masqués */
+let cullT=0;
+function camGuard(){const p=camera.position,dist=p.distanceTo(controls.target);
+ const near=clamp(dist*.012,.15,3);if(Math.abs(near-camera.near)>camera.near*.15){camera.near=near;camera.updateProjectionMatrix()}
+ if(!G.camFix&&!(G.mode==='explore'&&insideAsm?.(p.x,p.z))){const zn=zoneOf(p.x,p.z),g=zn?zn.hAt(p.x,p.z):Math.max(groundAt(p.x,p.z),WATER_Y),min=g+(G.mode==='build'?3:.9);if(p.y<min)p.y=min}
+ if(--cullT<0){cullT=15;const fr=Q.P.far*.95+320;for(const zn of zones.values()){const cx=zn.ox+zn.n*TILE/2,cz=zn.oz+zn.n*TILE/2;const d=Math.hypot(cx-p.x,cz-p.z);zn.group.visible=d<fr;if(zn.groundLow){const lo=d>760&&G.mode!=='build';zn.groundLow.visible=lo;zn.groundMesh.visible=!lo}}}}
 
 /* ===== Prison ===== */
 G.jail=new Map();

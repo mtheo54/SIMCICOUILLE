@@ -12,15 +12,16 @@ import {ROAD_TYPES,buildRoadMeshes,roadTex,samplePts,bez} from './roads.js';
 import {refreshZoneCars} from './traffic.js';
 import {getAux,studio} from './aux.js';
 import {G,controls,saveZone,exitCar} from './game.js';
-import {S,isPrem,meM,TH} from './data.js';
-import {groundAt,WATER_Y} from './world.js';
+import {S,isPrem,meM,TH,save} from './data.js';
+import {groundAt,WATER_Y,HALF,roadH,terrainMesh} from './world.js';
+import {buildLinks,linkList,linkAt} from './links.js';
 import {clamp,TAU,smooth} from './util.js';
 
-export const B={tool:'select',type:null,rot:0,variant:1,pal:-1,deco:'CommonTree',sel:-1,selRoad:-1,moving:null,undo:[],redo:[],on:false,listeners:new Set(),
+export const B={tool:'select',type:null,rot:0,variant:1,pal:-1,deco:'CommonTree',sel:-1,selRoad:-1,selLink:-1,moving:null,undo:[],redo:[],on:false,listeners:new Set(),
  road:{t:'rue',w:10,curve:false},terr:{mode:'raise',size:14,str:1}};
 export const TOOLS=[
  {id:'select',n:'Sélection',k:'1',d:'Clique un bâtiment ou une route pour la modifier, la déplacer ou la supprimer.'},
- {id:'road',n:'Route',k:'2',d:'Clique le départ puis l’arrivée. En mode courbe : départ, point de courbure, arrivée. Les routes se raccordent toutes seules.'},
+ {id:'road',n:'Route',k:'2',d:'Clique le départ puis l’arrivée. En mode courbe : départ, point de courbure, arrivée. Les routes se raccordent toutes seules. Hors de ton carré, tu peux tracer routes et chemins pour relier les quartiers des autres.'},
  {id:'path',n:'Allée',k:'3',d:'Allées piétonnes en pavés clairs, tuile par tuile.'},
  {id:'pave',n:'Place',k:'4',d:'Dalles de pierre sur une zone rectangulaire.'},
  {id:'water',n:'Eau',k:'5',d:'Creuse un bassin, un canal ou un étang.'},
@@ -74,29 +75,30 @@ export function exitBuild(){B.on=false;G.mode='explore';vis.visible=false;cancel
 let tw=null;function tween(tgt,pos){tw={t:0,a:controls.target.clone(),b:tgt,pa:camera.position.clone(),pb:pos};if(G.shotFrames!=null){controls.target.copy(tgt);camera.position.copy(pos);tw=null}}
 
 /* ----- Outils ----- */
-export function setTool(t){cancelMove();cancelRoad();B.tool=t;if(t!=='place')B.type=null;B.sel=-1;B.selRoad=-1;hl.count=0;ghost.visible=false;brush.visible=false;emit()}
+export function setTool(t){cancelMove();cancelRoad();B.tool=t;if(t!=='place')B.type=null;B.sel=-1;B.selRoad=-1;B.selLink=-1;hl.count=0;ghost.visible=false;brush.visible=false;emit()}
 export function pickType(id){cancelMove();cancelRoad();B.tool='place';B.type=id;B.variant=Math.floor(Math.random()*1e6);B.pal=-1;ghostKey='';B.sel=-1;emit()}
-export function setRoadType(t){const T_=ROAD_TYPES[t];if(!T_)return;B.road.t=t;B.road.w=T_.w;if(B.selRoad>=0){const z=myZone();commit(z,()=>{const r=z.roads[B.selRoad];r.t=t;r.w=T_.w})}emit()}
-export function setRoadWidth(w){const T_=ROAD_TYPES[B.road.t];B.road.w=clamp(w,T_.min,T_.max);if(B.selRoad>=0){const z=myZone(),r=z.roads[B.selRoad];if(r){if(!B._wSnap){B._wSnap=snap(z)}r.w=B.road.w;clearTimeout(B._wT);B._wT=setTimeout(()=>{pushUndo(B._wSnap);B._wSnap=null;rebuild(z)},250)}}redrawRoad()}
+export function setRoadType(t){const T_=ROAD_TYPES[t];if(!T_)return;B.road.t=t;B.road.w=T_.w;const z=myZone();if(B.selRoad>=0){commit(z,()=>{const r=z.roads[B.selRoad];r.t=t;r.w=T_.w})}else if(B.selLink>=0&&linkMine(B.selLink)){commit(z,()=>{const r=linkList()[B.selLink];r.t=t;r.w=T_.w},true)}emit()}
+export function setRoadWidth(w){const T_=ROAD_TYPES[B.road.t];B.road.w=clamp(w,T_.min,T_.max);if(B.selLink>=0&&linkMine(B.selLink)){const z=myZone(),r=linkList()[B.selLink];if(!B._wSnap)B._wSnap=snap(z);r.w=B.road.w;clearTimeout(B._wT);B._wT=setTimeout(()=>{pushUndo(B._wSnap);B._wSnap=null;buildLinks();save()},250)}else if(B.selRoad>=0){const z=myZone(),r=z.roads[B.selRoad];if(r){if(!B._wSnap){B._wSnap=snap(z)}r.w=B.road.w;clearTimeout(B._wT);B._wT=setTimeout(()=>{pushUndo(B._wSnap);B._wSnap=null;rebuild(z)},250)}}redrawRoad()}
 export function rotate(){if(B.tool==='place')B.rot=(B.rot+1)%4;else if(B.sel>=0){const z=myZone(),b=z.b[B.sel];const r=(b.r+1)%4;if(z.canPlace(b.t,b.x,b.z,r,B.sel)){commit(z,()=>{b.r=r})}else G.ui.toast?.('Pas la place pour pivoter ici.')}emit()}
 export function reroll(){if(B.tool==='place'){B.variant=Math.floor(Math.random()*1e6);emit();return}const z=myZone();if(B.sel>=0)commit(z,()=>{z.b[B.sel].v=Math.floor(Math.random()*1e6)});emit()}
 export function setPal(p){if(B.tool==='place'){B.pal=p;emit();return}const z=myZone();if(B.sel>=0)commit(z,()=>{z.b[B.sel].p=p});emit()}
-export function delSel(){const z=myZone();if(B.sel>=0){commit(z,()=>{z.b.splice(B.sel,1)});B.sel=-1}else if(B.selRoad>=0){commit(z,()=>{z.roads.splice(B.selRoad,1)});B.selRoad=-1}emit()}
+export function delSel(){const z=myZone();if(B.sel>=0){commit(z,()=>{z.b.splice(B.sel,1)});B.sel=-1}else if(B.selRoad>=0){commit(z,()=>{z.roads.splice(B.selRoad,1)});B.selRoad=-1}else if(B.selLink>=0){if(!linkMine(B.selLink)){G.ui.toast?.('Cette liaison a été tracée par un autre membre : seul·e son auteur·rice peut la retirer.');return}commit(z,()=>{linkList().splice(B.selLink,1)},true);B.selLink=-1}emit()}
+const linkMine=i=>{const r=linkList()[i];return r&&(!r.by||r.by===S.me)};
 export function moveSel(){const z=myZone();if(B.sel<0)return;const b=z.b[B.sel];B.moving={b:{...b},snap:snap(z)};z.b.splice(B.sel,1);z.build();flushProps();B.tool='place';B.type=b.t;B.rot=b.r;B.variant=b.v;B.pal=b.p;B.sel=-1;ghostKey='';emit()}
 function cancelMove(){if(!B.moving)return;const z=myZone();restore(z,B.moving.snap);B.moving=null;B.tool='select';B.type=null}
-const snap=z=>({tiles:z.tiles.slice(),h:z.h.slice(),wl:z.wl.slice(),roads:JSON.parse(JSON.stringify(z.roads)),b:JSON.parse(JSON.stringify(z.b.map(({t,x,z,r,v,p})=>({t,x,z,r,v,p})))),d:z.d.slice()});
-function restore(z,s){z.tiles=s.tiles.slice();z.h=s.h.slice();z.wl=s.wl.slice();z.roads=JSON.parse(JSON.stringify(s.roads));z.b=JSON.parse(JSON.stringify(s.b));z.d=s.d.slice();rebuild(z)}
+const snap=z=>({lk:JSON.stringify(linkList()),tiles:z.tiles.slice(),h:z.h.slice(),wl:z.wl.slice(),roads:JSON.parse(JSON.stringify(z.roads)),b:JSON.parse(JSON.stringify(z.b.map(({t,x,z,r,v,p})=>({t,x,z,r,v,p})))),d:z.d.slice()});
+function restore(z,s){z.tiles=s.tiles.slice();z.h=s.h.slice();z.wl=s.wl.slice();z.roads=JSON.parse(JSON.stringify(s.roads));z.b=JSON.parse(JSON.stringify(s.b));z.d=s.d.slice();rebuild(z);if(s.lk!=null&&s.lk!==JSON.stringify(linkList())){S.links=JSON.parse(s.lk);buildLinks();save()}}
 function rebuild(z){z.build();refreshZoneCars(z);flushProps();saveZone(z);if(B.on)makeGrid(z);G.ui.onZoneChange?.(z)}
 function pushUndo(s){B.undo.push(s);if(B.undo.length>60)B.undo.shift();B.redo.length=0}
-function commit(z,fn){pushUndo(snap(z));fn();rebuild(z)}
-export function undo(){const z=myZone();if(!B.undo.length)return;B.redo.push(snap(z));restore(z,B.undo.pop());B.sel=-1;B.selRoad=-1;emit()}
-export function redo(){const z=myZone();if(!B.redo.length)return;B.undo.push(snap(z));restore(z,B.redo.pop());B.sel=-1;B.selRoad=-1;emit()}
+function commit(z,fn,linksOnly){const s=snap(z);pushUndo(s);fn();if(!linksOnly)rebuild(z);if(s.lk!==JSON.stringify(linkList())){buildLinks();save()}}
+export function undo(){const z=myZone();if(!B.undo.length)return;B.redo.push(snap(z));restore(z,B.undo.pop());B.sel=-1;B.selRoad=-1;B.selLink=-1;emit()}
+export function redo(){const z=myZone();if(!B.redo.length)return;B.undo.push(snap(z));restore(z,B.redo.pop());B.sel=-1;B.selRoad=-1;B.selLink=-1;emit()}
 export function resetZone(kind){const z=myZone();commit(z,()=>{if(kind==='town')generateTown(z,meM().level,Math.floor(Math.random()*1e5));else{z.tiles.fill(0);z.b=[];z.d=[];z.roads=[];z.wl.fill(NaN);z.resetHeights()}})}
 
 /* ----- Pointeur : rayon contre le sol du quartier ----- */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
 function tileAt(e){const r=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);const z=myZone();
- const hs=z.groundMesh?ray.intersectObject(z.groundMesh,false):[];if(hs.length)hit.copy(hs[0].point);else{plane.constant=-z.hAt(controls.target.x,controls.target.z);if(!ray.ray.intersectPlane(plane,hit))return null}
+ const tg=[];for(const q of zones.values())if(q.groundMesh&&q.group.visible)tg.push(q.groundMesh);const tm=terrainMesh();if(tm)tg.push(tm);const hs=ray.intersectObjects(tg,false);if(hs.length)hit.copy(hs[0].point);else{plane.constant=-z.hAt(controls.target.x,controls.target.z);if(!ray.ray.intersectPlane(plane,hit))return null}
  const t=z.toTile(hit.x,hit.z);return{x:t.x,y:t.z,wx:hit.x,wz:hit.z,lx:hit.x-z.ox,lz:hit.z-z.oz,in:z.inside(t.x,t.z)}}
 let drag=null,hover=null;
 function cellsOf(a,b,line){const out=[];if(line){if(Math.abs(b.x-a.x)>=Math.abs(b.y-a.y)){const s=Math.sign(b.x-a.x)||1;for(let x=a.x;x!==b.x+s;x+=s)out.push([x,a.y])}else{const s=Math.sign(b.y-a.y)||1;for(let y=a.y;y!==b.y+s;y+=s)out.push([a.x,y])}}
@@ -104,44 +106,75 @@ function cellsOf(a,b,line){const out=[];if(line){if(Math.abs(b.x-a.x)>=Math.abs(
 const TILE_OF={path:T.PATH,pave:T.PAVE,water:T.WATER,grass:T.GRASS};
 function paintable(z,x,y,t){const i=z.idx(x,y);if(t===T.GRASS)return true;return z.occ[i]<0&&!z.rocc[i]}
 
-/* ----- Routes libres ----- */
-const RD={pts:[],snapA:null};
+/* ----- Routes libres (coordonnées monde) ----- */
+/* Dans son carré : toutes les routes. Dehors : routes et chemins qui relient les quartiers (liaisons). */
+const RD={pts:[],snapA:null};const LIM=HALF-90;
 function cancelRoad(){RD.pts=[];RD.snapA=null;clearPrev()}
-/* aimantation : extrémités, puis corps des routes (la route sera coupée pour faire un carrefour) */
-function snapPt(z,lx,lz){const L=z.n*TILE;let best=null,bd=1e9;
- z.roads.forEach((r,ri)=>{for(const [k,p] of [['a',r.a],['b',r.b]]){const d=Math.hypot(p[0]-lx,p[1]-lz);if(d<Math.max(7,(r.w||ROAD_TYPES[r.t].w)*.6)&&d<bd){bd=d;best={p:[p[0],p[1]],end:true}}}});
+const wHW=r=>(r.w||ROAD_TYPES[r.t].w)/2,toW=(z,p)=>[p[0]+z.ox,p[1]+z.oz],toL=(z,p)=>p&&[p[0]-z.ox,p[1]-z.oz];
+const inRect=(R,x,z,m=0)=>x>R.x0+m&&x<R.x1-m&&z>R.z0+m&&z<R.z1-m;
+function rh(x,z){for(const q of zones.values())if(q.contains(x,z))return q.hAt(x,z)+.08;return roadH(x,z)}
+/* aimantation : extrémités (mon quartier, liaisons, routes des autres au bord de leur carré), corps des routes, bords des carrés */
+function snapPt(z,wx,wz){let best=null,bd=1e9;
+ const tryEnd=(p,w)=>{const d=Math.hypot(p[0]-wx,p[1]-wz);if(d<Math.max(7,w*.6)&&d<bd){bd=d;best={p:[p[0],p[1]],end:true}}};
+ for(const r of z.roads)for(const p of [r.a,r.b])tryEnd(toW(z,p),wHW(r)*2);
+ for(const r of linkList())for(const p of [r.a,r.b])tryEnd(p,wHW(r)*2);
+ for(const q of zones.values()){if(q===z)continue;const R=q.rect();if(!inRect(R,wx,wz,-20))continue;for(const r of q.roads)for(const p0 of [r.a,r.b]){const p=toW(q,p0);if(Math.min(p[0]-R.x0,R.x1-p[0],p[1]-R.z0,R.z1-p[1])<3)tryEnd(p,wHW(r)*2)}}
  if(best)return best;
- z.roads.forEach((r,ri)=>{const hw=(r.w||ROAD_TYPES[r.t].w)/2,P=samplePts(r,1);P.forEach((q,i)=>{const d=Math.hypot(q.x-lx,q.z-lz);if(d<hw+2&&d<bd&&i>1&&i<P.length-2){bd=d;best={p:[q.x,q.z],split:{ri,t:i/(P.length-1)}}}})});
- if(best)return best;
- const e=Math.min(lx,lz,L-lx,L-lz);if(e<6){if(e===lx)lx=0;else if(e===lz)lz=0;else if(e===L-lx)lx=L;else lz=L}
- return{p:[clamp(lx,0,L),clamp(lz,0,L)]}}
-function splitRoad(z,ri,t){const r=z.roads[ri],m=bez(r,t);let a,b;
- if(!r.c){a={...r,a:r.a,b:m,c:null};b={...r,a:m,b:r.b,c:null}}
- else{const c1=[r.a[0]+(r.c[0]-r.a[0])*t,r.a[1]+(r.c[1]-r.a[1])*t],c2=[r.c[0]+(r.b[0]-r.c[0])*t,r.c[1]+(r.b[1]-r.c[1])*t];a={...r,a:r.a,c:c1,b:m};b={...r,a:m,c:c2,b:r.b}}
- z.roads.splice(ri,1,a,b);return m}
-function candidate(z,endP){const P=RD.pts;if(!P.length)return null;const w=B.road.w,t=B.road.t;let r;
- if(!B.road.curve||P.length===1&&!B.road.curve)r={t,w,a:P[0],b:endP,c:null};
- else if(P.length===1)r={t,w,a:P[0],b:endP,c:null};else r={t,w,a:P[0],b:endP,c:P[1]};return r}
-function roadOk(z,r){const hw=r.w/2,L=z.n*TILE;if(Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1])<4)return false;
- for(const p of samplePts(r,1.5))for(let o=-hw+.5;o<=hw-.5;o+=1.5){const x=p.x-p.tz*o,zz=p.z+p.tx*o;if(x<-.5||zz<-.5||x>L+.5||zz>L+.5)return false;const tx=Math.floor(x/TILE),tz=Math.floor(zz/TILE);if(!z.inside(tx,tz))continue;const i=z.idx(tx,tz);if(z.occ[i]>=0||z.tiles[i]===T.WATER)return false}
+ const body=(list,k,ox,oz)=>list.forEach((r,ri)=>{const hw=wHW(r),P=samplePts(r,1);P.forEach((q,i)=>{const d=Math.hypot(q.x+ox-wx,q.z+oz-wz);if(d<hw+2&&d<bd&&i>1&&i<P.length-2){bd=d;best={p:[q.x+ox,q.z+oz],split:{k,ri,t:i/(P.length-1)}}}})});
+ body(z.roads,'zone',z.ox,z.oz);body(linkList(),'link',0,0);if(best)return best;
+ for(const q of zones.values()){const R=q.rect();if(!inRect(R,wx,wz,-6))continue;
+  const e=[[Math.abs(wx-R.x0),0,R.x0],[Math.abs(R.x1-wx),0,R.x1],[Math.abs(wz-R.z0),1,R.z0],[Math.abs(R.z1-wz),1,R.z1]].sort((p,q)=>p[0]-q[0])[0];
+  if(e[0]<6){let x=wx,y=wz;if(e[1]===0)x=e[2];else y=e[2];return{p:[clamp(x,R.x0,R.x1),clamp(y,R.z0,R.z1)],edge:true}}}
+ return{p:[clamp(wx,-LIM,LIM),clamp(wz,-LIM,LIM)]}}
+function splitBez(r,t){const m=bez(r,t);if(!r.c)return[{...r,a:r.a,b:m,c:null},{...r,a:m,b:r.b,c:null}];
+ const c1=[r.a[0]+(r.c[0]-r.a[0])*t,r.a[1]+(r.c[1]-r.a[1])*t],c2=[r.c[0]+(r.b[0]-r.c[0])*t,r.c[1]+(r.b[1]-r.c[1])*t];return[{...r,a:r.a,c:c1,b:m},{...r,a:m,c:c2,b:r.b}]}
+function splitIn(list,ri,t){const [a,b]=splitBez(list[ri],t);list.splice(ri,1,a,b);return a.b}
+function candidate(endP){const P=RD.pts;if(!P.length)return null;const w=B.road.w,t=B.road.t;
+ if(B.road.curve&&P.length>1)return{t,w,a:P[0],b:endP,c:P[1]};return{t,w,a:P[0],b:endP,c:null}}
+function roadOk(z,r){const hw=r.w/2,L=z.n*TILE;if(Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1])<2)return false;
+ for(const p of samplePts(r,1.5))for(let o=-hw+.5;o<=hw-.5;o+=1.5){const x=p.x-p.tz*o,zz=p.z+p.tx*o;if(x<-.5||zz<-.5||x>L+.5||zz>L+.5)continue;const tx=Math.floor(x/TILE),tz=Math.floor(zz/TILE);if(!z.inside(tx,tz))continue;const i=z.idx(tx,tz);if(z.occ[i]>=0||z.tiles[i]===T.WATER)return false}
+ for(const p of samplePts(r,3))if(p.x<-.5||p.z<-.5||p.x>L+.5||p.z>L+.5)return false;
  return true}
+/* une liaison reste hors de tous les carrés (elle peut s'arrêter sur leur bord) et dans la carte */
+function linkOk(r){const hw=r.w/2,P=samplePts(r,1.5),L=P[P.length-1].s,Z=[...zones.values()].map(q=>q.rect());
+ for(const p of P){if(Math.abs(p.x)>LIM||Math.abs(p.z)>LIM)return false;const offs=p.s>hw+1.5&&p.s<L-hw-1.5?[-hw+.3,0,hw-.3]:[0];
+  for(const o of offs){const x=p.x-p.tz*o,zz=p.z+p.tx*o;if(Z.some(R=>inRect(R,x,zz,1)))return false}}return true}
+/* découpe la route au bord de mon carré : partie dedans (route du quartier), partie dehors (liaison) */
+function plan(z,r){if(Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1])<4)return{ok:false,parts:[],why:'Trop court.'};
+ const Rr=z.rect(),ins=t=>{const p=bez(r,t);return inRect(Rr,p[0],p[1],-.02)},N=160,st=[];for(let i=0;i<=N;i++)st.push(ins(i/N));
+ const ch=[];for(let i=1;i<=N;i++)if(st[i]!==st[i-1])ch.push(i);
+ let parts;if(!ch.length)parts=[{k:st[0]?'zone':'link',r}];
+ else if(ch.length>1)return{ok:false,parts:[{k:'link',r}],why:'Une route ne peut franchir le bord de ton carré qu’une seule fois.'};
+ else{let lo=(ch[0]-1)/N,hi=ch[0]/N;const s0=st[ch[0]-1];for(let k=0;k<24;k++){const m=(lo+hi)/2;if(ins(m)===s0)lo=m;else hi=m}
+  const [a,b]=splitBez(r,(lo+hi)/2);let [x,y]=a.b;const e=[[Math.abs(x-Rr.x0),0,Rr.x0],[Math.abs(Rr.x1-x),0,Rr.x1],[Math.abs(y-Rr.z0),1,Rr.z0],[Math.abs(Rr.z1-y),1,Rr.z1]].sort((p,q)=>p[0]-q[0])[0];
+  if(e[1]===0)x=e[2];else y=e[2];a.b=b.a=[x,y];parts=[{k:s0?'zone':'link',r:a},{k:s0?'link':'zone',r:b}].filter(p=>Math.hypot(p.r.b[0]-p.r.a[0],p.r.b[1]-p.r.a[1])>1.5)}
+ for(const p of parts){if(p.k==='zone'){p.l={...p.r,a:toL(z,p.r.a),b:toL(z,p.r.b),c:toL(z,p.r.c)};if(!roadOk(z,p.l))return{ok:false,parts,why:'La route traverse un bâtiment ou de l’eau.'}}
+  else if(!linkOk(p.r))return{ok:false,parts,why:'Hors de ton carré, une route ne peut pas entrer dans le carré d’un autre : arrête-la sur son bord.'}}
+ return{ok:true,parts}}
+function wdot(p,r=1,col=0xffffff){const m=new THREE.Mesh(dotGeo,dotMat.clone());m.material.color.set(col);m.scale.setScalar(r);m.position.set(p[0],rh(p[0],p[1])+.6,p[1]);m.renderOrder=7;prev.add(m)}
+function prevRoad(r,ok){for(const m of buildRoadMeshes([r],rh,{caps:true})){m.material=prevMat(r.t,ok);m.renderOrder=6;prev.add(m)}}
 function redrawRoad(){const z=myZone();clearPrev();if(!z)return;
- if(B.selRoad>=0&&z.roads[B.selRoad]){const r={...z.roads[B.selRoad],w:B.road.w};for(const m of buildRoadMeshes([r],(x,y)=>z.hl(x,y)+.08)){m.material=prevMat(r.t,true);m.position.set(z.ox,0,z.oz);m.renderOrder=6;prev.add(m)}return}
- if(B.tool!=='road'||!hover)return;const s=snapPt(z,hover.lx,hover.lz);dot(z,s.p,s.end||s.split?1.6:1,s.end||s.split?0x60a5fa:0xffffff);
- RD.pts.forEach((p,i)=>dot(z,p,1.2,i===1?0xf5b82e:0x60a5fa));
- const r=candidate(z,s.p);if(!r)return;const ok=roadOk(z,r);RD.ok=ok;
- for(const m of buildRoadMeshes([r],(x,y)=>z.hl(x,y)+.08,{caps:true})){m.material=prevMat(r.t,ok);m.position.set(z.ox,0,z.oz);m.renderOrder=6;prev.add(m)}}
-function roadClick(t){const z=myZone(),s=snapPt(z,t.lx,t.lz);
- if(!RD.pts.length){RD.pts=[s.p];RD.snapA=s;redrawRoad();return}
+ if(B.selRoad>=0&&z.roads[B.selRoad]){const r=z.roads[B.selRoad];prevRoad({...r,w:B.road.w,a:toW(z,r.a),b:toW(z,r.b),c:r.c&&toW(z,r.c)},true);return}
+ if(B.selLink>=0&&linkList()[B.selLink]){prevRoad({...linkList()[B.selLink],w:B.road.w},true);return}
+ if(B.tool!=='road'||!hover)return;const s=snapPt(z,hover.wx,hover.wz);wdot(s.p,s.end||s.split||s.edge?1.6:1,s.end||s.split?0x60a5fa:s.edge?0xf5b82e:0xffffff);
+ RD.pts.forEach((p,i)=>wdot(p,1.2,i===1?0xf5b82e:0x60a5fa));
+ const r=candidate(s.p);if(!r)return;const pl=plan(z,r);RD.ok=pl.ok;for(const p of pl.parts)prevRoad(p.r,pl.ok);if(!pl.parts.length)prevRoad(r,false)}
+function roadClick(t){const z=myZone(),s=snapPt(z,t.wx,t.wz);
+ if(!RD.pts.length){if(!z.contains(s.p[0],s.p[1])&&[...zones.values()].some(q=>inRect(q.rect(),s.p[0],s.p[1],.5))){G.ui.toast?.('C’est le carré d’un autre membre : hors du tien, tu peux seulement tracer des routes et chemins entre les quartiers.');return}
+  RD.pts=[s.p];RD.snapA=s;redrawRoad();return}
  if(B.road.curve&&RD.pts.length===1){RD.pts.push(s.p);redrawRoad();return}
- const r=candidate(z,s.p);if(!roadOk(z,r)){G.ui.toast?.('La route traverse un bâtiment, de l’eau ou sort de ton terrain.');return}
- commit(z,()=>{const sa=RD.snapA;let a=r.a,b=r.b;
-  // coupe les routes traversées aux extrémités (l'ordre compte : on coupe la plus haute d'abord)
-  const splits=[];if(sa?.split)splits.push([sa.split,'a']);if(s.split)splits.push([s.split,'b']);splits.sort((p,q)=>q[0].ri-p[0].ri);
-  for(const [sp,k] of splits){const m=splitRoad(z,sp.ri,sp.t);if(k==='a')a=m;else b=m}
-  const nr={t:r.t,w:r.w,a,b,c:r.c};z.roads.push(nr);
-  const P=samplePts(nr,2),hw=r.w/2+1;z.d=z.d.filter(o=>!P.some(p=>Math.abs(p.x-o.x)<hw&&Math.abs(p.z-o.z)<hw&&Math.hypot(p.x-o.x,p.z-o.z)<hw))});
- // on continue depuis l'arrivée (comme dans les city-builders)
+ const r=candidate(s.p),pl=plan(z,r);if(!pl.ok){G.ui.toast?.(pl.why||'Tracé impossible ici.');return}
+ const sa=RD.snapA,splits=[];if(sa?.split)splits.push([sa.split,'a']);if(s.split)splits.push([s.split,'b']);
+ const zoneTouched=pl.parts.some(p=>p.k==='zone')||splits.some(([sp])=>sp.k==='zone');
+ commit(z,()=>{let a=r.a,b=r.b;
+  // coupe les routes traversées aux extrémités (la plus haute d'abord)
+  splits.sort((p,q)=>p[0].k===q[0].k?q[0].ri-p[0].ri:0);
+  for(const [sp,k] of splits){const m=sp.k==='zone'?toW(z,splitIn(z.roads,sp.ri,sp.t)):splitIn(linkList(),sp.ri,sp.t);if(k==='a')a=m;else b=m}
+  const p2=plan(z,{...r,a,b});
+  for(const p of (p2.ok?p2:pl).parts){if(p.k==='zone'){z.roads.push({t:p.l.t,w:p.l.w,a:p.l.a,b:p.l.b,c:p.l.c||null});
+    const P=samplePts(p.l,2),hw=p.l.w/2+1;z.d=z.d.filter(o=>!P.some(q=>Math.abs(q.x-o.x)<hw&&Math.abs(q.z-o.z)<hw&&Math.hypot(q.x-o.x,q.z-o.z)<hw))}
+   else{const f=v=>+v.toFixed(2);linkList().push({t:p.r.t,w:p.r.w,a:p.r.a.map(f),b:p.r.b.map(f),c:p.r.c?p.r.c.map(f):null,by:S.me})}}},!zoneTouched);
+ if(pl.parts.some(p=>p.k==='link'))G.ui.toast?.('Liaison tracée : elle relie les quartiers pour tout le monde.');
  RD.pts=[s.p];RD.snapA={p:s.p,end:true};redrawRoad()}
 
 /* ----- Relief au pinceau ----- */
@@ -161,6 +194,7 @@ function terrainStep(dt){const z=myZone();if(!terr||!hover||!z)return;const n=z.
 export function pointerDown(e){if(!B.on)return;const z=myZone();
  if(e.button===2){if(RD.pts.length){cancelRoad();redrawRoad()}return}if(e.button!==0)return;const t=tileAt(e);if(!t)return;hover=t;
  if(B.tool==='select'){const o=t.in?z.occ[z.idx(t.x,t.y)]:-1;B.sel=o;B.selRoad=-1;if(o<0){let bd=1e9;z.roads.forEach((r,i)=>{const hw=(r.w||ROAD_TYPES[r.t].w)/2;for(const p of samplePts(r,2)){const d=Math.hypot(p.x-t.lx,p.z-t.lz);if(d<hw+.5&&d<bd){bd=d;B.selRoad=i}}});if(B.selRoad>=0){const r=z.roads[B.selRoad];B.road.t=r.t;B.road.w=r.w||ROAD_TYPES[r.t].w}}
+  B.selLink=-1;if(o<0&&B.selRoad<0&&!t.in){B.selLink=linkAt(t.wx,t.wz);if(B.selLink>=0){const r=linkList()[B.selLink];B.road.t=r.t;B.road.w=r.w||ROAD_TYPES[r.t].w}}
   redrawRoad();emit();return}
  if(B.tool==='place'){placeAt(t);return}
  if(B.tool==='road'){roadClick(t);return}
@@ -216,8 +250,8 @@ export function update(dt){if(tw){tw.t=Math.min(1,tw.t+dt*1.6);const k=tw.t*tw.t
  if(!B.on)return;if(terr)terrainStep(dt);const k=G.keys;const mx=(k.d||k.right?1:0)-(k.a||k.q||k.left?1:0),mz=(k.w||k.z||k.up?1:0)-(k.s||k.down?1:0);
  if(mx||mz){camera.getWorldDirection(fw);fw.y=0;fw.normalize();rt.crossVectors(fw,new THREE.Vector3(0,1,0));const sp=camera.position.distanceTo(controls.target)*(k.shift?1.6:.8)*dt;
   const d=fw.multiplyScalar(mz*sp).add(rt.multiplyScalar(mx*sp));controls.target.add(d);camera.position.add(d)}
- const z=myZone();if(z){const m=60,cx=clamp(controls.target.x,z.ox-m,z.ox+z.n*TILE+m),cz=clamp(controls.target.z,z.oz-m,z.oz+z.n*TILE+m);const dx=cx-controls.target.x,dz=cz-controls.target.z;
-  const ty=z.hAt(clamp(cx,z.ox,z.ox+z.n*TILE),clamp(cz,z.oz,z.oz+z.n*TILE)),dy=(ty-controls.target.y)*Math.min(1,dt*4);controls.target.x+=dx;controls.target.z+=dz;controls.target.y+=dy;camera.position.x+=dx;camera.position.z+=dz;camera.position.y+=dy}}
+ const z=myZone();if(z){const cx=clamp(controls.target.x,-LIM,LIM),cz=clamp(controls.target.z,-LIM,LIM);const dx=cx-controls.target.x,dz=cz-controls.target.z;
+  const ty=rh(cx,cz),dy=(ty-controls.target.y)*Math.min(1,dt*4);controls.target.x+=dx;controls.target.z+=dz;controls.target.y+=dy;camera.position.x+=dx;camera.position.z+=dz;camera.position.y+=dy}}
 G.builder={update};
 
 /* ----- Vignettes ----- */

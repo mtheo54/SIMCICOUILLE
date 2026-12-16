@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import {renderer,camera,Q,setQuality,QP} from './render.js';
 import {G,boot,loop,spawnPeople,spawnPlayer,visitZone,teleport,contextAction,moveZone,slotOwner,makeZone,sendToPrison,zoneOf,groundY,blocked} from './game.js';
 import {B,TOOLS,DECOS,TERRAIN_MODES,enterBuild,exitBuild,setTool,pickType,rotate,reroll,setPal,delSel,moveSel,undo,redo,thumb,pointerDown,pointerMove,pointerUp,myZone,resetZone,setRoadType,setRoadWidth} from './builder.js';
-import {ROAD_TYPES} from './roads.js';
+import {ROAD_TYPES,bez} from './roads.js';
 import {PROJECTS,MINISTRIES,canRun,ministerOf,toggleProject} from './projects.js';
 import {openCreator} from './creator.js';
 import {zones,wildZone} from './city.js';
@@ -47,19 +47,12 @@ G.ui.onZoneChange=()=>{if(panel==='ville')renderPanel()};
 G.ui.openPanel=k=>{panel=k;renderPanel();renderTop()};
 
 /* ---------- Écran d'accueil ---------- */
-export async function start(){
+export async function start(o={}){
  const bar=$('#ld-bar'),txt=$('#ld-txt');
  try{await boot((p,t)=>{bar.style.width=(p*100).toFixed(0)+'%';if(t)txt.textContent=t})}catch(e){console.error(e);txt.textContent='Erreur de chargement : '+e.message;return}
- const q=new URLSearchParams(location.search);if(q.has('shot')){G.shotFrames=+(q.get('f')||4);if(q.get('me'))S.me=q.get('me');showPick();enter();if(q.get('mode')==='build')setMode('build');if(q.get('panel')){panel=q.get('panel');renderPanel();renderTop()}if(q.get('cat')){cat=q.get('cat');renderBuild()}
+ const q=new URLSearchParams(location.search);if(q.has('shot')){G.shotFrames=+(q.get('f')||4);if(q.get('me'))S.me=q.get('me');if(!S.me)S.me=D().members[0].id;enter();if(q.get('mode')==='build')setMode('build');if(q.get('panel')){panel=q.get('panel');renderPanel();renderTop()}if(q.get('cat')){cat=q.get('cat');renderBuild()}
   if(q.get('tp')){const [a,b]=q.get('tp').split(',').map(Number);teleport(a,b)}if(q.get('h'))S.opt.hour=+q.get('h');S.opt.cycle=false;if(q.get('p')){const v=q.get('p').split(',').map(Number);const t=(q.get('t')||'').split(',').map(Number);G.camFix={p:v,t}}if(q.get('creator'))openCreator()}
- loop();if(!q.has('shot'))showPick()}
-function showPick(){const box=$('#ld-pick');$('#ld-prog').hidden=true;box.hidden=false;
- $('#ld-server').textContent=D().server.name;
- $('#ld-members').innerHTML=D().members.map(m=>`<button class="mem${m.id===S.me?' on':''}" data-id="${esc(m.id)}">${avatar(m,40)}<span><b>${esc(m.name)}</b><small style="color:${roleOf(m).color}">${esc(roleOf(m).name)}</small></span></button>`).join('');
- if(!S.me)S.me=D().members[0].id;markPick()}
-function markPick(){$$('#ld-members .mem').forEach(b=>b.classList.toggle('on',b.dataset.id===S.me))}
-document.addEventListener('click',e=>{const b=e.target.closest('#ld-members .mem');if(b){S.me=b.dataset.id;markPick()}});
-$('#ld-go').onclick=()=>{save();enter()};
+ loop();if(!q.has('shot')){if(!S.me||!memberById(S.me))S.me=D().members[0].id;enter()}}
 function enter(){const mz=zones.get(S.me);if(mz&&!S.cities[S.me]){wildZone(mz);mz.build();import('./traffic.js').then(t=>t.refreshZoneCars(mz));import('./assets.js').then(a=>a.flushProps())}
  $('#loader').classList.add('out');setTimeout(()=>$('#loader').remove(),700);$('#hud').hidden=false;
  spawnPeople();spawnPlayer();G.started=true;refreshMe();renderTop();G.ui.banner('Quartier de '+meM().name,'Bienvenue à '+D().server.name);
@@ -96,10 +89,10 @@ function renderBuild(){const z=myZone();
   <i class="sep"></i><button class="tool" id="b-undo" title="Annuler (Ctrl+Z)" ${B.undo.length?'':'disabled'}>${ico('undo')}<span>Annuler</span></button><button class="tool" id="b-redo" title="Rétablir (Ctrl+Y)" ${B.redo.length?'':'disabled'}>${ico('redo')}<span>Rétablir</span></button></div>
   <div class="cats">${CATS.map(c=>`<button class="cat${cat===c.id?' on':''}${c.prem?' prem':''}" data-cat="${c.id}">${esc(c.name)}</button>`).join('')}</div>`;
  const fly=$('#flyout');
- if(B.tool==='road'||(B.tool==='select'&&B.selRoad>=0)){fly.hidden=false;const R=ROAD_TYPES[B.road.t];
-  fly.innerHTML=`<div class="fly-h"><b>${B.selRoad>=0?'Route sélectionnée':'Tracer une route'}</b><span>${B.selRoad>=0?'Change son type ou sa largeur, ou supprime-la':B.road.curve?'Départ · point de courbure · arrivée':'Départ · arrivée (la suivante repart de là)'} — clic droit ou Échap pour arrêter</span></div>
+ if(B.tool==='road'||(B.tool==='select'&&(B.selRoad>=0||B.selLink>=0))){fly.hidden=false;const R=ROAD_TYPES[B.road.t];
+  fly.innerHTML=`<div class="fly-h"><b>${(B.selRoad>=0||B.selLink>=0)?'Route sélectionnée':'Tracer une route'}</b><span>${(B.selRoad>=0||B.selLink>=0)?'Change son type ou sa largeur, ou supprime-la':B.road.curve?'Départ · point de courbure · arrivée':'Départ · arrivée (la suivante repart de là)'} — clic droit ou Échap pour arrêter</span></div>
   <div class="decos">${Object.entries(ROAD_TYPES).map(([k,t])=>`<button class="chip${B.road.t===k?' on':''}" data-rt="${k}" title="${esc(t.d)}">${esc(t.n)}</button>`).join('')}</div>
-  <div class="row ropt">${B.selRoad>=0?`<button class="btn sm danger" id="i-del">${ico('trash')}Supprimer</button>`:`<div class="seg sm"><button class="${!B.road.curve?'on':''}" data-curve="0">Droite</button><button class="${B.road.curve?'on':''}" data-curve="1">Courbe <kbd>C</kbd></button></div>`}
+  <div class="row ropt">${(B.selRoad>=0||B.selLink>=0)?`<button class="btn sm danger" id="i-del">${ico('trash')}Supprimer</button>`:`<div class="seg sm"><button class="${!B.road.curve?'on':''}" data-curve="0">Droite</button><button class="${B.road.curve?'on':''}" data-curve="1">Courbe <kbd>C</kbd></button></div>`}
   <label class="sl"><span>Largeur <b id="rw-v">${B.road.w.toFixed(1)} m</b></span><input type="range" id="rw" min="${R.min}" max="${R.max}" step=".5" value="${B.road.w}"></label></div><p class="hint">${esc(R.d)}</p>`}
  else if(B.tool==='terrain'){fly.hidden=false;fly.innerHTML=`<div class="fly-h"><b>Relief</b><span>Maintiens le clic et promène le pinceau · les bords restent raccordés au paysage</span></div>
   <div class="decos">${TERRAIN_MODES.map(([k,n])=>`<button class="chip${B.terr.mode===k?' on':''}" data-tm="${k}">${n}</button>`).join('')}</div>
@@ -173,7 +166,7 @@ document.addEventListener('click',e=>{
  if(e.target.closest('#go-asm')){if(G.mode==='build')setMode('explore');teleport(ASM.x,ASM.z+ASM.R+8)}
  if(e.target.closest('#go-train')){if(!trainOn()){G.ui.toast('Pas encore de train : le ministère des Transports doit lancer la ligne.');return}if(G.mode==='build')setMode('explore');const s=RAIL.stations[1],P=RAIL.P[s.i];teleport(s.x-P.tz*17,s.z+P.tx*17)}
  if(e.target.closest('#go-air')){if(!projectOn('aeroport')){G.ui.toast('Pas encore d’aéroport : le ministère des Transports doit le construire.');return}if(G.mode==='build')setMode('explore');const s=SITES.aeroport;teleport(s.x-40,s.z-62)}
- const q=e.target.closest('[data-q]');if(q){S.opt.quality=q.dataset.q;setQuality(q.dataset.q);save(true);renderPanel();G.ui.toast('Qualité changée : rechargement pour l’appliquer partout…');setTimeout(()=>location.reload(),1200)}
+ const q=e.target.closest('[data-q]');if(q){S.opt.quality=q.dataset.q;setQuality(q.dataset.q);save(true);renderPanel();G.ui.toast('Qualité changée : rechargement pour l’appliquer partout…');sessionStorage.setItem('vs-autoplay','1');setTimeout(()=>location.reload(),1200)}
  const pl=e.target.closest('[data-play]');if(pl)playTrack(+pl.dataset.play);
  const pj=e.target.closest('[data-proj]');if(pj){const id=pj.dataset.proj,on=!projectOn(id),p=PROJECTS.find(q=>q.id===id);G.ui.toast((on?'Projet lancé : ':'Projet arrêté : ')+p.n+(on&&id==='train'?' — relief en travaux…':''));setTimeout(()=>{toggleProject(id,on);import('./assets.js').then(a=>a.flushProps());renderPanel()},30)}
  if(e.target.closest('#go-radio')){if(G.mode==='build')setMode('explore');const cap=zones.get('__capital'),b=cap?.b.find(b=>b.t==='radio');if(b)teleport(cap.ox+b.x*TILE-6,cap.oz+(b.z+1)*TILE)}
@@ -194,10 +187,10 @@ function playTrack(i){const t=D().tracks[i];if(!t?.url)return;if(cur===i&&!audio
 audio.onended=()=>{const n=D().tracks.findIndex((t,k)=>k>cur&&t.url);if(n>=0)playTrack(n);else renderPanel()};
 
 /* ---------- Mini-carte ---------- */
-const MMW=560,MMH=580,MB=2900;let mmScale=0,mmOx=0,mmOz=0;
+const MMW=560,MMH=580,MB=4400;let mmScale=0,mmOx=0,mmOz=0;
 function drawMap(){const c=$('#mm');if(!c)return;const x=c.getContext('2d'),S8=SLOT*TILE;
  const x0=-MB,z0=-MB*MMH/MMW;mmScale=MMW/(2*MB);mmOx=x0;mmOz=z0;const P=(a,b)=>[(a-x0)*mmScale,(b-z0)*mmScale];
- x.fillStyle='#2c3d26';x.fillRect(0,0,MMW,MMH);x.fillStyle='#5b5f63';x.fillRect(0,0,MMW,P(0,-1700)[1]*.6);
+ x.fillStyle='#2c3d26';x.fillRect(0,0,MMW,MMH);x.fillStyle='#5b5f63';x.fillRect(0,0,MMW,P(0,-2900)[1]*.55);
  const poly=(pts,w,col)=>{x.strokeStyle=col;x.lineWidth=w;x.lineJoin='round';x.beginPath();pts.forEach((p,i)=>{const [a,b]=P(p.x,p.z);i?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()};
  x.fillStyle='#3a7fb0';const [lx,lz]=P(LAKE.x,LAKE.z);x.beginPath();x.ellipse(lx,lz,LAKE.rx*mmScale,LAKE.rz*mmScale,0,0,7);x.fill();
  for(const R of RIVERS)poly(R.P,3,'#3a7fb0');
@@ -209,6 +202,7 @@ function drawMap(){const c=$('#mm');if(!c)return;const x=c.getContext('2d'),S8=S
   x.fillStyle=cap?'#f5b82e':own===S.me?'#60a5fa':own?roleOf(memberById(own)).color+'cc':'rgba(143,208,122,.18)';x.beginPath();x.roundRect(a+.5,b+.5,w-1,w-1,3);x.fill();
   if(!own&&!cap){x.strokeStyle='#8fd07a';x.setLineDash([3,3]);x.lineWidth=1;x.stroke();x.setLineDash([])}
   x.fillStyle='#fff';x.font='600 9px system-ui';x.textAlign='center';const lb=cap?'Capitale':own?memberById(own).name:'';if(lb){x.fillText(lb.length>7?lb.slice(0,6)+'…':lb,a+w/2,b+w/2+3)}}
+ for(const r of S.links||[]){const pts=[];for(let k=0;k<=12;k++)pts.push((([u,v])=>({x:u,z:v}))(bez(r,k/12)));poly(pts,r.t==='chemin'||r.t==='pietonne'?1.2:2,r.t==='chemin'?'#c9b48a':'#e8e4da')}
  const p=G.player?.group.position;if(p){const [a,b]=P(p.x,p.z);x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=2;x.beginPath();x.arc(a,b,5,0,7);x.fill();x.stroke()}
  if(trainOn()){const [tx,tz]=P(train.pos.x,train.pos.z);x.fillStyle='#ff5470';x.beginPath();x.arc(tx,tz,4,0,7);x.fill()}}
 document.addEventListener('click',e=>{if(e.target.id!=='mm')return;const r=e.target.getBoundingClientRect();const wx=(e.clientX-r.left)*(MMW/r.width)/mmScale+mmOx,wz=(e.clientY-r.top)*(MMH/r.height)/mmScale+mmOz;

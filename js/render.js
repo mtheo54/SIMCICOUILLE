@@ -8,7 +8,7 @@ export const QP={
  haute:{label:'Haute',dpr:2,shadow:4096,ext:260,trees:1,people:1,res:16,near:420,far:4200,aa:true},
  equilibre:{label:'Équilibrée',dpr:1.4,shadow:2048,ext:200,trees:.7,people:.8,res:16,near:300,far:3200,aa:true},
  eco:{label:'Économie',dpr:1,shadow:1024,ext:150,trees:.45,people:.5,res:32,near:200,far:2400,aa:false},
- mini:{label:'PC modeste',dpr:.75,shadow:0,ext:120,trees:.25,people:.3,res:32,near:130,far:1700,aa:false}};
+ mini:{label:'PC modeste',dpr:.75,shadow:0,ext:120,trees:.25,people:.3,res:32,near:95,far:1550,aa:false}};
 export function detectTier(){let gpu='';try{const g=document.createElement('canvas').getContext('webgl');const e=g&&g.getExtension('WEBGL_debug_renderer_info');gpu=e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):''}catch(e){}
  const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||8;
  if(/SwiftShader|llvmpipe|Software|Basic Render/i.test(gpu))return'mini';
@@ -17,7 +17,7 @@ export function detectTier(){let gpu='';try{const g=document.createElement('canv
  if(cores<=4||mem<=4)return'eco';
  if(/NVIDIA|GeForce|RTX|Radeon RX|Apple M\d/i.test(gpu))return'haute';
  return'equilibre'}
-function savedQ(){const u=new URLSearchParams(location.search).get('q');if(u&&QP[u])return u;try{return JSON.parse(localStorage.getItem('ville-serveur-v5')||'{}').opt?.quality||'auto'}catch(e){return'auto'}}
+function savedQ(){const u=new URLSearchParams(location.search).get('q');if(u&&QP[u])return u;try{return JSON.parse(localStorage.getItem('ville-serveur-v6')||'{}').opt?.quality||'auto'}catch(e){return'auto'}}
 const _pre=savedQ();export const TIER=_pre!=='auto'&&QP[_pre]?_pre:detectTier();
 export const renderer=new THREE.WebGLRenderer({canvas:$('#c'),antialias:QP[TIER].aa,powerPreference:'high-performance',stencil:false,failIfMajorPerformanceCaveat:false});
 renderer.outputColorSpace=THREE.SRGBColorSpace;

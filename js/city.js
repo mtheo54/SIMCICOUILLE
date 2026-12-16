@@ -2,15 +2,15 @@
    routes libres (droites ou courbes) par-dessus, bâtiments fusionnés posés sur fondations,
    décor libre, collisions, villes de départ organiques, capitale, sauvegarde compacte. */
 import * as THREE from '../vendor/three.module.min.js';
-import {scene} from './render.js';
+import {scene,Q} from './render.js';
 import {paveTex,grassTex,buildingMaterial,neonMat,CELL} from './textures.js';
 import {generate,typeOf,TILE,PALETTES,autoPalette,STATS} from './buildings.js';
 import {Mesher,V} from './mesher.js';
 import {setProps} from './assets.js';
 import {waterMat,glowMat,slotOrigin,SLOT,CAP,groundAt} from './world.js';
 import {ROAD_TYPES,buildRoadMeshes,roadDressing,samplePts,bez} from './roads.js';
-import {TH} from './data.js';
-import {rng,pick,clamp,TAU,hash,fbm,smooth} from './util.js';
+import {TH,S} from './data.js';
+import {rng,pick,clamp,TAU,hash,fbm,smooth,lerp} from './util.js';
 
 export const T={GRASS:0,ROAD:1,PATH:2,WATER:3,PAVE:4};
 const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -49,8 +49,10 @@ export class Zone{
  refreshOcc(){this.refreshB();this.rasterRoads()}
  /* tuiles couvertes par les routes + points d'échantillonnage pour les tests de proximité */
  rasterRoads(){this.rocc.fill(0);this.roadPts=[];for(const r of this.roads){const hw=(r.w||(ROAD_TYPES[r.t]||ROAD_TYPES.rue).w)/2;
-  for(const p of samplePts(r,1.5)){this.roadPts.push([p.x,p.z,hw]);for(let o=-hw+.3;o<=hw-.3;o+=1){const x=p.x-p.tz*o,z=p.z+p.tx*o,tx=Math.floor(x/TILE),tz=Math.floor(z/TILE);if(this.inside(tx,tz))this.rocc[this.idx(tx,tz)]=1}}}}
- nearRoad(x,z,m=4){for(const [px,pz,hw] of this.roadPts){const e=hw+m;if(Math.abs(px-x)<e&&Math.abs(pz-z)<e&&Math.hypot(px-x,pz-z)<e)return true}return false}
+  for(const p of samplePts(r,1.5)){this.roadPts.push([p.x,p.z,hw]);for(let o=-hw+.3;o<=hw-.3;o+=1){const x=p.x-p.tz*o,z=p.z+p.tx*o,tx=Math.floor(x/TILE),tz=Math.floor(z/TILE);if(this.inside(tx,tz))this.rocc[this.idx(tx,tz)]=1}}}
+  const B=this.rpB=new Map();for(const q of this.roadPts){const k=Math.floor(q[0]/16)*4096+Math.floor(q[1]/16);let a=B.get(k);if(!a)B.set(k,a=[]);a.push(q)}}
+ nearRoad(x,z,m=4){const B=this.rpB;if(!B)return false;const e0=16+m,i0=Math.floor((x-e0)/16),i1=Math.floor((x+e0)/16),j0=Math.floor((z-e0)/16),j1=Math.floor((z+e0)/16);
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=B.get(i*4096+j);if(a)for(const [px,pz,hw] of a){const e=hw+m;if(Math.abs(px-x)<e&&Math.abs(pz-z)<e&&Math.hypot(px-x,pz-z)<e)return true}}return false}
  onRoad(wx,wz){return this.nearRoad(wx-this.ox,wz-this.oz,-.3)}
  canPlace(t,x,z,r,ignore=-1){const ty=typeOf(t);if(!ty)return false;const [w,d]=r%2?[ty.d,ty.w]:[ty.w,ty.d];
   for(let k=z;k<z+d;k++)for(let j=x;j<x+w;j++){if(!this.inside(j,k))return false;const i=this.idx(j,k),o=this.occ[i];if(o>=0&&o!==ignore)return false;if(this.tiles[i]===T.WATER||this.rocc[i])return false}
@@ -84,14 +86,18 @@ export class Zone{
  buildGround(){const n=this.n,N=n+1;if(!this.groundGeo){const g=new THREE.BufferGeometry(),idx=[],pos=new Float32Array(N*N*3),uv=new Float32Array(N*N*2);
    for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*N+i;idx.push(k,k+N,k+1,k+1,k+N,k+N+1)}
    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i;pos[k*3]=i*TILE;pos[k*3+2]=j*TILE;uv[k*2]=(this.ox+i*TILE)/9;uv[k*2+1]=(this.oz+j*TILE)/9}
-   g.setIndex(idx);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(N*N*3),3));this.groundGeo=g}
-  this.updateGround();return this.groundGeo}
+   g.setIndex(idx);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(N*N*3),3));this.groundGeo=g;
+   // version allégée (1 sommet sur 4) pour les quartiers lointains : mêmes sommets, moins de triangles
+   const lo=new THREE.BufferGeometry(),li=[],s4=n%4?1:4;for(let j=0;j<n;j+=s4)for(let i=0;i<n;i+=s4){const k=j*N+i;li.push(k,k+N*s4,k+s4,k+s4,k+N*s4,k+N*s4+s4)}
+   lo.setIndex(li);for(const a of ['position','uv','color','normal'])if(g.attributes[a])lo.setAttribute(a,g.attributes[a]);this.groundLowGeo=lo}
+  this.updateGround();if(!this.groundLowGeo.attributes.normal)this.groundLowGeo.setAttribute('normal',this.groundGeo.attributes.normal);this.groundLowGeo.boundingSphere=null;this.groundLowGeo.boundingBox=null;return this.groundGeo}
  build(){
-  this.refreshOcc();const g=this.group;while(g.children.length){const c=g.children.pop();c.traverse?.(o=>{if(o.geometry&&o.geometry!==this.groundGeo)o.geometry.dispose()})}
+  this.refreshOcc();const g=this.group;while(g.children.length){const c=g.children.pop();c.traverse?.(o=>{if(o.geometry&&o.geometry!==this.groundGeo&&o.geometry!==this.groundLowGeo)o.geometry.dispose()})}
   for(let i=animated.length-1;i>=0;i--)if(animated[i].zone===this)animated.splice(i,1);
   const n=this.n,th=this.T,hl=(x,z)=>this.hl(x,z),N1=n+1;
   const add=(geo,mat,cast=false,recv=true)=>{const m=new THREE.Mesh(geo,mat);m.position.set(this.ox,0,this.oz);m.castShadow=cast;m.receiveShadow=recv;g.add(m);return m};
   this.groundMesh=add(this.buildGround(),zoneGround);this.groundMesh.userData.zone=this.id;
+  this.groundLow=add(this.groundLowGeo,zoneGround);this.groundLow.visible=false;
   // eau, chemins, pavés (drapés sur le relief)
   const water=new Mesher(),paths=[],paves=[];
   for(let z=0;z<n;z++)for(let x=0;x<n;x++){const k=this.idx(x,z),t=this.tiles[k],x0=x*TILE,z0=z*TILE;
@@ -122,7 +128,9 @@ export class Zone{
    b._h=gen.h});
   if(M.count){const bm=add(M.geometry(),buildingMaterial(),true,true);bm.userData.zone=this.id}
   if(N.count)add(N.geometry(),glowMat);
-  for(const d of this.d)props.push({m:d.m,x:this.ox+d.x,z:this.oz+d.z,y:this.hl(d.x,d.z)-.05,r:d.r,s:d.s});
+  // les arbres des autres quartiers suivent le réglage de qualité (le sien reste complet)
+  const keep=this.owner===S.me?1:Math.min(1,(Q.P.trees??1)*1.1);
+  this.d.forEach((d,i)=>{if(keep<1&&/Tree|Willow|Bush|Grass|Flowers|Plant/.test(d.m)&&((i*2654435761)>>>0)/4294967296>keep)return;props.push({m:d.m,x:this.ox+d.x,z:this.oz+d.z,y:this.hl(d.x,d.z)-.05,r:d.r,s:d.s})});
   this.props=props;setProps('zone:'+this.id,props);
   this.colBoxes=this.b.map(b=>{const ty=typeOf(b.t);if(ty.cat==='lei'&&!['stade','piscine','granderoue','kiosque','parking'].includes(b.t))return null;const [w,d]=this.dims(b);const ins=ty.id==='pavillon'||ty.id==='chalet'?1.2:.6;
    return{x0:this.ox+b.x*TILE+ins,z0:this.oz+b.z*TILE+ins,x1:this.ox+(b.x+w)*TILE-ins,z1:this.oz+(b.z+d)*TILE-ins}}).filter(Boolean);
@@ -148,6 +156,12 @@ export function generateTown(z,level=10,seed=1){
   z.roads.push({t:'rue',a:[px,pz],b:end,c:r()<.7?ctl:null})}
  if(r()<.6){const [px,pz]=bez(mr,.5);z.roads.push({t:'chemin',a:[px,pz],b:P(px+(r()-.5)*L*.6,pz+(r()-.5)*L*.6),c:null})}
  z.rasterRoads();z.refreshB();
+ // le centre-ville est un peu aplani, la campagne autour garde son relief
+ const [ccx,ccz]=bez(mr,.5),core=L*(.22+dens*.2);let avg=0,cnt=0;for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){if(Math.hypot(i*TILE-ccx,j*TILE-ccz)<core){avg+=z.h[z.hi(i,j)];cnt++}}avg=cnt?avg/cnt:0;
+ for(let j=1;j<n;j++)for(let i=1;i<n;i++){const d=Math.hypot(i*TILE-ccx,j*TILE-ccz),e=Math.min(i,j,n-i,n-j)*TILE,w=.75*(1-smooth(core*.7,core*1.25,d))*smooth(0,40,e);const k=z.hi(i,j);z.h[k]=lerp(z.h[k],avg,w)}
+ for(let k=0,nk=2+Math.round(dens*4);k<nk;k++){const a=r()*Math.PI,l=60+r()*90,px=ccx+(r()-.5)*core,pz=ccz+(r()-.5)*core,q=P(px-Math.cos(a)*l/2,pz-Math.sin(a)*l/2),e=P(px+Math.cos(a)*l/2,pz+Math.sin(a)*l/2);z.roads.push({t:'rue',a:q,b:e,c:null})}
+ z.rasterRoads();z.refreshB();
+ const inCore=(x,y,f=1)=>Math.hypot((x+.5)*TILE-ccx,(y+.5)*TILE-ccz)<core*f*(.85+r()*.3);
  const pref=prefOf(z.theme,dens),TALL=new Set(['gratteciel','siege','tourbureaux','tourres']),maxTall=Math.round(1+dens*4);let tall=0;
  const tryPlace=(t,x,y)=>{if(TALL.has(t)&&tall>=maxTall)return false;const ty=typeOf(t);if(!ty||(ty.prem&&!z.prem))return false;const ro=z.bestRot(t,x,y);if(!z.canPlace(t,x,y,ro))return false;
   z.b.push({t,x,z:y,r:ro,v:Math.floor(r()*1e6),p:-1});if(TALL.has(t))tall++;z.refreshB();return true};
@@ -155,15 +169,15 @@ export function generateTown(z,level=10,seed=1){
  const [mx,mz]=bez(mr,.5),pt={x:Math.floor((mx+12)/TILE),z:Math.floor((mz+12)/TILE)};
  for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(z.inside(pt.x+i,pt.z+j)&&!z.rocc[z.idx(pt.x+i,pt.z+j)])z.tiles[z.idx(pt.x+i,pt.z+j)]=T.PAVE;
  z.tiles[z.idx(clamp(pt.x+1,0,n-1),clamp(pt.z+1,0,n-1))]=0;tryPlace(z.prem&&r()<.6?pick(r,['holo','arche']):pick(r,['kiosque','statue','place']),pt.x+1,pt.z+1);
- const tries=n*n*(.5+dens*.4);
+ const tries=n*n*(.22+dens*.2);
  for(let i=0;i<tries;i++){const x=Math.floor(r()*n),y=Math.floor(r()*n),k=z.idx(x,y);if(z.tiles[k]!==0||z.occ[k]>=0||z.rocc[k])continue;
-  if(!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*1.3))continue;tryPlace(pick(r,pref),x,y)||tryPlace(pick(r,['pavillon','boutique','parc','immeuble']),x,y)}
- for(let i=0;i<n*n;i++){const x=i%n,y=Math.floor(i/n);if(z.tiles[i]!==0||z.occ[i]>=0||z.rocc[i])continue;if(r()<.45){const k=1+Math.floor(r()*3);for(let j=0;j<k;j++)z.d.push({m:treeName(r,th),x:(x+.2+r()*.6)*TILE,z:(y+.2+r()*.6)*TILE,r:r()*TAU,s:.6+r()*.35})}}
+  const ic=inCore(x,y);if(!ic&&r()<.9)continue;if(!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*(ic?2.3:1.3)))continue;tryPlace(pick(r,pref),x,y)||tryPlace(pick(r,['pavillon','boutique','parc','immeuble']),x,y)}
+ for(let i=0;i<n*n;i++){const x=i%n,y=Math.floor(i/n);if(z.tiles[i]!==0||z.occ[i]>=0||z.rocc[i])continue;const fo=fbm((z.ox+x*TILE)*.012,(z.oz+y*TILE)*.012,2);if(r()<(fo>.58?.4:inCore(x,y,1.1)?.07:.03)){const k=1+Math.floor(r()*2);for(let j=0;j<k;j++)z.d.push({m:treeName(r,th),x:(x+.2+r()*.6)*TILE,z:(y+.2+r()*.6)*TILE,r:r()*TAU,s:.6+r()*.35})}}
 }
 /* terrain vierge : prairie, bosquets et rochers, à aménager soi-même */
 export function wildZone(z){const r=rng(hash(z.id+'wild')),n=z.n,L=n*TILE;z.tiles.fill(0);z.b=[];z.roads=[];z.d=[];z.wl.fill(NaN);z.resetHeights();
- for(let i=0;i<n*n*.3;i++){const x=r()*L,y=r()*L;if(fbm(x*.015+z.ox,y*.015+z.oz,2)<.5)continue;z.d.push({m:treeName(r,z.T),x,z:y,r:r()*TAU,s:.6+r()*.4})}
- for(let i=0;i<n*1.5;i++)z.d.push({m:pick(r,['Rock_Moss_1','Bush_1','Bush_2','Flowers','Grass_2','Grass']),x:r()*L,z:r()*L,r:r()*TAU,s:.8+r()*.6})}
+ for(let i=0;i<n*n*.12;i++){const x=r()*L,y=r()*L;if(fbm(x*.015+z.ox,y*.015+z.oz,2)<.5)continue;z.d.push({m:treeName(r,z.T),x,z:y,r:r()*TAU,s:.6+r()*.4})}
+ for(let i=0;i<n*2;i++)z.d.push({m:pick(r,['Rock_Moss_1','Bush_1','Bush_2','Flowers','Grass_2','Grass']),x:r()*L,z:r()*L,r:r()*TAU,s:.8+r()*.6})}
 function prefOf(theme,d){const base={
  metropole:['haussmann','immeuble','bureaux','boutique','cafe','tourres','maisonsdeville','parc','tourbureaux','residence'],
  foret:['chalet','pavillon','chalet','pavillon','parc','cafe','jardin','bibliotheque','maisonsdeville'],
@@ -174,22 +188,25 @@ function prefOf(theme,d){const base={
  return d>.6?base.concat(['gratteciel','siege','tourbureaux']):base}
 
 /* ---------- Capitale : rond-point autour de l'Assemblée, Parlement au nord, Radio à l'est, boulevard vers l'autoroute ---------- */
-export const CAPC=SLOT*TILE/2,CAPR=84;
-export function capitalZone(){const z=new Zone('__capital',{slot:CAP,size:SLOT,theme:'metropole',owner:null});const n=SLOT,r=rng(42),C=CAPC,R=CAPR,L=n*TILE;
- for(let k=0;k<8;k++){const a0=k*Math.PI/4,a1=(k+1)*Math.PI/4,am=(a0+a1)/2,rc=R/Math.cos(Math.PI/8)*1.03-R*.03;
-  z.roads.push({t:'boulevard',w:20,a:[C+Math.cos(a0)*R,C+Math.sin(a0)*R],b:[C+Math.cos(a1)*R,C+Math.sin(a1)*R],c:[C+Math.cos(am)*rc*.985,C+Math.sin(am)*rc*.985]})}
- z.roads.push({t:'boulevard',w:20,a:[C,C+R],b:[C,L],c:null});
- z.roads.push({t:'avenue',a:[C-R,C],b:[0,C],c:null});
- z.roads.push({t:'pietonne',w:12,a:[C,C-R],b:[C,24],c:null});
- z.roads.push({t:'rue',a:[C+R,C],b:[L-36,C],c:null});
- z.roads.push({t:'rue',a:[C+R*.707,C-R*.707],b:[L-20,40],c:[L-60,C-R*.9]});
- z.roads.push({t:'rue',a:[C-R*.707,C+R*.707],b:[30,L-20],c:[50,C+R*.95]});
+export const CAPC=SLOT*TILE/2,CAPR=84,CAPR2=200;
+export function capitalZone(){const z=new Zone('__capital',{slot:CAP,size:SLOT,theme:'metropole',owner:null});const n=SLOT,r=rng(42),C=CAPC,R=CAPR,R2=CAPR2,L=n*TILE;
+ const ring=(rad,t,w)=>{for(let k=0;k<8;k++){const a0=k*Math.PI/4,a1=(k+1)*Math.PI/4,am=(a0+a1)/2,rc=rad/Math.cos(Math.PI/8)*1.03-rad*.03;
+  z.roads.push({t,w,a:[C+Math.cos(a0)*rad,C+Math.sin(a0)*rad],b:[C+Math.cos(a1)*rad,C+Math.sin(a1)*rad],c:[C+Math.cos(am)*rc*.985,C+Math.sin(am)*rc*.985]})}};
+ ring(R,'boulevard',20);ring(R2,'avenue',14);
+ const seg=(t,a,b,w)=>z.roads.push(w?{t,w,a,b,c:null}:{t,a,b,c:null});
+ seg('boulevard',[C,C+R],[C,C+R2],20);seg('boulevard',[C,C+R2],[C,L],20);          // sud → autoroute
+ seg('avenue',[C-R,C],[C-R2,C]);seg('avenue',[C-R2,C],[0,C]);                       // ouest
+ seg('pietonne',[C,C-R],[C,114],12);seg('avenue',[C,C-R2],[C,0]);                    // nord : esplanade du Parlement
+ seg('rue',[C+R,C],[396,C]);seg('avenue',[C+R2,C],[L,C]);                             // est : la Radio
+ for(const [sx,sz] of [[1,-1],[-1,1],[1,1],[-1,-1]])seg('rue',[C+sx*R*.707,C+sz*R*.707],[C+sx*R2*.707,C+sz*R2*.707]);
  z.rasterRoads();z.refreshB();
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const d=Math.hypot((x+.5)*TILE-C,(y+.5)*TILE-C);if(d<R-12&&!z.rocc[z.idx(x,y)])z.tiles[z.idx(x,y)]=T.PAVE}
  const put=(t,x,y,ro)=>{if(ro==null)ro=z.bestRot(t,x,y);if(z.canPlace(t,x,y,ro)){z.b.push({t,x,z:y,r:ro,v:Math.floor(r()*1e6),p:pick(r,[0,1,2,-1])});z.refreshB();return true}return false};
- put('parlement',14,0,0);put('radio',28,15,3);
- for(const [t,x,y] of [['mairie',2,2],['musee',26,26],['bibliotheque',26,3],['hopital',2,26],['ecole',8,2],['police',22,1],['pompiers',2,9],['grandparc',25,20],['cinema',9,28],['salleconcert',12,28],['granderoue',2,19],['statue',19,26]])put(t,x,y);
- for(let y=2;y<5;y++)for(let x=12;x<20;x++)if(!z.rocc[z.idx(x,y)]&&z.occ[z.idx(x,y)]<0)z.tiles[z.idx(x,y)]=T.PAVE;
- for(let i=0;i<500;i++){const x=Math.floor(r()*n),y=Math.floor(r()*n);if(z.tiles[z.idx(x,y)])continue;if((x>=11&&x<=20&&y<6)||(x>=26&&y>=13&&y<=19))continue;if(!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*1.4))continue;put(pick(r,['haussmann','haussmann','immeuble','bureaux','boutique','cafe','haussmann','maisonsdeville']),x,y)}
- for(let i=0;i<n*n;i++){const x=i%n,y=Math.floor(i/n);if(z.tiles[i]!==0||z.occ[i]>=0||z.rocc[i])continue;if(r()<.45)z.d.push({m:'CommonTree_'+(1+Math.floor(r()*5)),x:(x+.3+r()*.4)*TILE,z:(y+.3+r()*.4)*TILE,r:r()*TAU,s:.55+r()*.25})}
+ put('parlement',30,12,0);put('radio',50,31,3);
+ for(const [t,x,y] of [['mairie',18,18],['musee',42,42],['bibliotheque',42,19],['hopital',18,42],['ecole',24,18],['police',38,17],['pompiers',18,25],['grandparc',41,36],['cinema',25,44],['salleconcert',28,44],['granderoue',18,35],['statue',35,42],['stade',6,22],['piscine',8,44]])put(t,x,y);
+ for(let y=14;y<20;y++)for(let x=28;x<36;x++)if(!z.rocc[z.idx(x,y)]&&z.occ[z.idx(x,y)]<0)z.tiles[z.idx(x,y)]=T.PAVE;
+ for(let i=0;i<1600;i++){const x=Math.floor(r()*n),y=Math.floor(r()*n);if(z.tiles[z.idx(x,y)])continue;if((x>=27&&x<=36&&y<20)||(x>=47&&x<=53&&y>=28&&y<=35))continue;
+  const d=Math.hypot((x+.5)*TILE-C,(y+.5)*TILE-C);if(!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*1.4))continue;
+  put(d<R2+20?pick(r,['haussmann','haussmann','immeuble','bureaux','boutique','cafe','haussmann','maisonsdeville','haussmann']):pick(r,['immeuble','residence','maisonsdeville','pavillon','boutique','parc','cafe']),x,y)}
+ for(let i=0;i<n*n;i++){const x=i%n,y=Math.floor(i/n);if(z.tiles[i]!==0||z.occ[i]>=0||z.rocc[i])continue;if(r()<.3)z.d.push({m:'CommonTree_'+(1+Math.floor(r()*5)),x:(x+.3+r()*.4)*TILE,z:(y+.3+r()*.4)*TILE,r:r()*TAU,s:.55+r()*.25})}
  return z}

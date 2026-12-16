@@ -60,7 +60,7 @@ function buildPlane(){const M=new Mesher();const W=0xf4f6f8,B=0x2f6fb0;
 function updPlane(dt){const on=projectOn('aeroport');if(!on){if(plane)plane.visible=false;return}if(!plane)buildPlane();plane.visible=true;
  pl.t=(pl.t+dt/150)%1;const t=pl.t,s=SITES.aeroport,ax=s.x,az=s.z+60,gy=s.y||0;let x,y,z,yaw,pitch=0,roll=0;
  if(t<.12){const k=t/.12;x=ax+220-k*k*440;z=az;y=k<.6?0:(k-.6)/.4*40;yaw=Math.PI;pitch=k>.6?.15:0}
- else if(t<.88){const k=(t-.12)/.76,a=k*TAU,R=1500;const cx=ax-220,cz=az-1500;x=cx+Math.cos(a+Math.PI/2)*R*1.2;z=cz+Math.sin(a+Math.PI/2)*R;y=40+Math.sin(k*Math.PI)*320;
+ else if(t<.88){const k=(t-.12)/.76,a=k*TAU,R=1500;const cx=ax-1300,cz=az-900;x=cx+Math.cos(a+Math.PI/2)*R*1.2;z=cz+Math.sin(a+Math.PI/2)*R;y=40+Math.sin(k*Math.PI)*320;
   const dx=-Math.sin(a+Math.PI/2)*1.2,dz=Math.cos(a+Math.PI/2);yaw=Math.atan2(dz,-dx)+Math.PI;roll=.25}
  else{const k=(t-.88)/.12;x=ax+700-k*900;z=az;y=Math.max(0,40*(1-k*1.15));yaw=Math.PI;pitch=-.05}
  plane.position.set(x,gy+y+3.6,z);plane.rotation.set(0,yaw,0);plane.rotateZ(pitch);plane.rotateX(roll)}
