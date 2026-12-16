@@ -14,7 +14,7 @@ Ils ont été convertis depuis l'OBJ d'origine vers un format binaire compact
 153 bâtiments, gratte-ciel et monuments issus de la bibliothèque gratuite de Mint (https://mint.gg/free-3d-models), sous licence
 **CC0 1.0** (domaine public : usage libre, modification et redistribution autorisées, sans attribution obligatoire).
 Ils ont été allégés pour le jeu (maillage simplifié à 60 % des triangles, soit environ 11 k par modèle) et mis à l'échelle
-réelle (par exemple Tour Eiffel 330 m, Big Ben 96 m, Flatiron Building 87 m). Chaque modèle est stocké en quatre fichiers :
+réelle (par exemple Tour Eiffel 330 m, Big Ben 96 m, Flatiron Building 87 m). Chaque modèle est stocké en trois fichiers :
 `<nom>.json` (géométrie quantifiée et compressée avec meshoptimizer, puis gzip et base64), `<nom>.col.webp` (couleur, 1024 px),
 et `<nom>.nrm.webp` (relief / normal map, 1024 px) ; la carte rugosité et métal (256 px) est intégrée au `.json`.
 La liste complète figure dans `assets/mint/index.json`.
