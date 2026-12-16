@@ -1,17 +1,19 @@
 /* ui.js — interface : écran d'accueil, carte du joueur, barre d'outils de construction, catalogue,
    panneau latéral (Ma ville, Membres, Carte, Musique, Réglages), invites d'action, joystick mobile. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import {renderer,camera,Q,setQuality,QP} from './render.js';
 import {G,boot,loop,spawnPeople,spawnPlayer,visitZone,teleport,contextAction,moveZone,slotOwner,makeZone,sendToPrison,zoneOf,groundY,blocked} from './game.js';
-import {B,TOOLS,DECOS,enterBuild,exitBuild,setTool,pickType,rotate,reroll,setPal,delSel,moveSel,undo,redo,thumb,pointerDown,pointerMove,pointerUp,myZone,resetZone} from './builder.js';
+import {B,TOOLS,DECOS,TERRAIN_MODES,enterBuild,exitBuild,setTool,pickType,rotate,reroll,setPal,delSel,moveSel,undo,redo,thumb,pointerDown,pointerMove,pointerUp,myZone,resetZone,setRoadType,setRoadWidth} from './builder.js';
+import {ROAD_TYPES} from './roads.js';
+import {PROJECTS,MINISTRIES,canRun,ministerOf,toggleProject} from './projects.js';
 import {openCreator} from './creator.js';
-import {zones} from './city.js';
+import {zones,wildZone} from './city.js';
 import {CATS,TYPES,typeOf,PALETTES,TILE} from './buildings.js';
-import {NS,CAP,slotOrigin,SLOT,RAIL,URB,RIVER,AIRPORT,LAKE} from './world.js';
+import {NS,CAP,slotOrigin,SLOT,RAIL,HW,RIVERS,LAKE,SITES,PRISON_P} from './world.js';
 import {ASM} from './assembly.js';
 import {PRISON} from './landscape.js';
-import {train} from './traffic.js';
-import {S,save,load,setData,meM,memberById,roleOf,isPrem,themeOf,TH,zoneSizeOf} from './data.js';
+import {train,trainOn} from './traffic.js';
+import {S,save,load,setData,meM,memberById,roleOf,isPrem,themeOf,TH,zoneSizeOf,projectOn} from './data.js';
 import * as data from './data.js';
 import {$,$$,esc,initials,MOBILE,clamp} from './util.js';
 
@@ -31,6 +33,7 @@ const I={
  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',move:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
  close:'<path d="M6 6l12 12M18 6L6 18"/>',car:'<path d="M5 16h14v-4l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/>',train:'<rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12M9 20l-2 2M15 20l2 2"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/>',
  star:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',home:'<path d="M3 11l9-7 9 7M5 10v10h14V10"/>',play:'<path d="M7 4l13 8-13 8z"/>',pause:'<path d="M7 4h3v16H7zM14 4h3v16h-3z"/>',
+ terrain:'<path d="M2 19l6-9 4 5 3-4 7 8z"/><path d="M15 5v4M13 7h4"/>',gov:'<path d="M3 21h18M5 21v-8M9 21v-8M15 21v-8M19 21v-8M3 13h18L12 5z"/>',radio:'<rect x="3" y="9" width="18" height="12" rx="2"/><circle cx="15" cy="15" r="3"/><path d="M7 13h3M7 17h3M6 9l12-6"/>',
  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>'};
 export const ico=(k,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[k]||''}</svg>`;
 function avatar(m,sz=36){const src=S.pp[m.id]||m.avatar,c=roleOf(m).color;return src?`<img class="av" style="width:${sz}px;height:${sz}px;border-color:${c}" src="${esc(src)}" alt="">`:`<span class="av" style="width:${sz}px;height:${sz}px;border-color:${c};background:${c}33;color:${c}">${esc(initials(m.name))}</span>`}
@@ -41,6 +44,7 @@ G.ui.toast=(t)=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clear
 G.ui.banner=(a,b)=>{const e=$('#banner');e.innerHTML=`<b>${esc(a)}</b><span>${esc(b||'')}</span>`;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')};
 G.ui.onZone=(zn)=>{if(G.inAsm)return;if(!zn){return}if(zn.id==='__capital'){G.ui.banner('Capitale',D().server.name);return}const m=memberById(zn.id);if(m)G.ui.banner('Quartier de '+m.name,TH[zn.theme].label+' · '+zn.n+' × '+zn.n+' tuiles')};
 G.ui.onZoneChange=()=>{if(panel==='ville')renderPanel()};
+G.ui.openPanel=k=>{panel=k;renderPanel();renderTop()};
 
 /* ---------- Écran d'accueil ---------- */
 export async function start(){
@@ -56,7 +60,8 @@ function showPick(){const box=$('#ld-pick');$('#ld-prog').hidden=true;box.hidden
 function markPick(){$$('#ld-members .mem').forEach(b=>b.classList.toggle('on',b.dataset.id===S.me))}
 document.addEventListener('click',e=>{const b=e.target.closest('#ld-members .mem');if(b){S.me=b.dataset.id;markPick()}});
 $('#ld-go').onclick=()=>{save();enter()};
-function enter(){$('#loader').classList.add('out');setTimeout(()=>$('#loader').remove(),700);$('#hud').hidden=false;
+function enter(){const mz=zones.get(S.me);if(mz&&!S.cities[S.me]){wildZone(mz);mz.build();import('./traffic.js').then(t=>t.refreshZoneCars(mz));import('./assets.js').then(a=>a.flushProps())}
+ $('#loader').classList.add('out');setTimeout(()=>$('#loader').remove(),700);$('#hud').hidden=false;
  spawnPeople();spawnPlayer();G.started=true;refreshMe();renderTop();G.ui.banner('Quartier de '+meM().name,'Bienvenue à '+D().server.name);
  setTimeout(()=>G.ui.toast(MOBILE?'Joystick pour marcher · bouton d’action pour interagir':'ZQSD ou WASD pour marcher · Maj pour courir · E pour interagir · clic pour aller quelque part'),1200)}
 
@@ -74,14 +79,14 @@ $('#pp-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new 
 function renderTop(){const b=G.mode==='build';
  $('#top').innerHTML=`<div class="seg"><button class="${!b?'on':''}" data-mode="explore">${ico('walk')}<span>Explorer</span></button><button class="${b?'on':''}" data-mode="build">${ico('build')}<span>Construire</span></button></div>
  <div class="clock"><button class="ib" id="cyc" title="${S.opt.cycle?'Mettre le temps en pause':'Faire défiler le temps'}">${ico(S.opt.cycle?'pause':'play')}</button>${ico('sun','dim')}<input type="range" id="hour" min="0" max="24" step=".1" value="${S.opt.hour}"><b id="hour-t"></b></div>
- <div class="tabs">${[['ville','city','Ma ville'],['membres','users','Membres'],['carte','map','Carte'],['musique','music','Musique'],['reglages','gear','Réglages']].map(([k,i,n])=>`<button class="ib${panel===k?' on':''}" data-panel="${k}" title="${n}">${ico(i)}</button>`).join('')}</div>`;
+ <div class="tabs">${[['ville','city','Ma ville'],['gouv','gov','Gouvernement'],['membres','users','Membres'],['carte','map','Carte'],['musique','music','Radio et musique'],['reglages','gear','Réglages']].map(([k,i,n])=>`<button class="ib${panel===k?' on':''}" data-panel="${k}" title="${n}">${ico(i)}</button>`).join('')}</div>`;
  $('#buildbar').hidden=!b;if(b)renderBuild();updClock()}
 function updClock(){const h=S.opt.hour,e=$('#hour-t');if(!e)return;e.textContent=String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0');const r=$('#hour');if(r&&document.activeElement!==r)r.value=h}
 document.addEventListener('click',e=>{const m=e.target.closest('[data-mode]');if(m){setMode(m.dataset.mode);return}
  if(e.target.closest('#cyc')){S.opt.cycle=!S.opt.cycle;save();renderTop()}
  const p=e.target.closest('[data-panel]');if(p){panel=panel===p.dataset.panel?null:p.dataset.panel;renderPanel();renderTop()}});
 document.addEventListener('input',e=>{if(e.target.id==='hour'){S.opt.hour=+e.target.value;updClock();save()}});
-export function setMode(m){if(m==='build'){if(!enterBuild()){G.ui.toast('Tu n’as pas encore de terrain.');return}G.ui.toast('Clic gauche : outil · clic droit : tourner · molette : zoom · ZQSD : déplacer')}else exitBuild();renderTop()}
+export function setMode(m){if(m==='build'){if(!enterBuild()){G.ui.toast('Tu n’as pas encore de terrain.');return}G.ui.toast('Clic gauche : outil · clic droit : tourner (ou annuler une route) · molette : zoom · ZQSD : déplacer')}else exitBuild();renderTop()}
 addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select')||!G.started)return;if(e.code==='KeyB')setMode(G.mode==='build'?'explore':'build');if(e.code==='KeyM'){panel=panel==='carte'?null:'carte';renderPanel();renderTop()}if(e.code==='Escape'&&panel&&G.mode!=='build'){panel=null;renderPanel();renderTop()}});
 
 /* ---------- Construction : outils, catégories, catalogue ---------- */
@@ -91,7 +96,15 @@ function renderBuild(){const z=myZone();
   <i class="sep"></i><button class="tool" id="b-undo" title="Annuler (Ctrl+Z)" ${B.undo.length?'':'disabled'}>${ico('undo')}<span>Annuler</span></button><button class="tool" id="b-redo" title="Rétablir (Ctrl+Y)" ${B.redo.length?'':'disabled'}>${ico('redo')}<span>Rétablir</span></button></div>
   <div class="cats">${CATS.map(c=>`<button class="cat${cat===c.id?' on':''}${c.prem?' prem':''}" data-cat="${c.id}">${esc(c.name)}</button>`).join('')}</div>`;
  const fly=$('#flyout');
- if(B.tool==='deco'){fly.hidden=false;fly.innerHTML=`<div class="fly-h"><b>Nature</b><span>Clique ou glisse sur ton terrain pour planter</span></div><div class="decos">${DECOS.map(d=>`<button class="chip${B.deco===d.id?' on':''}" data-deco="${d.id}">${esc(d.n)}</button>`).join('')}</div>`}
+ if(B.tool==='road'||(B.tool==='select'&&B.selRoad>=0)){fly.hidden=false;const R=ROAD_TYPES[B.road.t];
+  fly.innerHTML=`<div class="fly-h"><b>${B.selRoad>=0?'Route sélectionnée':'Tracer une route'}</b><span>${B.selRoad>=0?'Change son type ou sa largeur, ou supprime-la':B.road.curve?'Départ · point de courbure · arrivée':'Départ · arrivée (la suivante repart de là)'} — clic droit ou Échap pour arrêter</span></div>
+  <div class="decos">${Object.entries(ROAD_TYPES).map(([k,t])=>`<button class="chip${B.road.t===k?' on':''}" data-rt="${k}" title="${esc(t.d)}">${esc(t.n)}</button>`).join('')}</div>
+  <div class="row ropt">${B.selRoad>=0?`<button class="btn sm danger" id="i-del">${ico('trash')}Supprimer</button>`:`<div class="seg sm"><button class="${!B.road.curve?'on':''}" data-curve="0">Droite</button><button class="${B.road.curve?'on':''}" data-curve="1">Courbe <kbd>C</kbd></button></div>`}
+  <label class="sl"><span>Largeur <b id="rw-v">${B.road.w.toFixed(1)} m</b></span><input type="range" id="rw" min="${R.min}" max="${R.max}" step=".5" value="${B.road.w}"></label></div><p class="hint">${esc(R.d)}</p>`}
+ else if(B.tool==='terrain'){fly.hidden=false;fly.innerHTML=`<div class="fly-h"><b>Relief</b><span>Maintiens le clic et promène le pinceau · les bords restent raccordés au paysage</span></div>
+  <div class="decos">${TERRAIN_MODES.map(([k,n])=>`<button class="chip${B.terr.mode===k?' on':''}" data-tm="${k}">${n}</button>`).join('')}</div>
+  <div class="row ropt"><label class="sl"><span>Taille <b>${B.terr.size} m</b></span><input type="range" id="ts" min="6" max="48" step="1" value="${B.terr.size}"></label><label class="sl"><span>Force <b>${B.terr.str.toFixed(1)}</b></span><input type="range" id="tf" min=".2" max="3" step=".1" value="${B.terr.str}"></label></div>`}
+ else if(B.tool==='deco'){fly.hidden=false;fly.innerHTML=`<div class="fly-h"><b>Nature</b><span>Clique ou glisse sur ton terrain pour planter</span></div><div class="decos">${DECOS.map(d=>`<button class="chip${B.deco===d.id?' on':''}" data-deco="${d.id}">${esc(d.n)}</button>`).join('')}</div>`}
  else if(cat){fly.hidden=false;const list=TYPES.filter(t=>t.cat===cat);const prem=isPrem(meM());
   fly.innerHTML=`<div class="fly-h"><b>${esc(CATS.find(c=>c.id===cat).name)}</b><span>${list.length} modèles · chaque pose crée une variante unique</span><button class="ib" data-cat="${cat}">${ico('close')}</button></div>
   <div class="cards">${list.map(t=>`<button class="card${B.type===t.id?' on':''}${t.prem&&!prem?' lock':''}" data-type="${t.id}" title="${esc(t.desc)}"><span class="th" data-th="${t.id}"></span><b>${esc(t.name)}</b><small>${t.w} × ${t.d}${t.prem?' · Onirique':''}</small></button>`).join('')}</div>`;
@@ -110,6 +123,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-tool]');if
  const c=e.target.closest('[data-cat]');if(c){cat=cat===c.dataset.cat?null:c.dataset.cat;if(B.tool==='deco')setTool('select');renderBuild();return}
  const ty=e.target.closest('[data-type]');if(ty){if(ty.classList.contains('lock')){G.ui.toast('Réservé aux membres Onirique.');return}pickType(ty.dataset.type);return}
  const d=e.target.closest('[data-deco]');if(d){B.deco=d.dataset.deco;renderBuild();return}
+ const rt=e.target.closest('[data-rt]');if(rt){setRoadType(rt.dataset.rt);return}
+ const cv=e.target.closest('[data-curve]');if(cv){B.road.curve=cv.dataset.curve==='1';renderBuild();return}
+ const tmo=e.target.closest('[data-tm]');if(tmo){B.terr.mode=tmo.dataset.tm;renderBuild();return}
  const p=e.target.closest('[data-pal]');if(p){setPal(+p.dataset.pal);return}
  if(e.target.closest('#i-rot'))rotate();if(e.target.closest('#i-var'))reroll();if(e.target.closest('#i-del'))delSel();if(e.target.closest('#i-move'))moveSel();
  if(e.target.closest('#b-undo'))undo();if(e.target.closest('#b-redo'))redo()});
@@ -124,20 +140,25 @@ function renderPanel(){const el=$('#panel');if(!panel){el.hidden=true;return}el.
   <h4>Ambiance</h4><div class="chips">${Object.values(TH).map(t=>`<button class="chip${z.theme===t.id?' on':''}${t.prem&&!isPrem(m)?' lock':''}" data-theme="${t.id}" ${t.prem&&!isPrem(m)?'disabled':''}>${esc(t.label)}</button>`).join('')}</div>
   <div class="row"><button class="btn" data-mode="build">${ico('build')}Construire</button><button class="btn" id="go-home">${ico('home')}Y aller</button></div>
   <h4>Repartir de zéro</h4><div class="row"><button class="btn sm" data-reset="town">Nouvelle ville générée</button><button class="btn sm danger" data-reset="empty">Terrain vide</button></div>`:'<p>Pas de terrain.</p>'}`}
+ else if(panel==='gouv'){const mem=D().members;
+  h=`<h3>Gouvernement</h3><p class="sub">Chaque ministre lance (ou arrête) les grands projets de son ministère. Le Président peut tout faire.${m.gov?' Toi : <b>'+esc(m.gov)+'</b>.':' Tu n’as pas de ministère : tu peux suivre les projets.'}</p>
+  ${Object.entries(MINISTRIES).map(([k,M])=>{const who=ministerOf(k,mem);const ps=PROJECTS.filter(p=>p.min===k);return`<div class="mini"><div class="mini-h"><span class="emo">${M.ico}</span><b>${esc(M.n)}</b><small>${who?esc(who.name):'Poste vacant'}</small></div>
+   ${ps.map(p=>{const on=projectOn(p.id),can=canRun(m,p);return`<div class="proj${on?' on':''}"><div><b>${esc(p.n)}</b><small>${esc(p.d)}</small></div>${can?`<button class="btn sm${on?' danger':''}" data-proj="${p.id}">${on?'Arrêter':'Lancer'}</button>`:`<span class="st">${on?'En service':'En attente'}</span>`}</div>`}).join('')}</div>`}).join('')}
+  <p class="hint">Les ministres viennent du champ « gov » du city.json (ex. « Ministre des Transports »).</p>`}
  else if(panel==='membres'){const sess=new Set(D().voice);
   h=`<h3>Membres <small>${D().members.length}</small></h3><div class="mlist">${D().members.map(x=>{const st=G.jail.has(x.id)||x.prison?'En prison':sess.has(x.id)?'En séance à l’Assemblée':'Dans son quartier';
    return`<div class="mrow">${avatar(x,38)}<div><b>${esc(x.name)}${isPrem(x)?' <em class="prem">Onirique</em>':''}</b><small><i class="dot" style="background:${roleOf(x).color}"></i>${esc(roleOf(x).name)} · niv. ${x.level}${x.gov?' · '+esc(x.gov):''}</small><small class="st">${st}</small></div>
    <div class="acts"><button class="ib" data-visit="${esc(x.id)}" title="Visiter">${ico('home')}</button>${roleOf(m).rank<=1&&x.id!==m.id?`<button class="ib" data-jail="${esc(x.id)}" title="Envoyer en prison (1 min)">${ico('close')}</button>`:''}</div></div>`}).join('')}</div>`}
  else if(panel==='carte'){h=`<h3>Carte</h3><p class="sub">Clique un quartier pour t’y rendre. Les terrains libres (en vert) peuvent accueillir ton quartier.</p><canvas id="mm" width="560" height="580"></canvas>
-  <div class="legend"><span><i style="background:#f5b82e"></i>Capitale</span><span><i style="background:#8fd07a"></i>Libre</span><span><i style="background:#60a5fa"></i>Toi</span><span><i class="me-dot"></i>Ta position</span></div>
-  <div class="row"><button class="btn sm" id="go-asm">${ico('city')}Assemblée</button><button class="btn sm" id="go-train">${ico('train')}Gare centrale</button><button class="btn sm" id="go-air">${ico('car')}Aéroport</button></div>
+  <div class="legend"><span><i style="background:#f5b82e"></i>Capitale</span><span><i style="background:#8fd07a"></i>Libre</span><span><i style="background:#60a5fa"></i>Toi</span><span><i style="background:#f2c14e"></i>Autoroute</span><span><i style="background:#c9a55a"></i>Grand projet</span><span><i class="me-dot"></i>Ta position</span></div>
+  <div class="row"><button class="btn sm" id="go-asm">${ico('city')}Assemblée</button><button class="btn sm" id="go-train">${ico('train')}Gare centrale</button><button class="btn sm" id="go-air">${ico('car')}Aéroport</button><button class="btn sm" id="go-radio">${ico('radio')}Radio</button></div>
   <label class="tg"><input type="checkbox" id="mm-move"><span>Déménager mon quartier en cliquant sur un terrain libre</span></label>`}
- else if(panel==='musique'){h=`<h3>Musique du serveur</h3><p class="sub">Les sons partagés par les membres. Ajoute tes fichiers audio pour les écouter pendant la balade.</p>
+ else if(panel==='musique'){h=`<h3>Radio du serveur</h3><p class="sub">La Radio de la capitale diffuse les sons partagés par les membres. Ajoute tes fichiers audio pour les écouter pendant la balade.</p>
   <div class="tracks">${D().tracks.map((t,i)=>`<div class="trk"><button class="ib" data-play="${i}" ${t.url?'':'disabled'} title="${t.url?'Lire':'Aucun fichier'}">${ico(cur===i&&!audio.paused?'pause':'play')}</button><div><b>${esc(t.title)}</b><small>${esc(t.artist)}${t.date?' · '+esc(t.date):''}</small></div></div>`).join('')}</div>
   <label class="btn">${ico('upload')}Ajouter des fichiers audio<input type="file" id="aud" accept="audio/*" multiple hidden></label>
   <label class="sl"><span>Volume</span><input type="range" id="vol" min="0" max="1" step=".01" value="${audio.volume}"></label>`}
  else{h=`<h3>Réglages</h3><h4>Qualité graphique</h4><div class="chips">${[['auto','Automatique'],...Object.entries(QP).map(([k,v])=>[k,v.label])].map(([k,n])=>`<button class="chip${(S.opt.quality||'auto')===k?' on':''}" data-q="${k}">${n}</button>`).join('')}</div>
-  <p class="hint">${Math.round(Q.fps||0)} images/s · résolution ×${Q.dpr.toFixed(2)}</p>
+  <p class="hint">${Math.round(Q.fps||0)} images/s · résolution ×${Q.dpr.toFixed(2)} · détecté : ${esc(QP[Q.tier].label)}. « PC modeste » coupe les ombres, réduit la végétation et la distance d’affichage : à choisir sur un vieux PC ou un téléphone.</p>
   <h4>Membre Onirique</h4><label class="tg"><input type="checkbox" id="prem" ${isPrem(m)?'checked':''}><span>Débloquer l’ambiance, les bâtiments et les tenues Onirique</span></label>
   <h4>Données du serveur</h4><p class="hint">Importe le fichier city.json généré par le bot Discord (rôles, membres, salons vocaux, sons).</p>
   <div class="row"><label class="btn sm">${ico('upload')}Importer city.json<input type="file" id="json" accept="application/json,.json" hidden></label><button class="btn sm" id="who">${ico('user')}Changer de membre</button></div>
@@ -150,17 +171,22 @@ document.addEventListener('click',e=>{
  const v=e.target.closest('[data-visit]');if(v){if(G.mode==='build')setMode('explore');const id=v.dataset.visit;if(G.jail.has(id)||memberById(id)?.prison)teleport(PRISON.x,PRISON.z-PRISON.d/2-8);else if(new Set(D().voice).has(id))teleport(ASM.x,ASM.z+ASM.R+6);else visitZone(id)}
  const j=e.target.closest('[data-jail]');if(j){sendToPrison(j.dataset.jail,60);G.ui.toast(memberById(j.dataset.jail).name+' part en prison pour une minute.');renderPanel()}
  if(e.target.closest('#go-asm')){if(G.mode==='build')setMode('explore');teleport(ASM.x,ASM.z+ASM.R+8)}
- if(e.target.closest('#go-train')){if(G.mode==='build')setMode('explore');const s=RAIL.stations[1]||RAIL.stations[0];teleport(s.x,RAIL.z-12)}
- if(e.target.closest('#go-air')){if(G.mode==='build')setMode('explore');const s=RAIL.stations[RAIL.stations.length-1];teleport(s.x,RAIL.z-12)}
- const q=e.target.closest('[data-q]');if(q){S.opt.quality=q.dataset.q;setQuality(q.dataset.q);save();renderPanel()}
+ if(e.target.closest('#go-train')){if(!trainOn()){G.ui.toast('Pas encore de train : le ministère des Transports doit lancer la ligne.');return}if(G.mode==='build')setMode('explore');const s=RAIL.stations[1],P=RAIL.P[s.i];teleport(s.x-P.tz*17,s.z+P.tx*17)}
+ if(e.target.closest('#go-air')){if(!projectOn('aeroport')){G.ui.toast('Pas encore d’aéroport : le ministère des Transports doit le construire.');return}if(G.mode==='build')setMode('explore');const s=SITES.aeroport;teleport(s.x-40,s.z-62)}
+ const q=e.target.closest('[data-q]');if(q){S.opt.quality=q.dataset.q;setQuality(q.dataset.q);save(true);renderPanel();G.ui.toast('Qualité changée : rechargement pour l’appliquer partout…');setTimeout(()=>location.reload(),1200)}
  const pl=e.target.closest('[data-play]');if(pl)playTrack(+pl.dataset.play);
+ const pj=e.target.closest('[data-proj]');if(pj){const id=pj.dataset.proj,on=!projectOn(id),p=PROJECTS.find(q=>q.id===id);G.ui.toast((on?'Projet lancé : ':'Projet arrêté : ')+p.n+(on&&id==='train'?' — relief en travaux…':''));setTimeout(()=>{toggleProject(id,on);import('./assets.js').then(a=>a.flushProps());renderPanel()},30)}
+ if(e.target.closest('#go-radio')){if(G.mode==='build')setMode('explore');const cap=zones.get('__capital'),b=cap?.b.find(b=>b.t==='radio');if(b)teleport(cap.ox+b.x*TILE-6,cap.oz+(b.z+1)*TILE)}
  if(e.target.closest('#who')){location.reload()}});
 document.addEventListener('change',e=>{
  if(e.target.id==='prem'){S.prem[S.me]=e.target.checked;save();const z=zones.get(S.me);if(z){z.prem=e.target.checked}refreshMe();renderPanel();G.ui.toast(e.target.checked?'Onirique activé.':'Onirique désactivé.')}
  if(e.target.id==='aud'){for(const f of e.target.files){D().tracks.unshift({title:f.name.replace(/\.[^.]+$/,''),artist:meM().name,date:'',url:URL.createObjectURL(f)})}renderPanel()}
  if(e.target.id==='json'){const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{setData(JSON.parse(t));G.ui.toast('Données importées : rechargement…');setTimeout(()=>location.reload(),900)}catch(err){G.ui.toast('Fichier invalide : '+err.message)}})}
  if(e.target.id==='vol'){audio.volume=+e.target.value}});
-document.addEventListener('input',e=>{if(e.target.id==='vol')audio.volume=+e.target.value});
+document.addEventListener('input',e=>{if(e.target.id==='vol')audio.volume=+e.target.value;
+ if(e.target.id==='rw'){setRoadWidth(+e.target.value);const v=$('#rw-v');if(v)v.textContent=B.road.w.toFixed(1)+' m'}
+ if(e.target.id==='ts'){B.terr.size=+e.target.value;e.target.previousElementSibling.querySelector('b').textContent=B.terr.size+' m'}
+ if(e.target.id==='tf'){B.terr.str=+e.target.value;e.target.previousElementSibling.querySelector('b').textContent=B.terr.str.toFixed(1)}});
 
 /* ---------- Musique ---------- */
 const audio=new Audio();audio.volume=.6;let cur=-1;
@@ -168,20 +194,23 @@ function playTrack(i){const t=D().tracks[i];if(!t?.url)return;if(cur===i&&!audio
 audio.onended=()=>{const n=D().tracks.findIndex((t,k)=>k>cur&&t.url);if(n>=0)playTrack(n);else renderPanel()};
 
 /* ---------- Mini-carte ---------- */
-const MMW=560,MMH=580;let mmScale=0,mmOx=0,mmOz=0;
-function drawMap(){const c=$('#mm');if(!c)return;const x=c.getContext('2d');const o0=slotOrigin(0,0),o1=slotOrigin(NS-1,NS-1),S8=SLOT*TILE;
- const x0=o0.x-60,z0=o0.z-60,x1=o1.x+S8+60,z1=o1.z+S8+60;mmScale=Math.min(MMW/(x1-x0),MMH/(z1-z0));mmOx=x0;mmOz=z0;const P=(a,b)=>[(a-x0)*mmScale,(b-z0)*mmScale];
- x.fillStyle='#24331f';x.fillRect(0,0,MMW,MMH);
- // rivière, rail
- x.fillStyle='#3a7fb0';const [rx,ry]=P(x0,RIVER.z0),[,ry2]=P(x0,RIVER.z1);x.fillRect(0,ry,MMW,ry2-ry);
- x.strokeStyle='#8a8278';x.lineWidth=2;const [,rl]=P(0,RAIL.z);x.beginPath();x.moveTo(0,rl);x.lineTo(MMW,rl);x.stroke();
+const MMW=560,MMH=580,MB=2900;let mmScale=0,mmOx=0,mmOz=0;
+function drawMap(){const c=$('#mm');if(!c)return;const x=c.getContext('2d'),S8=SLOT*TILE;
+ const x0=-MB,z0=-MB*MMH/MMW;mmScale=MMW/(2*MB);mmOx=x0;mmOz=z0;const P=(a,b)=>[(a-x0)*mmScale,(b-z0)*mmScale];
+ x.fillStyle='#2c3d26';x.fillRect(0,0,MMW,MMH);x.fillStyle='#5b5f63';x.fillRect(0,0,MMW,P(0,-1700)[1]*.6);
+ const poly=(pts,w,col)=>{x.strokeStyle=col;x.lineWidth=w;x.lineJoin='round';x.beginPath();pts.forEach((p,i)=>{const [a,b]=P(p.x,p.z);i?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()};
+ x.fillStyle='#3a7fb0';const [lx,lz]=P(LAKE.x,LAKE.z);x.beginPath();x.ellipse(lx,lz,LAKE.rx*mmScale,LAKE.rz*mmScale,0,0,7);x.fill();
+ for(const R of RIVERS)poly(R.P,3,'#3a7fb0');
+ for(const [k,s] of Object.entries(SITES)){if(k==='capitale'||k==='prison')continue;const [a,b]=P(s.x-s.hw,s.z-s.hd);x.fillStyle=projectOn(k)?'#c9a55a':'rgba(255,255,255,.12)';x.fillRect(a,b,s.hw*2*mmScale,s.hd*2*mmScale)}
+ if(trainOn()){poly(RAIL.P,2,'#d8d2c6');for(const s of RAIL.stations){const [a,b]=P(s.x,s.z);x.fillStyle='#fff';x.fillRect(a-3,b-3,6,6)}}
+ poly(HW.P,4,'#f2c14e');
+ const [px,pz]=P(PRISON_P.x,PRISON_P.z);x.fillStyle='#9a958c';x.fillRect(px-4,pz-3,8,6);
  for(let i=0;i<NS;i++)for(let j=0;j<NS;j++){const o=slotOrigin(i,j),[a,b]=P(o.x,o.z),w=S8*mmScale;const own=slotOwner(i,j),cap=i===CAP[0]&&j===CAP[1];
-  x.fillStyle=cap?'#f5b82e':own===S.me?'#60a5fa':own?roleOf(memberById(own)).color+'cc':'#4f7a40';x.beginPath();x.roundRect(a+1,b+1,w-2,w-2,6);x.fill();
-  if(!own&&!cap){x.strokeStyle='#8fd07a';x.setLineDash([4,4]);x.lineWidth=1.5;x.stroke();x.setLineDash([])}
-  x.fillStyle='#fff';x.font='600 12px system-ui';x.textAlign='center';const lb=cap?'Capitale':own?memberById(own).name:'';if(lb){x.fillText(lb.length>11?lb.slice(0,10)+'…':lb,a+w/2,b+w/2+4)}}
- // joueur
- const p=G.player?.group.position;if(p){const [a,b]=P(p.x,p.z);x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=2;x.beginPath();x.arc(a,b,6,0,7);x.fill();x.stroke()}
- const [tx,tz]=P(train.x,RAIL.z);x.fillStyle='#e8e8e8';x.fillRect(tx-8,tz-3,16,6)}
+  x.fillStyle=cap?'#f5b82e':own===S.me?'#60a5fa':own?roleOf(memberById(own)).color+'cc':'rgba(143,208,122,.18)';x.beginPath();x.roundRect(a+.5,b+.5,w-1,w-1,3);x.fill();
+  if(!own&&!cap){x.strokeStyle='#8fd07a';x.setLineDash([3,3]);x.lineWidth=1;x.stroke();x.setLineDash([])}
+  x.fillStyle='#fff';x.font='600 9px system-ui';x.textAlign='center';const lb=cap?'Capitale':own?memberById(own).name:'';if(lb){x.fillText(lb.length>7?lb.slice(0,6)+'…':lb,a+w/2,b+w/2+3)}}
+ const p=G.player?.group.position;if(p){const [a,b]=P(p.x,p.z);x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=2;x.beginPath();x.arc(a,b,5,0,7);x.fill();x.stroke()}
+ if(trainOn()){const [tx,tz]=P(train.pos.x,train.pos.z);x.fillStyle='#ff5470';x.beginPath();x.arc(tx,tz,4,0,7);x.fill()}}
 document.addEventListener('click',e=>{if(e.target.id!=='mm')return;const r=e.target.getBoundingClientRect();const wx=(e.clientX-r.left)*(MMW/r.width)/mmScale+mmOx,wz=(e.clientY-r.top)*(MMH/r.height)/mmScale+mmOz;
  for(let i=0;i<NS;i++)for(let j=0;j<NS;j++){const o=slotOrigin(i,j);if(wx>=o.x&&wx<o.x+SLOT*TILE&&wz>=o.z&&wz<o.z+SLOT*TILE){const own=slotOwner(i,j);
   if($('#mm-move')?.checked&&!own&&!(i===CAP[0]&&j===CAP[1])){if(G.mode==='build')setMode('explore');moveZone(meM(),i,j);visitZone(S.me);G.ui.toast('Quartier déménagé.');drawMap();return}

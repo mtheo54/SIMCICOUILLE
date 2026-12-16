@@ -1,7 +1,7 @@
 /* textures.js — textures dessinées à la volée (aucun fichier image) :
    atlas de façades (couleur + masque fenêtres/rugosité/métal), atlas des routes et chemins
    selon les raccords, herbe, pavés, et le matériau unique des bâtiments. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import {canvas,rng,MOBILE} from './util.js';
 
 const CS=MOBILE?256:512;            // taille d'une case d'atlas
@@ -92,7 +92,11 @@ export function buildingMaterial(){
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
 uniform float lamp;varying float vCell;varying vec2 vRaw;varying vec3 vWp;
 vec2 auv(vec2 r){float c=floor(vCell+.5);vec2 o=vec2(mod(c,${AT}.),floor(c/${AT}.));vec2 f=.004+fract(r)*.992;return vec2((o.x+f.x)/${AT}.,1.-(o.y+1.-f.y)/${AT}.);}
+#if __VERSION__ >= 300
 vec4 aTex(sampler2D t,vec2 r){return textureGrad(t,auv(r),dFdx(r)/${AT}.,dFdy(r)/${AT}.);}
+#else
+vec4 aTex(sampler2D t,vec2 r){return texture2D(t,auv(r));}
+#endif
 float h21(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453);}`)
    .replace('#include <map_fragment>','vec4 sampledDiffuseColor=aTex(map,vRaw);diffuseColor*=sampledDiffuseColor;vec4 mk=aTex(roughnessMap,vRaw);')
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=roughness*mix(mk.g,.95,0.);')

@@ -1,7 +1,7 @@
 /* mesher.js — petit constructeur de géométrie : boîtes, toits, cylindres, dômes…
    Tout est écrit dans des tableaux (position, normale, couleur, uv, case d'atlas) puis fusionné
    en une seule géométrie : un bâtiment ou un quartier entier = un seul appel de dessin. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import {MOD} from './textures.js';
 
 const _c=new THREE.Color();

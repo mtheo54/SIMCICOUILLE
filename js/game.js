@@ -1,18 +1,19 @@
 /* game.js — cœur du jeu : démarrage, quartiers des membres, joueur et caméra, collisions,
    habitants et membres (balades, gestes, bulles), Assemblée, train, voiture, jour/nuit, boucle. */
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import * as THREE from '../vendor/three.module.min.js';
+import {OrbitControls} from '../vendor/addons/controls/OrbitControls.js';
 import {renderer,scene,camera,setHour,sky_,updSun,frameSky,autoQ,resize,setQuality,Q} from './render.js';
-import {loadAssets,flushProps,windU} from './assets.js';
-import {buildWorld,slotCenter,slotOrigin,waterT,glowMat,groundAt,natH,colliders,RIVER,onBridge,WATER_Y,RAIL,CAP,NS,SLOT,XL,ZL,URB} from './world.js';
-import {Zone,generateTown,capitalZone,zones,animate,T} from './city.js';
+import {loadAssets,flushProps,windU,setFocus,propCfg} from './assets.js';
+import {buildWorld,slotCenter,slotOrigin,waterT,glowMat,groundAt,deckAt,inRiver,colliders,WATER_Y,RAIL,CAP,NS,SLOT,HALF,setHoles,SPUR} from './world.js';
+import {Zone,generateTown,wildZone,capitalZone,zones,animate,T} from './city.js';
+import {applyProjects,animateProjects,projColliders} from './projects.js';
 import {buildAssembly,asmHeight,insideAsm,asmColliders,seats,setCutaway,ASM,drawScreen} from './assembly.js';
-import {buildEmptySlot,clearSlot,animateLandscape,buildPrison,PRISON,inPrison} from './landscape.js';
-import {initTraffic,updTraffic,refreshZoneCars,train,initTrain,drive,makePlayerCar} from './traffic.js';
+import {buildPrison,PRISON,PRISON_ROAD,inPrison} from './landscape.js';
+import {initTraffic,updTraffic,refreshZoneCars,train,initTrain,drive,makePlayerCar,trainOn} from './traffic.js';
 import {Person,sitY,defaultLook,sanitizeLook,stripPremium,labelSprite,bubbleSprite,TRAITS} from './people.js';
 import {lampU} from './textures.js';
 import {TILE} from './buildings.js';
-import {S,load,save,DATA as _D,memberById,meM,isPrem,themeOf,zoneSizeOf,roleOf,TH} from './data.js';
+import {S,load,save,DATA as _D,memberById,meM,isPrem,themeOf,zoneSizeOf,roleOf,TH,projectOn} from './data.js';
 import * as data from './data.js';
 import {$,clamp,lerp,rng,pick,hash,TAU,angDiff,MOBILE,segDist} from './util.js';
 
@@ -32,25 +33,30 @@ export function lookOf(m){const base=defaultLook(m.id+'look',THEME_LOOK[themeOf(
 export const DATA=()=>data.DATA;
 
 export async function boot(progress){
- load();
+ load();{const pq=new URLSearchParams(location.search).get('proj');if(pq)S.projects=pq==='all'?['train','aeroport','routes','eolien','barrage','universite','festival','hopital','activites','parcnat']:pq.split(',')}
  await loadAssets(p=>progress(.1+p*.5,'Arbres, voitures et trains…'));
- progress(.62,'Relief, rivières et avenues…');await tick();
- buildWorld();buildAssembly(DATA().server.name);buildPrison();
+ progress(.62,'Relief, rivières et autoroute…');await tick();
+ propCfg.near=Q.P.near;propCfg.far=Q.P.far;
+ buildWorld(projectOn('train'));buildAssembly(DATA().server.name);buildPrison();
  progress(.72,'La capitale…');await tick();
  const cap=capitalZone();cap.build();zones.set(cap.id,cap);
  progress(.8,'Les quartiers des membres…');await tick();
  assignSlots();buildMemberZones();
- progress(.9,'Campagne, circulation, habitants…');await tick();
- for(let i=0;i<NS;i++)for(let j=0;j<NS;j++)if(!slotOwner(i,j)&&!(i===CAP[0]&&j===CAP[1]))buildEmptySlot(i,j);
+ progress(.9,'Grands projets, circulation, habitants…');await tick();
+ updateHoles(true);
  for(const z of zones.values())refreshZoneCars(z);
  initTraffic();initTrain();flushProps();
  setHour(S.opt.hour);setQuality(S.opt.quality||'auto');resize();
  progress(1,'');
 }
 const tick=()=>new Promise(r=>setTimeout(r,0));
+/* le paysage s'efface sous les quartiers ; la nature évite quartiers, routes et chantiers */
+function roadRect(r,m=8){return{x0:Math.min(r.a[0],r.b[0],r.c?.[0]??1e9)-m,x1:Math.max(r.a[0],r.b[0],r.c?.[0]??-1e9)+m,z0:Math.min(r.a[1],r.b[1],r.c?.[1]??1e9)-m,z1:Math.max(r.a[1],r.b[1],r.c?.[1]??-1e9)+m}}
+export function updateHoles(first){const rects=[...zones.values()].map(z=>z.rect());setHoles(rects);
+ window.__zoneRects=rects.concat(PRISON_ROAD.map(r=>roadRect(r)),[roadRect(SPUR),{x0:PRISON.x-50,x1:PRISON.x+50,z0:PRISON.z-45,z1:PRISON.z+45}]);applyProjects(first)}
 
 /* ===== Emplacements ===== */
-const ORDER=(()=>{const a=[];for(let i=0;i<NS;i++)for(let j=0;j<NS;j++)if(!(i===CAP[0]&&j===CAP[1]))a.push([i,j]);return a.sort((p,q)=>(Math.max(Math.abs(p[0]-3),Math.abs(p[1]-3))-Math.max(Math.abs(q[0]-3),Math.abs(q[1]-3)))||(Math.hypot(p[0]-3,p[1]-3)-Math.hypot(q[0]-3,q[1]-3))||(p[1]-q[1]))})();
+const ORDER=(()=>{const a=[];for(let i=0;i<NS;i++)for(let j=0;j<NS;j++)if(!(i===CAP[0]&&j===CAP[1]))a.push([i,j]);return a.sort((p,q)=>(Math.max(Math.abs(p[0]-4),Math.abs(p[1]-4))-Math.max(Math.abs(q[0]-4),Math.abs(q[1]-4)))||(Math.hypot(p[0]-4,p[1]-4)-Math.hypot(q[0]-4,q[1]-4))||(p[1]-q[1]))})();
 export function slotOwner(i,j){for(const [id,s] of Object.entries(G.slots||{}))if(s[0]===i&&s[1]===j)return id;return null}
 function assignSlots(){G.slots={};const used=new Set();
  for(const m of DATA().members){const s=S.slots[m.id];if(Array.isArray(s)&&s.length===2&&!(s[0]===CAP[0]&&s[1]===CAP[1])&&s[0]>=0&&s[0]<NS&&s[1]>=0&&s[1]<NS&&!used.has(s+'')){G.slots[m.id]=s;used.add(s+'')}}
@@ -59,23 +65,25 @@ function buildMemberZones(){for(const m of DATA().members){if(!G.slots[m.id])con
 export function makeZone(m){const old=zones.get(m.id);if(old){old.group.parent?.remove(old.group)}
  const size=zoneSizeOf(m),theme=themeOf(m),saved=S.cities[m.id];let z;
  if(saved&&saved.size===size){z=Zone.load(m.id,{...saved,slot:G.slots[m.id],theme})}
- else{z=new Zone(m.id,{slot:G.slots[m.id],size,theme,owner:m.id});z.prem=isPrem(m);generateTown(z,m.level,1);
-  if(saved&&saved.size!==size){/* rang modifié : on garde ce qui rentre */}}
+ else{z=new Zone(m.id,{slot:G.slots[m.id],size,theme,owner:m.id});z.prem=isPrem(m);if(m.id===S.me)wildZone(z);else generateTown(z,m.level,1)}
  z.owner=m.id;z.prem=isPrem(m);z.build();zones.set(m.id,z);return z}
-export function moveZone(m,i,j){const old=G.slots[m.id];G.slots[m.id]=[i,j];S.slots[m.id]=[i,j];clearSlot(i,j);if(old)buildEmptySlot(old[0],old[1]);const z=makeZone(m);refreshZoneCars(z);flushProps();save()}
+export function moveZone(m,i,j){const old=zones.get(m.id);if(old){S.cities[m.id]=old.serialize();delete S.cities[m.id].h;delete S.cities[m.id].wl}G.slots[m.id]=[i,j];S.slots[m.id]=[i,j];
+ const z=makeZone(m);refreshZoneCars(z);updateHoles(false);flushProps();saveZone(z)}
 export function saveZone(z){if(!z||z.id.startsWith('__'))return;S.cities[z.id]=z.serialize();save()}
 
 /* ===== Collisions et sol ===== */
 export function zoneOf(x,z){for(const zn of zones.values())if(zn.contains(x,z))return zn;return null}
 export function blocked(x,z,r=.35){
- if(Math.abs(x)>2300||Math.abs(z)>2300)return true;
- const zn=zoneOf(x,z);if(zn){if(zn.blocked(x,z,r))return true;for(const c of zn.circles||[])if(Math.abs(c.x-x)<c.r+r&&Math.abs(c.z-z)<c.r+r&&Math.hypot(c.x-x,c.z-z)<c.r+r)return true;if(zn.waterAt(x,z))return true}
+ if(Math.abs(x)>HALF-60||Math.abs(z)>HALF-60)return true;
+ const zn=zoneOf(x,z);if(zn){if(zn.blocked(x,z,r))return true;for(const c of zn.circles||[])if(Math.abs(c.x-x)<c.r+r&&Math.abs(c.z-z)<c.r+r&&Math.hypot(c.x-x,c.z-z)<c.r+r)return true;if(zn.waterAt(x,z))return true;}
  for(const c of colliders){if(c.circle){if(Math.hypot(c.x-x,c.z-z)<c.r+r)return true}else if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return true}
+ for(const c of projColliders)if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return true;
  if(Math.hypot(x-ASM.x,z-ASM.z)<ASM.R+1)for(const s of asmColliders)if(segDist(x,z,s.ax,s.az,s.bx,s.bz)<r+.25)return true;
- if(z>RIVER.z0&&z<RIVER.z1&&x>URB.x0-60&&x<URB.x1+60&&!onBridge(x))return true;
- if(!zn&&groundAt(x,z)<WATER_Y+.15)return true;
+ if(!zn){const d=deckAt(x,z);if(d==null&&(inRiver(x,z)||groundAt(x,z)<WATER_Y+.15))return true}
  return false}
-export function groundY(x,z){const a=asmHeight(x,z);if(a!=null)return a;if(zoneOf(x,z))return 0;return Math.max(groundAt(x,z),WATER_Y)}
+export function groundY(x,z){const a=asmHeight(x,z);if(a!=null)return a;const zn=zoneOf(x,z);
+ if(zn){const t=zn.toTile(x,z),o=zn.inside(t.x,t.z)?zn.occ[zn.idx(t.x,t.z)]:-1;const h=zn.hAt(x,z);return o>=0&&zn.b[o]?._y!=null?Math.max(h,zn.b[o]._y+.06):h}
+ const d=deckAt(x,z),g=groundAt(x,z);return d!=null&&d>g-1.5?Math.max(d,g):Math.max(g,WATER_Y)}
 
 /* ===== Personnages ===== */
 const npcGroup=new THREE.Group();scene.add(npcGroup);
@@ -122,7 +130,11 @@ export function spawnPlayer(){const m=meM();if(G.player)npcGroup.remove(G.player
  const p=spawnPerson(lookOf(m),1);addLabel(p,m);G.player=p;G.me=m;p.vy=0;
  const zn=zones.get(m.id);let x,z;if(G.jail?.has(m.id)){x=PRISON.x;z=PRISON.z}else if(zn){[x,z]=spawnPoint(zn)}else{x=ASM.x;z=ASM.z+ASM.R+14}
  placePerson(p,x,z);controls.target.set(x,p.group.position.y+1.5,z);camera.position.set(x-8,p.group.position.y+7,z+12);G.zoneAt=undefined}
-function spawnPoint(zn){const c=zn.n/2;let best=null,bd=1e9;for(let k=0;k<zn.n*zn.n;k++){const t=zn.tiles[k];if(t!==T.PAVE&&t!==T.PATH&&t!==T.ROAD)continue;const x=k%zn.n,y=Math.floor(k/zn.n),d=Math.hypot(x-c,y-c)+(t===T.ROAD?3:0);if(d<bd){const w=zn.world(x,y);if(!blocked(w.x,w.z,.5)){bd=d;best=[w.x,w.z]}}}return best||randomWalkable(zn,rng(7))||[zn.ox+4,zn.oz+4]}
+function spawnPoint(zn){const c=zn.n*TILE/2;let best=null,bd=1e9;
+ for(let k=0;k<zn.n*zn.n;k++){const t=zn.tiles[k];if(t!==T.PAVE&&t!==T.PATH)continue;const x=k%zn.n,y=Math.floor(k/zn.n),d=Math.hypot((x+.5)*TILE-c,(y+.5)*TILE-c);if(d<bd){const w=zn.world(x,y);if(!blocked(w.x,w.z,.5)){bd=d;best=[w.x,w.z]}}}
+ if(!best)for(const [px,pz,hw] of zn.roadPts){const d=Math.hypot(px-c,pz-c)+hw;if(d<bd){const x=zn.ox+px,z=zn.oz+pz;if(!blocked(x,z,.5)){bd=d;best=[x,z]}}}
+ if(!best){const x=zn.ox+c,z=zn.oz+c;if(!blocked(x,z,.5))best=[x,z]}
+ return best||randomWalkable(zn,rng(7))||[zn.ox+4,zn.oz+4]}
 export function visitPoint(zn){return spawnPoint(zn)}
 export function teleport(x,z){if(drive.on)exitCar();if(G.riding)leaveTrain();if(G.seat)standUp();const p=G.player;const d=new THREE.Vector3().subVectors(camera.position,controls.target);
  let tx=x,tz=z;for(let k=0;k<40&&blocked(tx,tz,.5);k++){tx=x+(Math.random()-.5)*k*2;tz=z+(Math.random()-.5)*k*2}
@@ -131,7 +143,8 @@ export function visitZone(id){const zn=zones.get(id);if(!zn)return;teleport(...s
 
 const fwd=new THREE.Vector3(),right=new THREE.Vector3();
 function updPlayer(dt){const p=G.player;if(!p)return;const k=G.keys;
- if(G.riding){p.group.position.set(train.x-train.dir*14,1.2,RAIL.z);p.speed=0;p.sit=1;p.update(dt);return}
+ if(G.riding){p.group.position.set(train.pos.x,train.pos.y+1.4,train.pos.z);p.pos={x:train.pos.x,z:train.pos.z};p.group.rotation.y=train.yaw;p.speed=0;p.sit=1;p.update(dt);
+  const tgt=new THREE.Vector3(train.pos.x,train.pos.y+2.5,train.pos.z),dl=tgt.clone().sub(controls.target);controls.target.add(dl);camera.position.add(dl);return}
  if(drive.on){updDrive(dt);return}
  if(G.seat){p.sit=1;p.speed=0;p.update(dt);return}
  let mx=(k.d||k.right?1:0)-(k.a||k.q||k.left?1:0),mz=(k.w||k.z||k.up?1:0)-(k.s||k.down?1:0);mx+=G.joy?.x||0;mz+=G.joy?.y||0;
@@ -161,15 +174,17 @@ export function contextAction(){const p=G.player;if(!p)return null;
  if(drive.on)return{label:'Sortir de la voiture',go:exitCar};
  if(G.riding)return train.state==='stop'?{label:'Descendre à '+(train.atStation?.n||'la gare'),go:leaveTrain}:{label:'Le train roule…',go:null};
  if(G.seat)return{label:'Se lever',go:standUp};
- if(train.state==='stop'&&Math.abs(p.pos.z-RAIL.z)<16&&Math.abs(p.pos.x-train.atStation.x)<45)return{label:'Monter dans le train',go:boardTrain};
+ if(trainOn()&&train.state==='stop'&&train.atStation&&Math.hypot(p.pos.x-train.atStation.x,p.pos.z-train.atStation.z)<48)return{label:'Monter dans le train',go:boardTrain};
+ const rad=radioSpot();if(rad&&Math.hypot(p.pos.x-rad.x,p.pos.z-rad.z)<20)return{label:'Écouter la Radio',go:()=>G.ui.openPanel?.('musique')};
  if(G.inAsm){const s=seats.filter(s=>!G.npcs.some(n=>n.seat===s)).sort((a,b)=>Math.hypot(a.x-p.pos.x,a.z-p.pos.z)-Math.hypot(b.x-p.pos.x,b.z-p.pos.z))[0];if(s&&Math.hypot(s.x-p.pos.x,s.z-p.pos.z)<2.2)return{label:'S’asseoir',go:()=>sitOn(s)}}
  if(!G.inAsm&&p.onGround)return{label:'Prendre ma voiture',go:enterCar};
  return null}
+function radioSpot(){const cap=zones.get('__capital');const b=cap?.b.find(b=>b.t==='radio');if(!b)return null;const [w,d]=cap.dims(b);return{x:cap.ox+(b.x+w/2)*TILE,z:cap.oz+(b.z+d/2)*TILE}}
 function sitOn(s){const p=G.player;G.seat=s;p.pos={x:s.x,z:s.z};p.group.position.set(s.x,s.y-sitY(p),s.z);p.group.rotation.y=s.rot;p.sit=1}
 function standUp(){const p=G.player,s=G.seat;G.seat=null;p.sit=0;if(s){const nx=s.x+Math.sin(s.rot)*.9,nz=s.z+Math.cos(s.rot)*.9;p.pos={x:nx,z:nz};p.group.position.set(nx,groundY(nx,nz),nz)}}
 function boardTrain(){G.riding=true;train.riders.add('me');G.player.sit=1;G.ui.toast?.('Tu es à bord. Prochain arrêt : '+(next()?.n||''))}
 const next=()=>RAIL.stations[train.next];
-function leaveTrain(){if(train.state!=='stop')return;G.riding=false;train.riders.delete('me');const s=train.atStation||RAIL.stations[0];G.player.sit=0;teleport(s.x,RAIL.z-10)}
+function leaveTrain(){if(train.state!=='stop')return;G.riding=false;train.riders.delete('me');const s=train.atStation||RAIL.stations[0],P=RAIL.P[s.i];G.player.sit=0;teleport(s.x-P.tz*17,s.z+P.tx*17)}
 /* ----- Conduite ----- */
 function enterCar(){const p=G.player;const g=makePlayerCar(G.carModel||pick(rng(hash(S.me)),['SportsCar','SportsCar2','NormalCar1','SUV']));
  let x=p.pos.x+2.5,z=p.pos.z;if(blocked(x,z,1.2)){x=p.pos.x;z=p.pos.z}g.position.set(x,groundY(x,z),z);drive.on=true;drive.obj=g;drive.v=0;drive.yaw=p.group.rotation.y;p.group.visible=false;controls.maxDistance=90;G.ui.toast?.('Z/W accélérer · S freiner · Q/A et D tourner · E sortir')}
@@ -194,8 +209,8 @@ let last=performance.now();
 export function loop(){if(G.shotFrames!=null&&--G.shotFrames<0){window.__ready=true;return}requestAnimationFrame(loop);const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;G.time+=dt;
  windU.value=G.time;waterT.value=G.time;
  if(G.started){updTime(dt);if(G.mode==='explore')updPlayer(dt);else G.builder?.update(dt);updPeople(dt)}
- animate(dt);animateLandscape(dt);updTraffic(dt,controls.target);flushProps();
- if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}controls.update();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
+ animate(dt);animateProjects(dt);updTraffic(dt,controls.target);
+ if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}controls.update();setFocus(controls.target.x,controls.target.z);flushProps();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
  renderer.render(scene,camera);autoQ(dt)}
 
 /* ===== Prison ===== */

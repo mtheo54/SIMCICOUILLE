@@ -1,26 +1,38 @@
 /* render.js — moteur de rendu : scène, caméra, ciel dynamique (jour/nuit), soleil et ombres,
    reflets d'environnement, brouillard, eau animée, réglages de qualité automatiques. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import {$,MOBILE,clamp,lerp,smooth} from './util.js';
 
-export const renderer=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true,powerPreference:'high-performance',stencil:false});
+/* ----- Qualité : choisie avant de créer le moteur (l'antialiasing ne se change plus après) ----- */
+export const QP={
+ haute:{label:'Haute',dpr:2,shadow:4096,ext:260,trees:1,people:1,res:16,near:420,far:4200,aa:true},
+ equilibre:{label:'Équilibrée',dpr:1.4,shadow:2048,ext:200,trees:.7,people:.8,res:16,near:300,far:3200,aa:true},
+ eco:{label:'Économie',dpr:1,shadow:1024,ext:150,trees:.45,people:.5,res:32,near:200,far:2400,aa:false},
+ mini:{label:'PC modeste',dpr:.75,shadow:0,ext:120,trees:.25,people:.3,res:32,near:130,far:1700,aa:false}};
+export function detectTier(){let gpu='';try{const g=document.createElement('canvas').getContext('webgl');const e=g&&g.getExtension('WEBGL_debug_renderer_info');gpu=e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):''}catch(e){}
+ const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||8;
+ if(/SwiftShader|llvmpipe|Software|Basic Render/i.test(gpu))return'mini';
+ if(MOBILE)return/Adreno \(TM\) [1-6]|Mali-[GT]\d|PowerVR/i.test(gpu)||mem<=4?'mini':'eco';
+ if(/Intel/i.test(gpu)&&!/Arc|Iris Xe/i.test(gpu))return cores<=4||mem<=4?'mini':'eco';
+ if(cores<=4||mem<=4)return'eco';
+ if(/NVIDIA|GeForce|RTX|Radeon RX|Apple M\d/i.test(gpu))return'haute';
+ return'equilibre'}
+function savedQ(){const u=new URLSearchParams(location.search).get('q');if(u&&QP[u])return u;try{return JSON.parse(localStorage.getItem('ville-serveur-v5')||'{}').opt?.quality||'auto'}catch(e){return'auto'}}
+const _pre=savedQ();export const TIER=_pre!=='auto'&&QP[_pre]?_pre:detectTier();
+export const renderer=new THREE.WebGLRenderer({canvas:$('#c'),antialias:QP[TIER].aa,powerPreference:'high-performance',stencil:false,failIfMajorPerformanceCaveat:false});
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=QP[TIER].shadow>0;renderer.shadowMap.type=QP[TIER].shadow>=2048?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
 export const scene=new THREE.Scene();
 export const camera=new THREE.PerspectiveCamera(50,1,.25,9000);
 camera.position.set(0,80,120);
 
-/* ----- Qualité ----- */
-export const QP={
- haute:{label:'Haute',dpr:2,shadow:4096,ext:260,trees:1,people:1},
- equilibre:{label:'Équilibrée',dpr:1.4,shadow:2048,ext:200,trees:.8,people:.8},
- eco:{label:'Économie',dpr:1,shadow:1024,ext:150,trees:.55,people:.55}};
-export const Q={preset:'auto',P:MOBILE?QP.equilibre:QP.haute,dpr:1,acc:0,n:0,fps:60};
-export function setQuality(k){Q.preset=k;Q.P=k==='auto'?(MOBILE?QP.equilibre:QP.haute):QP[k];applyQ()}
+export const Q={preset:'auto',tier:TIER,P:QP[TIER],dpr:1,acc:0,n:0,fps:60};
+export function setQuality(k){Q.preset=k;Q.P=QP[k==='auto'?TIER:k]||QP[TIER];applyQ()}
 function applyQ(){Q.dpr=Math.min(devicePixelRatio,Q.P.dpr);renderer.setPixelRatio(Q.dpr);resize();
- sun.shadow.mapSize.set(Q.P.shadow,Q.P.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
+ sun.castShadow=Q.P.shadow>0&&renderer.shadowMap.enabled;if(sun.castShadow){sun.shadow.mapSize.set(Q.P.shadow,Q.P.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
  const e=Q.P.ext;Object.assign(sun.shadow.camera,{left:-e,right:e,top:e,bottom:-e});sun.shadow.camera.updateProjectionMatrix()}
+ camera.far=Q.P.far*1.3;camera.updateProjectionMatrix();scene.fog.near=Q.P.far*.18;scene.fog.far=Q.P.far}
 export function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);
 
@@ -43,7 +55,7 @@ const skyMat=new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWr
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  }`});
-const sky=new THREE.Mesh(new THREE.SphereGeometry(4000,32,16),skyMat);sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky);
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,32,16),skyMat);sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky);
 
 /* ----- Lumières ----- */
 export const hemi=new THREE.HemisphereLight(0xcfe3ff,0x5a6a3a,.9);scene.add(hemi);
@@ -95,14 +107,14 @@ export function setHour(h,theme){
 /* Le soleil suit la zone regardée pour garder des ombres nettes */
 export function updSun(target){const d=sun.userData.dir||new THREE.Vector3(.4,.8,.3);
  const s=Q.P.ext*2/Q.P.shadow,tx=Math.round(target.x/s)*s,tz=Math.round(target.z/s)*s;
- sun.target.position.set(tx,0,tz);sun.position.set(tx+d.x*600,d.y*600,tz+d.z*600)}
+ const ty=Math.round(target.y/4)*4;sun.target.position.set(tx,ty,tz);sun.position.set(tx+d.x*600,ty+d.y*600,tz+d.z*600)}
 
 export function frameSky(t,camPos){skyU.t.value=t;sky.position.copy(camPos)}
 
 /* Ajuste la résolution selon les images/seconde (mode auto) */
-export function autoQ(dt){if(Q.preset!=='auto')return;Q.acc+=dt;Q.n++;if(Q.acc<2)return;const fps=Q.n/Q.acc;Q.fps=fps;Q.acc=0;Q.n=0;
+export function autoQ(dt){Q.acc+=dt;Q.n++;if(Q.acc<2)return;const fps=Q.n/Q.acc;Q.fps=fps;Q.acc=0;Q.n=0;if(Q.preset!=='auto')return;
  const max=Math.min(devicePixelRatio,Q.P.dpr);
- if(fps<40&&Q.dpr>.7){Q.dpr=Math.max(.7,Q.dpr-.15);renderer.setPixelRatio(Q.dpr);resize()}
+ if(fps<40&&Q.dpr>.5){Q.dpr=Math.max(.5,Q.dpr-.15);renderer.setPixelRatio(Q.dpr);resize()}
  else if(fps>56&&Q.dpr<max){Q.dpr=Math.min(max,Q.dpr+.1);renderer.setPixelRatio(Q.dpr);resize()}}
 
 applyQ();

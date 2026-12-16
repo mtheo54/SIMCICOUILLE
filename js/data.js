@@ -12,7 +12,7 @@ export const TH={
 };
 
 /* Taille du terrain (en tuiles de 8 m) selon le rang */
-export const ZONE_SIZE=[20,26,32];
+export const ZONE_SIZE=[16,24,32];
 
 /* ===== Données d'exemple (remplacées par le city.json du bot) ===== */
 export const SAMPLE={
@@ -25,15 +25,15 @@ export const SAMPLE={
   {id:'new',name:'Nouveau',color:'#a59fb8',rank:4}],
  members:[
   {id:'1',name:'nyx.wav',role:'fond',level:24,xp:.62,theme:'digicore',gov:'Président',onirique:true},
-  {id:'2',name:'Bati',role:'admin',level:19,xp:.3,theme:'metropole'},
+  {id:'2',name:'Bati',role:'admin',level:19,xp:.3,theme:'metropole',gov:'Ministre de l’Intérieur'},
   {id:'3',name:'Keno',role:'admin',level:16,xp:.8,theme:'givre',gov:'Ministre de l’Éducation'},
   {id:'4',name:'Bismouth',role:'modo',level:13,xp:.45,theme:'lofi',gov:'Ministre de l’Économie',onirique:true},
   {id:'5',name:'pixelmoth',role:'modo',level:11,xp:.1,theme:'digicore',onirique:true},
-  {id:'6',name:'Orion',role:'hab',level:9,xp:.7,theme:'foret'},
-  {id:'7',name:'juno.mp3',role:'hab',level:8,xp:.25,theme:'lofi',onirique:true},
-  {id:'8',name:'Tetra',role:'hab',level:7,xp:.5,theme:'metropole'},
-  {id:'9',name:'bloom',role:'hab',level:6,xp:.9,theme:'foret'},
-  {id:'10',name:'Vex',role:'hab',level:5,xp:.35,theme:'givre'},
+  {id:'6',name:'Orion',role:'hab',level:9,xp:.7,theme:'foret',gov:'Ministre des Transports'},
+  {id:'7',name:'juno.mp3',role:'hab',level:8,xp:.25,theme:'lofi',onirique:true,gov:'Ministre de la Culture'},
+  {id:'8',name:'Tetra',role:'hab',level:7,xp:.5,theme:'metropole',gov:'Ministre de l’Énergie'},
+  {id:'9',name:'bloom',role:'hab',level:6,xp:.9,theme:'foret',gov:'Ministre de l’Environnement'},
+  {id:'10',name:'Vex',role:'hab',level:5,xp:.35,theme:'givre',gov:'Ministre de la Santé'},
   {id:'11',name:'kaze',role:'new',level:2,xp:.4,theme:'foret'},
   {id:'12',name:'mirø',role:'new',level:1,xp:.15,theme:'digicore'}],
  channels:[
@@ -68,12 +68,13 @@ export function normalize(d){
  const mids=new Set(members.map(m=>m.id));
  const voice=(Array.isArray(d.voice)?d.voice:[]).map(String).filter(v=>mids.has(v));
  const tracks=(Array.isArray(d.tracks)?d.tracks:[]).filter(t=>t&&t.title).map(t=>({title:String(t.title).slice(0,80),artist:String(t.artist||'').slice(0,40),date:String(t.date||''),url:null}));
- return{server:{name:String(d.server?.name||'Mon serveur').slice(0,40)},roles,members,channels,voice,bot:{name:String(d.bot?.name||'Gris').slice(0,24)},tracks};
+ const projects=(Array.isArray(d.projects)?d.projects:[]).map(String).slice(0,40);
+ return{server:{name:String(d.server?.name||'Mon serveur').slice(0,40)},roles,members,channels,voice,bot:{name:String(d.bot?.name||'Gris').slice(0,24)},tracks,projects};
 }
 
 /* ===== État (sauvegardé dans le navigateur) ===== */
-const STORE='ville-serveur-v4';
-export const S={me:null,cities:{},slots:{},looks:{},pp:{},prem:{},themes:{},data:null,opt:{quality:'auto',hour:15,cycle:true}};
+const STORE='ville-serveur-v5';
+export const S={me:null,cities:{},slots:{},looks:{},pp:{},prem:{},themes:{},projects:null,data:null,opt:{quality:'auto',hour:15,cycle:true}};
 export let DATA=null;
 export function load(){
  try{const o=JSON.parse(localStorage.getItem(STORE)||'null');if(o)Object.assign(S,o,{opt:{...S.opt,...(o.opt||{})}})}catch(e){}
@@ -90,3 +91,7 @@ export const meM=()=>memberById(S.me);
 export const isPrem=m=>S.prem[m.id]!==undefined?!!S.prem[m.id]:!!m.onirique;
 export const themeOf=m=>{let t=S.themes[m.id]||m.theme;if(!TH[t])t='metropole';if(TH[t].prem&&!isPrem(m))t='metropole';return t};
 export const zoneSizeOf=m=>ZONE_SIZE[roleOf(m).size-1];
+
+/* Projets de l'État (lancés par les ministres) : ceux du city.json, sinon ceux choisis ici */
+export const projectOn=id=>(S.projects||DATA.projects||[]).includes(id);
+export function setProject(id,on){const l=new Set(S.projects||DATA.projects||[]);on?l.add(id):l.delete(id);S.projects=[...l];save()}

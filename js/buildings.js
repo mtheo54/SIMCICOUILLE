@@ -1,7 +1,7 @@
 /* buildings.js — catalogue des bâtiments et leurs générateurs procéduraux.
    Chaque type produit une infinité de variantes (graine) et accepte une palette de couleurs.
    Repère local : centre de l'emprise, façade principale vers +z (côté rue). Tuile = 8 m. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import {Mesher,V} from './mesher.js';
 import {CELL as C} from './textures.js';
 import {rng,pick,clamp,TAU} from './util.js';
@@ -366,6 +366,7 @@ export const TYPES=[
  ['usine','Usine','ind',2,2,'Toits en dents de scie, cheminées.'],
  ['entrepot','Entrepôt','ind',2,2,'Quais de chargement et camions.'],
  ['ferme','Ferme','ind',2,2,'Grange, silo et cultures.'],
+ ['parlement','Parlement','pub',4,2,'Palais à coupole, portique et drapeaux.'],
  ['mairie','Mairie','pub',2,2,'Colonnade, fronton et beffroi.'],
  ['ecole','École','pub',2,2,'Cour et préau.'],
  ['hopital','Hôpital','pub',2,2,'Héliport sur le toit.'],
@@ -376,6 +377,7 @@ export const TYPES=[
  ['studio','Studio son','cul',1,1,'Enseigne néon, cabine sur le toit.'],
  ['salleconcert','Salle de concert','cul',2,2,'Scène extérieure et projecteurs.'],
  ['cinema','Cinéma','cul',1,1,'Marquise à ampoules.'],
+ ['radio','Radio','cul',2,2,'Studio et pylône d’antenne : la musique de la ville.'],
  ['arcade','Salle d’arcade','cul',1,1,'Néons partout.'],
  ['parc','Square','lei',1,1,'Fontaine, bancs, arbres.'],
  ['grandparc','Grand parc','lei',2,2,'Étang, allées et bosquets.'],
@@ -400,12 +402,40 @@ export const TYPES=[
  ['arche','Arche des rêves','oni',1,1,'',true],
  ['iles','Îles flottantes','oni',2,2,'',true]
 ].map(([id,name,cat,w,d,desc,prem])=>({id,name,cat,w,d,desc,prem:!!prem}));
+
+/* Parlement : long palais néoclassique, coupole centrale, colonnade et grand escalier */
+G.parlement=(M,N,ctx)=>{const {R,W,D,pal}=ctx;lot(M,W,D,PAVE);const stone=mix(0xf0e8da,pal.w,.12),w=W-6,d=D-8,z=-1.5;
+ M.box(0,.06,z,w+2,1.6,d+2,{c:C.STONE,col:shade(stone,.88)});
+ M.box(0,1.66,z,w,10,d,{c:C.HAUSS,col:stone,sides:[C.HAUSS,C.HAUSS,C.STONE,C.HAUSS]});cornice(M,w,d+1.5*0,11.66,stone,.6,.5);M.box(0,12.26,z,w-1,1.2,d-1,{c:C.STONE,col:stone});
+ for(const sx of [-1,1]){M.box(sx*(w/2-5),1.66,z+d/2+.5,10,11.5,1.4,{c:C.STONE,col:shade(stone,1.03)});M.hip(sx*(w/2-5),13.16,z,10,d,2.4,{cell:C.SLATE,col:0x4a5560})}
+ // portique
+ const pw=16;M.box(0,.06,z+d/2+4.6,pw+4,1.6,9.2,{c:C.STONE,col:shade(stone,.9)});for(let i=0;i<7;i++)M.box(0,.06+i*.22,z+d/2+9-i*.5,pw+4,.22,1,{col:shade(stone,.95)});
+ for(let i=0;i<8;i++)M.cyl(-pw/2+i*pw/7,1.66,z+d/2+4.2,.55,9.4,{seg:12,col:WHITE});
+ M.box(0,11.06,z+d/2+3,pw+1,1,5.4,{col:stone});M.gable(0,12.06,z+d/2+3,pw+1,5.4,3.4,{cell:C.STONE,col:stone,wall:C.STONE,wcol:stone,axis:'z',ov:.15});
+ // coupole
+ M.cyl(0,13.46,z,6.2,4,{seg:24,c:C.STONE,col:stone});for(let i=0;i<16;i++){const a=i/16*TAU;M.cyl(Math.cos(a)*6.5,13.46,z+Math.sin(a)*6.5,.25,4,{seg:6,col:WHITE})}
+ M.dome(0,17.46,z,6.6,6,{seg:24,col:0x5f8a80});M.cyl(0,23.3,z,.9,2.2,{seg:10,col:stone});M.cone(0,25.5,z,1,1.2,{seg:10,col:0x5f8a80});
+ M.box(0,26.6,z,.08,4,.08,{col:0xdddddd});M.box(.75,29.4,z,1.5,1,.04,{col:0x3050a0});
+ N.box(0,1.7,z+d/2+.06,pw-2,.1,.05,{col:0xfff0c8});
+ for(const sx of [-1,1]){M.box(sx*12,.06,D/2-3,.14,12,.14,{col:0xdddddd});M.box(sx*12+.7,10.4,D/2-3,1.4,1,.04,{col:sx<0?0x3050a0:pal.a})}
+ for(let i=0;i<8;i++)tree(ctx,-W/2+3+i*(W-6)/7,D/2-1.2,.7,'CommonTree');lamp(M,N,-6,D/2-6);lamp(M,N,6,D/2-6);
+ for(let i=0;i<4;i++){bench(M,-W/2+8+i*4,D/2-5,0);bench(M,W/2-8-i*4,D/2-5,0)}};
+/* Radio : studio vitré et pylône d'antenne à feux rouges, enseigne ON AIR */
+G.radio=(M,N,ctx)=>{const {R,W,D,pal}=ctx;lot(M,W,D,PAVE);
+ M.box(-2,.06,2,W-8,7,D-8,{c:C.OFFICE,col:mix(0xe6e8ea,pal.w,.25),t:C.FLAT,top:0xb0b0b0});M.box(-2,7.06,2,W-7.6,.5,D-7.6,{col:pal.a});
+ M.box(-2,.06,2+(D-8)/2+.6,6,3.2,1.2,{col:GLASS});N.box(-2,4.6,2+(D-8)/2+.08,5,1.2,.06,{col:0xff2a3a});
+ for(let i=0;i<3;i++)M.cyl(-6+i*3,7.56,-1,.9,.3,{seg:12,col:0xdedede});M.box(-2,7.56,4,2,1.2,1.2,{col:0xcfd2d4});
+ const tx=W/2-4,tz=-D/2+4,H=46;for(const [a,b] of [[-1.2,-1.2],[1.2,-1.2],[1.2,1.2],[-1.2,1.2]])M.beam(tx+a,.06,tz+b,tx+a*.15,H,tz+b*.15,.12,0xd04030);
+ for(let y=3;y<H-2;y+=3){const k=1-y/H*.85,s=1.2*k;M.box(tx,y,tz,s*2,.1,s*2,{col:y%6?0xf2f2f2:0xd04030});M.beam(tx-s,y,tz-s,tx+s,y+3,tz+s,.05,0xcccccc)}
+ M.box(tx,H,tz,.12,4,.12,{col:0xcccccc});for(const y of [14,28,H+4])N.box(tx,y,tz,.5,.5,.5,{col:0xff2020});
+ for(const [a,b] of [[-1,0],[1,0],[0,-1]]){M.beam(tx,H*.66,tz,tx+a*(W/2-1),.1,tz+b*(D/2-1)+(b?0:2),.03,0x888888)}
+ tree(ctx,-W/2+2,D/2-2,.7);tree(ctx,W/2-2,D/2-2,.7);lamp(M,N,2,D/2-2)};
 G.grandparc=G.parc;
 export const typeOf=id=>TYPES.find(t=>t.id===id);
 /* Données d'habitants / emplois par type (pour les statistiques de la ville) */
 export const STATS={pavillon:[4,0],chalet:[4,0],maisonsdeville:[12,0],villa:[5,0],immeuble:[30,6],haussmann:[60,10],residence:[160,0],tourres:[180,4],gratteciel:[500,60],
  boutique:[4,6],cafe:[0,8],supermarche:[0,40],centrecommercial:[0,180],bureaux:[0,120],tourbureaux:[0,600],siege:[0,900],usine:[0,150],entrepot:[0,60],ferme:[4,10],
- mairie:[0,60],ecole:[0,40],hopital:[0,200],pompiers:[0,30],police:[0,30],bibliotheque:[0,12],musee:[0,30],studio:[0,10],salleconcert:[0,30],cinema:[0,15],arcade:[0,8]};
+ mairie:[0,60],parlement:[0,250],radio:[0,25],ecole:[0,40],hopital:[0,200],pompiers:[0,30],police:[0,30],bibliotheque:[0,12],musee:[0,30],studio:[0,10],salleconcert:[0,30],cinema:[0,15],arcade:[0,8]};
 
 /* Construit un bâtiment : renvoie {m: Mesher (façades), n: Mesher (néons), props, anim, animN, smoke, h} */
 export function generate(id,variant,pal,theme){

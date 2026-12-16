@@ -2,14 +2,14 @@
    Bâtiment en hémicycle avec portique à colonnes et coupole de verre. On peut y entrer :
    gradins, sièges, perchoir du président, tribune des orateurs, grand écran.
    Quand on est dedans, le toit et le haut des murs disparaissent (vue en coupe). */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import {scene} from './render.js';
 import {Mesher,V} from './mesher.js';
 import {buildingMaterial,CELL as C} from './textures.js';
 import {glowMat,solidMat} from './world.js';
 import {canvas,TAU,clamp} from './util.js';
 
-export const ASM={x:0,z:-56,R:26,inner:23.5,door:3.2,floor:.45};
+export const ASM={x:0,z:-4,R:26,inner:23.5,door:3.2,floor:.45};
 const g=new THREE.Group();scene.add(g);
 const shell=new THREE.Group(),cut=new THREE.Group();g.add(shell,cut);
 export const seats=[];       // places assises {x,z,y,rot}

@@ -1,6 +1,6 @@
 /* creator.js — créateur de personnage (façon Mii) : aperçu 3D qui tourne, onglets, couleurs, personnalité. */
-import * as THREE from 'three';
-import {aux,auxCanvas,studio} from './aux.js';
+import * as THREE from '../vendor/three.module.min.js';
+import {getAux,auxCanvas,studio} from './aux.js';
 import {Person,PS,LOOK,TRAITS,TRAIT_IDS,PREM_ITEMS,sanitizeLook,stripPremium} from './people.js';
 import {S,save,meM,isPrem} from './data.js';
 import {G,lookOf} from './game.js';
@@ -16,7 +16,7 @@ export function openCreator(){const m=meM();if(!m)return;L=JSON.parse(JSON.strin
  if(P)scn.remove(P.group);P=new Person(L,{q:1});scn.add(P.group);P.play('salut',2);renderTabs();loop()}
 export function closeCreator(){open=false;$('#creator').hidden=true}
 function loop(){if(!open)return;requestAnimationFrame(loop);const w=$('#cr-view').clientWidth,h=$('#cr-view').clientHeight;if(!w)return;
- aux.setPixelRatio(Math.min(devicePixelRatio,2));aux.setSize(w,h,false);auxCanvas.style.width=w+'px';auxCanvas.style.height=h+'px';cam.aspect=w/h;cam.updateProjectionMatrix();
+ const aux=getAux();aux.setPixelRatio(Math.min(devicePixelRatio,2));aux.setSize(w,h,false);auxCanvas.style.width=w+'px';auxCanvas.style.height=h+'px';cam.aspect=w/h;cam.updateProjectionMatrix();
  const ht=1.45*L.height*PS;cam.position.set(0,ht*.62,ht*3.3);cam.lookAt(0,ht*.47,0);P.group.rotation.y=yaw+Math.sin(performance.now()/2400)*.15;P.update(1/60);
  if(!P.emote&&Math.random()<.004)P.play(P.trait.emotes[Math.floor(Math.random()*P.trait.emotes.length)],2.2);aux.setClearColor(0x000000,0);aux.render(scn,cam)}
 function rebuild(){P.setLook(L)}

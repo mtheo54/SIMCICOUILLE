@@ -25,3 +25,6 @@ export function canvas(w,h=w){const c=document.createElement('canvas');c.width=w
 
 /* Distance d'un point à un segment (2D) */
 export function segDist(px,pz,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz||1;const t=clamp(((px-ax)*dx+(pz-az)*dz)/L,0,1);return Math.hypot(px-ax-dx*t,pz-az-dz*t)}
+
+/* anciens navigateurs : roundRect sur canvas */
+if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(typeof r==='number'?r:(r&&r[0])||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();return this};

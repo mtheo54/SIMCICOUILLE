@@ -1,8 +1,8 @@
 /* people.js — personnages « mini-perso » : grosse tête expressive, corps arrondi, un seul maillage
    articulé par personnage (un appel de dessin), visage animé (clignement, bouche, sourcils),
    tenues et accessoires, personnalités (démarche, humeur, phrases, gestes). */
-import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import * as THREE from '../vendor/three.module.min.js';
+import {mergeGeometries} from '../vendor/addons/utils/BufferGeometryUtils.js';
 import {rng,pick,hash,clamp,TAU,canvas,lerp} from './util.js';
 
 /* ===== Garde-robe ===== */
