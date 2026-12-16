@@ -18,7 +18,7 @@ export async function loadMintIndex(){
  }catch(e){console.warn('Bâtiments 3D indisponibles',e)}}
 
 // <slug>.json : géométrie compressée meshoptimizer (positions 14 bits, UV 12 bits, indices) puis gzip, en base64.
-// Textures : <slug>.col.webp (couleur, 1024 px), .nrm.webp (relief, 1024 px), .mr.webp (métal / rugosité, 256 px)
+// Textures : <slug>.col.webp (couleur, 1024 px), .nrm.webp (relief, 1024 px), et la carte métal / rugosité (256 px) intégrée au .json
 async function unz(b64){const st=atob(b64),b=new Uint8Array(st.length);for(let i=0;i<st.length;i++)b[i]=st.charCodeAt(i);
  if(b[0]===0x1f&&b[1]===0x8b){if(typeof DecompressionStream==='undefined')throw new Error('gzip non pris en charge');
   return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}return b}
@@ -30,8 +30,8 @@ export function mintModel(slug){if(done.has(slug))return Promise.resolve(done.ge
  const m=MINT.get(slug);if(!m)return Promise.resolve(null);
  // sur les petites configurations, seule la texture de couleur est chargée
  const rich=Q.tier==='haute'||Q.tier==='equilibre',base='assets/mint/'+slug;
- const p=Promise.all([fetch(base+'.json').then(r=>r.json()),MeshoptDecoder.ready,texture(base+'.col.webp',true),rich&&m.maps?.includes('nrm')?texture(base+'.nrm.webp'):null,rich&&m.maps?.includes('mr')?texture(base+'.mr.webp'):null])
- .then(async([j,_,map,nrm,mr])=>{
+ const p=Promise.all([fetch(base+'.json').then(r=>r.json()),MeshoptDecoder.ready,texture(base+'.col.webp',true),rich&&m.maps?.includes('nrm')?texture(base+'.nrm.webp'):null])
+ .then(async([j,_,map,nrm])=>{const mr=rich&&j.mr?await texture(j.mr):null;
   const B=await unz(j.gz),nv=j.nv;let o=0;const seg=k=>{const s=B.subarray(o,o+j.len[k]);o+=j.len[k];return s};
   const P=new Uint16Array(nv*4);MeshoptDecoder.decodeVertexBuffer(new Uint8Array(P.buffer),nv,8,seg(0));seg(1);
   const U=new Uint16Array(nv*2);MeshoptDecoder.decodeVertexBuffer(new Uint8Array(U.buffer),nv,4,seg(2));

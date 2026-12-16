@@ -16,7 +16,7 @@ Ils ont été convertis depuis l'OBJ d'origine vers un format binaire compact
 Ils ont été allégés pour le jeu (maillage simplifié à 60 % des triangles, soit environ 11 k par modèle) et mis à l'échelle
 réelle (par exemple Tour Eiffel 330 m, Big Ben 96 m, Flatiron Building 87 m). Chaque modèle est stocké en quatre fichiers :
 `<nom>.json` (géométrie quantifiée et compressée avec meshoptimizer, puis gzip et base64), `<nom>.col.webp` (couleur, 1024 px),
-`<nom>.nrm.webp` (relief / normal map, 1024 px) et `<nom>.mr.webp` (rugosité et métal, 256 px).
+et `<nom>.nrm.webp` (relief / normal map, 1024 px) ; la carte rugosité et métal (256 px) est intégrée au `.json`.
 La liste complète figure dans `assets/mint/index.json`.
 
 ## Bibliothèque de décompression (`vendor/meshopt_decoder.mjs`)
