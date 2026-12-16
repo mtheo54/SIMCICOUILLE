@@ -11,7 +11,7 @@ const TARGET=[[/^PalmTree/,11],[/^PineTree/,13],[/^CommonTree/,10],[/^BirchTree/
 export async function loadAssets(onProgress){
  let done=0;
  await Promise.all(packs.map(async p=>{
-  const buf=await (await fetch(`assets/${p}.bin`)).arrayBuffer();
+  const js=await (await fetch(`assets/${p}.json`)).json();const bin=atob(js.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const buf=u8.buffer;
   const dv=new DataView(buf),n=dv.getUint32(0,true),idx=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)));
   const base=4+n;
   for(const [k,e] of Object.entries(idx)){let o=base+e.off;const al=x=>(x+3)&~3;

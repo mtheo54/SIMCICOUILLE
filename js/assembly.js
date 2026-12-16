@@ -49,7 +49,7 @@ export function buildAssembly(serverName){
  // drapeaux
  for(const s of [-1,1]){M.cyl(x+s*14,.45,pz+4,.1,14,{seg:6,col:0xdddddd});M.box(x+s*14+.05,11.6,pz+4,.04,1.6,2.6,{col:s<0?0x2f6fb0:0x8b5cf6})}
  // ---- intérieur ----
- L.cyl(x,.45,z,inner,.02,{seg:48,col:0x6a2a2a,top:0x7a2e30,t:0}); // moquette
+ L.cyl(x,.45,z,inner,.07,{seg:48,col:0x6a2a2a,top:0x7a2e30,t:0}); // moquette
  const rows=7;
  for(let k=0;k<rows;k++){const r0=8+k*1.9,y=.45+k*.42;
   // marche

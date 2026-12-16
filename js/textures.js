@@ -97,8 +97,8 @@ float h21(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453);}`)
    .replace('#include <map_fragment>','vec4 sampledDiffuseColor=aTex(map,vRaw);diffuseColor*=sampledDiffuseColor;vec4 mk=aTex(roughnessMap,vRaw);')
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=roughness*mix(mk.g,.95,0.);')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=metalness*mk.b;')
-   .replace('#include <emissivemap_fragment>',`{float id=h21(floor(vRaw)+floor(vWp.xz*.031));float lit=step(.42,id)*mk.r*lamp;
-     vec3 wc=mix(vec3(1.,.72,.38),vec3(.85,.9,1.),step(.85,id));totalEmissiveRadiance+=wc*lit*(.9+.6*fract(id*13.))*1.6;}`);
+   .replace('#include <emissivemap_fragment>',`{float id=h21(floor(vRaw)+floor(vWp.xz*.031));float lit=step(.6,id)*mk.r*lamp;
+     vec3 wc=mix(vec3(1.,.72,.38),vec3(.85,.9,1.),step(.85,id));totalEmissiveRadiance+=wc*lit*(.5+.5*fract(id*13.))*.95;}`);
  };
  mat.customProgramCacheKey=()=>'bld1';
  facadeMat=mat;return mat;

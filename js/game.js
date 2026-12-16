@@ -89,7 +89,7 @@ export function spawnPeople(){
  const sess=new Set(DATA().voice);const seatPool=seats.filter(s=>!s.president&&s.row<=3);let si=0;
  for(const m of DATA().members){if(m.id===S.me)continue;const p=spawnPerson(lookOf(m),.85);addLabel(p,m);const n={p,m,state:'idle',t:Math.random()*3,home:zones.get(m.id)};
   if(m.prison||G.jail?.has(m.id)){n.where='prison';const r=rng(hash(m.id));placePerson(p,PRISON.x+(r()-.5)*30,PRISON.z+(r()-.5)*14)}
-  else if(sess.has(m.id)){n.where='seance';const s=m.gov==='Président'?seats.find(s=>s.president):seatPool[si++%seatPool.length];n.seat=s;p.sit=1;p.group.position.set(s.x,s.y-sitY(p),s.z);p.group.rotation.y=s.rot;p.pos={x:s.x,z:s.z}}
+  else if(sess.has(m.id)){n.where='seance';const s=m.gov==='Président'?seats.find(s=>s.president):seatPool[(si++*37+11)%seatPool.length];n.seat=s;p.sit=1;p.group.position.set(s.x,s.y-sitY(p),s.z);p.group.rotation.y=s.rot;p.pos={x:s.x,z:s.z}}
   else if(n.home){n.where='home';const q=randomWalkable(n.home,rng(hash(m.id)))||[n.home.ox+8,n.home.oz+8];placePerson(p,...q)}
   G.npcs.push(n)}
  // habitants anonymes
