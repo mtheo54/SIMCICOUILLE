@@ -14,11 +14,19 @@ Ils ont été convertis depuis l'OBJ d'origine vers un format binaire compact
 153 bâtiments, gratte-ciel et monuments issus de la bibliothèque gratuite de Mint (https://mint.gg/free-3d-models), sous licence
 **CC0 1.0** (domaine public : usage libre, modification et redistribution autorisées, sans attribution obligatoire).
 Ils ont été allégés pour le jeu (maillage simplifié à 60 % des triangles, soit environ 11 k par modèle) et mis à l'échelle
-réelle (par exemple Tour Eiffel 330 m, Big Ben 96 m, Flatiron Building 87 m). Chaque modèle est stocké en trois fichiers :
-`<nom>.json` (géométrie quantifiée et compressée avec meshoptimizer, puis gzip et base64), `<nom>.col.webp` (couleur, 1024 px),
-et `<nom>.nrm.webp` (relief / normal map, 1024 px) ; la carte rugosité et métal (256 px) est intégrée au `.json`.
+réelle (par exemple Tour Eiffel 330 m, Big Ben 96 m, Flatiron Building 87 m). Chaque modèle est stocké en deux fichiers :
+`<nom>.json` (géométrie quantifiée et compressée avec meshoptimizer, puis gzip et base64, avec la carte de relief 1024 px
+et la carte rugosité / métal 256 px intégrées) et `<nom>.col.webp` (couleur, 1024 px).
 La liste complète figure dans `assets/mint/index.json`.
+
+## Véhicules réalistes (`assets/veh/`)
+33 véhicules issus de la même bibliothèque Mint (https://mint.gg/free-3d-models), licence **CC0 1.0** : limousine,
+supercar, hypercar électrique, berlines, coupés, SUV, voitures de police, citadines, kei car, Mini, taxi, bus, fourgon,
+camion, ambulance, camion de pompiers… Même traitement que les bâtiments (environ 11 k triangles, échelle réelle
+d'après la longueur du véhicule), même format : `<nom>.json` (géométrie + relief 512 px + rugosité / métal 256 px)
+et `<nom>.col.webp`. `assets/veh/index.json` indique pour chacun le nom, le rôle du serveur qui y a accès, les dimensions
+et une vignette.
 
 ## Bibliothèque de décompression (`vendor/meshopt_decoder.mjs`)
 Décodeur de meshoptimizer 1.3 par Arseny Kapoulkine (https://github.com/zeux/meshoptimizer), licence **MIT**
-(Copyright (c) 2016-2025 Arseny Kapoulkine). Il sert à décompresser la géométrie des bâtiments Mint.
+(Copyright (c) 2016-2025 Arseny Kapoulkine). Il sert à décompresser la géométrie des bâtiments et véhicules Mint.

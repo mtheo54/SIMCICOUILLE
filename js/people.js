@@ -76,6 +76,7 @@ export const glowPMat=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:
 function part(list,geo,bone,col,pos=[0,0,0],rot=[0,0,0],scl=[1,1,1]){
  let g=geo.index?geo.toNonIndexed():geo.clone();
  _m.compose(new THREE.Vector3(...pos),_q.setFromEuler(_e.set(...rot)),new THREE.Vector3(...scl));g.applyMatrix4(_m);
+ if(RM)remapPart(g,bone);
  const n=g.attributes.position.count,c=new Float32Array(n*3),si=new Uint16Array(n*4),sw=new Float32Array(n*4);_c.set(col);
  for(let i=0;i<n;i++){c[i*3]=_c.r;c[i*3+1]=_c.g;c[i*3+2]=_c.b;si[i*4]=bone;sw[i*4]=1}
  g.setAttribute('color',new THREE.BufferAttribute(c,3));g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
@@ -89,11 +90,32 @@ const BOX=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
 const TOR=(r,t,q,arc=TAU)=>new THREE.TorusGeometry(r,t,Math.max(3,Math.round(6*q)),Math.round(18*q),arc);
 
 /* Positions de repos (avant mise à l'échelle) */
-export const PS=1.3;/* échelle des personnages dans le monde */
-export const sitY=p=>(J.hip-.12)*p.group.scale.y;
+export const PS=.98;/* échelle des personnages dans le monde (≈ 1,72 m pour une taille moyenne) */
+export const sitY=p=>R.hipSit*p.group.scale.y;
 const J={hip:.46,shoulder:.8,neck:.86,head:1.1,HR:.25};
+/* Proportions réelles : le personnage est d'abord modelé dans le gabarit d'origine (grosse tête), puis chaque partie
+   est replacée sur un squelette d'adulte (≈ 7,5 têtes de haut) : jambes et bras allongés, tête réduite, torse élargi.
+   Les petites pièces (mains, chaussures, poignets) gardent leur forme : seul leur point d'ancrage est déplacé. */
+const R={hip:.93,spine:.99,neckB:1.476,headP:1.51,head:.46,shoulder:1.4,arm:1.9,leg:2.02,hipSit:.5};
+let RM=null;
+function makeRemap(bw,sx,hipW){const ax0=bw*sx+.055,ax1=bw*sx*1.1+.035,lx0=.085*hipW,lx1=.1*hipW;
+ const head=v=>[v[0]*R.head,R.headP+(v[1]-J.neck)*R.head,v[2]*R.head];
+ const arm=sd=>v=>[sd*ax1+(v[0]-sd*ax0)*.9,R.shoulder+(v[1]-J.shoulder)*R.arm,v[2]*.9];
+ const leg=sd=>v=>[sd*lx1+(v[0]-sd*lx0)*1.1,R.hip+(v[1]-J.hip)*R.leg,v[2]*1.1];
+ const M={};M[B.root]=v=>v;M[B.hips]=v=>[v[0]*1.1,R.hip+(v[1]-J.hip)*1.2,v[2]*1.1];M[B.spine]=v=>[v[0]*1.1,R.spine+(v[1]-(J.hip+.06))*1.25,v[2]*1.05];
+ for(const k of ['head','eyeL','eyeR','mSmile','mOpen','mFlat','mSad','browL','browR'])M[B[k]]=head;
+ M[B.armL]=M[B.foreL]=arm(1);M[B.armR]=M[B.foreR]=arm(-1);M[B.legL]=leg(1);M[B.legR]=leg(-1);return M}
+const _bb=new THREE.Box3();
+function remapPart(g,bone){const f=RM[bone],P=g.attributes.position,a=P.array;
+ const limb=bone===B.armL||bone===B.armR||bone===B.foreL||bone===B.foreR||bone===B.legL||bone===B.legR;
+ if(limb){_bb.setFromBufferAttribute(P);const h=_bb.max.y-_bb.min.y;if(h<.15){const isLeg=bone===B.legL||bone===B.legR,sc=isLeg?1.2:1.05;
+  const an=[(_bb.min.x+_bb.max.x)/2,isLeg?_bb.min.y:(_bb.min.y+_bb.max.y)/2,(_bb.min.z+_bb.max.z)/2],to=f(an);
+  for(let i=0;i<a.length;i+=3){a[i]=to[0]+(a[i]-an[0])*sc;a[i+1]=to[1]+(a[i+1]-an[1])*sc;a[i+2]=to[2]+(a[i+2]-an[2])*sc}return}}
+ const o0=f([0,0,0]),S=[f([1,0,0])[0]-o0[0],f([0,1,0])[1]-o0[1],f([0,0,1])[2]-o0[2]],N=g.attributes.normal?.array;
+ for(let i=0;i<a.length;i+=3){const o=f([a[i],a[i+1],a[i+2]]);a[i]=o[0];a[i+1]=o[1];a[i+2]=o[2];
+  if(N){const x=N[i]/S[0],y=N[i+1]/S[1],z=N[i+2]/S[2],l=Math.hypot(x,y,z)||1;N[i]=x/l;N[i+1]=y/l;N[i+2]=z/l}}}
 function buildGeometry(L,q=1){
- const P=[],HR=J.HR*L.head,hy=J.head+(L.head-1)*.12,bw=lerp(.15,.2,L.build),sx=L.sil==='m'?1.08:L.sil==='f'?.94:1,hipW=L.sil==='f'?1.08:1;
+ const P=[],HR=J.HR*L.head,hy=J.head+(L.head-1)*.12,bw=lerp(.15,.2,L.build),sx=L.sil==='m'?1.08:L.sil==='f'?.94:1,hipW=L.sil==='f'?1.08:1;RM=makeRemap(bw,sx,hipW);
  const skin=L.skin,top=L.topC,top2=L.top2C,bot=L.botC,hair=L.hairC;
  const darker=h=>_c.set(h).multiplyScalar(.75).getHex(),lighter=h=>_c.set(h).lerp(new THREE.Color(0xffffff),.3).getHex();
  // --- tête ---
@@ -131,7 +153,7 @@ function buildGeometry(L,q=1){
  const sleeves={tshirt:'court',debardeur:'non',sweat:'long',pull:'long',chemise:'long',veste:'long',robe:'court',salopette:'court',holo:'long'}[L.top]||'court';
  const torsoC=L.top==='salopette'?top2:top;
  part(P,CAP(bw,th-bw*1.2,q),B.spine,torsoC,[0,ty+th/2,0],[0,0,0],[sx,1,.78]);
- part(P,CYL(.055,.065,.08,q),B.spine,skin,[0,J.neck+.02,0]); // cou
+ part(P,CYL(.05,.06,.2,q),B.spine,skin,[0,J.neck+.06,0]); // cou
  if(L.top==='sweat'){part(P,TOR(.12,.045,q),B.spine,top,[0,J.neck-.02,-.05],[Math.PI/2-.4,0,0],[1.1,1,1]);part(P,BOX(.18,.08,.02),B.spine,darker(top),[0,ty+th*.3,bw*.78+.005])}
  if(L.top==='chemise'){for(const s of [-1,1])part(P,BOX(.07,.04,.02),B.spine,lighter(top),[s*.045,J.neck-.03,bw*.72],[0,0,s*.5]);for(let i=0;i<4;i++)part(P,SPH(.35),B.spine,0xf0f0f0,[0,ty+th*.2+i*.065,bw*.78+.004],[0,0,0],[.008,.008,.005])}
  if(L.top==='veste'||L.top==='holo'){part(P,BOX(.08,th*.8,.02),B.spine,L.top==='holo'?0xc8f6ff:top2,[0,ty+th*.48,bw*.78]);for(const s of [-1,1])part(P,BOX(.03,th*.75,.025),B.spine,darker(top),[s*.05,ty+th*.48,bw*.78+.004])}
@@ -160,7 +182,7 @@ function buildGeometry(L,q=1){
   part(P,SPH(q*.7),fb,skin,[ax,J.shoulder-armLen-.02,0],[0,0,0],[.058,.062,.055])}
  // accessoires
  accParts(P,L,hy,HR,q,bw,sx,ty,th);
- const g=mergeGeometries(P,false);g.computeBoundingSphere();g.boundingSphere.radius+=.6;return g}
+ RM=null;const g=mergeGeometries(P,false);g.computeBoundingSphere();g.boundingSphere.radius+=.6;return g}
 
 function hairParts(P,L,hy,HR,q){const h=L.hairC,s=L.hairStyle,R=HR*1.07;
  const cap=(tl=.5,pl=TAU,ps=0)=>part(P,SHELL(q,0,Math.PI*tl,ps,pl),B.head,h,[0,hy+.005,-.005],[0,0,0],[R,R*1.02,R*1.04]);
@@ -207,6 +229,7 @@ export class Person{
   const L=this.look,HR=J.HR*L.head,hy=J.head+(L.head-1)*.12,bw=lerp(.15,.2,L.build),sx=L.sil==='m'?1.08:L.sil==='f'?.94:1;
   const pos={root:[0,0,0],hips:[0,J.hip,0],spine:[0,J.hip+.06,0],head:[0,J.neck,0],armL:[bw*sx+.055,J.shoulder,0],armR:[-(bw*sx+.055),J.shoulder,0],foreL:[bw*sx+.055,J.shoulder-.17,0],foreR:[-(bw*sx+.055),J.shoulder-.17,0],
    legL:[.085,J.hip,0],legR:[-.085,J.hip,0],eyeL:[HR*.36,hy+.02,HR*.9],eyeR:[-HR*.36,hy+.02,HR*.9],mSmile:[0,hy-.08,HR*.9],mOpen:[0,hy-.1,HR*.9],mFlat:[0,hy-.09,HR*.9],mSad:[0,hy-.1,HR*.9],browL:[HR*.36,hy+.085,HR*.9],browR:[-HR*.36,hy+.085,HR*.9]};
+  const M=makeRemap(bw,sx,L.sil==='f'?1.08:1);for(const k of Object.keys(pos))pos[k]=M[B[k]](pos[k]);this.eye=pos.eyeL[1];
   for(const [k,i] of Object.entries(B)){const p=pos[k],pp=par[k]?pos[par[k]]:[0,0,0];bones[i].position.set(p[0]-pp[0],p[1]-pp[1],p[2]-pp[2]);if(par[k])bones[B[par[k]]].add(bones[i])}
   const sk=new THREE.Skeleton(bones);const m=new THREE.SkinnedMesh(geo,personMat);m.add(bones[0]);m.updateMatrixWorld(true);m.bind(sk);m.castShadow=true;m.frustumCulled=true;
   this.mesh=m;this.bones=bones;this.group.add(m);this.group.scale.setScalar(this.look.height*PS);
@@ -214,8 +237,8 @@ export class Person{
  }
  extras(){/* auréole et ailes lumineuses */
   if(this.fx){this.fx.forEach(o=>o.parent.remove(o))}this.fx=[];const A=new Set(this.look.acc);
-  if(A.has('aureole')){const o=new THREE.Mesh(new THREE.TorusGeometry(.16,.018,6,24),new THREE.MeshBasicMaterial({color:0xfff2a8,toneMapped:false}));o.rotation.x=Math.PI/2;o.position.set(0,J.head+.36-J.neck,0);this.bones[B.head].add(o);this.fx.push(o)}
-  if(A.has('ailes')){for(const s of [-1,1]){const g=new THREE.SphereGeometry(1,12,8);const o=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xc4a2ff,transparent:true,opacity:.75,toneMapped:false}));o.scale.set(.22,.32,.03);o.position.set(s*.2,.28,-.2);o.rotation.set(0,s*.5,s*.4);this.bones[B.spine].add(o);this.fx.push(o)}}
+  if(A.has('aureole')){const o=new THREE.Mesh(new THREE.TorusGeometry(.16,.018,6,24),new THREE.MeshBasicMaterial({color:0xfff2a8,toneMapped:false}));o.rotation.x=Math.PI/2;o.scale.setScalar(.6);o.position.set(0,(J.head+.36-J.neck)*R.head,0);this.bones[B.head].add(o);this.fx.push(o)}
+  if(A.has('ailes')){for(const s of [-1,1]){const g=new THREE.SphereGeometry(1,12,8);const o=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xc4a2ff,transparent:true,opacity:.75,toneMapped:false}));o.scale.set(.3,.48,.03);o.position.set(s*.22,.35,-.2);o.rotation.set(0,s*.5,s*.4);this.bones[B.spine].add(o);this.fx.push(o)}}
  }
  setLook(l){this.look=l;this.trait=TRAITS[l.trait]||TRAITS.joyeux;this.mood=this.trait.mood;this.build()}
  /* humeur -> bouche, sourcils, yeux */
@@ -230,8 +253,8 @@ export class Person{
  update(dt,o={}){this.t+=dt;const b=this.bones,tr=this.trait,sp=this.speed,run=sp>4,ph=this.t*(run?11:7.5)*Math.max(.6,Math.min(sp,6)/3.2);
   for(const x of b)if(x!==b[B.root]){x.rotation.set(0,0,0)}
   const k=Math.min(1,sp/1.2);let bob=0;
-  if(this.sit>.5){b[B.legL].rotation.x=b[B.legR].rotation.x=-1.45;b[B.hips].position.y=J.hip-.12;b[B.armL].rotation.x=b[B.armR].rotation.x=-.5;b[B.foreL].rotation.x=b[B.foreR].rotation.x=-.4}
-  else{b[B.hips].position.y=J.hip;
+  if(this.sit>.5){b[B.legL].rotation.x=b[B.legR].rotation.x=-1.45;b[B.hips].position.y=R.hipSit;b[B.armL].rotation.x=b[B.armR].rotation.x=-.5;b[B.foreL].rotation.x=b[B.foreR].rotation.x=-.4}
+  else{b[B.hips].position.y=R.hip;
    const sw=Math.sin(ph)*(run?.95:.6)*k;b[B.legL].rotation.x=sw;b[B.legR].rotation.x=-sw;b[B.armL].rotation.x=-sw*.8;b[B.armR].rotation.x=sw*.8;
    b[B.foreL].rotation.x=b[B.foreR].rotation.x=-(run?.9:.25)*k;b[B.armL].rotation.z=.08;b[B.armR].rotation.z=-.08;
    bob=Math.abs(Math.cos(ph))*.045*k*tr.bounce;b[B.spine].rotation.x=(run?.18:.04)*k;
@@ -256,6 +279,7 @@ export class Person{
   if(this.talk>0)this.talk-=dt;
   this.face(dt);
  }
+ eyeY(){return (this.eye||1.63)*this.group.scale.y}
  play(e,d=2.5){this.emote=e;this.emoteT=d;if(e==='parle'||e==='rire')this.talk=d}
 }
 

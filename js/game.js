@@ -12,7 +12,8 @@ import {buildAssembly,asmHeight,insideAsm,asmColliders,seats,setCutaway,ASM,draw
 import {buildPrison,PRISON,PRISON_ROAD,inPrison} from './landscape.js';
 import {buildLinks,onLink} from './links.js';
 import {loadMintIndex} from './mint.js';
-import {initTraffic,updTraffic,refreshZoneCars,train,initTrain,drive,makePlayerCar,trainOn} from './traffic.js';
+import {initTraffic,updTraffic,refreshZoneCars,train,initTrain,drive,trainOn,hitTraffic} from './traffic.js';
+import {loadVehIndex,VEH,VEHB,garageFor,defaultVeh,spawnVehicle,removeVehicle,stepVehicle,vehCamera,hudShow,stopAudio,openGarage,CAMS,vehAudio} from './vehicles.js';
 import {Person,sitY,defaultLook,sanitizeLook,stripPremium,labelSprite,bubbleSprite,TRAITS} from './people.js';
 import {lampU} from './textures.js';
 import {TILE} from './buildings.js';
@@ -48,7 +49,7 @@ export const DATA=()=>data.DATA;
 
 export async function boot(progress){
  if(!G.loaded)load();{const pq=new URLSearchParams(location.search).get('proj');if(pq)S.projects=pq==='all'?['train','aeroport','routes','eolien','barrage','universite','festival','hopital','activites','parcnat']:pq.split(',')}
- await Promise.all([loadAssets(p=>progress(.1+p*.5,'Arbres, voitures et trains…')),loadMintIndex()]);
+ await Promise.all([loadAssets(p=>progress(.1+p*.5,'Arbres, voitures et trains…')),loadMintIndex(),loadVehIndex()]);
  progress(.62,'Relief, rivières et autoroute…');await tick();
  propCfg.near=Q.P.near;propCfg.far=Q.P.far;
  buildWorld(projectOn('train'));buildAssembly(DATA().server.name);buildPrison();
@@ -96,13 +97,13 @@ export function blocked(x,z,r=.35){
  if(!zn){const d=deckAt(x,z);if(d==null&&onLink(x,z)==null&&(inRiver(x,z)||groundAt(x,z)<WATER_Y+.15))return true}
  return false}
 export function groundY(x,z){const a=asmHeight(x,z);if(a!=null)return a;const zn=zoneOf(x,z);
- if(zn){const t=zn.toTile(x,z),o=zn.inside(t.x,t.z)?zn.occ[zn.idx(t.x,t.z)]:-1;const h=zn.hAt(x,z);return o>=0&&zn.b[o]?._y!=null?Math.max(h,zn.b[o]._y+.06):h}
+ if(zn){const t=zn.toTile(x,z),o=zn.inside(t.x,t.z)?zn.occ[zn.idx(t.x,t.z)]:-1;let h=zn.hAt(x,z);const ry=zn.roadY(x-zn.ox,z-zn.oz);if(ry!=null&&ry>h-.6)h=ry;return o>=0&&zn.b[o]?._y!=null?Math.max(h,zn.b[o]._y+.06):h}
  const d=deckAt(x,z),g=groundAt(x,z);if(d!=null&&d>g-1.5)return Math.max(d,g);const l=onLink(x,z);if(l!=null)return Math.max(l,g);return Math.max(g,WATER_Y)}
 
 /* ===== Personnages ===== */
 const npcGroup=new THREE.Group();scene.add(npcGroup);
 function spawnPerson(look,q=1){const p=new Person(look,{q});npcGroup.add(p.group);return p}
-function addLabel(p,m){const role=roleOf(m);const s=labelSprite(m.name,role.color,S.pp[m.id]||m.avatar,isPrem(m));s.position.y=1.85;p.group.add(s);p.label=s;const b=bubbleSprite();b.position.y=2.35;p.group.add(b);p.bubble=b}
+function addLabel(p,m){const role=roleOf(m);const s=labelSprite(m.name,role.color,S.pp[m.id]||m.avatar,isPrem(m));s.position.y=2.02;p.group.add(s);p.label=s;const b=bubbleSprite();b.position.y=2.45;p.group.add(b);p.bubble=b}
 export function say(p,txt,d=3.5){if(!p.bubble)return;p.bubble.userData.say(txt);p.sayT=d;p.play(Math.random()<.5?'parle':(p.trait.emotes[0]||'salut'),Math.min(d,2.5))}
 function randomWalkable(zn,r){for(let k=0;k<30;k++){const x=zn.ox+r()*zn.n*TILE,z=zn.oz+r()*zn.n*TILE;if(!blocked(x,z,.5))return[x,z]}return null}
 function placePerson(p,x,z){p.group.position.set(x,groundY(x,z),z);p.pos={x,z}}
@@ -175,8 +176,8 @@ function updPlayer(dt){const p=G.player;if(!p)return;const k=G.keys;
  if(k.space&&p.onGround){p.vy=5.2;p.onGround=false;p.play('saut',.6)}
  p.vy-=16*dt;let y=p.group.position.y+p.vy*dt;if(y<=gy){y=lerp(p.group.position.y,gy,Math.min(1,dt*18));if(Math.abs(y-gy)<.05)y=gy;p.vy=0;p.onGround=true}
  p.group.position.set(p.pos.x,y,p.pos.z);p.update(dt);
- // la caméra suit
- const tgt=new THREE.Vector3(p.pos.x,y+1.5,p.pos.z),delta=tgt.clone().sub(controls.target);controls.target.add(delta);camera.position.add(delta);
+ // la caméra suit (ou les yeux du personnage en vue à la première personne)
+ if(G.fp)fpCamera(dt);else{const tgt=new THREE.Vector3(p.pos.x,y+1.5,p.pos.z),delta=tgt.clone().sub(controls.target);controls.target.add(delta);camera.position.add(delta)}
  // vue en coupe dans l'Assemblée
  const inA=insideAsm(p.pos.x,p.pos.z);if(inA!==G.inAsm){G.inAsm=inA;setCutaway(inA);G.ui.banner?.(inA?'Assemblée générale':'Grande Place',inA?'Hémicycle · approche-toi d’un siège pour t’asseoir':'Capitale');}
  // changement de quartier
@@ -199,21 +200,46 @@ function standUp(){const p=G.player,s=G.seat;G.seat=null;p.sit=0;if(s){const nx=
 function boardTrain(){G.riding=true;train.riders.add('me');G.player.sit=1;G.ui.toast?.('Tu es à bord. Prochain arrêt : '+(next()?.n||''))}
 const next=()=>RAIL.stations[train.next];
 function leaveTrain(){if(train.state!=='stop')return;G.riding=false;train.riders.delete('me');const s=train.atStation||RAIL.stations[0],P=RAIL.P[s.i];G.player.sit=0;teleport(s.x-P.tz*17,s.z+P.tx*17)}
-/* ----- Conduite ----- */
-function enterCar(){const p=G.player;const g=makePlayerCar(G.carModel||pick(rng(hash(S.me)),['SportsCar','SportsCar2','NormalCar1','SUV']));
- let x=p.pos.x+2.5,z=p.pos.z;if(blocked(x,z,1.2)){x=p.pos.x;z=p.pos.z}g.position.set(x,groundY(x,z),z);drive.on=true;drive.obj=g;drive.v=0;drive.yaw=p.group.rotation.y;p.group.visible=false;controls.maxDistance=90;G.ui.toast?.('Z/W accélérer · S freiner · Q/A et D tourner · E sortir')}
-export function exitCar(){if(!drive.on)return;const p=G.player,g=drive.obj;drive.on=false;const x=g.position.x-Math.cos(drive.yaw)*2.2,z=g.position.z+Math.sin(drive.yaw)*2.2;g.parent.remove(g);p.group.visible=true;
- let tx=x,tz=z;if(blocked(tx,tz))[tx,tz]=[g.position.x,g.position.z];placePerson(p,tx,tz);controls.maxDistance=70}
-function updDrive(dt){const k=G.keys,g=drive.obj;let th=(k.w||k.z||k.up?1:0)-(k.s||k.down?1:0)+(G.joy?.y||0),st=(k.a||k.q||k.left?1:0)-(k.d||k.right?1:0)-(G.joy?.x||0);
- const vmax=k.shift?42:26;drive.v+=th*(th*drive.v<0?22:9)*dt;drive.v*=1-dt*(th?.25:.9);drive.v=clamp(drive.v,-8,vmax);
- drive.yaw+=st*dt*clamp(drive.v/6,-1,1)*1.6;const nx=g.position.x+Math.sin(drive.yaw)*drive.v*dt,nz=g.position.z+Math.cos(drive.yaw)*drive.v*dt;
- const r=1.1;if(!blocked(nx,nz,r)&&!blocked(nx+Math.sin(drive.yaw)*1.8,nz+Math.cos(drive.yaw)*1.8,.6)){g.position.x=nx;g.position.z=nz}else{drive.v*=-.3}
- const gy=groundY(g.position.x,g.position.z);g.position.y=lerp(g.position.y,gy,Math.min(1,dt*10));g.rotation.y=drive.yaw;
- G.player.pos={x:g.position.x,z:g.position.z};G.player.group.position.set(g.position.x,gy,g.position.z);
- const tgt=new THREE.Vector3(g.position.x,gy+1.6,g.position.z),delta=tgt.clone().sub(controls.target);controls.target.add(delta);camera.position.add(delta);
- // caméra derrière la voiture quand on roule
- if(Math.abs(drive.v)>3&&!G.dragging){const want=new THREE.Vector3(g.position.x-Math.sin(drive.yaw)*12,gy+5,g.position.z-Math.cos(drive.yaw)*12);camera.position.lerp(want,Math.min(1,dt*2.5))}
- const zn=zoneOf(g.position.x,g.position.z),zid=zn?zn.id:null;if(zid!==G.zoneAt){G.zoneAt=zid;G.ui.onZone?.(zn)}}
+/* ----- Conduite (physique réaliste : voir vehicles.js) ----- */
+export function myVehicle(){const role=G.me?.role||'new',ok=garageFor(role);return ok.some(v=>v.slug===S.car)?S.car:defaultVeh(role)}
+export function chooseVehicle(){openGarage(G.me?.role||'new',myVehicle(),s=>{S.car=s;save();if(drive.on){exitCar();removeParked()}enterCar();G.ui.toast?.(VEHB.get(s)?.n+' : bonne route !')})}
+function removeParked(){if(G.parked){removeVehicle(G.parked);G.parked=null}}
+const vEnv={groundY,blocked:(x,z,r)=>blocked(x,z,r),hitCar:(x,z,st)=>hitTraffic(x,z,st.info.w*.5,st.info.l*.5,st.yaw),onHit:v=>{if(v>8)G.ui.toast?.('Aïe ! Choc à '+Math.round(v*3.6)+' km/h')}};
+function enterCar(){const p=G.player;if(!VEH.length)return;let st=G.parked;
+ if(!st||Math.hypot(st.x-p.pos.x,st.z-p.pos.z)>9||st.slug!==myVehicle()){removeParked();const slug=myVehicle(),I=VEHB.get(slug),yaw=p.group.rotation.y;
+  // la voiture apparaît à côté du joueur, dans l'axe où il regarde, à un endroit libre
+  let x=p.pos.x,z=p.pos.z;for(const d of [I.w+1,-(I.w+1),I.w+3,-(I.w+3),0]){const tx=p.pos.x+Math.cos(yaw)*d,tz=p.pos.z-Math.sin(yaw)*d;if(!blocked(tx,tz,I.w*.6)&&!blocked(tx+Math.sin(yaw)*I.l*.4,tz+Math.cos(yaw)*I.l*.4,.3)){x=tx;z=tz;break}}
+  st=spawnVehicle(slug,x,groundY(x,z),z,yaw)}
+ G.parked=null;drive.on=true;drive.st=st;drive.obj=st.g;st.cam.yaw=st.yaw;st.cam.pos=null;st.cam.mode=G.fp?'driver':(st.cam.mode==='driver'||st.cam.mode==='hood'?'chase':st.cam.mode);p.group.visible=false;controls.enabled=false;G.camLock=true;
+ G.ui.toast?.(st.info.n+' · Z/W accélérer · S freiner / reculer · Espace frein à main · C caméra · V vue conducteur · G garage · E sortir')}
+export function exitCar(){if(!drive.on)return;const p=G.player,st=drive.st;drive.on=false;hudShow(null);stopAudio();st.dash.visible=false;
+ // on descend côté conducteur ; la voiture reste garée
+ const side=st.info.w*.5+.7,x=st.x+Math.cos(st.yaw)*side,z=st.z-Math.sin(st.yaw)*side;st.vx=st.vz=st.yr=0;st.thr=st.brk=0;G.parked=st;p.group.visible=!G.fp;
+ let tx=x,tz=z;if(blocked(tx,tz))[tx,tz]=[st.x-Math.cos(st.yaw)*side,st.z+Math.sin(st.yaw)*side];if(blocked(tx,tz))[tx,tz]=[st.x-Math.sin(st.yaw)*(st.info.l*.5+1),st.z-Math.cos(st.yaw)*(st.info.l*.5+1)];
+ placePerson(p,tx,tz);p.onGround=true;p.vy=0;p.group.rotation.y=st.yaw;controls.enabled=true;G.camLock=G.fp;
+ if(!G.fp){controls.target.set(tx,p.group.position.y+1.6,tz);camera.position.set(tx-Math.sin(st.yaw)*7,p.group.position.y+3.5,tz-Math.cos(st.yaw)*7);camera.fov=50;camera.updateProjectionMatrix()}}
+function updDrive(dt){const k=G.keys,st=drive.st;const ax=G.joy?.y||0;
+ const inp={thr:clamp((k.w||k.z||k.up?1:0)+Math.max(0,ax),0,1),brk:clamp((k.s||k.down?1:0)+Math.max(0,-ax),0,1),st:clamp((k.a||k.q||k.left?1:0)-(k.d||k.right?1:0)-(G.joy?.x||0),-1,1),hb:!!k.space};
+ st.cam.drag=G.dragging;stepVehicle(st,inp,dt,vEnv);vehCamera(st,camera,dt,controls);hudShow(st);
+ G.player.pos={x:st.x,z:st.z};G.player.group.position.set(st.x,st.y,st.z);
+ const zn=zoneOf(st.x,st.z),zid=zn?zn.id:null;if(zid!==G.zoneAt){G.zoneAt=zid;G.ui.onZone?.(zn)}}
+
+/* ----- Vue à la première personne (à pied : yeux du personnage ; en voiture : place du conducteur) ----- */
+G.fp=false;G.fpYaw=0;G.fpPitch=0;
+export function toggleFP(){if(drive.on){const c=drive.st.cam;const i=c.mode==='driver';c.mode=i?'chase':'driver';c.pos=null;G.fp=!i;if(i){camera.fov=55;camera.updateProjectionMatrix()}return}
+ G.fp=!G.fp;const p=G.player;if(!p)return;if(G.fp){G.fpYaw=p.group.rotation.y;G.fpPitch=0;controls.enabled=false;G.camLock=true;p.group.visible=false;camera.fov=70;camera.updateProjectionMatrix();G.ui.toast?.('Vue à la première personne · glisse pour regarder · V pour revenir')}
+ else{controls.enabled=true;G.camLock=false;p.group.visible=true;camera.fov=50;camera.updateProjectionMatrix();const y=p.group.position.y;controls.target.set(p.pos.x,y+1.6,p.pos.z);camera.position.set(p.pos.x-Math.sin(G.fpYaw)*6,y+3,p.pos.z-Math.cos(G.fpYaw)*6)}}
+const _fpd=new THREE.Vector3();
+function fpCamera(dt){const p=G.player;if(!p)return;const eye=p.eyeY?.()??1.62;const bob=p.speed>.3&&p.onGround?Math.sin(G.time*p.speed*2.4)*.035*Math.min(1,p.speed/3):0;
+ camera.position.set(p.pos.x,p.group.position.y+eye+bob,p.pos.z);_fpd.set(Math.sin(G.fpYaw)*Math.cos(G.fpPitch),Math.sin(G.fpPitch),Math.cos(G.fpYaw)*Math.cos(G.fpPitch));
+ camera.up.set(0,1,0);camera.lookAt(_fpd.add(camera.position));controls.target.copy(camera.position).add(_fpd.sub(camera.position).setLength(.1))}
+// regarder autour : glisser (souris / doigt) ou souris verrouillée (clic droit), en vue conducteur comme à pied
+let lastPt=null;
+addEventListener('pointermove',e=>{if(!G.camLock||G.mode!=='explore')return;const locked=document.pointerLockElement===renderer.domElement;
+ let dx,dy;if(locked){dx=e.movementX;dy=e.movementY}else{if(!G.dragging||!lastPt){lastPt={x:e.clientX,y:e.clientY};return}dx=e.clientX-lastPt.x;dy=e.clientY-lastPt.y;lastPt={x:e.clientX,y:e.clientY}}
+ const k=.0042;if(drive.on){const c=drive.st.cam;c.look=clamp(c.look-dx*k,-2.6,2.6);c.pitch=clamp((c.pitch||0)-dy*k,-.6,.5)}else if(G.fp){G.fpYaw-=dx*k;G.fpPitch=clamp(G.fpPitch-dy*k,-1.35,1.35)}});
+addEventListener('pointerup',()=>{lastPt=null});addEventListener('pointerdown',e=>{lastPt={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('contextmenu',e=>{if(G.camLock&&G.mode==='explore'){e.preventDefault();if(document.pointerLockElement)document.exitPointerLock();else renderer.domElement.requestPointerLock?.()}});
 
 /* ===== Jour / nuit ===== */
 function updTime(dt){if(S.opt.cycle){S.opt.hour=(S.opt.hour+dt/45)%24}setHour(S.opt.hour);const l=sky_.lamp;lampU.value=l;glowMat.color.setScalar(lerp(.55,1.6,l));for(const m of glowMats)m.emissiveIntensity=lerp(.35,2.2,l)}
@@ -222,9 +248,10 @@ function updTime(dt){if(S.opt.cycle){S.opt.hour=(S.opt.hour+dt/45)%24}setHour(S.
 let last=performance.now();
 export function loop(){if(G.shotFrames!=null&&--G.shotFrames<0){window.__ready=true;return}requestAnimationFrame(loop);const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;G.time+=dt;
  windU.value=G.time;waterT.value=G.time;
+ if(G.started&&G.mode!=='explore'&&G.fp&&!drive.on)toggleFP();
  if(G.started){updTime(dt);if(G.mode==='explore')updPlayer(dt);else G.builder?.update(dt);updPeople(dt)}
- animate(dt);animateProjects(dt);updTraffic(dt,controls.target);
- if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}applyZoom(dt);controls.update();camGuard();setFocus(controls.target.x,controls.target.z);flushProps();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
+ animate(dt);animateProjects(dt);updTraffic(dt,camera.position,drive.on?drive.st:null);
+ if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}if(!G.camLock){applyZoom(dt);controls.update()}camGuard();setFocus(controls.target.x,controls.target.z);flushProps();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
  renderer.render(scene,camera);autoQ(dt)}
 
 /* caméra : plan proche adapté à la distance (évite le scintillement en zoomant / dézoomant),
@@ -244,6 +271,11 @@ setInterval(()=>{if(G.started)releaseCheck()},1000);
 /* ===== Entrées ===== */
 const KEYMAP={KeyW:'w',KeyZ:'z',KeyS:'s',KeyA:'a',KeyQ:'q',KeyD:'d',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',ShiftLeft:'shift',ShiftRight:'shift',Space:'space'};
 addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select'))return;const k=KEYMAP[e.code];if(k){G.keys[k]=true;if(k==='space'||k.startsWith('up')||k==='down')e.preventDefault()}
- if(e.code==='KeyE'&&G.mode==='explore'){const a=contextAction();a?.go?.()}});
+ if(e.code==='KeyE'&&G.mode==='explore'){const a=contextAction();a?.go?.()}
+ if(G.mode!=='explore'||!G.started)return;
+ if(e.code==='KeyV')toggleFP();
+ if(e.code==='KeyG')chooseVehicle();
+ if(drive.on){const st=drive.st;if(e.code==='KeyC'){const c=st.cam;c.mode=CAMS[(CAMS.indexOf(c.mode)+1)%CAMS.length];c.pos=null;G.fp=c.mode==='driver';if(c.mode!=='driver'&&c.mode!=='hood'){camera.fov=55;camera.updateProjectionMatrix()}}
+  if(e.code==='KeyL')st.lightsOn=!st.lightsOn;if(e.code==='KeyH'&&st.beacon)st.siren=!st.siren}});
 addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)G.keys[k]=false});
 addEventListener('blur',()=>{G.keys={}});

@@ -8,7 +8,7 @@ import {generate,typeOf,TILE,PALETTES,autoPalette,STATS} from './buildings.js';
 import {Mesher,V} from './mesher.js';
 import {setProps} from './assets.js';
 import {waterMat,glowMat,slotOrigin,SLOT,CAP,groundAt} from './world.js';
-import {ROAD_TYPES,buildRoadMeshes,roadDressing,samplePts,bez} from './roads.js';
+import {ROAD_TYPES,buildRoadMeshes,roadDressing,samplePts,bez,roadProfile,profileY} from './roads.js';
 import {TH,S} from './data.js';
 import {mintNow,mintModel} from './mint.js';
 import {rng,pick,clamp,TAU,hash,fbm,smooth,lerp} from './util.js';
@@ -49,11 +49,15 @@ export class Zone{
  refreshB(){this.occ.fill(-1);this.b.forEach((b,i)=>{const [w,d]=this.dims(b);for(let z=b.z;z<b.z+d;z++)for(let x=b.x;x<b.x+w;x++)if(this.inside(x,z))this.occ[this.idx(x,z)]=i})}
  refreshOcc(){this.refreshB();this.rasterRoads()}
  /* tuiles couvertes par les routes + points d'échantillonnage pour les tests de proximité */
- rasterRoads(){this.rocc.fill(0);this.roadPts=[];for(const r of this.roads){const hw=(r.w||(ROAD_TYPES[r.t]||ROAD_TYPES.rue).w)/2;
-  for(const p of samplePts(r,1.5)){this.roadPts.push([p.x,p.z,hw]);for(let o=-hw+.3;o<=hw-.3;o+=1){const x=p.x-p.tz*o,z=p.z+p.tx*o,tx=Math.floor(x/TILE),tz=Math.floor(z/TILE);if(this.inside(tx,tz))this.rocc[this.idx(tx,tz)]=1}}}
+ rasterRoads(){this.rocc.fill(0);this.roadPts=[];this.roads.forEach((r,k)=>{const hw=(r.w||(ROAD_TYPES[r.t]||ROAD_TYPES.rue).w)/2,lift=.06+(k%12)*.004,pr=roadProfile(r.t);
+  for(const p of samplePts(r,1.5)){const nx=-p.tz,nz=p.tx,y=Math.max(this.hl(p.x,p.z),this.hl(p.x+nx*hw,p.z+nz*hw),this.hl(p.x-nx*hw,p.z-nz*hw))+lift;this.roadPts.push([p.x,p.z,hw,nx,nz,y,pr]);for(let o=-hw+.3;o<=hw-.3;o+=1){const x=p.x-p.tz*o,z=p.z+p.tx*o,tx=Math.floor(x/TILE),tz=Math.floor(z/TILE);if(this.inside(tx,tz))this.rocc[this.idx(tx,tz)]=1}}});
   const B=this.rpB=new Map();for(const q of this.roadPts){const k=Math.floor(q[0]/16)*4096+Math.floor(q[1]/16);let a=B.get(k);if(!a)B.set(k,a=[]);a.push(q)}}
  nearRoad(x,z,m=4){const B=this.rpB;if(!B)return false;const e0=16+m,i0=Math.floor((x-e0)/16),i1=Math.floor((x+e0)/16),j0=Math.floor((z-e0)/16),j1=Math.floor((z+e0)/16);
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=B.get(i*4096+j);if(a)for(const [px,pz,hw] of a){const e=hw+m;if(Math.abs(px-x)<e&&Math.abs(pz-z)<e&&Math.hypot(px-x,pz-z)<e)return true}}return false}
+ /* hauteur de la surface de route (chaussée bombée, trottoirs et terre-pleins surélevés), ou null hors route */
+ roadY(x,z){const B=this.rpB;if(!B)return null;const i0=Math.floor((x-18)/16),i1=Math.floor((x+18)/16),j0=Math.floor((z-18)/16),j1=Math.floor((z+18)/16);let best=null,bd=1e9;
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=B.get(i*4096+j);if(a)for(const q of a){const dx=x-q[0],dz=z-q[1],d2=dx*dx+dz*dz;if(d2<bd&&d2<q[2]*q[2]+1){const off=dx*q[3]+dz*q[4];if(Math.abs(off)<=q[2]){bd=d2;best=q[5]+profileY(q[6],.5-off/(2*q[2]))}}}}
+  return best}
  onRoad(wx,wz){return this.nearRoad(wx-this.ox,wz-this.oz,-.3)}
  canPlace(t,x,z,r,ignore=-1){const ty=typeOf(t);if(!ty)return false;const [w,d]=r%2?[ty.d,ty.w]:[ty.w,ty.d];
   for(let k=z;k<z+d;k++)for(let j=x;j<x+w;j++){if(!this.inside(j,k))return false;const i=this.idx(j,k),o=this.occ[i];if(o>=0&&o!==ignore)return false;if(this.tiles[i]===T.WATER||this.rocc[i])return false}

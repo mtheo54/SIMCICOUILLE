@@ -109,6 +109,7 @@ input[type=range]{accent-color:var(--acc)}
 #banner.on{animation:ban 4s ease forwards}#banner b{display:block;font-size:22px;letter-spacing:-.01em}#banner span{color:#e7e2d6;font-size:13px}
 @keyframes ban{0%{opacity:0;transform:translate(-50%,-10px)}10%,75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 #toast{position:absolute;left:50%;top:84px;transform:translate(-50%,10px);padding:10px 16px;opacity:0;transition:.25s;pointer-events:none!important;max-width:90vw;text-align:center}#toast.on{opacity:1;transform:translate(-50%,0)}
+#vbtn{position:absolute;left:16px;bottom:170px;display:flex;flex-direction:column;gap:8px}#vbtn button{display:flex;align-items:center;gap:8px;padding:8px 12px;font:600 13px inherit;color:inherit;cursor:pointer;border:1px solid var(--line)}#vbtn button.on{outline:2px solid #5b9dff}#vbtn kbd{opacity:.6;font-size:11px}
 #act{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 16px;font-weight:600;cursor:pointer}#act.off{opacity:.6}
 #panel{position:absolute;right:14px;top:72px;bottom:14px;width:min(380px,calc(100vw - 28px));padding:18px;overflow:auto}
 #panel .x{position:absolute;right:10px;top:10px}
@@ -169,6 +170,7 @@ input[type=range]{accent-color:var(--acc)}
  <div id="top"></div>
  <div id="banner"></div>
  <div id="act" class="glass" hidden></div>
+ <div id="vbtn" hidden><button class="glass" id="b-fp">👁 <span>1re personne</span> <kbd>V</kbd></button><button class="glass" id="b-gar">🚗 <span>Garage</span> <kbd>G</kbd></button></div>
  <div id="toast" class="glass"></div>
  <div id="panel" class="glass" hidden></div>
  <div id="buildbar" hidden></div>

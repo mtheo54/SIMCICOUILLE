@@ -2,6 +2,7 @@
    panneau latéral (Ma ville, Membres, Carte, Musique, Réglages), invites d'action, joystick mobile. */
 import * as THREE from '../vendor/three.module.min.js';
 import {renderer,camera,Q,setQuality,QP} from './render.js';
+import {toggleFP,chooseVehicle} from './game.js';
 import {G,boot,loop,spawnPeople,spawnPlayer,visitZone,teleport,contextAction,moveZone,slotOwner,makeZone,sendToPrison,zoneOf,groundY,blocked} from './game.js';
 import {B,TOOLS,DECOS,TERRAIN_MODES,enterBuild,exitBuild,setTool,pickType,rotate,reroll,setPal,delSel,moveSel,undo,redo,thumb,pointerDown,pointerMove,pointerUp,myZone,resetZone,setRoadType,setRoadWidth} from './builder.js';
 import {ROAD_TYPES,bez,roadPreview} from './roads.js';
@@ -230,8 +231,9 @@ let acc=0;
 G.ui.frame=(dt)=>{if(!G.started)return;acc+=dt;
  const a=G.mode==='explore'?contextAction():null,el=$('#act');
  if(a){el.hidden=false;const k=a.label;if(el.dataset.k!==k){el.dataset.k=k;el.innerHTML=`${MOBILE?'':'<kbd>E</kbd>'}<span>${esc(k)}</span>`}el.classList.toggle('off',!a.go)}else el.hidden=true;
- if(acc>.5){acc=0;updClock();if(panel==='carte')drawMap()}};
+ if(acc>.5){acc=0;const vb=$('#vbtn');vb.hidden=G.mode!=='explore';$('#b-fp').classList.toggle('on',!!G.fp);updClock();if(panel==='carte')drawMap()}};
 $('#act').onclick=()=>{const a=contextAction();a?.go?.()};
+$('#b-fp').onclick=e=>{e.currentTarget.blur();toggleFP()};$('#b-gar').onclick=e=>{e.currentTarget.blur();chooseVehicle()};
 
 /* ---------- Joystick mobile ---------- */
 if(MOBILE||matchMedia('(pointer:coarse)').matches){const j=$('#joy'),k=j.querySelector('i');j.hidden=false;let id=null,cx=0,cy=0;

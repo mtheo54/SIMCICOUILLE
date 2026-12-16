@@ -18,20 +18,14 @@ export async function loadMintIndex(){
  }catch(e){console.warn('Bâtiments 3D indisponibles',e)}}
 
 // <slug>.json : géométrie compressée meshoptimizer (positions 14 bits, UV 12 bits, indices) puis gzip, en base64.
-// Textures : <slug>.col.webp (couleur, 1024 px), .nrm.webp (relief, 1024 px), et la carte métal / rugosité (256 px) intégrée au .json
+// Textures : <slug>.col.webp (couleur, 1024 px) ; relief (1024 px) et métal / rugosité (256 px) intégrés au .json
 async function unz(b64){const st=atob(b64),b=new Uint8Array(st.length);for(let i=0;i<st.length;i++)b[i]=st.charCodeAt(i);
  if(b[0]===0x1f&&b[1]===0x8b){if(typeof DecompressionStream==='undefined')throw new Error('gzip non pris en charge');
   return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}return b}
-function texture(url,srgb){return new Promise(ok=>{const img=new Image();img.decoding='async';img.onload=()=>{const t=new THREE.Texture(img);t.flipY=false;if(srgb)t.colorSpace=THREE.SRGBColorSpace;
+export function texture(url,srgb){return new Promise(ok=>{const img=new Image();img.decoding='async';img.onload=()=>{const t=new THREE.Texture(img);t.flipY=false;if(srgb)t.colorSpace=THREE.SRGBColorSpace;
  t.anisotropy=Q.tier==='haute'?8:4;t.needsUpdate=true;ok(t)};img.onerror=()=>ok(null);img.src=url})}
-const done=new Map(),pending=new Map();
-export const mintNow=slug=>done.get(slug)||null;
-export function mintModel(slug){if(done.has(slug))return Promise.resolve(done.get(slug));if(pending.has(slug))return pending.get(slug);
- const m=MINT.get(slug);if(!m)return Promise.resolve(null);
- // sur les petites configurations, seule la texture de couleur est chargée
- const rich=Q.tier==='haute'||Q.tier==='equilibre',base='assets/mint/'+slug;
- const p=Promise.all([fetch(base+'.json').then(r=>r.json()),MeshoptDecoder.ready,texture(base+'.col.webp',true),rich&&m.maps?.includes('nrm')?texture(base+'.nrm.webp'):null])
- .then(async([j,_,map,nrm])=>{const mr=rich&&j.mr?await texture(j.mr):null;
+/* géométrie décodée : centrée en x / z, posée sur y = 0, à l'échelle j.scale */
+export async function geoFrom(j){await MeshoptDecoder.ready;
   const B=await unz(j.gz),nv=j.nv;let o=0;const seg=k=>{const s=B.subarray(o,o+j.len[k]);o+=j.len[k];return s};
   const P=new Uint16Array(nv*4);MeshoptDecoder.decodeVertexBuffer(new Uint8Array(P.buffer),nv,8,seg(0));seg(1);
   const U=new Uint16Array(nv*2);MeshoptDecoder.decodeVertexBuffer(new Uint8Array(U.buffer),nv,4,seg(2));
@@ -40,7 +34,16 @@ export function mintModel(slug){if(done.has(slug))return Promise.resolve(done.ge
   for(let i=0;i<nv;i++){pos[i*3]=(j.min[0]+P[i*4]*ex[0]-cx)*s;pos[i*3+1]=P[i*4+1]*ex[1]*s;pos[i*3+2]=(j.min[2]+P[i*4+2]*ex[2]-cz)*s}
   for(let i=0;i<nv*2;i++)uv[i]=U[i]/j.qu;
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setIndex(new THREE.BufferAttribute(I,1));
-  geo.computeVertexNormals();geo.computeBoundingSphere();
+  geo.computeVertexNormals();geo.computeBoundingSphere();return geo}
+const done=new Map(),pending=new Map();
+export const mintNow=slug=>done.get(slug)||null;
+export function mintModel(slug){if(done.has(slug))return Promise.resolve(done.get(slug));if(pending.has(slug))return pending.get(slug);
+ const m=MINT.get(slug);if(!m)return Promise.resolve(null);
+ // sur les petites configurations, seule la texture de couleur est chargée
+ const rich=Q.tier==='haute'||Q.tier==='equilibre',base='assets/mint/'+slug;
+ const p=Promise.all([fetch(base+'.json').then(r=>r.json()),MeshoptDecoder.ready,texture(base+'.col.webp',true)])
+ .then(async([j,_,map])=>{const [mr,nrm]=await Promise.all([rich&&j.mr?texture(j.mr):null,rich&&j.nrm?texture(j.nrm):null]);
+  const geo=await geoFrom(j);
   // matériau PBR complet (comme le modèle d'origine) : les vitres métalliques reflètent le ciel, la normal map donne le relief des pierres et des briques.
   // glTF : l'axe vert de la normal map est inversé par rapport à three.js quand il n'y a pas de tangentes
   const mat=new THREE.MeshStandardMaterial({map,normalMap:nrm,normalScale:new THREE.Vector2(1,-1),roughnessMap:mr,metalnessMap:mr,roughness:mr?1:.85,metalness:mr?1:0,envMapIntensity:1});

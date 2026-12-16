@@ -17,7 +17,7 @@ export function openCreator(){const m=meM();if(!m)return;L=JSON.parse(JSON.strin
 export function closeCreator(){open=false;$('#creator').hidden=true}
 function loop(){if(!open)return;requestAnimationFrame(loop);const w=$('#cr-view').clientWidth,h=$('#cr-view').clientHeight;if(!w)return;
  const aux=getAux();aux.setPixelRatio(Math.min(devicePixelRatio,2));aux.setSize(w,h,false);auxCanvas.style.width=w+'px';auxCanvas.style.height=h+'px';cam.aspect=w/h;cam.updateProjectionMatrix();
- const ht=1.45*L.height*PS;cam.position.set(0,ht*.62,ht*3.3);cam.lookAt(0,ht*.47,0);P.group.rotation.y=yaw+Math.sin(performance.now()/2400)*.15;P.update(1/60);
+ const ht=1.78*L.height*PS;cam.position.set(0,ht*.62,ht*3.3);cam.lookAt(0,ht*.47,0);P.group.rotation.y=yaw+Math.sin(performance.now()/2400)*.15;P.update(1/60);
  if(!P.emote&&Math.random()<.004)P.play(P.trait.emotes[Math.floor(Math.random()*P.trait.emotes.length)],2.2);aux.setClearColor(0x000000,0);aux.render(scn,cam)}
 function rebuild(){P.setLook(L)}
 function chips(key,list,multi){const prem=isPrem(meM());return`<div class="chips">${list.map(([id,n,p])=>{const on=multi?L[key].includes(id):L[key]===id;const lock=p&&!prem;

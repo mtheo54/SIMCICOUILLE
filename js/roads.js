@@ -74,7 +74,7 @@ function glowTex(type){const src=roadTex(type).userData.canvas,W=src.width,H=src
 const matCache={};
 export const glowMats=[];
 export function roadMat(type){if(matCache[type])return matCache[type];const T=ROAD_TYPES[type]||{};
- const m=new THREE.MeshStandardMaterial({map:roadTex(type),roughness:type==='promenade'?.8:.88,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const m=new THREE.MeshStandardMaterial({map:roadTex(type),bumpMap:roadTex(type),bumpScale:1.4,roughness:type==='promenade'?.8:.88,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
  if(T.glow){m.emissiveMap=glowTex(type);m.emissive=new THREE.Color(0xffffff);m.emissiveIntensity=.35;glowMats.push(m)}return matCache[type]=m}
 /* aperçu dessiné (vignette du menu) : la route en courbe, vue de dessus, avec lampadaires, arbres et voitures */
 const prevCache={};
@@ -109,16 +109,37 @@ export function samplePts(r,step=2){const L=roadLen(r),n=Math.max(1,Math.ceil(L/
 export function roadDist(r,x,z){const P=samplePts(r,3);let best=1e9,bi=0;for(let i=0;i<P.length;i++){const d=Math.hypot(P[i].x-x,P[i].z-z);if(d<best){best=d;bi=i}}return{d:best,p:P[bi],i:bi,n:P.length}}
 
 /* Construit les maillages d'une liste de routes. hf(x,z) = hauteur du sol ; ox,oz = décalage (coord. locales -> maillage local) */
+/* Profil en travers (u = 0..1 comme la texture) : trottoirs surélevés avec bordure verticale, terre-plein central surélevé.
+   Chaque palier : [u0,u1,dy] ; la chaussée est légèrement bombée (évacuation de l'eau). */
+export const CURB=.15;
+const SWF={pavee:.15,neon:.13,rue:.16,sensunique:.16,parking:.11,cyclable:.11,grandeavenue:.08,bus:.08,tram:.07,avenue:.12,boulevard:.09};
+const MEDF={grandeavenue:[.46,.54,CURB],boulevard:[.44,.56,CURB],tram:[.33,.67,.08],voierapide:[.465,.535,.12]};
+const profCache={};
+export function roadProfile(t){if(profCache[t])return profCache[t];const sw=SWF[t]||0,md=MEDF[t],P=[];
+ if(sw)P.push([0,sw,CURB]);const a=sw,b=1-sw;
+ if(md){P.push([a,md[0],0,1]);P.push([md[0],md[1],md[2]]);P.push([md[1],b,0,1])}else P.push([a,b,0,ROAD_TYPES[t]?.cars?1:0]);
+ if(sw)P.push([b,1,CURB]);return profCache[t]={sw,md,P}}
+/* hauteur de surface à la fraction u (0..1) en travers ; crown : bombement de la chaussée */
+export function profileY(pr,u){for(const [u0,u1,dy,cr] of pr.P)if(u>=u0-1e-4&&u<=u1+1e-4){if(!cr)return dy;const k=(u-u0)/(u1-u0||1)*2-1;return dy+.05*(1-k*k)}return 0}
 export function buildRoadMeshes(list,hf,o={}){const by={},nodes=[];
- list.forEach((r,k)=>{const T=ROAD_TYPES[r.t]||ROAD_TYPES.rue,w=r.w||T.w,hw=w/2,P=samplePts(r,2),g=by[r.t]||(by[r.t]={p:[],uv:[],i:[]});const base=g.p.length/3,lift=.06+(k%12)*.004;
-  for(const q of P){const nx=-q.tz,nz=q.tx;const y=Math.max(hf(q.x,q.z),hf(q.x+nx*hw,q.z+nz*hw),hf(q.x-nx*hw,q.z-nz*hw))+lift;
-   g.p.push(q.x+nx*hw,y,q.z+nz*hw,q.x-nx*hw,y,q.z-nz*hw);const v=q.s/Math.max(6,w*1.2);g.uv.push(1,v,0,v)}
-  for(let i=0;i<P.length-1;i++){const a=base+i*2;g.i.push(a,a+2,a+1,a+1,a+2,a+3)}
+ list.forEach((r,k)=>{const T=ROAD_TYPES[r.t]||ROAD_TYPES.rue,w=r.w||T.w,hw=w/2,P=samplePts(r,2),g=by[r.t]||(by[r.t]={p:[],uv:[],i:[]}),lift=.06+(k%12)*.004,pr=roadProfile(r.t);
+  const Y=P.map(q=>{const nx=-q.tz,nz=q.tx;return Math.max(hf(q.x,q.z),hf(q.x+nx*hw,q.z+nz*hw),hf(q.x-nx*hw,q.z-nz*hw))+lift});
+  // une bande par palier (sommets propres : arêtes nettes), avec des sous-divisions pour le bombement
+  const strip=(cols)=>{const base=g.p.length/3,nc=cols.length;
+   P.forEach((q,i)=>{const nx=-q.tz,nz=q.tx,v=q.s/Math.max(6,w*1.2);for(const [u,dy,uu] of cols){const off=(.5-u)*w;g.p.push(q.x+nx*off,Y[i]+dy,q.z+nz*off);g.uv.push(1-(uu??u),v)}});
+   for(let i=0;i<P.length-1;i++)for(let c=0;c<nc-1;c++){const a=base+i*nc+c,b=a+nc;g.i.push(a,b,a+1,a+1,b,b+1)}};
+  const caps=(u0,u1,dy)=>{for(const i of [0,P.length-1]){const q=P[i],nx=-q.tz,nz=q.tx,base=g.p.length/3,sg=i?1:-1;
+    for(const [u,yy] of [[u0,0],[u1,0],[u0,dy],[u1,dy]]){const off=(.5-u)*w;g.p.push(q.x+nx*off,Y[i]+yy,q.z+nz*off);g.uv.push(1-u,.02)}
+    if(sg>0)g.i.push(base,base+1,base+2,base+1,base+3,base+2);else g.i.push(base,base+2,base+1,base+1,base+2,base+3)}};
+  for(const [u0,u1,dy,cr] of pr.P){const n=cr?4:1,cols=[];for(let j=0;j<=n;j++){const u=u0+(u1-u0)*j/n;cols.push([u,profileY(pr,u)])}strip(cols);
+   if(dy>0){if(u0>0)strip([[u0,0,u0+.004],[u0,dy,u0+.004]]);if(u1<1)strip([[u1,dy,u1-.004],[u1,0,u1-.004]]);caps(u0,u1,dy)}}
+  // jupes : descendent sous le terrain pour ne jamais laisser voir le dessous de la route en pente
+  const e0=pr.P[0][2],e1=pr.P[pr.P.length-1][2];strip([[0,-.45,.002],[0,e0,.002]]);strip([[1,e1,.998],[1,-.45,.998]]);
   nodes.push({x:r.a[0],z:r.a[1],w,t:r.t},{x:r.b[0],z:r.b[1],w,t:r.t})});
  // carrefours : disque aux extrémités partagées
  const used=new Set();
  for(let i=0;i<nodes.length;i++){if(used.has(i))continue;const n=nodes[i];let deg=1,w=n.w,t=n.t,same=true;for(let j=i+1;j<nodes.length;j++){const m=nodes[j];if(Math.hypot(m.x-n.x,m.z-n.z)<1.5){deg++;used.add(j);if(m.t!==n.t||Math.abs(m.w-n.w)>.5)same=false;if(m.w>w){w=m.w;t=m.t}}}
-  if(deg===2&&same)continue;if(deg<2&&!o.caps)continue;const g=by[t]||(by[t]={p:[],uv:[],i:[]}),base=g.p.length/3,R=w/2,seg=20,y=hf(n.x,n.z)+.11;
+  if(deg===2&&same)continue;if(deg<2&&!o.caps)continue;const g=by[t]||(by[t]={p:[],uv:[],i:[]}),base=g.p.length/3,R=w/2,seg=20,y=Math.max(hf(n.x,n.z),hf(n.x+R*.7,n.z),hf(n.x-R*.7,n.z),hf(n.x,n.z+R*.7),hf(n.x,n.z-R*.7))+.1;
   g.p.push(n.x,y,n.z);g.uv.push(.33,.02);for(let s=0;s<=seg;s++){const a=s/seg*Math.PI*2;g.p.push(n.x+Math.cos(a)*R,y,n.z+Math.sin(a)*R);g.uv.push(.33,.02)}
   for(let s=0;s<seg;s++)g.i.push(base,base+2+s,base+1+s)}
  const out=[];for(const [t,g] of Object.entries(by)){if(!g.i.length)continue;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(g.p,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(g.uv,2));geo.setIndex(g.i);geo.computeVertexNormals();
