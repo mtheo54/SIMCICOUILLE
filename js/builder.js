@@ -19,14 +19,18 @@ import {buildLinks,linkList,linkAt} from './links.js';
 import {clamp,TAU,smooth} from './util.js';
 
 export const B={tool:'select',type:null,rot:0,variant:1,pal:-1,deco:'CommonTree',sel:-1,selRoad:-1,selLink:-1,moving:null,undo:[],redo:[],on:false,listeners:new Set(),
- road:{t:'rue',w:10,curve:false},terr:{mode:'raise',size:14,str:1}};
+ road:{t:'rue',w:10,curve:false},terr:{mode:'raise',size:14,str:1},wsize:12};
+/* pinceau rond façon Paint : eau et herbe se peignent au cercle, taille réglable (Maj + molette, ou [ et ]) */
+export const ROUND=new Set(['water','grass','terrain']);
+export function brushSize(){return B.tool==='terrain'?B.terr.size:B.wsize}
+export function setBrushSize(v){v=clamp(Math.round(v),4,80);if(B.tool==='terrain')B.terr.size=v;else B.wsize=v;if(hover)showBrush(hover);emit()}
 export const TOOLS=[
  {id:'select',n:'Sélection',k:'1',d:'Clique un bâtiment ou une route pour la modifier, la déplacer ou la supprimer.'},
  {id:'road',n:'Route',k:'2',d:'Clique le départ puis l’arrivée. En mode courbe : départ, point de courbure, arrivée. Les routes se raccordent toutes seules. Hors de ton carré, tu peux tracer routes et chemins pour relier les quartiers des autres.'},
  {id:'path',n:'Allée',k:'3',d:'Allées piétonnes en pavés clairs, tuile par tuile.'},
  {id:'pave',n:'Place',k:'4',d:'Dalles de pierre sur une zone rectangulaire.'},
- {id:'water',n:'Eau',k:'5',d:'Creuse un bassin, un canal ou un étang.'},
- {id:'grass',n:'Herbe',k:'6',d:'Remet de la pelouse (efface allées, places et eau).'},
+ {id:'water',n:'Eau',k:'5',d:'Pinceau rond : peins un étang, un lac ou un canal. Maj + molette ou [ ] pour changer la taille.'},
+ {id:'grass',n:'Herbe',k:'6',d:'Pinceau rond : remet de la pelouse (efface allées, places et eau).'},
  {id:'terrain',n:'Relief',k:'7',d:'Monte, creuse, aplanis ou adoucis le terrain au pinceau.'},
  {id:'deco',n:'Nature',k:'8',d:'Plante des arbres, buissons, fleurs ou rochers au pinceau.'},
  {id:'bull',n:'Démolir',k:'9',d:'Supprime bâtiments, routes et décor dans la zone glissée.'}];
@@ -43,7 +47,7 @@ let grid=null;const hlGeo=new THREE.PlaneGeometry(TILE*.96,TILE*.96).rotateX(-Ma
 const hl=new THREE.InstancedMesh(hlGeo,new THREE.MeshBasicMaterial({transparent:true,opacity:.42,depthWrite:false,depthTest:false,toneMapped:false}),1024);hl.count=0;hl.renderOrder=5;hl.frustumCulled=false;vis.add(hl);
 const ghostMat=new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.72,roughness:.6,emissive:0x2a6a3a,emissiveIntensity:.35,depthWrite:true});
 const ghost=new THREE.Group();vis.add(ghost);let ghostKey='';
-const C_OK=new THREE.Color(0x4ade80),C_BAD=new THREE.Color(0xf05252),C_DEL=new THREE.Color(0xff9a3c),C_SEL=new THREE.Color(0x60a5fa);
+const C_WAT=new THREE.Color(0x38bdf8),C_OK=new THREE.Color(0x4ade80),C_BAD=new THREE.Color(0xf05252),C_DEL=new THREE.Color(0xff9a3c),C_SEL=new THREE.Color(0x60a5fa);
 const prev=new THREE.Group();vis.add(prev);
 const dotGeo=new THREE.SphereGeometry(1,12,8),dotMat=new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false,toneMapped:false});
 const brush=new THREE.Mesh(new THREE.RingGeometry(.94,1,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,depthTest:false,toneMapped:false}));brush.renderOrder=6;brush.visible=false;vis.add(brush);
@@ -71,13 +75,13 @@ export function enterBuild(){const z=myZone();if(!z)return false;if(G.seat)G.ui.
  controls.mouseButtons={LEFT:-1,MIDDLE:THREE.MOUSE.PAN,RIGHT:THREE.MOUSE.ROTATE};controls.touches={ONE:-1,TWO:THREE.TOUCH.DOLLY_ROTATE};
  const c=new THREE.Vector3(z.ox+z.n*TILE/2,z.hAt(z.ox+z.n*TILE/2,z.oz+z.n*TILE/2),z.oz+z.n*TILE/2);const off=new THREE.Vector3(-.55,1.05,.8).normalize().multiplyScalar(z.n*TILE*1.15);
  tween(c,c.clone().add(off));G.player&&(G.player.group.visible=true);emit();return true}
-export function exitBuild(){B.on=false;G.mode='explore';vis.visible=false;cancelMove();cancelRoad();hl.count=0;ghost.visible=false;brush.visible=false;B.sel=-1;B.selRoad=-1;
+export function exitBuild(){B.on=false;G.mode='explore';vis.visible=false;cancelMove();cancelRoad();hl.count=0;ghost.visible=false;brush.visible=false;brushFill.visible=false;B.sel=-1;B.selRoad=-1;
  controls.minDistance=2.5;controls.maxDistance=70;controls.maxPolarAngle=1.48;controls.enablePan=false;controls.mouseButtons=saved.mb||controls.mouseButtons;controls.touches=saved.tc||controls.touches;
  const p=G.player.group.position;const d=new THREE.Vector3(-8,6,12);tween(new THREE.Vector3(p.x,p.y+1.15,p.z),new THREE.Vector3(p.x,p.y+1.15,p.z).add(d));emit()}
 let tw=null;function tween(tgt,pos){G.zoomT=null;tw={t:0,a:controls.target.clone(),b:tgt,pa:camera.position.clone(),pb:pos};if(G.shotFrames!=null){controls.target.copy(tgt);camera.position.copy(pos);tw=null}}
 
 /* ----- Outils ----- */
-export function setTool(t){cancelMove();cancelRoad();B.tool=t;if(t!=='place')B.type=null;B.sel=-1;B.selRoad=-1;B.selLink=-1;hl.count=0;ghost.visible=false;brush.visible=false;emit()}
+export function setTool(t){cancelMove();cancelRoad();B.tool=t;if(t!=='place')B.type=null;B.sel=-1;B.selRoad=-1;B.selLink=-1;hl.count=0;ghost.visible=false;brush.visible=false;brushFill.visible=false;stroke=null;emit()}
 export function pickType(id){cancelMove();cancelRoad();B.tool='place';B.type=id;B.variant=Math.floor(Math.random()*1e6);B.pal=-1;ghostKey='';B.sel=-1;emit()}
 export function setRoadType(t){const T_=ROAD_TYPES[t];if(!T_)return;B.road.t=t;B.road.w=T_.w;const z=myZone();if(B.selRoad>=0){commit(z,()=>{const r=z.roads[B.selRoad];r.t=t;r.w=T_.w})}else if(B.selLink>=0&&linkMine(B.selLink)){commit(z,()=>{const r=linkList()[B.selLink];r.t=t;r.w=T_.w},true)}emit()}
 export function setRoadWidth(w){const T_=ROAD_TYPES[B.road.t];B.road.w=clamp(w,T_.min,T_.max);if(B.selLink>=0&&linkMine(B.selLink)){const z=myZone(),r=linkList()[B.selLink];if(!B._wSnap)B._wSnap=snap(z);r.w=B.road.w;clearTimeout(B._wT);B._wT=setTimeout(()=>{pushUndo(B._wSnap);B._wSnap=null;buildLinks();save()},250)}else if(B.selRoad>=0){const z=myZone(),r=z.roads[B.selRoad];if(r){if(!B._wSnap){B._wSnap=snap(z)}r.w=B.road.w;clearTimeout(B._wT);B._wT=setTimeout(()=>{pushUndo(B._wSnap);B._wSnap=null;rebuild(z)},250)}}redrawRoad()}
@@ -192,6 +196,20 @@ function terrainStep(dt){const z=myZone();if(!terr||!hover||!z)return;const n=z.
   v=clamp(v,WATER_Y-12,260);if(v!==h[k]){h[k]=v;ch=true}}
  if(ch){z.updateGround();terr.changed=true}}
 
+let stroke=null;
+const brushFill=new THREE.Mesh(new THREE.CircleGeometry(1,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x3fa9f5,transparent:true,opacity:.22,depthTest:false,depthWrite:false,toneMapped:false}));brushFill.renderOrder=5;brushFill.visible=false;vis.add(brushFill);
+function circleCells(z,t){const R=B.wsize,out=[];const x0=Math.floor((t.lx-R)/TILE),x1=Math.floor((t.lx+R)/TILE),y0=Math.floor((t.lz-R)/TILE),y1=Math.floor((t.lz+R)/TILE);
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(!z.inside(x,y))continue;const cx=Math.max(x*TILE,Math.min(t.lx,(x+1)*TILE)),cy=Math.max(y*TILE,Math.min(t.lz,(y+1)*TILE));
+  // une tuile est prise si son centre est dans le cercle (ou si le cercle est plus petit qu'une tuile et la touche)
+  if(Math.hypot((x+.5)*TILE-t.lx,(y+.5)*TILE-t.lz)<=R||(R<TILE*.75&&Math.hypot(cx-t.lx,cy-t.lz)<R*.6))out.push([x,y])}
+ if(!out.length&&t.in)out.push([t.x,t.y]);return out}
+function strokeAdd(z,t){for(const c of circleCells(z,t))stroke.set(c+'',c)}
+function showBrush(t){const z=myZone();if(!z||!t)return;const R=brushSize(),y=z.hl(clamp(t.lx,0,z.n*TILE),clamp(t.lz,0,z.n*TILE))+.3;
+ brush.visible=true;brush.scale.setScalar(R);brush.position.set(t.wx,y,t.wz);brush.material.color.set(B.tool==='water'?0x9fdcff:B.tool==='grass'?0xc6f7a0:0xffffff);
+ brushFill.visible=B.tool!=='terrain';if(brushFill.visible){brushFill.scale.setScalar(R);brushFill.position.set(t.wx,y-.02,t.wz);brushFill.material.color.set(B.tool==='water'?0x3fa9f5:0x7ccf55)}
+ if(B.tool==='terrain')return;const tt=TILE_OF[B.tool],cells=stroke?[...stroke.values()]:circleCells(z,t);
+ highlight(z,cells,cells.every(([x,y])=>paintable(z,x,y,tt))?(B.tool==='water'?C_WAT:C_OK):C_BAD)}
+
 /* ----- Souris ----- */
 export function pointerDown(e){if(!B.on)return;const z=myZone();
  if(e.button===2){if(RD.pts.length){cancelRoad();redrawRoad()}return}if(e.button!==0)return;const t=tileAt(e);if(!t)return;hover=t;
@@ -201,10 +219,12 @@ export function pointerDown(e){if(!B.on)return;const z=myZone();
  if(B.tool==='place'){placeAt(t);return}
  if(B.tool==='road'){roadClick(t);return}
  if(B.tool==='terrain'){terr={snap:snap(z),target:z.hl(t.lx,t.lz),changed:false};return}
+ if(B.tool==='water'||B.tool==='grass'){stroke=new Map();strokeAdd(z,t);showBrush(t);return}
  if(B.tool==='deco'){drag={a:t,last:null};decoAt(t);return}
  if(!t.in)return;drag={a:t,b:t}}
 export function pointerMove(e){if(!B.on)return;const t=tileAt(e);hover=t;if(!t)return;const z=myZone();
- if(B.tool==='terrain'){brush.visible=true;brush.scale.setScalar(B.terr.size);brush.position.set(t.wx,z.hl(clamp(t.lx,0,z.n*TILE),clamp(t.lz,0,z.n*TILE))+.3,t.wz);hl.count=0;return}
+ if(B.tool==='terrain'){showBrush(t);hl.count=0;return}
+ if(B.tool==='water'||B.tool==='grass'){if(stroke)strokeAdd(z,t);showBrush(t);return}
  if(B.tool==='road'){redrawRoad();hl.count=0;return}
  if(drag&&B.tool==='deco'){decoAt(t);return}
  if(drag){drag.b={x:clamp(t.x,0,z.n-1),y:clamp(t.y,0,z.n-1)};const line=B.tool==='path';const cells=cellsOf(drag.a,drag.b,line);
@@ -218,15 +238,21 @@ export function pointerUp(e){if(!B.on)return;const z=myZone();
  if(terr){const tr=terr;terr=null;if(tr.changed){pushUndo(tr.snap);
   // l'eau suit le relief creusé
   rebuild(z);emit()}return}
+ if(stroke){const cells=[...stroke.values()];stroke=null;hl.count=0;paintCells(z,TILE_OF[B.tool],cells);if(hover)showBrush(hover);return}
  if(!drag)return;const d=drag;drag=null;if(B.tool==='deco'){rebuild(z);return}
  const cells=cellsOf(d.a,d.b,B.tool==='path');hl.count=0;
  if(B.tool==='bull'){const set=new Set(cells.map(c=>c+'')),x0=Math.min(d.a.x,d.b.x)*TILE,x1=(Math.max(d.a.x,d.b.x)+1)*TILE,z0=Math.min(d.a.y,d.b.y)*TILE,z1=(Math.max(d.a.y,d.b.y)+1)*TILE;
   commit(z,()=>{z.b=z.b.filter(b=>{const [w,dd]=z.dims(b);for(let k=0;k<dd;k++)for(let j=0;j<w;j++)if(set.has([b.x+j,b.z+k]+''))return false;return true});
    z.d=z.d.filter(o=>!set.has([Math.floor(o.x/TILE),Math.floor(o.z/TILE)]+''));
    z.roads=z.roads.filter(r=>!samplePts(r,2).some(p=>p.x>x0&&p.x<x1&&p.z>z0&&p.z<z1))});return}
- const tt=TILE_OF[B.tool];const ok=cells.filter(([x,y])=>paintable(z,x,y,tt));if(!ok.length){G.ui.toast?.('Il y a un bâtiment ou une route ici.');return}
+ paintCells(z,TILE_OF[B.tool],cells)}
+function paintCells(z,tt,cells){const ok=cells.filter(([x,y])=>paintable(z,x,y,tt));if(!ok.length){G.ui.toast?.('Il y a un bâtiment ou une route ici.');return}
  commit(z,()=>{const set=new Set(ok.map(c=>c+'')),N=z.n+1;
   if(tt===T.WATER){let lv=1e9;for(const [x,y] of ok)for(const [i,j] of [[x,y],[x+1,y],[x,y+1],[x+1,y+1]])lv=Math.min(lv,z.h[j*N+i]);lv-=.35;
+   // le coup de pinceau rejoint les plans d'eau qu'il touche : un seul niveau pour tout l'étang
+   const seen=new Set(ok.map(([x,y])=>z.idx(x,y))),q=[];for(const [x,y] of ok)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(z.inside(X,Y)&&!seen.has(z.idx(X,Y))&&z.tiles[z.idx(X,Y)]===T.WATER){seen.add(z.idx(X,Y));q.push([X,Y])}}
+   for(let k=0;k<q.length&&k<6000;k++){const [x,y]=q[k];const w=z.wl[z.idx(x,y)];if(w===w)lv=Math.min(lv,w);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(z.inside(X,Y)&&!seen.has(z.idx(X,Y))&&z.tiles[z.idx(X,Y)]===T.WATER){seen.add(z.idx(X,Y));q.push([X,Y])}}}
+   ok.push(...q);
    for(const [x,y] of ok){z.wl[z.idx(x,y)]=lv;for(const [i,j] of [[x,y],[x+1,y],[x,y+1],[x+1,y+1]])if(!z.locked(i,j))z.h[j*N+i]=Math.min(z.h[j*N+i],lv-1.6)}}
   else for(const [x,y] of ok)z.wl[z.idx(x,y)]=NaN;
   for(const [x,y] of ok)z.tiles[z.idx(x,y)]=tt;if(tt!==T.GRASS)z.d=z.d.filter(o=>!set.has([Math.floor(o.x/TILE),Math.floor(o.z/TILE)]+''))})}
@@ -245,6 +271,7 @@ function decoAt(t){const z=myZone();if(!t.in)return;const lx=t.lx,lz=t.lz;if(dra
 addEventListener('keydown',e=>{if(!B.on||e.target.closest('input,textarea,select'))return;
  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo();return}if((e.ctrlKey||e.metaKey)&&e.code==='KeyY'){e.preventDefault();redo();return}
  if(e.code==='KeyR')rotate();else if(e.code==='Escape'){if(RD.pts.length){cancelRoad();redrawRoad();return}if(B.moving)cancelMove();setTool('select')}else if(e.code==='Delete'||e.code==='Backspace')delSel();else if(e.code==='KeyV')reroll();
+ else if((e.code==='BracketLeft'||e.code==='BracketRight'||e.key==='['||e.key===']')&&ROUND.has(B.tool)){const up=e.code==='BracketRight'||e.key===']';setBrushSize(brushSize()*(up?1.2:1/1.2)+(up?1:-1))}
  else if(e.code==='KeyC'&&B.tool==='road'){B.road.curve=!B.road.curve;cancelRoad();emit()}
  else{const t=TOOLS.find(t=>'Digit'+t.k===e.code);if(t)setTool(t.id)}});
 const fw=new THREE.Vector3(),rt=new THREE.Vector3();
@@ -255,6 +282,7 @@ export function update(dt){if(tw){tw.t=Math.min(1,tw.t+dt*1.6);const k=tw.t*tw.t
  const z=myZone();if(z){const cx=clamp(controls.target.x,-LIM,LIM),cz=clamp(controls.target.z,-LIM,LIM);const dx=cx-controls.target.x,dz=cz-controls.target.z;
   const ty=rh(cx,cz),dy=(ty-controls.target.y)*Math.min(1,dt*4);controls.target.x+=dx;controls.target.z+=dz;controls.target.y+=dy;camera.position.x+=dx;camera.position.z+=dz;camera.position.y+=dy}}
 G.builder={update};
+G.brushWheel=dir=>{if(!B.on||!ROUND.has(B.tool))return false;const v=brushSize();setBrushSize(v*(dir>0?1.15:1/1.15)+dir);return true};
 
 /* ----- Vignettes ----- */
 const thumbs=new Map();let thumbScene=null;const queue=[];let busy=false;

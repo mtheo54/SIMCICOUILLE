@@ -148,8 +148,10 @@ export function animate(dt){for(const a of animated){a.o.rotation[a.axis]+=a.spe
 
 // quelques bâtiments 3D détaillés dans les villes générées (liste courte : peu de téléchargements)
 const MT=l=>l.map(x=>'m_'+x.replace(/-/g,'_'));
-const MINT_TOWN=MT(['low-poly-suburban-house','yellow-suburban-house','blue-suburban-house','red-suburban-house','two-storey-house','modern-house','corner-cafe-building','brick-bakery-shop','fast-food-restaurant','low-poly-shop-building','residential-building','small-apartment-building']);
-const MINT_CAP=MT(['parisian-apartment-building','art-deco-apartment-building','glass-office-building','modern-office-building','corner-cafe-building','neoclassical-bank-building','modern-shopping-mall','brownstone-townhouse']);
+const MINT_TOWN=MT(['gray-suburban-house','white-suburban-house','suburban-family-house','georgian-brick-house','queen-anne-victorian-house','cape-cod-house','tudor-style-house','semi-detached-house','two-storey-house','modern-house','corner-cafe-building','brick-bakery-shop','english-pub','pizza-restaurant-building','japanese-ramen-shop','pet-shop','victorian-townhouse','dutch-canal-house','brick-apartment-building','italian-apartment-building','residential-building','small-apartment-building']);
+const MINT_CAP=MT(['parisian-apartment-building','art-deco-apartment-building','glass-office-building','modern-office-building','corner-cafe-building','neoclassical-bank-building','brownstone-townhouse','victorian-commercial-building','city-block-corner-building','hotel-building','department-store','turkish-apartment-building','italian-apartment-building','brick-apartment-building','realistic-city-building','mid-rise-office-building']);
+// vrais gratte-ciel à l'échelle (de 87 à 320 m) : la ligne d'horizon de la capitale et des grandes villes
+const MINT_SKY=MT(['art-deco-skyscraper','glass-skyscraper-tower','new-york-city-building','hong-kong-apartment-tower','flatiron-building','cyberpunk-city-building','modern-office-skyscraper','skyscraper-under-construction','futuristic-building']);
 const treeName=(r,th)=>{const sp=pick(r,th.trees);return sp+'_'+(1+Math.floor(r()*(sp.includes('Snow')?3:sp==='PalmTree'?2:5)))};
 /* ---------- Villes de départ, au tracé organique ---------- */
 export function generateTown(z,level=10,seed=1){
@@ -177,6 +179,7 @@ export function generateTown(z,level=10,seed=1){
  const [mx,mz]=bez(mr,.5),pt={x:Math.floor((mx+12)/TILE),z:Math.floor((mz+12)/TILE)};
  for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(z.inside(pt.x+i,pt.z+j)&&!z.rocc[z.idx(pt.x+i,pt.z+j)])z.tiles[z.idx(pt.x+i,pt.z+j)]=T.PAVE;
  z.tiles[z.idx(clamp(pt.x+1,0,n-1),clamp(pt.z+1,0,n-1))]=0;tryPlace(z.prem&&r()<.6?pick(r,['holo','arche']):pick(r,['kiosque','statue','place']),pt.x+1,pt.z+1);
+ if(dens>.5){const want=Math.round((dens-.4)*5);for(let k=0,got=0;k<400&&got<want;k++){const x=Math.floor(r()*n),y=Math.floor(r()*n);if(!inCore(x,y,.8)||!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*2))continue;if(tryPlace(pick(r,MINT_SKY),x,y))got++}}
  const tries=n*n*(.22+dens*.2);
  for(let i=0;i<tries;i++){const x=Math.floor(r()*n),y=Math.floor(r()*n),k=z.idx(x,y);if(z.tiles[k]!==0||z.occ[k]>=0||z.rocc[k])continue;
   const ic=inCore(x,y);if(!ic&&r()<.9)continue;if(!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*(ic?2.3:1.3)))continue;(r()<.14&&tryPlace(pick(r,MINT_TOWN),x,y))||tryPlace(pick(r,pref),x,y)||tryPlace(pick(r,['pavillon','boutique','parc','immeuble']),x,y)}
@@ -213,6 +216,8 @@ export function capitalZone(){const z=new Zone('__capital',{slot:CAP,size:SLOT,t
  put('parlement',30,12,0);put('radio',50,31,3);
  for(const [t,x,y] of [['mairie',18,18],['musee',42,42],['bibliotheque',42,19],['hopital',18,42],['ecole',24,18],['police',38,17],['pompiers',18,25],['grandparc',41,36],['cinema',25,44],['salleconcert',28,44],['granderoue',18,35],['statue',35,42],['stade',6,22],['piscine',8,44]])put(t,x,y);
  for(let y=14;y<20;y++)for(let x=28;x<36;x++)if(!z.rocc[z.idx(x,y)]&&z.occ[z.idx(x,y)]<0)z.tiles[z.idx(x,y)]=T.PAVE;
+ // quartier d'affaires : les tours se dressent au-delà du second anneau, dans les angles de la capitale
+ const used=new Set();for(let i=0,got=0;i<4000&&got<6;i++){const x=Math.floor(r()*n),y=Math.floor(r()*n);const d=Math.hypot((x+.5)*TILE-C,(y+.5)*TILE-C);if(d<R+26||!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*3))continue;const t=pick(r,MINT_SKY.filter(t=>!used.has(t)));if(put(t,x,y)){got++;used.add(t)}}
  for(let i=0;i<1600;i++){const x=Math.floor(r()*n),y=Math.floor(r()*n);if(z.tiles[z.idx(x,y)])continue;if((x>=27&&x<=36&&y<20)||(x>=47&&x<=53&&y>=28&&y<=35))continue;
   const d=Math.hypot((x+.5)*TILE-C,(y+.5)*TILE-C);if(!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*1.4))continue;
   if(r()<.16&&put(pick(r,MINT_CAP),x,y))continue;

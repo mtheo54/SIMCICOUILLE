@@ -2,6 +2,7 @@
    habitants et membres (balades, gestes, bulles), Assemblée, train, voiture, jour/nuit, boucle. */
 import * as THREE from '../vendor/three.module.min.js';
 import {OrbitControls} from '../vendor/addons/controls/OrbitControls.js';
+import {glowMats} from './roads.js';
 import {renderer,scene,camera,setHour,sky_,updSun,frameSky,autoQ,resize,setQuality,Q} from './render.js';
 import {loadAssets,flushProps,windU,setFocus,propCfg} from './assets.js';
 import {buildWorld,slotCenter,slotOrigin,waterT,glowMat,groundAt,deckAt,inRiver,colliders,WATER_Y,RAIL,CAP,NS,SLOT,HALF,setHoles,SPUR} from './world.js';
@@ -26,6 +27,8 @@ controls.enableDamping=true;controls.dampingFactor=.1;controls.maxPolarAngle=1.4
    du navigateur est sous 100 %, et certaines souris envoient des crans énormes) */
 G.zoomT=null;
 addEventListener('wheel',e=>{if(e.target!==renderer.domElement)return;e.stopImmediatePropagation();e.preventDefault();if(!controls.enabled)return;
+ // Maj + molette (Maj transforme parfois la molette en défilement horizontal) : taille du pinceau rond
+ if((e.shiftKey||e.altKey)&&G.mode==='build'&&G.brushWheel){const v=e.deltaY||e.deltaX;if(v&&G.brushWheel(-Math.sign(v)))return}
  const d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?600:1),n=clamp(d/100,-1,1);if(!n)return;
  const cur=G.zoomT??camera.position.distanceTo(controls.target);G.zoomT=clamp(cur*Math.pow(1.12,n),controls.minDistance,controls.maxDistance)},{capture:true,passive:false});
 const _zo=new THREE.Vector3();
@@ -213,7 +216,7 @@ function updDrive(dt){const k=G.keys,g=drive.obj;let th=(k.w||k.z||k.up?1:0)-(k.
  const zn=zoneOf(g.position.x,g.position.z),zid=zn?zn.id:null;if(zid!==G.zoneAt){G.zoneAt=zid;G.ui.onZone?.(zn)}}
 
 /* ===== Jour / nuit ===== */
-function updTime(dt){if(S.opt.cycle){S.opt.hour=(S.opt.hour+dt/45)%24}setHour(S.opt.hour);const l=sky_.lamp;lampU.value=l;glowMat.color.setScalar(lerp(.55,1.6,l))}
+function updTime(dt){if(S.opt.cycle){S.opt.hour=(S.opt.hour+dt/45)%24}setHour(S.opt.hour);const l=sky_.lamp;lampU.value=l;glowMat.color.setScalar(lerp(.55,1.6,l));for(const m of glowMats)m.emissiveIntensity=lerp(.35,2.2,l)}
 
 /* ===== Boucle ===== */
 let last=performance.now();

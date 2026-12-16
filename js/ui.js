@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import {renderer,camera,Q,setQuality,QP} from './render.js';
 import {G,boot,loop,spawnPeople,spawnPlayer,visitZone,teleport,contextAction,moveZone,slotOwner,makeZone,sendToPrison,zoneOf,groundY,blocked} from './game.js';
 import {B,TOOLS,DECOS,TERRAIN_MODES,enterBuild,exitBuild,setTool,pickType,rotate,reroll,setPal,delSel,moveSel,undo,redo,thumb,pointerDown,pointerMove,pointerUp,myZone,resetZone,setRoadType,setRoadWidth} from './builder.js';
-import {ROAD_TYPES,bez} from './roads.js';
+import {ROAD_TYPES,bez,roadPreview} from './roads.js';
 import {PROJECTS,MINISTRIES,canRun,ministerOf,toggleProject} from './projects.js';
 import {openCreator} from './creator.js';
 import {zones,wildZone} from './city.js';
@@ -91,12 +91,15 @@ function renderBuild(){const z=myZone();
  const fly=$('#flyout');
  if(B.tool==='road'||(B.tool==='select'&&(B.selRoad>=0||B.selLink>=0))){fly.hidden=false;const R=ROAD_TYPES[B.road.t];
   fly.innerHTML=`<div class="fly-h"><b>${(B.selRoad>=0||B.selLink>=0)?'Route sélectionnée':'Tracer une route'}</b><span>${(B.selRoad>=0||B.selLink>=0)?'Change son type ou sa largeur, ou supprime-la':B.road.curve?'Départ · point de courbure · arrivée':'Départ · arrivée (la suivante repart de là)'} — clic droit ou Échap pour arrêter</span></div>
-  <div class="decos">${Object.entries(ROAD_TYPES).map(([k,t])=>`<button class="chip${B.road.t===k?' on':''}" data-rt="${k}" title="${esc(t.d)}">${esc(t.n)}</button>`).join('')}</div>
+  <div class="rgroups">${['Piétons','Rues','Grands axes'].map(g=>`<div class="rgrp"><i>${g}</i><div class="rcards">${Object.entries(ROAD_TYPES).filter(([k,t])=>t.g===g).map(([k,t])=>`<button class="rcard${B.road.t===k?' on':''}" data-rt="${k}" title="${esc(t.d)}"><img src="${roadPreview(k)}" alt=""><span>${esc(t.n)}</span></button>`).join('')}</div></div>`).join('')}</div>
+  <div class="rbig"><img src="${roadPreview(B.road.t,260,110)}" alt=""><div><b>${esc(R.n)}</b><p>${esc(R.d)}</p><small>${R.cars?'Voitures':'Sans voitures'} · ${R.w} m par défaut (${R.min} à ${R.max} m)${R.lamps?' · lampadaires':''}${R.trees?' · arbres':''}</small></div></div>
   <div class="row ropt">${(B.selRoad>=0||B.selLink>=0)?`<button class="btn sm danger" id="i-del">${ico('trash')}Supprimer</button>`:`<div class="seg sm"><button class="${!B.road.curve?'on':''}" data-curve="0">Droite</button><button class="${B.road.curve?'on':''}" data-curve="1">Courbe <kbd>C</kbd></button></div>`}
-  <label class="sl"><span>Largeur <b id="rw-v">${B.road.w.toFixed(1)} m</b></span><input type="range" id="rw" min="${R.min}" max="${R.max}" step=".5" value="${B.road.w}"></label></div><p class="hint">${esc(R.d)}</p>`}
- else if(B.tool==='terrain'){fly.hidden=false;fly.innerHTML=`<div class="fly-h"><b>Relief</b><span>Maintiens le clic et promène le pinceau · les bords restent raccordés au paysage</span></div>
+  <label class="sl"><span>Largeur <b id="rw-v">${B.road.w.toFixed(1)} m</b></span><input type="range" id="rw" min="${R.min}" max="${R.max}" step=".5" value="${B.road.w}"></label></div>`}
+ else if(B.tool==='terrain'){fly.hidden=false;fly.innerHTML=`<div class="fly-h"><b>Relief</b><span>Pinceau rond : maintiens le clic et promène-le · <kbd>Maj</kbd> + molette ou <kbd>[</kbd> <kbd>]</kbd> pour le grossir ou le rapetisser</span></div>
   <div class="decos">${TERRAIN_MODES.map(([k,n])=>`<button class="chip${B.terr.mode===k?' on':''}" data-tm="${k}">${n}</button>`).join('')}</div>
-  <div class="row ropt"><label class="sl"><span>Taille <b>${B.terr.size} m</b></span><input type="range" id="ts" min="6" max="48" step="1" value="${B.terr.size}"></label><label class="sl"><span>Force <b>${B.terr.str.toFixed(1)}</b></span><input type="range" id="tf" min=".2" max="3" step=".1" value="${B.terr.str}"></label></div>`}
+  <div class="row ropt"><label class="sl"><span>Rayon du pinceau <b>${B.terr.size} m</b></span><input type="range" id="ts" min="4" max="80" step="1" value="${B.terr.size}"></label><label class="sl"><span>Force <b>${B.terr.str.toFixed(1)}</b></span><input type="range" id="tf" min=".2" max="3" step=".1" value="${B.terr.str}"></label></div>`}
+ else if(B.tool==='water'||B.tool==='grass'){fly.hidden=false;const W_=B.tool==='water';fly.innerHTML=`<div class="fly-h"><b>${W_?'Eau':'Herbe'} · pinceau rond</b><span>Clique ou glisse pour peindre${W_?' un étang, un lac ou une rivière (il rejoint l’eau qu’il touche)':' de la pelouse (efface eau, allées et places)'} · <kbd>Maj</kbd> + molette ou <kbd>[</kbd> <kbd>]</kbd> pour la taille</span></div>
+  <div class="row ropt"><div class="seg sm">${[[4,'S'],[12,'M'],[28,'L'],[55,'XL']].map(([v,n])=>`<button class="${B.wsize===v?'on':''}" data-bs="${v}">${n}</button>`).join('')}</div><label class="sl"><span>Rayon du pinceau <b>${B.wsize} m</b></span><input type="range" id="bs" min="4" max="80" step="1" value="${B.wsize}"></label></div>`}
  else if(B.tool==='deco'){fly.hidden=false;fly.innerHTML=`<div class="fly-h"><b>Nature</b><span>Clique ou glisse sur ton terrain pour planter</span></div><div class="decos">${DECOS.map(d=>`<button class="chip${B.deco===d.id?' on':''}" data-deco="${d.id}">${esc(d.n)}</button>`).join('')}</div>`}
  else if(cat){fly.hidden=false;const list=TYPES.filter(t=>t.cat===cat);const prem=isPrem(meM());
   fly.innerHTML=`<div class="fly-h"><b>${esc(CATS.find(c=>c.id===cat).name)}</b><span>${list.length} modèles · chaque pose crée une variante unique</span><button class="ib" data-cat="${cat}">${ico('close')}</button></div>
@@ -116,6 +119,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-tool]');if
  const c=e.target.closest('[data-cat]');if(c){cat=cat===c.dataset.cat?null:c.dataset.cat;if(B.tool==='deco')setTool('select');renderBuild();return}
  const ty=e.target.closest('[data-type]');if(ty){if(ty.classList.contains('lock')){G.ui.toast('Réservé aux membres Onirique.');return}pickType(ty.dataset.type);return}
  const d=e.target.closest('[data-deco]');if(d){B.deco=d.dataset.deco;renderBuild();return}
+ const bs=e.target.closest('[data-bs]');if(bs){B.wsize=+bs.dataset.bs;renderBuild();return}
  const rt=e.target.closest('[data-rt]');if(rt){setRoadType(rt.dataset.rt);return}
  const cv=e.target.closest('[data-curve]');if(cv){B.road.curve=cv.dataset.curve==='1';renderBuild();return}
  const tmo=e.target.closest('[data-tm]');if(tmo){B.terr.mode=tmo.dataset.tm;renderBuild();return}
@@ -178,6 +182,7 @@ document.addEventListener('change',e=>{
  if(e.target.id==='vol'){audio.volume=+e.target.value}});
 document.addEventListener('input',e=>{if(e.target.id==='vol')audio.volume=+e.target.value;
  if(e.target.id==='rw'){setRoadWidth(+e.target.value);const v=$('#rw-v');if(v)v.textContent=B.road.w.toFixed(1)+' m'}
+ if(e.target.id==='bs'){B.wsize=+e.target.value;e.target.previousElementSibling.querySelector('b').textContent=B.wsize+' m'}
  if(e.target.id==='ts'){B.terr.size=+e.target.value;e.target.previousElementSibling.querySelector('b').textContent=B.terr.size+' m'}
  if(e.target.id==='tf'){B.terr.str=+e.target.value;e.target.previousElementSibling.querySelector('b').textContent=B.terr.str.toFixed(1)}});
 
@@ -202,7 +207,7 @@ function drawMap(){const c=$('#mm');if(!c)return;const x=c.getContext('2d'),S8=S
   x.fillStyle=cap?'#f5b82e':own===S.me?'#60a5fa':own?roleOf(memberById(own)).color+'cc':'rgba(143,208,122,.18)';x.beginPath();x.roundRect(a+.5,b+.5,w-1,w-1,3);x.fill();
   if(!own&&!cap){x.strokeStyle='#8fd07a';x.setLineDash([3,3]);x.lineWidth=1;x.stroke();x.setLineDash([])}
   x.fillStyle='#fff';x.font='600 9px system-ui';x.textAlign='center';const lb=cap?'Capitale':own?memberById(own).name:'';if(lb){x.fillText(lb.length>7?lb.slice(0,6)+'…':lb,a+w/2,b+w/2+3)}}
- for(const r of S.links||[]){const pts=[];for(let k=0;k<=12;k++)pts.push((([u,v])=>({x:u,z:v}))(bez(r,k/12)));poly(pts,r.t==='chemin'||r.t==='pietonne'?1.2:2,r.t==='chemin'?'#c9b48a':'#e8e4da')}
+ for(const r of S.links||[]){const pts=[];for(let k=0;k<=12;k++)pts.push((([u,v])=>({x:u,z:v}))(bez(r,k/12)));poly(pts,ROAD_TYPES[r.t]?.ped?1.2:2,ROAD_TYPES[r.t]?.ped?'#c9b48a':'#e8e4da')}
  const p=G.player?.group.position;if(p){const [a,b]=P(p.x,p.z);x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=2;x.beginPath();x.arc(a,b,5,0,7);x.fill();x.stroke()}
  if(trainOn()){const [tx,tz]=P(train.pos.x,train.pos.z);x.fillStyle='#ff5470';x.beginPath();x.arc(tx,tz,4,0,7);x.fill()}}
 document.addEventListener('click',e=>{if(e.target.id!=='mm')return;const r=e.target.getBoundingClientRect();const wx=(e.clientX-r.left)*(MMW/r.width)/mmScale+mmOx,wz=(e.clientY-r.top)*(MMH/r.height)/mmScale+mmOz;

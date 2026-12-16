@@ -344,7 +344,7 @@ G.iles=(M,N,ctx)=>{const {R,W,D,pal}=ctx;lot(M,W,D,0x7fb58a);for(let i=0;i<4;i++
 
 /* ---------- Catalogue ---------- */
 export const CATS=[
- {id:'res',name:'Résidentiel',icon:'🏠'},{id:'com',name:'Commerces',icon:'🛍️'},{id:'off',name:'Bureaux',icon:'🏢'},{id:'ind',name:'Industrie',icon:'🏭'},
+ {id:'res',name:'Résidentiel',icon:'🏠'},{id:'com',name:'Commerces',icon:'🛍️'},{id:'off',name:'Bureaux',icon:'🏢'},{id:'sky',name:'Gratte-ciel',icon:'🏙️'},{id:'ind',name:'Industrie',icon:'🏭'},
  {id:'pub',name:'Services',icon:'🏛️'},{id:'cul',name:'Culture',icon:'🎵'},{id:'lei',name:'Loisirs',icon:'🌳'},{id:'nrj',name:'Énergie',icon:'⚡'},{id:'mon',name:'Monuments',icon:'🗿'},{id:'oni',name:'Onirique',icon:'✦',prem:true}];
 export const TYPES=[
  ['pavillon','Pavillon','res',1,1,'Maison individuelle avec jardin, toit à deux pans ou en croupe.'],

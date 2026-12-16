@@ -132,6 +132,11 @@ input[type=range]{accent-color:var(--acc)}
 .card{flex:none;width:132px;padding:6px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid transparent;text-align:left}.card:hover{background:rgba(255,255,255,.09)}.card.on{border-color:var(--acc);background:rgba(245,184,46,.12)}.card.lock{opacity:.5}
 .card .th{display:block;height:90px;border-radius:9px;background:linear-gradient(180deg,#3a4a64,#283244) center/cover no-repeat;margin-bottom:6px}.card b{display:block;font-size:12.5px;line-height:1.25}.card small{color:var(--mut);font-size:11px}
 .decos{display:flex;flex-wrap:wrap;gap:6px}
+.rgroups{display:flex;flex-direction:column;gap:5px;max-height:min(38vh,300px);overflow:auto;padding-right:4px}.rgrp>i{font-style:normal;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 2px 4px;display:block}
+.rcards{display:flex;flex-wrap:wrap;gap:6px}.rcard{width:94px;padding:0;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.06);border:2px solid transparent;text-align:left}.rcard img{display:block;width:100%;height:54px;object-fit:cover}
+.rcard span{display:block;font-size:11px;line-height:1.15;padding:3px 5px 4px;min-height:2.3em}.rcard:hover{background:rgba(255,255,255,.13)}.rcard.on{border-color:var(--acc);background:rgba(255,200,60,.16)}
+.rbig{display:flex;gap:12px;align-items:center;margin-top:8px}.rbig img{width:170px;height:70px;border-radius:10px;object-fit:cover;flex:none}.rbig b{font-size:15px}.rbig p{margin:3px 0;color:var(--mut);font-size:12.5px}.rbig small{color:var(--mut);font-size:11.5px}
+@media (max-width:700px){.rcard{width:88px}.rcard img{height:54px}.rbig img{width:120px;height:56px}}
 #inspect{position:absolute;left:14px;bottom:14px;width:280px;padding:14px}#inspect b{font-size:15px}#inspect p{margin:4px 0 8px;color:var(--mut);font-size:12.5px}
 .pals{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.pal{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,var(--a) 55%,var(--b) 55%);border:2px solid transparent}.pal.on{border-color:#fff}.pal[data-pal="-1"]{width:auto;padding:0 8px;background:rgba(255,255,255,.08);font-size:11.5px;font-weight:700}
 
