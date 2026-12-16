@@ -12,12 +12,14 @@ import {buildAssembly,asmHeight,insideAsm,asmColliders,seats,setCutaway,ASM,draw
 import {buildPrison,PRISON,PRISON_ROAD,inPrison} from './landscape.js';
 import {buildLinks,onLink} from './links.js';
 import {loadMintIndex} from './mint.js';
+import {updMap} from './map.js';
+import {interiorAction,updInterior,interiorCam} from './interiors.js';
 import {initTraffic,updTraffic,refreshZoneCars,train,initTrain,drive,trainOn,hitTraffic} from './traffic.js';
 import {loadVehIndex,VEH,VEHB,garageFor,defaultVeh,spawnVehicle,removeVehicle,stepVehicle,vehCamera,hudShow,openGarage,CAMS,tuneOf,repair} from './vehicles.js';
 import {crash,thud,horn,siren,sirenLevel,unlockAudio} from './sfx.js';
 import {emit,updFx,updTracers} from './fx.js';
 import {updGta,carHitPeople,gtaKey,gtaPerson,gtaPlayer,gtaCarHit,heistAction} from './gta.js';
-import {Person,sitY,defaultLook,sanitizeLook,stripPremium,labelSprite,bubbleSprite,TRAITS} from './people.js';
+import {Person,sitY,defaultLook,sanitizeLook,stripPremium,labelSprite,bubbleSprite,TRAITS,loadAnims} from './people.js';
 import {lampU} from './textures.js';
 import {TILE} from './buildings.js';
 import {S,load,save,DATA as _D,memberById,meM,isPrem,themeOf,zoneSizeOf,roleOf,TH,projectOn} from './data.js';
@@ -26,7 +28,7 @@ import {$,clamp,lerp,rng,pick,hash,TAU,angDiff,MOBILE,segDist} from './util.js';
 
 export const G=window.__G={mode:'explore',player:null,me:null,npcs:[],citizens:[],zoneAt:null,keys:{},walkTo:null,seat:null,riding:false,ui:{},started:false,time:0};
 export const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true;controls.dampingFactor=.1;controls.maxPolarAngle=1.48;controls.minDistance=2.5;controls.maxDistance=70;controls.enablePan=false;controls.rotateSpeed=.6;
+G.controls=controls;G.groundY0=(x,z)=>groundY(x,z);G.blocked=(x,z,r)=>blocked(x,z,r);controls.enableDamping=true;controls.dampingFactor=.1;controls.maxPolarAngle=1.48;controls.minDistance=2.5;controls.maxDistance=70;controls.enablePan=false;controls.rotateSpeed=.6;
 /* molette : zoom maison, un cran = 12 %, en douceur (la version de three.js divise par zéro si le zoom
    du navigateur est sous 100 %, et certaines souris envoient des crans énormes) */
 G.zoomT=null;
@@ -52,7 +54,7 @@ export const DATA=()=>data.DATA;
 
 export async function boot(progress){
  if(!G.loaded)load();{const pq=new URLSearchParams(location.search).get('proj');if(pq)S.projects=pq==='all'?['train','aeroport','routes','eolien','barrage','universite','festival','hopital','activites','parcnat']:pq.split(',')}
- await Promise.all([loadAssets(p=>progress(.1+p*.5,'Arbres, voitures et trains…')),loadMintIndex(),loadVehIndex()]);
+ await Promise.all([loadAssets(p=>progress(.1+p*.5,'Arbres, voitures et trains…')),loadMintIndex(),loadVehIndex(),loadAnims()]);
  progress(.62,'Relief, rivières et autoroute…');await tick();
  propCfg.near=Q.P.near;propCfg.far=Q.P.far;
  buildWorld(projectOn('train'));buildAssembly(DATA().server.name);buildPrison();
@@ -91,7 +93,7 @@ export function saveZone(z){if(!z||z.id.startsWith('__'))return;S.cities[z.id]=z
 
 /* ===== Collisions et sol ===== */
 export function zoneOf(x,z){for(const zn of zones.values())if(zn.contains(x,z))return zn;return null}
-export function blocked(x,z,r=.35){
+export function blocked(x,z,r=.35){if(G.inside)return G.inside.blocked(x,z,r);
  if(Math.abs(x)>HALF-60||Math.abs(z)>HALF-60)return true;
  const zn=zoneOf(x,z);if(zn){if(zn.blocked(x,z,r))return true;for(const c of zn.circles||[])if(Math.abs(c.x-x)<c.r+r&&Math.abs(c.z-z)<c.r+r&&Math.hypot(c.x-x,c.z-z)<c.r+r)return true;if(zn.waterAt(x,z))return true;}
  for(const c of colliders){if(c.circle){if(Math.hypot(c.x-x,c.z-z)<c.r+r)return true}else if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return true}
@@ -101,7 +103,7 @@ export function blocked(x,z,r=.35){
  if(G.solid&&G.solid(x,z,r))return true;
  return false}
 export function groundY(x,z){const g=groundY0(x,z),r=G.rampY?.(x,z);return r!=null&&r>g?r:g}
-function groundY0(x,z){const a=asmHeight(x,z);if(a!=null)return a;const zn=zoneOf(x,z);
+function groundY0(x,z){if(G.inside)return G.inside.floor;const a=asmHeight(x,z);if(a!=null)return a;const zn=zoneOf(x,z);
  if(zn){const t=zn.toTile(x,z),o=zn.inside(t.x,t.z)?zn.occ[zn.idx(t.x,t.z)]:-1;let h=zn.hAt(x,z);const ry=zn.roadY(x-zn.ox,z-zn.oz);if(ry!=null&&ry>h-.6)h=ry;return o>=0&&zn.b[o]?._y!=null?Math.max(h,zn.b[o]._y+.06):h}
  const d=deckAt(x,z),g=groundAt(x,z);if(d!=null&&d>g-1.5)return Math.max(d,g);const l=onLink(x,z);if(l!=null)return Math.max(l,g);return Math.max(g,WATER_Y)}
 
@@ -157,7 +159,7 @@ function spawnPoint(zn){const c=zn.n*TILE/2;let best=null,bd=1e9;
  if(!best){const x=zn.ox+c,z=zn.oz+c;if(!blocked(x,z,.5))best=[x,z]}
  return best||randomWalkable(zn,rng(7))||[zn.ox+4,zn.oz+4]}
 export function visitPoint(zn){return spawnPoint(zn)}
-export function teleport(x,z){if(drive.on)exitCar();if(G.riding)leaveTrain();if(G.seat)standUp();const p=G.player;const d=new THREE.Vector3().subVectors(camera.position,controls.target);
+export function teleport(x,z){if(G.inside)G.leaveInterior?.(true);if(drive.on)exitCar();if(G.riding)leaveTrain();if(G.seat)standUp();const p=G.player;const d=new THREE.Vector3().subVectors(camera.position,controls.target);
  let tx=x,tz=z;for(let k=0;k<40&&blocked(tx,tz,.5);k++){tx=x+(Math.random()-.5)*k*2;tz=z+(Math.random()-.5)*k*2}
  placePerson(p,tx,tz);controls.target.set(tx,p.group.position.y+1.5,tz);camera.position.copy(controls.target).add(d);G.walkTo=null}
 export function visitZone(id){const zn=zones.get(id);if(!zn)return;teleport(...spawnPoint(zn))}
@@ -174,7 +176,7 @@ function updPlayer(dt){const p=G.player;if(!p)return;const k=G.keys;
  let vx=fwd.x*mz+right.x*mx,vz=fwd.z*mz+right.z*mx;const L=Math.hypot(vx,vz);
  if(L>.01){vx/=Math.max(1,L);vz/=Math.max(1,L);G.walkTo=null}
  else if(G.walkTo){const dx=G.walkTo[0]-p.pos.x,dz=G.walkTo[1]-p.pos.z,d=Math.hypot(dx,dz);if(d<.4)G.walkTo=null;else{vx=dx/d;vz=dz/d}}
- const run=k.shift||(G.joy&&Math.hypot(G.joy.x,G.joy.y)>.85),sp=(run?6.2:2.8)*(.9+p.trait.speed*.1),m=Math.hypot(vx,vz);
+ const run=k.shift||(G.joy&&Math.hypot(G.joy.x,G.joy.y)>.85),sp=(G.aim?2:run?5.8:1.9)*(.9+p.trait.speed*.1),m=Math.hypot(vx,vz);
  if(m>.01){const nx=p.pos.x+vx*sp*dt,nz=p.pos.z+vz*sp*dt;let moved=false;
   if(!blocked(nx,nz)){p.pos.x=nx;p.pos.z=nz;moved=true}else if(!blocked(nx,p.pos.z)){p.pos.x=nx;moved=true}else if(!blocked(p.pos.x,nz)){p.pos.z=nz;moved=true}
   if(!moved&&G.walkTo)G.walkTo=null;
@@ -183,12 +185,13 @@ function updPlayer(dt){const p=G.player;if(!p)return;const k=G.keys;
  if(k.space&&p.onGround){p.vy=5.2;p.onGround=false;p.play('saut',.6)}
  p.vy-=16*dt;let y=p.group.position.y+p.vy*dt;if(y<=gy){y=lerp(p.group.position.y,gy,Math.min(1,dt*18));if(Math.abs(y-gy)<.05)y=gy;p.vy=0;p.onGround=true}
  p.group.position.set(p.pos.x,y,p.pos.z);p.update(dt,{air:!p.onGround&&y>gy+.25});
+ if(p.label)p.label.visible=!G.inside&&!G.aim&&camera.position.distanceTo(p.group.position)>7;
  // la caméra suit (ou les yeux du personnage en vue à la première personne)
  if(G.fp)fpCamera(dt);else{const tgt=new THREE.Vector3(p.pos.x,y+1.5,p.pos.z),delta=tgt.clone().sub(controls.target);controls.target.add(delta);camera.position.add(delta)}
  // vue en coupe dans l'Assemblée
  const inA=insideAsm(p.pos.x,p.pos.z);if(inA!==G.inAsm){G.inAsm=inA;setCutaway(inA);G.ui.banner?.(inA?'Assemblée générale':'Grande Place',inA?'Hémicycle · approche-toi d’un siège pour t’asseoir':'Capitale');}
  // changement de quartier
- const zn=zoneOf(p.pos.x,p.pos.z),zid=zn?zn.id:null;if(zid!==G.zoneAt){G.zoneAt=zid;G.ui.onZone?.(zn)}
+ if(!G.inside){const zn=zoneOf(p.pos.x,p.pos.z),zid=zn?zn.id:null;if(zid!==G.zoneAt){G.zoneAt=zid;G.ui.onZone?.(zn)}}
 }
 
 /* ===== Interactions (touche E) ===== */
@@ -196,6 +199,7 @@ export function contextAction(){const p=G.player;if(!p)return null;
  if(drive.on)return{label:'Sortir de la voiture',go:exitCar};
  if(G.riding)return train.state==='stop'?{label:'Descendre à '+(train.atStation?.n||'la gare'),go:leaveTrain}:{label:'Le train roule…',go:null};
  if(G.seat)return{label:'Se lever',go:standUp};
+ {const ia=interiorAction();if(ia)return ia;if(G.inside)return null}
  if(trainOn()&&train.state==='stop'&&train.atStation&&Math.hypot(p.pos.x-train.atStation.x,p.pos.z-train.atStation.z)<48)return{label:'Monter dans le train',go:boardTrain};
  const rad=radioSpot();if(rad&&Math.hypot(p.pos.x-rad.x,p.pos.z-rad.z)<20)return{label:'Écouter la Radio',go:()=>G.ui.openPanel?.('musique')};
  if(G.inAsm){const s=seats.filter(s=>!G.npcs.some(n=>n.seat===s)).sort((a,b)=>Math.hypot(a.x-p.pos.x,a.z-p.pos.z)-Math.hypot(b.x-p.pos.x,b.z-p.pos.z))[0];if(s&&Math.hypot(s.x-p.pos.x,s.z-p.pos.z)<2.2)return{label:'S’asseoir',go:()=>sitOn(s)}}
@@ -203,7 +207,7 @@ export function contextAction(){const p=G.player;if(!p)return null;
  if(!G.inAsm&&p.onGround)return{label:'Prendre ma voiture',go:enterCar};
  return null}
 function radioSpot(){const cap=zones.get('__capital');const b=cap?.b.find(b=>b.t==='radio');if(!b)return null;const [w,d]=cap.dims(b);return{x:cap.ox+(b.x+w/2)*TILE,z:cap.oz+(b.z+d/2)*TILE}}
-function sitOn(s){const p=G.player;G.seat=s;p.pos={x:s.x,z:s.z};p.group.position.set(s.x,s.y-sitY(p),s.z);p.group.rotation.y=s.rot;p.sit=1}
+export function sitOn(s){const p=G.player;G.seat=s;p.pos={x:s.x,z:s.z};p.group.position.set(s.x,s.y-sitY(p),s.z);p.group.rotation.y=s.rot;p.sit=1}
 function standUp(){const p=G.player,s=G.seat;G.seat=null;p.sit=0;if(s){const nx=s.x+Math.sin(s.rot)*.9,nz=s.z+Math.cos(s.rot)*.9;p.pos={x:nx,z:nz};p.group.position.set(nx,groundY(nx,nz),nz)}}
 function boardTrain(){G.riding=true;train.riders.add('me');G.player.sit=1;G.ui.toast?.('Tu es à bord. Prochain arrêt : '+(next()?.n||''))}
 const next=()=>RAIL.stations[train.next];
@@ -222,7 +226,7 @@ export const vEnv={groundY,blocked:(x,z,r)=>blocked(x,z,r,true),normal:wallNorma
  onHit:(v,st,lx,lz,gx,gz,car)=>{crash(v);const c=Math.cos(st.yaw),s=Math.sin(st.yaw),px=st.x+s*lz+c*lx,pz=st.z+c*lz-s*lx;for(let i=0;i<Math.min(24,v*2);i++)emit('spark',px,st.y+.5+Math.random()*.4,pz,gx*3+(Math.random()-.5)*5,1+Math.random()*3,gz*3+(Math.random()-.5)*5);
   emit('dust',px,st.y+.4,pz,gx,1,gz,1.5);gtaCarHit(v,st,car);if(v>14)G.ui.toast?.('Choc à '+Math.round(v*3.6)+' km/h !')},
  onLand:(v,st)=>{thud();for(let i=0;i<6;i++)emit('dust',st.x+(Math.random()-.5)*st.info.w,st.y+.2,st.z+(Math.random()-.5)*st.info.l,(Math.random()-.5)*2,.5,(Math.random()-.5)*2,1.6)}};
-function enterCar(){const p=G.player;if(!VEH.length)return;let st=G.parked;
+function enterCar(){const p=G.player;if(!VEH.length)return;if(G.inside){G.ui.toast?.('Sors du bâtiment d’abord');return}let st=G.parked;
  if(!st||Math.hypot(st.x-p.pos.x,st.z-p.pos.z)>9||st.slug!==myVehicle()){removeParked();const slug=myVehicle(),I=VEHB.get(slug),yaw=p.group.rotation.y;
   // la voiture apparaît à côté du joueur, dans l'axe où il regarde, à un endroit libre
   let x=p.pos.x,z=p.pos.z;for(const d of [I.w+1,-(I.w+1),I.w+3,-(I.w+3),0]){const tx=p.pos.x+Math.cos(yaw)*d,tz=p.pos.z-Math.sin(yaw)*d;if(!blocked(tx,tz,I.w*.6)&&!blocked(tx+Math.sin(yaw)*I.l*.4,tz+Math.cos(yaw)*I.l*.4,.3)){x=tx;z=tz;break}}
@@ -256,7 +260,7 @@ addEventListener('pointermove',e=>{if(!G.camLock||G.mode!=='explore')return;cons
  let dx,dy;if(locked){dx=e.movementX;dy=e.movementY}else{if(!G.dragging||!lastPt){lastPt={x:e.clientX,y:e.clientY};return}dx=e.clientX-lastPt.x;dy=e.clientY-lastPt.y;lastPt={x:e.clientX,y:e.clientY}}
  const k=.0042;if(drive.on){const c=drive.st.cam;c.look=clamp(c.look-dx*k,-2.6,2.6);c.pitch=clamp((c.pitch||0)-dy*k,-.6,.5)}else if(G.fp){G.fpYaw-=dx*k;G.fpPitch=clamp(G.fpPitch-dy*k,-1.35,1.35)}});
 addEventListener('pointerup',()=>{lastPt=null});addEventListener('pointerdown',e=>{lastPt={x:e.clientX,y:e.clientY}});
-renderer.domElement.addEventListener('contextmenu',e=>{if(G.camLock&&G.mode==='explore'){e.preventDefault();if(document.pointerLockElement)document.exitPointerLock();else renderer.domElement.requestPointerLock?.()}});
+renderer.domElement.addEventListener('contextmenu',e=>{if(G.camLock&&G.mode==='explore'&&!G.aim){e.preventDefault();if(document.pointerLockElement)document.exitPointerLock();else renderer.domElement.requestPointerLock?.()}});
 
 /* ===== Jour / nuit ===== */
 function updTime(dt){if(S.opt.cycle){S.opt.hour=(S.opt.hour+dt/45)%24}setHour(S.opt.hour);const l=sky_.lamp;lampU.value=l;glowMat.color.setScalar(lerp(.55,1.6,l));for(const m of glowMats)m.emissiveIntensity=lerp(.35,2.2,l)}
@@ -267,8 +271,8 @@ export function loop(){if(G.shotFrames!=null&&--G.shotFrames<0){window.__ready=t
  windU.value=G.time;waterT.value=G.time;
  if(G.started&&G.mode!=='explore'&&G.fp&&!drive.on)toggleFP();
  if(G.started){updTime(dt);if(G.mode==='explore')updPlayer(dt);else G.builder?.update(dt);updPeople(dt)}
- animate(dt);animateProjects(dt);updTraffic(dt,camera.position,drive.on?drive.st:null);if(G.started)updGta(dt);updFx(dt);updTracers(dt);
- if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}if(!G.camLock){applyZoom(dt);controls.update()}camGuard();setFocus(controls.target.x,controls.target.z);flushProps();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
+ animate(dt);animateProjects(dt);updTraffic(dt,camera.position,drive.on?drive.st:null);if(G.started){updGta(dt);updInterior(dt);updMap(dt)}updFx(dt);updTracers(dt);
+ if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}if(!G.camLock){applyZoom(dt);controls.update()}camGuard();if(G.inside)interiorCam();setFocus(controls.target.x,controls.target.z);flushProps();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
  renderer.render(scene,camera);autoQ(dt)}
 
 /* caméra : plan proche adapté à la distance (évite le scintillement en zoomant / dézoomant),
@@ -276,7 +280,7 @@ export function loop(){if(G.shotFrames!=null&&--G.shotFrames<0){window.__ready=t
 let cullT=0;
 function camGuard(){const p=camera.position,dist=p.distanceTo(controls.target);
  const near=clamp(dist*.012,.15,3);if(Math.abs(near-camera.near)>camera.near*.15){camera.near=near;camera.updateProjectionMatrix()}
- if(!G.camFix&&!(G.mode==='explore'&&insideAsm?.(p.x,p.z))){const zn=zoneOf(p.x,p.z),g=zn?zn.hAt(p.x,p.z):Math.max(groundAt(p.x,p.z),WATER_Y),min=g+(G.mode==='build'?3:.9);if(p.y<min)p.y=min}
+ if(!G.camFix&&!G.inside&&!(G.mode==='explore'&&insideAsm?.(p.x,p.z))){const zn=zoneOf(p.x,p.z),g=zn?zn.hAt(p.x,p.z):Math.max(groundAt(p.x,p.z),WATER_Y),min=g+(G.mode==='build'?3:.9);if(p.y<min)p.y=min}
  if(--cullT<0){cullT=15;const fr=Q.P.far*.95+320;for(const zn of zones.values()){const cx=zn.ox+zn.n*TILE/2,cz=zn.oz+zn.n*TILE/2;const d=Math.hypot(cx-p.x,cz-p.z);zn.group.visible=d<fr;if(zn.groundLow){const lo=d>760&&G.mode!=='build';zn.groundLow.visible=lo;zn.groundMesh.visible=!lo}}}}
 
 /* ===== Prison ===== */

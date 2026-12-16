@@ -122,9 +122,9 @@ function buildCabin(st,look){const I=st.info,{w,h,l}=I,dash=new THREE.Group();da
  const cv=document.createElement('canvas');cv.width=512;cv.height=192;const ct=new THREE.CanvasTexture(cv);ct.colorSpace=THREE.SRGBColorSpace;st.cluster={cv,ct,t:0};
  const cl=new THREE.Mesh(new THREE.PlaneGeometry(.38,.14),new THREE.MeshBasicMaterial({map:ct,toneMapped:false}));cl.position.set(sx,ey-.29,sz+.79);cl.rotation.set(-.35,Math.PI,0);dash.add(cl);
  // écran central
- const sc=document.createElement('canvas');sc.width=256;sc.height=160;const sx2=sc.getContext('2d');const gr=sx2.createLinearGradient(0,0,256,160);gr.addColorStop(0,'#0b2040');gr.addColorStop(1,'#123a5a');sx2.fillStyle=gr;sx2.fillRect(0,0,256,160);
+ const sc=document.createElement('canvas');sc.width=384;sc.height=240;const sx2=sc.getContext('2d');const gr=sx2.createLinearGradient(0,0,256,160);gr.addColorStop(0,'#0b2040');gr.addColorStop(1,'#123a5a');sx2.fillStyle=gr;sx2.fillRect(0,0,256,160);
  sx2.strokeStyle='#3fa9ff';sx2.lineWidth=3;sx2.beginPath();sx2.moveTo(20,140);sx2.bezierCurveTo(80,90,120,120,170,60);sx2.lineTo(236,30);sx2.stroke();sx2.fillStyle='#ffcc33';sx2.beginPath();sx2.arc(170,60,6,0,7);sx2.fill();sx2.fillStyle='#cfe8ff';sx2.font='bold 18px sans-serif';sx2.fillText('GPS · '+I.n,12,24);
- const scr=new THREE.Mesh(new THREE.PlaneGeometry(.24,.15),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),toneMapped:false}));scr.position.set(0,ey-.33,sz+.84);scr.rotation.set(-.25,Math.PI,0);dash.add(scr);
+ const sct=new THREE.CanvasTexture(sc);sct.colorSpace=THREE.SRGBColorSpace;st.gps={cv:sc,ct:sct};const scr=new THREE.Mesh(new THREE.PlaneGeometry(.26,.162),new THREE.MeshBasicMaterial({map:sct,toneMapped:false}));scr.position.set(0,ey-.33,sz+.84);scr.rotation.set(-.25,Math.PI,0);dash.add(scr);
  for(const s of [-1,1])B(.1,.05,.02,chrome,s*.06,ey-.44,sz+.74);
  // volant + colonne + mains
  const wg=new THREE.Group();wg.position.set(sx,ey-.36,sz+.56);wg.rotation.x=-.42;dash.add(wg);const wheel=new THREE.Group();wg.add(wheel);st.wheelG=wheel;

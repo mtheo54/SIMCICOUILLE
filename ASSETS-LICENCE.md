@@ -30,3 +30,12 @@ et une vignette.
 ## Bibliothèque de décompression (`vendor/meshopt_decoder.mjs`)
 Décodeur de meshoptimizer 1.3 par Arseny Kapoulkine (https://github.com/zeux/meshoptimizer), licence **MIT**
 (Copyright (c) 2016-2025 Arseny Kapoulkine). Il sert à décompresser la géométrie des bâtiments et véhicules Mint.
+
+## Animations des personnages (`assets/anim/ual.json`)
+Mouvements capturés de la « Universal Animation Library » de **Quaternius** (https://quaternius.com/packs/universalanimationlibrary.html,
+aussi sur https://opengameart.org), licence **CC0 1.0** (domaine public). 39 clips (marche, course, sprint, saut, coups de poing,
+épée, pistolet, conduite, assis, danse, nage, chute…) ont été transférés sur le squelette des personnages du jeu puis
+compressés (quaternions 16 bits). Aucun fichier d'origine n'est redistribué tel quel.
+
+## Sons
+Tous les sons (moteurs, armes, portes, alarme, interface…) sont synthétisés en direct par `js/sfx.js` : aucun fichier audio tiers.

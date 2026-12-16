@@ -67,8 +67,9 @@ export function sanitizeLook(l,base){
 export function stripPremium(L){if(L.top==='holo')L.top='veste';L.acc=L.acc.filter(a=>!PREM_ITEMS.has(a));return L}
 
 /* ===== Construction du maillage articulé ===== */
-const B={root:0,hips:1,spine:2,head:3,armL:4,armR:5,legL:6,legR:7,eyeL:8,eyeR:9,mSmile:10,mOpen:11,mFlat:12,mSad:13,browL:14,browR:15,foreL:16,foreR:17,shinL:18,shinR:19};
-const NB=20;
+const B={root:0,hips:1,spine:2,head:3,armL:4,armR:5,legL:6,legR:7,eyeL:8,eyeR:9,mSmile:10,mOpen:11,mFlat:12,mSad:13,browL:14,browR:15,foreL:16,foreR:17,shinL:18,shinR:19,footL:20,footR:21};
+const NB=22;
+const ANKLE=.1;/* hauteur de la cheville */
 const KNEE=.5;/* hauteur du genou dans le gabarit adulte (avant mise à l'échelle) */
 const _c=new THREE.Color(),_m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler();
 export const personMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:0});
@@ -82,7 +83,9 @@ function part(list,geo,bone,col,pos=[0,0,0],rot=[0,0,0],scl=[1,1,1]){
  const leg=bone===B.legL||bone===B.legR,shin=bone===B.legL?B.shinL:B.shinR,Y=g.attributes.position.array;
  for(let i=0;i<n;i++){c[i*3]=_c.r;c[i*3+1]=_c.g;c[i*3+2]=_c.b;si[i*4]=bone;sw[i*4]=1;
   // jambes : poids répartis entre cuisse et tibia autour du genou (pliure douce)
-  if(leg){const t=clamp((Y[i*3+1]-(KNEE-.045))/.09,0,1);si[i*4+1]=shin;sw[i*4]=t;sw[i*4+1]=1-t}}
+  if(leg){const y=Y[i*3+1],foot=bone===B.legL?B.footL:B.footR;
+   if(y>KNEE-.045){const t=clamp((y-(KNEE-.045))/.09,0,1);si[i*4+1]=shin;sw[i*4]=t;sw[i*4+1]=1-t}
+   else{const u=clamp((y-(ANKLE-.025))/.05,0,1);si[i*4]=shin;si[i*4+1]=foot;sw[i*4]=u;sw[i*4+1]=1-u}}}
  g.setAttribute('color',new THREE.BufferAttribute(c,3));g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
  for(const k of Object.keys(g.attributes))if(!['position','normal','color','skinIndex','skinWeight'].includes(k))g.deleteAttribute(k);
  list.push(g)}
@@ -108,7 +111,7 @@ function makeRemap(bw,sx,hipW){const ax0=bw*sx+.055,ax1=bw*sx*1.1+.035,lx0=.085*
  const leg=sd=>v=>[sd*lx1+(v[0]-sd*lx0)*1.1,R.hip+(v[1]-J.hip)*R.leg,v[2]*1.1];
  const M={};M[B.root]=v=>v;M[B.hips]=v=>[v[0]*1.1,R.hip+(v[1]-J.hip)*1.2,v[2]*1.1];M[B.spine]=v=>[v[0]*1.1,R.spine+(v[1]-(J.hip+.06))*1.25,v[2]*1.05];
  for(const k of ['head','eyeL','eyeR','mSmile','mOpen','mFlat','mSad','browL','browR'])M[B[k]]=head;
- M[B.armL]=M[B.foreL]=arm(1);M[B.armR]=M[B.foreR]=arm(-1);M[B.legL]=M[B.shinL]=leg(1);M[B.legR]=M[B.shinR]=leg(-1);return M}
+ M[B.armL]=M[B.foreL]=arm(1);M[B.armR]=M[B.foreR]=arm(-1);M[B.legL]=M[B.shinL]=M[B.footL]=leg(1);M[B.legR]=M[B.shinR]=M[B.footR]=leg(-1);return M}
 const _bb=new THREE.Box3();
 function remapPart(g,bone){const f=RM[bone],P=g.attributes.position,a=P.array;
  const limb=bone===B.armL||bone===B.armR||bone===B.foreL||bone===B.foreR||bone===B.legL||bone===B.legR;
@@ -218,6 +221,25 @@ function accParts(P,L,hy,HR,q,bw,sx,ty,th){const A=new Set(L.acc);
 }
 
 /* ===== Personnage ===== */
+/* ===== Animations capturées (Quaternius « Universal Animation Library », CC0), transférées sur notre squelette ===== */
+const AB=['hips','spine','head','armL','armR','foreL','foreR','legL','legR','shinL','shinR','footL','footR'],ABI=AB.map(k=>B[k]),NA=AB.length,PL=NA*4+3;
+const ALL=[...Array(NA).keys()],UPPER=[1,2,3,4,5,6],ARMS=[3,4,5,6],ARMR=[4,6];
+/* actions : clip, vitesse de lecture, départ, haut du corps seulement */
+const ACT={punch:{c:'Punch_Jab',r:1.7},stab:{c:'Sword_Attack',r:2.4,o:.25,up:true},swing:{c:'Sword_Attack',r:2.1},shoot:{c:'Pistol_Shoot',r:1.4,up:true},hit:{c:'Hit_Chest',r:1},hithead:{c:'Hit_Head',r:1},
+ interact:{c:'Interact',r:1.3},pickup:{c:'PickUp_Table',r:1},kick:{c:'Punch_Cross',r:1.7},reload:{c:'Pistol_Reload',r:1.3,up:true},throw:{c:'Spell_Simple_Shoot',r:1.2,up:true},fix:{c:'Fixing_Kneeling',r:1},push:{c:'Push_Loop',r:1},roll:{c:'Roll',r:1.1}};
+export const ANIM={ready:false,C:{}};
+const _q1=new THREE.Quaternion(),SPC=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.23);
+export async function loadAnims(){if(ANIM.ready)return;try{const j=await (await fetch('assets/anim/ual.json')).json();
+ const dec=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Int16Array(u.buffer)};
+ for(const [k,c] of Object.entries(j.clips)){const qi=dec(c.q),pi=dec(c.p),q=new Float32Array(qi.length),p=new Float32Array(pi.length);for(let i=0;i<qi.length;i++)q[i]=qi[i]/32767;for(let i=0;i<pi.length;i++)p[i]=pi[i]/1000;
+  /* le buste du squelette source est cambré au repos : on le redresse (~13°) pour une posture droite */
+  for(let f=0;f<c.n;f++){_q1.fromArray(q,(f*NA+1)*4).multiply(SPC).toArray(q,(f*NA+1)*4)}ANIM.C[k]={...c,q,p,fps:j.fps}}
+ ANIM.ready=true}catch(e){console.warn('Animations indisponibles',e)}}
+function sample(name,t,out){const c=ANIM.C[name];if(!c)return false;const n=c.n,f=c.loop?(((t/c.dur)%1+1)%1)*(n-1):clamp(t*c.fps,0,n-1),i0=Math.floor(f),i1=Math.min(n-1,i0+1),u=f-i0;
+ for(let k=0;k<NA;k++)THREE.Quaternion.slerpFlat(out,k*4,c.q,(i0*NA+k)*4,c.q,(i1*NA+k)*4,u);for(let j=0;j<3;j++)out[NA*4+j]=c.p[i0*3+j]*(1-u)+c.p[i1*3+j]*u;return true}
+function mix(a,b,w,mask){if(w<=0)return;w=Math.min(1,w);for(const k of mask||ALL)THREE.Quaternion.slerpFlat(a,k*4,a,k*4,b,k*4,w);if(!mask)for(let j=0;j<3;j++)a[NA*4+j]+=(b[NA*4+j]-a[NA*4+j])*w}
+const angDiffP=(a,b)=>{let d=a-b;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;return d};
+
 export class Person{
  constructor(look,opts={}){
   this.look=look;this.q=opts.q??1;this.group=new THREE.Group();this.trait=TRAITS[look.trait]||TRAITS.joyeux;
@@ -228,14 +250,14 @@ export class Person{
   if(this.mesh){this.group.remove(this.mesh);this.mesh.geometry.dispose()}
   const geo=buildGeometry(this.look,this.q);
   const bones=[];for(let i=0;i<NB;i++)bones.push(new THREE.Bone());
-  const par={hips:'root',spine:'hips',head:'spine',armL:'spine',armR:'spine',legL:'hips',legR:'hips',eyeL:'head',eyeR:'head',mSmile:'head',mOpen:'head',mFlat:'head',mSad:'head',browL:'head',browR:'head',foreL:'armL',foreR:'armR',shinL:'legL',shinR:'legR'};
+  const par={hips:'root',spine:'hips',head:'spine',armL:'spine',armR:'spine',legL:'hips',legR:'hips',eyeL:'head',eyeR:'head',mSmile:'head',mOpen:'head',mFlat:'head',mSad:'head',browL:'head',browR:'head',foreL:'armL',foreR:'armR',shinL:'legL',shinR:'legR',footL:'shinL',footR:'shinR'};
   const L=this.look,HR=J.HR*L.head,hy=J.head+(L.head-1)*.12,bw=lerp(.15,.2,L.build),sx=L.sil==='m'?1.08:L.sil==='f'?.94:1;
   const pos={root:[0,0,0],hips:[0,J.hip,0],spine:[0,J.hip+.06,0],head:[0,J.neck,0],armL:[bw*sx+.055,J.shoulder,0],armR:[-(bw*sx+.055),J.shoulder,0],foreL:[bw*sx+.055,J.shoulder-.17,0],foreR:[-(bw*sx+.055),J.shoulder-.17,0],
-   legL:[.085,J.hip,0],legR:[-.085,J.hip,0],shinL:[.085,J.hip+(KNEE-R.hip)/R.leg,0],shinR:[-.085,J.hip+(KNEE-R.hip)/R.leg,0],eyeL:[HR*.36,hy+.02,HR*.9],eyeR:[-HR*.36,hy+.02,HR*.9],mSmile:[0,hy-.08,HR*.9],mOpen:[0,hy-.1,HR*.9],mFlat:[0,hy-.09,HR*.9],mSad:[0,hy-.1,HR*.9],browL:[HR*.36,hy+.085,HR*.9],browR:[-HR*.36,hy+.085,HR*.9]};
+   legL:[.085,J.hip,0],legR:[-.085,J.hip,0],shinL:[.085,J.hip+(KNEE-R.hip)/R.leg,0],shinR:[-.085,J.hip+(KNEE-R.hip)/R.leg,0],footL:[.085,J.hip+(ANKLE-R.hip)/R.leg,0],footR:[-.085,J.hip+(ANKLE-R.hip)/R.leg,0],eyeL:[HR*.36,hy+.02,HR*.9],eyeR:[-HR*.36,hy+.02,HR*.9],mSmile:[0,hy-.08,HR*.9],mOpen:[0,hy-.1,HR*.9],mFlat:[0,hy-.09,HR*.9],mSad:[0,hy-.1,HR*.9],browL:[HR*.36,hy+.085,HR*.9],browR:[-HR*.36,hy+.085,HR*.9]};
   const M=makeRemap(bw,sx,L.sil==='f'?1.08:1);for(const k of Object.keys(pos))pos[k]=M[B[k]](pos[k]);this.eye=pos.eyeL[1];
   for(const [k,i] of Object.entries(B)){const p=pos[k],pp=par[k]?pos[par[k]]:[0,0,0];bones[i].position.set(p[0]-pp[0],p[1]-pp[1],p[2]-pp[2]);if(par[k])bones[B[par[k]]].add(bones[i])}
   const sk=new THREE.Skeleton(bones);const m=new THREE.SkinnedMesh(geo,personMat);m.add(bones[0]);m.updateMatrixWorld(true);m.bind(sk);m.castShadow=true;m.frustumCulled=true;
-  this.mesh=m;this.bones=bones;this.group.add(m);this.group.scale.setScalar(this.look.height*PS);
+  this.mesh=m;this.bones=bones;this.hip0=bones[B.hips].position.clone();this.P=null;this.seed=Math.random()*5;this.group.add(m);this.group.scale.setScalar(this.look.height*PS);
   this.extras();
  }
  extras(){/* auréole et ailes lumineuses */
@@ -253,7 +275,7 @@ export class Person{
   this.blinkT-=dt;let ey=1;if(this.blinkT<0){ey=.1;if(this.blinkT<-.12)this.blinkT=2+Math.random()*4}
   if(this.look.eyes==='endormis')ey*=.75;if(mood==='rire')ey*=.35;b[B.eyeL].scale.y=b[B.eyeR].scale.y=ey}
  /* état : speed (m/s), sit (0/1), air (en l'air), emote, act (geste d'arme), hold (objet en main), rag (ragdoll : 'air' | 'down' | 'up') */
- update(dt,o={}){this.t+=dt;const b=this.bones,tr=this.trait,sp=this.speed,run=sp>4.2,k=Math.min(1,sp/1.2);
+ updateProc(dt,o={}){const b=this.bones,tr=this.trait,sp=this.speed,run=sp>4.2,k=Math.min(1,sp/1.2);
   for(const x of b)if(x!==b[B.root])x.rotation.set(0,0,0);b[B.root].rotation.set(0,0,0);b[B.root].position.y=0;
   // phase du cycle de pas : avance proportionnelle à la distance parcourue (les pieds ne glissent pas)
   this.ph=(this.ph||0)+dt*(sp<.05?0:sp/(run?1.25:.78)*Math.PI);const ph=this.ph,S=Math.sin(ph),C=Math.cos(ph);
@@ -291,9 +313,13 @@ export class Person{
    else if(a.k==='shoot'){aR.rotation.set(-1.45-.25*(1-u),0,-.05);fR.rotation.x=-.05;spn.rotation.y+=.1}
    else if(a.k==='kick'){L.rotation.x=-1.4*q;sL.rotation.x=1.2*(1-q);spn.rotation.x=-.15*q}
    if(a.t>=1)this.act=null}
-  // gestes d'humeur
-  if(this.emote&&!this.act){this.emoteT-=dt;const e=this.emote,t=this.t;
-   if(e==='salut'){aR.rotation.set(0,0,-2.6);fR.rotation.z=Math.sin(t*12)*.5}
+  this.emoteOver(dt,false);
+  if(this.talk>0)this.talk-=dt;
+  this.face(dt)}
+ /* gestes d'humeur (par-dessus l'animation) */
+ emoteOver(dt,anim){if(!this.emote||this.act)return;const b=this.bones,e=this.emote,t=this.t,aL=b[B.armL],aR=b[B.armR],fL=b[B.foreL],fR=b[B.foreR],hip=b[B.hips],spn=b[B.spine],hd=b[B.head],L=b[B.legL],Rl=b[B.legR],sL=b[B.shinL],sR=b[B.shinR];this.emoteT-=dt;
+   if(anim&&(e==='danse'||e==='peur'||e==='parle'||e==='rire')){}
+   else if(e==='salut'){aR.rotation.set(0,0,-2.6);fR.rotation.z=Math.sin(t*12)*.5}
    else if(e==='danse'){hip.position.y+=Math.abs(Math.sin(t*6))*.05;spn.rotation.z=Math.sin(t*6)*.2;aL.rotation.set(0,0,1.8+Math.sin(t*6)*.5);aR.rotation.set(0,0,-1.8+Math.sin(t*6)*.5);hd.rotation.z=Math.sin(t*6)*.2;sL.rotation.x=Math.max(0,Math.sin(t*6))*.4;sR.rotation.x=Math.max(0,-Math.sin(t*6))*.4}
    else if(e==='saut'||e==='victoire'){const j=Math.abs(Math.sin(t*7));hip.position.y+=j*.25;aL.rotation.z=2.6;aR.rotation.z=-2.6;sL.rotation.x=sR.rotation.x=(1-j)*.5;L.rotation.x=Rl.rotation.x=-(1-j)*.3}
    else if(e==='rire'){spn.rotation.x=-.15+Math.sin(t*20)*.04;hd.rotation.x=-.2}
@@ -307,8 +333,44 @@ export class Person{
    else if(e==='peur'){aL.rotation.set(-1.9,0,.4);aR.rotation.set(-1.9,0,-.4);fL.rotation.x=fR.rotation.x=-1.9;hd.rotation.x=.3;spn.rotation.x=.25}
    else if(e==='mains'){aL.rotation.set(0,0,2.8);aR.rotation.set(0,0,-2.8);fL.rotation.z=.4;fR.rotation.z=-.4}
    if(this.emoteT<=0)this.emote=null}
-  if(this.talk>0)this.talk-=dt;
-  this.face(dt)}
+ /* ===== Animations capturées : couches (base, haut du corps, action), fondus, inclinaison dans les virages ===== */
+ update(dt,o={}){this.t+=dt;if(!ANIM.ready){this.updateProc(dt,o);return}
+  const b=this.bones,sp=this.speed,T=this.T||(this.T=new Float32Array(PL)),S=this.S||(this.S=new Float32Array(PL));
+  if(this.rag&&this.rag.state==='air'){this.updateProc(dt,o);this.P=null;return}
+  if(!this.P){this.P=new Float32Array(PL);for(let k=0;k<NA;k++)b[ABI[k]].quaternion.toArray(this.P,k*4)}
+  b[B.root].rotation.set(0,0,0);b[B.root].position.y=0;
+  const C=ANIM.C,calm=this.trait===TRAITS.calme||this.trait===TRAITS.timide;let moving=false;
+  // --- couche de base ---
+  if(this.rag)sample('Death01',C.Death01.dur-.02,T);
+  else if(this.getUp>0){this.getUp-=dt;sample('Crouch_Idle_Loop',.3,T)}
+  else if(o.drive)sample('Driving_Loop',this.t,T);
+  else if(this.sit>.5)sample(this.talk>0?'Sitting_Talking_Loop':'Sitting_Idle_Loop',this.t,T);
+  else if(o.swim)sample(sp>.3?'Swim_Fwd_Loop':'Swim_Idle_Loop',this.t,T);
+  else if(o.air){sample('Jump_Loop',.5+Math.sin(this.t*2)*.2,T)}
+  else if(this.emote==='danse'&&sp<.1)sample('Dance_Loop',this.t,T);
+  else if(this.emote==='peur'&&sp<.1)sample('Crouch_Idle_Loop',this.t,T);
+  else if(sp<.06){this.ph=0;sample(this.talk>0||this.emote==='parle'?'Idle_Talking_Loop':'Idle_Loop',this.t+this.seed,T)}
+  else{moving=true;const wk=calm?'Walk_Formal_Loop':'Walk_Loop';let A,Bn,w;
+   if(o.crouch){A=Bn='Crouch_Fwd_Loop';w=0}else if(sp<3){A=wk;Bn='Jog_Fwd_Loop';w=clamp((sp-1.7)/1.3,0,1)}else{A='Jog_Fwd_Loop';Bn='Sprint_Loop';w=clamp((sp-3)/2.6,0,1)}
+   const ca=C[A],cb=C[Bn],rate=(1-w)*sp/(ca.speed*ca.dur)+w*sp/(cb.speed*cb.dur);this.ph=((this.ph||0)+dt*rate)%1;
+   sample(A,this.ph*ca.dur,T);if(w>0){sample(Bn,this.ph*cb.dur,S);mix(T,S,w)}}
+  // --- objet tenu : haut du corps ---
+  const H=this.holdKind;if(H&&!this.rag&&!(this.sit>.5)&&!o.drive){
+   if(H==='pistol'||H==='smg'||H==='shotgun'){const aim=this.aiming||(this.act&&this.act.k==='shoot');
+    if(aim){sample('Pistol_Aim_Neutral',0,S);const ap=this.aimPitch||0;if(ap>.05){sample('Pistol_Aim_Up',0,T.tmp||(T.tmp=new Float32Array(PL)));mix(S,T.tmp,Math.min(1,ap*1.6))}else if(ap<-.05){sample('Pistol_Aim_Down',0,T.tmp||(T.tmp=new Float32Array(PL)));mix(S,T.tmp,Math.min(1,-ap*1.6))}mix(T,S,1,UPPER)}
+    else{sample('Pistol_Idle_Loop',this.t,S);mix(T,S,moving?.75:1,moving?ARMS:UPPER)}}
+   else{sample('Sword_Idle',this.t,S);mix(T,S,moving?.6:.9,moving?ARMR:ARMS)}}
+  // --- action ponctuelle ---
+  if(this.act){const a=this.act,M=ACT[a.k]||ACT.punch,clip=a.k==='punch'?(this.pj?'Punch_Cross':'Punch_Jab'):M.c,c=C[clip];a.e=(a.e||0)+dt;const at=a.e*M.r+(M.o||0);
+   if(!c||at>=c.dur){this.act=null;if(a.k==='punch')this.pj=!this.pj}else{sample(clip,at,S);const w=Math.min(1,a.e/.07,(c.dur-at)/(M.r*.18));mix(T,S,w,moving||M.up?UPPER:null)}}
+  // --- fondu vers la pose cible ---
+  const k=1-Math.exp(-dt*(this.rag?14:22)),P=this.P;for(let i=0;i<NA;i++)THREE.Quaternion.slerpFlat(P,i*4,P,i*4,T,i*4,k);for(let j=0;j<3;j++)P[NA*4+j]+=(T[NA*4+j]-P[NA*4+j])*k;
+  for(let i=0;i<NA;i++)b[ABI[i]].quaternion.fromArray(P,i*4);
+  b[B.hips].position.set(this.hip0.x+P[NA*4],this.hip0.y+P[NA*4+1],this.hip0.z+P[NA*4+2]);
+  // inclinaison dans les virages (on penche vers l'intérieur à pleine vitesse)
+  const yaw=this.group.rotation.y,dy=angDiffP(yaw,this.lastYaw??yaw)/Math.max(dt,1e-3);this.lastYaw=yaw;this.lean=lerp(this.lean||0,clamp(-dy*sp*.035,-.3,.3),Math.min(1,dt*6));
+  if(moving)b[B.hips].rotateZ(this.lean);
+  this.emoteOver(dt,true);if(this.talk>0)this.talk-=dt;this.face(dt)}
  /* ragdoll : membres qui battent l'air pendant le vol, corps étendu au sol, puis on se relève */
  ragPose(dt){const b=this.bones,r=this.rag,t=this.t;r.rx=(r.rx||0)+(r.wx||0)*dt;r.rz=(r.rz||0)+(r.wz||0)*dt;
   if(r.state==='air'){b[B.hips].rotation.set(r.rx,0,r.rz);const f=Math.sin(t*13),g=Math.cos(t*11);
@@ -320,7 +382,7 @@ export class Person{
    b[B.legL].rotation.set(-.15-s*.3,0,.28);b[B.legR].rotation.set(-.05,0,-.18-s*.2);b[B.shinL].rotation.x=.3+s*.5;b[B.shinR].rotation.x=.15;b[B.head].rotation.set(0,(s-.5)*1.2,0)}}
  /* objet en main (couteau, batte, pistolet) attaché au poignet droit */
  hold(kind,mesh){if(this.held){this.held.parent?.remove(this.held);this.held=null}this.holdKind=kind||null;if(mesh){mesh.position.set(0,-.37,.03);this.bones[B.foreR].add(mesh);this.held=mesh}}
- attack(k,d=.45){this.act={k,t:0,d}}
+ attack(k,d=.45){this.act={k,t:0,d,e:0}}
  knock(vx,vy,vz){this.rag={state:'air',vx,vy,vz,wx:(Math.random()-.5)*12,wz:(Math.random()-.5)*10,t:0,seed:Math.random(),back:Math.random()<.65};this.emote=null;this.act=null;this.speed=0}
  rise(){this.rag=null;this.getUp=.9}
  eyeY(){return (this.eye||1.63)*this.group.scale.y}

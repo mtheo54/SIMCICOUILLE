@@ -46,11 +46,21 @@ function tone(f,dur,gain,type='square',f2=null,del=0){if(!ok())return;const t=AC
  g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(master);o.start(t);o.stop(t+dur+.02)}
 export function crash(v){const k=Math.min(1,v/20);burst(.35+k*.5,700,.7,.5+k*.6,'lowpass');burst(.25,2500,2,.2*k);for(let i=0;i<3;i++)tone(180+Math.random()*500,.2+k*.4,.06*k,'square',90+Math.random()*120)}
 export function thud(){burst(.25,300,.8,.6,'lowpass')}
-export function gunshot(){burst(.28,1800,.6,1.1,'lowpass',1,.001);burst(.6,400,.5,.5,'lowpass',.6);tone(140,.12,.3,'triangle',50)}
+export function gunshot(k=1,dist=0){const a=1/(1+dist/25);if(k>=1.5){burst(.5,1200,.5,1.4*a,'lowpass',.8,.001);burst(1.1,260,.5,.8*a,'lowpass',.5);tone(90,.2,.4*a,'triangle',40)}
+ else if(k<1){burst(.12,2600,.7,.7*a,'lowpass',1.3,.001);burst(.3,500,.5,.3*a,'lowpass',.7);tone(170,.06,.18*a,'triangle',70)}
+ else{burst(.28,1800,.6,1.1*a,'lowpass',1,.001);burst(.6,400,.5,.5*a,'lowpass',.6);tone(140,.12,.3*a,'triangle',50)}}
+export function gunClick(){tone(2400,.03,.12,'square');burst(.05,3000,4,.2,'bandpass',1,.001)}
+export function reloadSnd(d=1.2){burst(.06,2200,3,.35,'bandpass',1,.001);tone(900,.05,.08,'square',600,.05);setTimeout(()=>{burst(.07,1800,3,.4,'bandpass',1,.001);tone(1300,.05,.1,'square',800)},d*700)}
+export function hitMark(){tone(1900,.05,.08,'square');tone(2500,.04,.06,'square',null,.03)}
+export function ricochet(){tone(2600+Math.random()*1500,.25,.05,'sine',900)}
+export function bodyFall(){burst(.3,220,.7,.55,'lowpass');burst(.15,600,1,.2,'lowpass',.8)}
+export function doorSnd(){burst(.35,500,1.5,.35,'bandpass',.6,.02);tone(120,.2,.12,'sine',80,.18);burst(.12,300,.8,.5,'lowpass',1,.001)}
+export function stepSnd(k=1){burst(.07,k>1?900:600,1,.08*k,'lowpass',1.4,.002)}
+export function ding(){tone(1318,.5,.15,'sine');tone(1760,.7,.12,'sine',null,.12)}
 export function swing(){burst(.18,1400,1.5,.25,'bandpass',1.6,.06)}
 export function hitFlesh(){burst(.12,500,1,.5,'lowpass');tone(110,.08,.2,'sine',70)}
 export function cashSound(){tone(1568,.12,.12,'square');tone(2093,.25,.12,'square',null,.09);burst(.12,4000,3,.15,'bandpass',1,.001)}
-export function pickup(){tone(880,.08,.1,'triangle');tone(1320,.12,.1,'triangle',null,.07)}
+export function pickup(v=1){tone(880,.08,.1*v,'triangle');tone(1320,.12,.1*v,'triangle',null,.07)}
 export function horn(on){if(!audioCtx())return;if(on&&!horn.o){const g=AC.createGain();g.gain.value=.16;const a=AC.createOscillator(),b=AC.createOscillator();a.type=b.type='square';a.frequency.value=420;b.frequency.value=528;
   const lp=AC.createBiquadFilter();lp.frequency.value=1800;a.connect(lp);b.connect(lp);lp.connect(g).connect(master);a.start();b.start();horn.o=[a,b,g]}
  else if(!on&&horn.o){const [a,b,g]=horn.o;g.gain.setTargetAtTime(0,AC.currentTime,.02);setTimeout(()=>{a.stop();b.stop()},100);horn.o=null}}

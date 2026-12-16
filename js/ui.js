@@ -222,7 +222,7 @@ const cv=renderer.domElement;let down=null;
 cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,b:e.button};if(G.mode==='build'){pointerDown(e)}G.dragging=true});
 cv.addEventListener('pointermove',e=>{if(G.mode==='build')pointerMove(e)});
 addEventListener('pointerup',e=>{G.dragging=false;if(G.mode==='build'){pointerUp(e);down=null;return}
- if(down&&e.target===cv&&down.b===0&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6&&G.player&&!G.seat&&!G.riding){const r=cv.getBoundingClientRect();const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+ if(down&&e.target===cv&&down.b===0&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6&&G.player&&!G.seat&&!G.riding&&!G.aim&&!(G.armed?.()&&e.pointerType!=='touch')){const r=cv.getBoundingClientRect();const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
   const y=G.player.group.position.y;const h=new THREE.Vector3();if(ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-y),h)&&h.distanceTo(G.player.group.position)<80)G.walkTo=[h.x,h.z]}down=null});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 

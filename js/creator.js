@@ -1,7 +1,7 @@
 /* creator.js — créateur de personnage (façon Mii) : aperçu 3D qui tourne, onglets, couleurs, personnalité. */
 import * as THREE from '../vendor/three.module.min.js';
 import {getAux,auxCanvas,studio} from './aux.js';
-import {Person,PS,LOOK,TRAITS,TRAIT_IDS,PREM_ITEMS,sanitizeLook,stripPremium} from './people.js';
+import {Person,PS,LOOK,TRAITS,TRAIT_IDS,PREM_ITEMS,sanitizeLook,stripPremium,loadAnims} from './people.js';
 import {S,save,meM,isPrem} from './data.js';
 import {G,lookOf} from './game.js';
 import {$,esc,hex} from './util.js';
@@ -9,7 +9,7 @@ import {$,esc,hex} from './util.js';
 let scn=null,cam=null,P=null,L=null,open=false,tab='corps',dragX=null,yaw=.4;
 const TABS=[['corps','Corps'],['visage','Visage'],['cheveux','Cheveux'],['tenue','Tenue'],['acc','Accessoires'],['perso','Personnalité']];
 const col=c=>'#'+c.toString(16).padStart(6,'0');
-export function openCreator(){const m=meM();if(!m)return;L=JSON.parse(JSON.stringify(lookOf(m)));open=true;$('#creator').hidden=false;
+export function openCreator(){const m=meM();if(!m)return;L=JSON.parse(JSON.stringify(lookOf(m)));open=true;loadAnims();$('#creator').hidden=false;
  if(!scn){scn=studio();const fl=new THREE.Mesh(new THREE.CircleGeometry(1.1,48).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xe9e4f2,roughness:.9}));scn.add(fl);cam=new THREE.PerspectiveCamera(28,1,.1,50);
   $('#cr-view').appendChild(auxCanvas);auxCanvas.addEventListener('pointerdown',e=>{dragX=e.clientX;auxCanvas.setPointerCapture(e.pointerId)});auxCanvas.addEventListener('pointermove',e=>{if(dragX!=null){yaw+=(e.clientX-dragX)*.012;dragX=e.clientX}});auxCanvas.addEventListener('pointerup',()=>dragX=null)}
  else $('#cr-view').appendChild(auxCanvas);
