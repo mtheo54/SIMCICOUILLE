@@ -7,7 +7,7 @@ export const TH={
  foret:{id:'foret',label:'Forêt',acc:'#2f7d32',ground:0x678a44,trees:['PineTree','CommonTree','BirchTree'],walls:[0x9a6a45,0xc9a77c,0xe9dcc0,0x7a5236],roofs:[0x3e4a35,0x5a3b2a,0x6b2f2a],styles:['chalet','bois','pierre'],neon:0xffd27a},
  lofi:{id:'lofi',label:'Lo-fi',acc:'#c4532c',ground:0x8a9450,trees:['CommonTree_Autumn','BirchTree','Willow'],walls:[0xa04a35,0xb8643f,0xe2c8a0,0xd9a066,0x8a3a2a],roofs:[0x5a2e25,0x3a3030,0x7a3a28],styles:['brique','atelier','pierre'],neon:0xffc27a},
  givre:{id:'givre',label:'Givre',acc:'#2f78b8',ground:0xe8eef4,snow:true,trees:['PineTree_Snow','CommonTree_Snow'],walls:[0xe9eef2,0x9ab4c8,0xc85a4a,0xf2e6d0],roofs:[0xf4f8fb,0x52606e],styles:['chalet','moderne','bois'],neon:0x9fd8ff},
- digicore:{id:'digicore',label:'Digicore',acc:'#e0218a',ground:0x4e6a50,trees:['CommonTree','PineTree'],walls:[0x2b2236,0x3a3046,0x1f1b2a,0x56506a],roofs:[0x17121f,0x2a2238],styles:['cyber','bureaux','moderne'],neon:0xff3fa4,neons:[0xff3fa4,0x38f2ff,0xb6ff3b,0x9d5cff]},
+ digicore:{id:'digicore',label:'Digicore',acc:'#e0218a',ground:0x4e6a50,trees:['CommonTree','PineTree'],walls:[0x5a4c70,0x6a5c80,0x463e5c,0x7d7898],roofs:[0x2e2640,0x3c3352],styles:['cyber','bureaux','moderne'],neon:0xff3fa4,neons:[0xff3fa4,0x38f2ff,0xb6ff3b,0x9d5cff]},
  onirique:{id:'onirique',label:'Onirique',acc:'#8b5cf6',prem:true,ground:0x7fa886,trees:['Willow','BirchTree','CommonTree'],walls:[0xf3e8ff,0xd9c8ff,0xffd6ec,0xc9f2ee],roofs:[0x8b5cf6,0xff9ad9,0x3fd0c9],styles:['reve','moderne','verre'],neon:0xc4a2ff,neons:[0x8b5cf6,0x3fd0c9,0xff9ad9]}
 };
 

@@ -1,9 +1,11 @@
-/* mint.js — bâtiments 3D détaillés (modèles CC0 de mint.gg, allégés : 4,5 à 11 k triangles, texture 512 à 1024 px,
-   géométrie quantifiée et compressée gzip (en base64) dans <slug>.json, texture dans <slug>.jpg).
+/* mint.js — bâtiments 3D détaillés (modèles CC0 de mint.gg : ~12 k triangles, matériau PBR complet
+   avec textures de couleur, de relief et de métal/rugosité).
    L'index (noms, tailles, vignettes) est chargé au démarrage ; chaque modèle n'est téléchargé
    que lorsqu'un bâtiment de ce type apparaît (quartier, fantôme de placement). */
 import * as THREE from '../vendor/three.module.min.js';
 import {TYPES,STATS} from './buildings.js';
+import {Q} from './render.js';
+import {MeshoptDecoder} from '../vendor/meshopt_decoder.mjs';
 
 export const MINT=new Map();
 export async function loadMintIndex(){
@@ -15,25 +17,34 @@ export async function loadMintIndex(){
     :m.cat==='sky'?(/apartment|panel|hong-kong/.test(m.slug)?[Math.round(fl*ar*2.5),20]:[0,Math.round(Math.min(fl*ar*4,6000))]):m.cat==='mon'?[0,40]:m.cat==='ind'?[0,ar*8]:[0,30]}
  }catch(e){console.warn('Bâtiments 3D indisponibles',e)}}
 
-// <slug>.json {gz: base64} : positions u16 ×3, normales i8 ×3, UV u16 ×2, indices u16 (gzip, ou brut si le serveur l'a déjà décompressé)
-async function bytes(url){const j=await (await fetch(url)).json(),s=atob(j.gz),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);
+// <slug>.json : géométrie compressée meshoptimizer (positions 14 bits, UV 12 bits, indices) puis gzip, en base64.
+// Textures : <slug>.col.webp (couleur, 1024 px), .nrm.webp (relief, 1024 px), .mr.webp (métal / rugosité, 256 px)
+async function unz(b64){const st=atob(b64),b=new Uint8Array(st.length);for(let i=0;i<st.length;i++)b[i]=st.charCodeAt(i);
  if(b[0]===0x1f&&b[1]===0x8b){if(typeof DecompressionStream==='undefined')throw new Error('gzip non pris en charge');
   return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}return b}
+function texture(url,srgb){return new Promise(ok=>{const img=new Image();img.decoding='async';img.onload=()=>{const t=new THREE.Texture(img);t.flipY=false;if(srgb)t.colorSpace=THREE.SRGBColorSpace;
+ t.anisotropy=Q.tier==='haute'?8:4;t.needsUpdate=true;ok(t)};img.onerror=()=>ok(null);img.src=url})}
 const done=new Map(),pending=new Map();
 export const mintNow=slug=>done.get(slug)||null;
 export function mintModel(slug){if(done.has(slug))return Promise.resolve(done.get(slug));if(pending.has(slug))return pending.get(slug);
- const j=MINT.get(slug);if(!j)return Promise.resolve(null);
- const p=Promise.all([bytes('assets/mint/'+slug+'.json'),new Promise((ok,ko)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=ko;img.src='assets/mint/'+slug+'.jpg'})]).then(([B,img])=>{
-  const nv=j.nv,sl=(a,n,C)=>new C(B.slice(a,a+n*C.BYTES_PER_ELEMENT).buffer);
-  const Q=sl(0,nv*3,Uint16Array),N=sl(nv*6,nv*3,Int8Array),U=sl(nv*9,nv*2,Uint16Array),I=sl(nv*13,j.tris*3,Uint16Array);
-  const pos=new Float32Array(nv*3),s=j.scale,cx=(j.min[0]+j.max[0])/2,cz=(j.min[2]+j.max[2])/2;
-  for(let i=0;i<nv;i++){const x=j.min[0]+Q[i*3]/65535*(j.max[0]-j.min[0]),y=j.min[1]+Q[i*3+1]/65535*(j.max[1]-j.min[1]),z=j.min[2]+Q[i*3+2]/65535*(j.max[2]-j.min[2]);
-   pos[i*3]=(x-cx)*s;pos[i*3+1]=(y-j.min[1])*s;pos[i*3+2]=(z-cz)*s}
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3,true));
-  geo.setAttribute('uv',new THREE.BufferAttribute(U,2,true));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();
-  const tex=new THREE.Texture(img);tex.flipY=false;tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=j.h>60?8:4;tex.needsUpdate=true;
-  const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.85,metalness:0});
-  const ghost=new THREE.MeshStandardMaterial({map:tex,transparent:true,opacity:.72,roughness:.6,emissive:0x2a6a3a,emissiveIntensity:.35});
-  const o={geo,mat,ghost,h:j.h};done.set(slug,o);pending.delete(slug);return o})
+ const m=MINT.get(slug);if(!m)return Promise.resolve(null);
+ // sur les petites configurations, seule la texture de couleur est chargée
+ const rich=Q.tier==='haute'||Q.tier==='equilibre',base='assets/mint/'+slug;
+ const p=Promise.all([fetch(base+'.json').then(r=>r.json()),MeshoptDecoder.ready,texture(base+'.col.webp',true),rich&&m.maps?.includes('nrm')?texture(base+'.nrm.webp'):null,rich&&m.maps?.includes('mr')?texture(base+'.mr.webp'):null])
+ .then(async([j,_,map,nrm,mr])=>{
+  const B=await unz(j.gz),nv=j.nv;let o=0;const seg=k=>{const s=B.subarray(o,o+j.len[k]);o+=j.len[k];return s};
+  const P=new Uint16Array(nv*4);MeshoptDecoder.decodeVertexBuffer(new Uint8Array(P.buffer),nv,8,seg(0));seg(1);
+  const U=new Uint16Array(nv*2);MeshoptDecoder.decodeVertexBuffer(new Uint8Array(U.buffer),nv,4,seg(2));
+  const I=j.iw===2?new Uint16Array(j.ni):new Uint32Array(j.ni);MeshoptDecoder.decodeIndexBuffer(new Uint8Array(I.buffer),j.ni,j.iw,seg(3));
+  const pos=new Float32Array(nv*3),uv=new Float32Array(nv*2),s=j.scale,cx=(j.min[0]+j.max[0])/2,cz=(j.min[2]+j.max[2])/2,ex=[0,1,2].map(c=>(j.max[c]-j.min[c])/j.qp);
+  for(let i=0;i<nv;i++){pos[i*3]=(j.min[0]+P[i*4]*ex[0]-cx)*s;pos[i*3+1]=P[i*4+1]*ex[1]*s;pos[i*3+2]=(j.min[2]+P[i*4+2]*ex[2]-cz)*s}
+  for(let i=0;i<nv*2;i++)uv[i]=U[i]/j.qu;
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setIndex(new THREE.BufferAttribute(I,1));
+  geo.computeVertexNormals();geo.computeBoundingSphere();
+  // matériau PBR complet (comme le modèle d'origine) : les vitres métalliques reflètent le ciel, la normal map donne le relief des pierres et des briques.
+  // glTF : l'axe vert de la normal map est inversé par rapport à three.js quand il n'y a pas de tangentes
+  const mat=new THREE.MeshStandardMaterial({map,normalMap:nrm,normalScale:new THREE.Vector2(1,-1),roughnessMap:mr,metalnessMap:mr,roughness:mr?1:.85,metalness:mr?1:0,envMapIntensity:1});
+  const ghost=new THREE.MeshStandardMaterial({map,transparent:true,opacity:.72,roughness:.6,emissive:0x2a6a3a,emissiveIntensity:.35});
+  const o2={geo,mat,ghost,h:m.h};done.set(slug,o2);pending.delete(slug);return o2})
   .catch(e=>{console.warn('Modèle 3D',slug,e);pending.delete(slug);return null});
  pending.set(slug,p);return p}

@@ -13,7 +13,12 @@ Ils ont été convertis depuis l'OBJ d'origine vers un format binaire compact
 ## Bâtiments 3D détaillés (`assets/mint/`)
 153 bâtiments, gratte-ciel et monuments issus de la bibliothèque gratuite de Mint (https://mint.gg/free-3d-models), sous licence
 **CC0 1.0** (domaine public : usage libre, modification et redistribution autorisées, sans attribution obligatoire).
-Ils ont été allégés pour le jeu (maillage simplifié à 4,5–11 k triangles, texture de 512 à 1024 px) et mis à l'échelle
-réelle (par exemple Tour Eiffel 330 m, Big Ben 96 m, Flatiron Building 87 m). Chaque modèle est stocké en deux fichiers :
-`<nom>.json` (géométrie quantifiée, compressée gzip puis encodée en base64) et `<nom>.jpg` (texture).
+Ils ont été allégés pour le jeu (maillage simplifié à 60 % des triangles, soit environ 11 k par modèle) et mis à l'échelle
+réelle (par exemple Tour Eiffel 330 m, Big Ben 96 m, Flatiron Building 87 m). Chaque modèle est stocké en quatre fichiers :
+`<nom>.json` (géométrie quantifiée et compressée avec meshoptimizer, puis gzip et base64), `<nom>.col.webp` (couleur, 1024 px),
+`<nom>.nrm.webp` (relief / normal map, 1024 px) et `<nom>.mr.webp` (rugosité et métal, 256 px).
 La liste complète figure dans `assets/mint/index.json`.
+
+## Bibliothèque de décompression (`vendor/meshopt_decoder.mjs`)
+Décodeur de meshoptimizer 1.3 par Arseny Kapoulkine (https://github.com/zeux/meshoptimizer), licence **MIT**
+(Copyright (c) 2016-2025 Arseny Kapoulkine). Il sert à décompresser la géométrie des bâtiments Mint.
