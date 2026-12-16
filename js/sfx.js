@@ -39,28 +39,39 @@ export class EngineSound{
   this.ng.gain.setTargetAtTime(st.air?0:Math.min(.35,Math.max(0,st.slip-2.5)*.06),t,.05);this.wg.gain.setTargetAtTime(Math.min(.25,spd*spd*.00012),t,.15)}
  stop(){if(!this.on)return;this.on=false;const t=AC.currentTime;this.out.gain.setTargetAtTime(0,t,.05);this.ng.gain.setTargetAtTime(0,t,.05);this.wg.gain.setTargetAtTime(0,t,.05);const n=this.nodes;setTimeout(()=>n.forEach(x=>{try{x.stop()}catch(e){}}),400)}}
 
+/* ----- pack de sons réels (optionnel) -----
+   Si assets/sfx/index.json existe ({"gunshot_pistol":["pistol1.mp3","pistol2.mp3"], "crash":"crash.ogg", …}),
+   les fichiers listés remplacent les sons synthétisés correspondants (variante tirée au hasard). Voir assets/sfx/LISEZMOI.md. */
+const PACK={map:{},raw:{},buf:{},on:false};
+export async function loadSoundPack(){try{const r=await fetch('assets/sfx/index.json');if(!r.ok)return;const j=await r.json();PACK.map=j;PACK.on=true;
+ for(const v of Object.values(j))for(const f of [].concat(v))fetch('assets/sfx/'+f).then(r=>r.ok?r.arrayBuffer():null).then(a=>{if(a)PACK.raw[f]=a}).catch(()=>{})}catch(e){}}
+function decode(f){if(PACK.buf[f]||!PACK.raw[f]||!AC)return;const a=PACK.raw[f];PACK.raw[f]=null;PACK.buf[f]='…';AC.decodeAudioData(a).then(d=>PACK.buf[f]=d).catch(()=>{PACK.buf[f]=null})}
+function sample(name,vol=1,rate=1){if(!PACK.on||!ok())return false;const L=PACK.map[name];if(!L)return false;const arr=[].concat(L);arr.forEach(decode);const f=arr[Math.floor(Math.random()*arr.length)],b=PACK.buf[f];if(!b||b==='…')return false;
+ const s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=rate*(.94+Math.random()*.12);const g=AC.createGain();g.gain.value=vol;s.connect(g).connect(master);s.start();return true}
+export const hasSample=n=>PACK.on&&!!PACK.map[n];
+
 /* ----- sons ponctuels ----- */
 function burst(dur,f,q,gain,type='bandpass',rate=1,att=.002){if(!ok())return;const t=AC.currentTime,s=AC.createBufferSource();s.buffer=noiseBuf;s.playbackRate.value=rate;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;
  const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+att);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(fl).connect(g).connect(master);s.start(t,Math.random());s.stop(t+dur+.05)}
 function tone(f,dur,gain,type='square',f2=null,del=0){if(!ok())return;const t=AC.currentTime+del,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
  g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(master);o.start(t);o.stop(t+dur+.02)}
-export function crash(v){const k=Math.min(1,v/20);burst(.35+k*.5,700,.7,.5+k*.6,'lowpass');burst(.25,2500,2,.2*k);for(let i=0;i<3;i++)tone(180+Math.random()*500,.2+k*.4,.06*k,'square',90+Math.random()*120)}
-export function thud(){burst(.25,300,.8,.6,'lowpass')}
-export function gunshot(k=1,dist=0){const a=1/(1+dist/25);if(k>=1.5){burst(.5,1200,.5,1.4*a,'lowpass',.8,.001);burst(1.1,260,.5,.8*a,'lowpass',.5);tone(90,.2,.4*a,'triangle',40)}
+export function crash(v){if(sample(v>12?'crash_big':'crash',Math.min(1,.4+v/20))||sample('crash',Math.min(1,.4+v/20)))return;const k=Math.min(1,v/20);burst(.35+k*.5,700,.7,.5+k*.6,'lowpass');burst(.25,2500,2,.2*k);for(let i=0;i<3;i++)tone(180+Math.random()*500,.2+k*.4,.06*k,'square',90+Math.random()*120)}
+export function thud(){if(sample('thud'))return;burst(.25,300,.8,.6,'lowpass')}
+export function gunshot(k=1,dist=0){const a=1/(1+dist/25);if(sample(k>=1.5?'gunshot_shotgun':k<1?'gunshot_smg':'gunshot_pistol',a))return;if(k>=1.5){burst(.5,1200,.5,1.4*a,'lowpass',.8,.001);burst(1.1,260,.5,.8*a,'lowpass',.5);tone(90,.2,.4*a,'triangle',40)}
  else if(k<1){burst(.12,2600,.7,.7*a,'lowpass',1.3,.001);burst(.3,500,.5,.3*a,'lowpass',.7);tone(170,.06,.18*a,'triangle',70)}
  else{burst(.28,1800,.6,1.1*a,'lowpass',1,.001);burst(.6,400,.5,.5*a,'lowpass',.6);tone(140,.12,.3*a,'triangle',50)}}
-export function gunClick(){tone(2400,.03,.12,'square');burst(.05,3000,4,.2,'bandpass',1,.001)}
-export function reloadSnd(d=1.2){burst(.06,2200,3,.35,'bandpass',1,.001);tone(900,.05,.08,'square',600,.05);setTimeout(()=>{burst(.07,1800,3,.4,'bandpass',1,.001);tone(1300,.05,.1,'square',800)},d*700)}
-export function hitMark(){tone(1900,.05,.08,'square');tone(2500,.04,.06,'square',null,.03)}
-export function ricochet(){tone(2600+Math.random()*1500,.25,.05,'sine',900)}
-export function bodyFall(){burst(.3,220,.7,.55,'lowpass');burst(.15,600,1,.2,'lowpass',.8)}
-export function doorSnd(){burst(.35,500,1.5,.35,'bandpass',.6,.02);tone(120,.2,.12,'sine',80,.18);burst(.12,300,.8,.5,'lowpass',1,.001)}
-export function stepSnd(k=1){burst(.07,k>1?900:600,1,.08*k,'lowpass',1.4,.002)}
-export function ding(){tone(1318,.5,.15,'sine');tone(1760,.7,.12,'sine',null,.12)}
-export function swing(){burst(.18,1400,1.5,.25,'bandpass',1.6,.06)}
-export function hitFlesh(){burst(.12,500,1,.5,'lowpass');tone(110,.08,.2,'sine',70)}
-export function cashSound(){tone(1568,.12,.12,'square');tone(2093,.25,.12,'square',null,.09);burst(.12,4000,3,.15,'bandpass',1,.001)}
-export function pickup(v=1){tone(880,.08,.1*v,'triangle');tone(1320,.12,.1*v,'triangle',null,.07)}
+export function gunClick(){if(sample('gun_empty'))return;tone(2400,.03,.12,'square');burst(.05,3000,4,.2,'bandpass',1,.001)}
+export function reloadSnd(d=1.2){if(sample('reload'))return;burst(.06,2200,3,.35,'bandpass',1,.001);tone(900,.05,.08,'square',600,.05);setTimeout(()=>{burst(.07,1800,3,.4,'bandpass',1,.001);tone(1300,.05,.1,'square',800)},d*700)}
+export function hitMark(){if(sample('hitmarker',.6))return;tone(1900,.05,.08,'square');tone(2500,.04,.06,'square',null,.03)}
+export function ricochet(){if(sample('ricochet',.5))return;tone(2600+Math.random()*1500,.25,.05,'sine',900)}
+export function bodyFall(){if(sample('bodyfall'))return;burst(.3,220,.7,.55,'lowpass');burst(.15,600,1,.2,'lowpass',.8)}
+export function doorSnd(){if(sample('door'))return;burst(.35,500,1.5,.35,'bandpass',.6,.02);tone(120,.2,.12,'sine',80,.18);burst(.12,300,.8,.5,'lowpass',1,.001)}
+export function stepSnd(k=1){if(sample('footstep',.35*k))return;burst(.07,k>1?900:600,1,.08*k,'lowpass',1.4,.002)}
+export function ding(){if(sample('ding'))return;tone(1318,.5,.15,'sine');tone(1760,.7,.12,'sine',null,.12)}
+export function swing(){if(sample('swing'))return;burst(.18,1400,1.5,.25,'bandpass',1.6,.06)}
+export function hitFlesh(){if(sample('punch'))return;burst(.12,500,1,.5,'lowpass');tone(110,.08,.2,'sine',70)}
+export function cashSound(){if(sample('cash'))return;tone(1568,.12,.12,'square');tone(2093,.25,.12,'square',null,.09);burst(.12,4000,3,.15,'bandpass',1,.001)}
+export function pickup(v=1){if(sample('pickup',v))return;tone(880,.08,.1*v,'triangle');tone(1320,.12,.1*v,'triangle',null,.07)}
 export function horn(on){if(!audioCtx())return;if(on&&!horn.o){const g=AC.createGain();g.gain.value=.16;const a=AC.createOscillator(),b=AC.createOscillator();a.type=b.type='square';a.frequency.value=420;b.frequency.value=528;
   const lp=AC.createBiquadFilter();lp.frequency.value=1800;a.connect(lp);b.connect(lp);lp.connect(g).connect(master);a.start();b.start();horn.o=[a,b,g]}
  else if(!on&&horn.o){const [a,b,g]=horn.o;g.gain.setTargetAtTime(0,AC.currentTime,.02);setTimeout(()=>{a.stop();b.stop()},100);horn.o=null}}
@@ -70,4 +81,4 @@ let sir=null;export function siren(on){if(!audioCtx())return;if(on&&!sir){const 
 export function sirenLevel(v){if(sir)sir.g.gain.setTargetAtTime(.012+.06*v,AC.currentTime,.1)}
 let alarmN=null;export function alarm(on){if(!audioCtx())return;if(on&&!alarmN){const o=AC.createOscillator(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();o.type='square';o.frequency.value=1200;l.type='square';l.frequency.value=3;lg.gain.value=.04;g.gain.value=.04;
   l.connect(lg).connect(g.gain);o.connect(g).connect(master);o.start();l.start();alarmN={o,l,g}}else if(!on&&alarmN){alarmN.o.stop();alarmN.l.stop();alarmN=null}}
-export function beep(){tone(1000,.08,.08,'sine')}
+export function beep(){if(sample('beep',.6))return;tone(1000,.08,.08,'sine')}

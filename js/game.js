@@ -16,7 +16,7 @@ import {updMap} from './map.js';
 import {interiorAction,updInterior,interiorCam} from './interiors.js';
 import {initTraffic,updTraffic,refreshZoneCars,train,initTrain,drive,trainOn,hitTraffic} from './traffic.js';
 import {loadVehIndex,VEH,VEHB,garageFor,defaultVeh,spawnVehicle,removeVehicle,stepVehicle,vehCamera,hudShow,openGarage,CAMS,tuneOf,repair} from './vehicles.js';
-import {crash,thud,horn,siren,sirenLevel,unlockAudio} from './sfx.js';
+import {crash,thud,horn,siren,sirenLevel,unlockAudio,loadSoundPack,stepSnd} from './sfx.js';
 import {emit,updFx,updTracers} from './fx.js';
 import {updGta,carHitPeople,gtaKey,gtaPerson,gtaPlayer,gtaCarHit,heistAction} from './gta.js';
 import {Person,sitY,defaultLook,sanitizeLook,stripPremium,labelSprite,bubbleSprite,TRAITS,loadAnims} from './people.js';
@@ -54,7 +54,7 @@ export const DATA=()=>data.DATA;
 
 export async function boot(progress){
  if(!G.loaded)load();{const pq=new URLSearchParams(location.search).get('proj');if(pq)S.projects=pq==='all'?['train','aeroport','routes','eolien','barrage','universite','festival','hopital','activites','parcnat']:pq.split(',')}
- await Promise.all([loadAssets(p=>progress(.1+p*.5,'Arbres, voitures et trains…')),loadMintIndex(),loadVehIndex(),loadAnims()]);
+ await Promise.all([loadAssets(p=>progress(.1+p*.5,'Arbres, voitures et trains…')),loadMintIndex(),loadVehIndex(),loadAnims()]);loadSoundPack();
  progress(.62,'Relief, rivières et autoroute…');await tick();
  propCfg.near=Q.P.near;propCfg.far=Q.P.far;
  buildWorld(projectOn('train'));buildAssembly(DATA().server.name);buildPrison();
@@ -186,6 +186,7 @@ function updPlayer(dt){const p=G.player;if(!p)return;const k=G.keys;
  p.vy-=16*dt;let y=p.group.position.y+p.vy*dt;if(y<=gy){y=lerp(p.group.position.y,gy,Math.min(1,dt*18));if(Math.abs(y-gy)<.05)y=gy;p.vy=0;p.onGround=true}
  p.group.position.set(p.pos.x,y,p.pos.z);p.update(dt,{air:!p.onGround&&y>gy+.25});
  if(p.label)p.label.visible=!G.inside&&!G.aim&&camera.position.distanceTo(p.group.position)>7;
+ if(p.onGround&&p.speed>.4){G.stepD=(G.stepD||0)+p.speed*dt;const L=p.speed>4?1.5:.72;if(G.stepD>L){G.stepD=0;stepSnd(p.speed>4?1.5:.8)}}
  // la caméra suit (ou les yeux du personnage en vue à la première personne)
  if(G.fp)fpCamera(dt);else{const tgt=new THREE.Vector3(p.pos.x,y+1.5,p.pos.z),delta=tgt.clone().sub(controls.target);controls.target.add(delta);camera.position.add(delta)}
  // vue en coupe dans l'Assemblée
@@ -237,14 +238,20 @@ export function exitCar(){if(!drive.on)return;const p=G.player,st=drive.st;drive
  // on descend côté conducteur ; la voiture reste garée
  const side=st.info.w*.5+.7,x=st.x+Math.cos(st.yaw)*side,z=st.z-Math.sin(st.yaw)*side;st.vx=st.vz=st.yr=0;st.thr=st.brk=0;G.parked=st;p.group.visible=!G.fp;
  let tx=x,tz=z;if(blocked(tx,tz))[tx,tz]=[st.x-Math.cos(st.yaw)*side,st.z+Math.sin(st.yaw)*side];if(blocked(tx,tz))[tx,tz]=[st.x-Math.sin(st.yaw)*(st.info.l*.5+1),st.z-Math.cos(st.yaw)*(st.info.l*.5+1)];
- placePerson(p,tx,tz);p.onGround=true;p.vy=0;p.group.rotation.y=st.yaw;controls.enabled=true;G.camLock=G.fp;
+ placePerson(p,tx,tz);p.onGround=true;p.vy=0;p.group.rotation.set(0,st.yaw,0);controls.enabled=true;G.camLock=G.fp;
  if(!G.fp){controls.target.set(tx,p.group.position.y+1.6,tz);camera.position.set(tx-Math.sin(st.yaw)*7,p.group.position.y+3.5,tz-Math.cos(st.yaw)*7);camera.fov=50;camera.updateProjectionMatrix()}}
 function updDrive(dt){const k=G.keys,st=drive.st;const ax=G.joy?.y||0;
  const inp={thr:clamp((k.w||k.z||k.up?1:0)+Math.max(0,ax),0,1),brk:clamp((k.s||k.down?1:0)+Math.max(0,-ax),0,1),st:clamp((k.a||k.q||k.left?1:0)-(k.d||k.right?1:0)-(G.joy?.x||0),-1,1),hb:!!k.space,nos:!!k.n};
  st.cam.drag=G.dragging;stepVehicle(st,inp,dt,vEnv);vehCamera(st,camera,dt,controls);hudShow(st);carHitPeople(st,dt);if(st.siren)sirenLevel(Math.min(1,Math.hypot(st.vx,st.vz)/20));
- G.player.pos={x:st.x,z:st.z};G.player.group.position.set(st.x,st.y,st.z);
+ G.player.pos={x:st.x,z:st.z};driverPose(st,dt);
  const zn=zoneOf(st.x,st.z),zid=zn?zn.id:null;if(zid!==G.zoneAt){G.zoneAt=zid;G.ui.onZone?.(zn)}}
 
+/* ----- Conducteur visible au volant (animation « Driving_Loop »), sauf en vue conducteur ----- */
+const _sw=new THREE.Vector3(),_hq=new THREE.Quaternion(),_hd=new THREE.Vector3(),_er=new THREE.Vector3();
+function driverPose(st,dt){const p=G.player,c=st.cam.mode,show=c!=='driver'&&c!=='hood';p.group.visible=show;if(p.label)p.label.visible=false;if(!show){p.group.position.set(st.x,st.y,st.z);return}
+ st.body.updateMatrixWorld(true);_sw.copy(st.seat);st.body.localToWorld(_sw);st.body.getWorldQuaternion(_hq);if(!p._dc)p._dc=new THREE.Vector3(0,-1.15,-.15);
+ p.group.quaternion.copy(_hq);p.group.position.copy(p._dc).applyQuaternion(_hq).add(_sw);p.speed=0;p.sit=0;p.update(dt,{drive:true});p.group.updateMatrixWorld(true);p.bones[3].getWorldPosition(_hd);
+ _er.copy(_sw).sub(_hd);_er.y-=.1;_er.applyQuaternion(_hq.invert());p._dc.addScaledVector(_er,.5)}
 /* ----- Vue à la première personne (à pied : yeux du personnage ; en voiture : place du conducteur) ----- */
 G.fp=false;G.fpYaw=0;G.fpPitch=0;
 export function toggleFP(){if(drive.on){const c=drive.st.cam;const i=c.mode==='driver';c.mode=i?'chase':'driver';c.pos=null;G.fp=!i;if(i){camera.fov=55;camera.updateProjectionMatrix()}return}
