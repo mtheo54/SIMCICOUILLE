@@ -7,6 +7,7 @@ import {HW,RAIL,SITES} from './world.js';
 import {ROAD_TYPES,samplePts,roadProfile} from './roads.js';
 import {VEH,VEHB,vehModel,vehNow} from './vehicles.js';
 import {projectOn} from './data.js';
+import {lightK,updLights} from './lights.js';
 import {Mesher} from './mesher.js';
 import {rng,pick,clamp,lerp,TAU,MOBILE} from './util.js';
 
@@ -25,8 +26,11 @@ function realMesh(slug){if(realMeshes[slug])return realMeshes[slug];const m=vehN
 const NEAR={haute:260,equilibre:190,eco:110,mini:0};
 /* voitures visibles à cette image (pour les collisions avec la voiture du joueur) */
 const live=[];
-export function hitTraffic(x,z,hw,hl,yaw){const s=Math.sin(yaw),c=Math.cos(yaw);for(const o of live){const dx=o.x-x,dz=o.z-z;if(Math.abs(dx)>14||Math.abs(dz)>14)continue;
- const f=dx*s+dz*c,l=dx*c-dz*s;if(Math.abs(f)<hl+o.l*.4&&Math.abs(l)<hw+o.w*.4)return true}return false}
+export const extraCars=[];/* véhicules pilotés par l'IA (police) : obstacles pour le joueur */
+/* collision boîte orientée (axes de la voiture du joueur) : renvoie la direction de séparation et le point de choc */
+export function hitTraffic(x,z,hw,hl,yaw,st){const s=Math.sin(yaw),c=Math.cos(yaw);for(const o of live.concat(extraCars)){const dx=o.x-x,dz=o.z-z;if(Math.abs(dx)>14||Math.abs(dz)>14)continue;
+ const f=dx*s+dz*c,l=dx*c-dz*s,da=o.yaw-yaw,cs=Math.abs(Math.cos(da)),sn=Math.abs(Math.sin(da)),ef=cs*o.l*.48+sn*o.w*.48,el=sn*o.l*.48+cs*o.w*.48,pf=hl+ef-Math.abs(f),pl=hw+el-Math.abs(l);
+ if(pf>0&&pl>0){if(o.c){o.c.stun=3.5}const alongF=pf<pl;const nf=alongF?Math.sign(f):0,nl=alongF?0:Math.sign(l);return{dx:s*nf+c*nl,dz:c*nf-s*nl,f:clamp(f,-hl,hl),l:clamp(l,-hw,hw),o}}}return null}
 
 /* ----- Autoroute ----- */
 const cars=[];let HWL=0;
@@ -77,18 +81,20 @@ function updPlane(dt){const on=projectOn('aeroport');if(!on){if(plane)plane.visi
  plane.position.set(x,gy+y+3.6,z);plane.rotation.set(0,yaw,0);plane.rotateZ(pitch);plane.rotateX(roll)}
 
 /* ----- Mise à jour ----- */
-export function updTraffic(dt,cam,player){
+/* file d'attente : on ralentit derrière une voiture plus lente sur la même route */
+function queueK(c,list,L){let k=1;for(const o of list){if(o===c||o.o!==c.o||o.dir!==c.dir)continue;const d=(o.s-c.s)*c.dir;if(d>0&&d<14)k=Math.min(k,Math.max(0,(d-6)/8))}return k}
+export function updTraffic(dt,cam,player){updLights(performance.now()/1000);
  const counts={},rc={};for(const m of CAR_MODELS)counts[m]=0;const far=Math.min(900,Q.P.far*.4),near=NEAR[Q.tier]??150;live.length=0;
  const put=(c,x,y,z,yaw)=>{tmpQ.setFromAxisAngle(UP,yaw);tmpV.set(x,y,z);tmpM.compose(tmpV,tmpQ,ONE);const dx=x-cam.x,dz=z-cam.z;
-  if(c.rs&&dx*dx+dz*dz<near*near){const im=realMesh(c.rs);if(im){const i=rc[c.rs]=(rc[c.rs]||0);if(i<im.instanceMatrix.count){im.setMatrixAt(i,tmpM);rc[c.rs]++;const v=VEHB.get(c.rs);live.push({x,z,w:v.w,l:v.l});return}}}
-  const im=carMeshes[c.m];const i=counts[c.m]++;if(i>=im.instanceMatrix.count)return;im.setMatrixAt(i,tmpM);if(dx*dx+dz*dz<900)live.push({x,z,w:2,l:4.4})};
+  if(c.rs&&dx*dx+dz*dz<near*near){const im=realMesh(c.rs);if(im){const i=rc[c.rs]=(rc[c.rs]||0);if(i<im.instanceMatrix.count){im.setMatrixAt(i,tmpM);rc[c.rs]++;const v=VEHB.get(c.rs);live.push({x,z,w:v.w,l:v.l,yaw,c});return}}}
+  const im=carMeshes[c.m];const i=counts[c.m]++;if(i>=im.instanceMatrix.count)return;im.setMatrixAt(i,tmpM);if(dx*dx+dz*dz<900)live.push({x,z,w:2,l:4.4,yaw,c})};
  // les voitures freinent derrière la voiture du joueur au lieu de la traverser
  const yieldK=(c,x,z,tx,tz)=>{if(!player)return 1;const dx=player.x-x,dz=player.z-z;if(Math.abs(dx)>30||Math.abs(dz)>30)return 1;const f=dx*tx+dz*tz,l=Math.abs(dx*tz-dz*tx);return f>0&&f<26&&l<2.6?clamp((f-7)/16,0,1):1};
- for(const c of cars){c.s+=c.v*c.k*dt*c.dir;if(c.s>HWL)c.s-=HWL;if(c.s<0)c.s+=HWL;const p=along(HW.P,HWL,c.s);const ox=-p.tz*c.lane*c.dir,oz=p.tx*c.lane*c.dir;const x=p.x+ox,z=p.z+oz;
-  if(Math.abs(x-cam.x)>far||Math.abs(z-cam.z)>far)continue;if(c.s<20||c.s>HWL-20)continue;c.k=lerp(c.k,yieldK(c,x,z,p.tx*c.dir,p.tz*c.dir),Math.min(1,dt*3));put(c,x,p.y+.12,z,Math.atan2(p.tx*c.dir,p.tz*c.dir))}
+ for(const c of cars){if(c.stun>0){c.stun-=dt;c.k=0}c.s+=c.v*c.k*dt*c.dir;if(c.s>HWL)c.s-=HWL;if(c.s<0)c.s+=HWL;const p=along(HW.P,HWL,c.s);const ox=-p.tz*c.lane*c.dir,oz=p.tx*c.lane*c.dir;const x=p.x+ox,z=p.z+oz;
+  if(Math.abs(x-cam.x)>far||Math.abs(z-cam.z)>far)continue;if(c.s<20||c.s>HWL-20)continue;if(!(c.stun>0))c.k=lerp(c.k,yieldK(c,x,z,p.tx*c.dir,p.tz*c.dir),Math.min(1,dt*3));put(c,x,p.y+.12,z,Math.atan2(p.tx*c.dir,p.tz*c.dir))}
  for(const list of zoneCars.values()){const z=list[0]?.z;if(!z||Math.abs(z.ox-cam.x)>far*.8||Math.abs(z.oz-cam.z)>far*.8)continue;
-  for(const c of list){const P=c.o.P,L=P[P.length-1].s;c.s+=c.v*c.k*dt*c.dir;if(c.s>L||c.s<0){c.s=clamp(c.s,0,L);nextRoad(c);continue}
-   const p=along(P,L,c.s),w=c.o.lane,lx=p.x-p.tz*w*c.dir,lz=p.z+p.tx*w*c.dir,X=z.ox+lx,Z=z.oz+lz;c.k=lerp(c.k,yieldK(c,X,Z,p.tx*c.dir,p.tz*c.dir),Math.min(1,dt*3));
+  for(const c of list){if(c.stun>0){c.stun-=dt;c.k=0}const P=c.o.P,L=P[P.length-1].s;c.s+=c.v*c.k*dt*c.dir;if(c.s>L||c.s<0){c.s=clamp(c.s,0,L);nextRoad(c);continue}
+   const p=along(P,L,c.s),w=c.o.lane,lx=p.x-p.tz*w*c.dir,lz=p.z+p.tx*w*c.dir,X=z.ox+lx,Z=z.oz+lz;if(!(c.stun>0))c.k=lerp(c.k,Math.min(yieldK(c,X,Z,p.tx*c.dir,p.tz*c.dir),lightK(z,c.o.i,c.dir>0?1:0,c.dir>0?L-c.s:c.s),queueK(c,list,L)),Math.min(1,dt*3));
    put(c,X,(z.roadY?.(lx,lz)??z.hl(lx,lz)+.1)+.02,Z,Math.atan2(p.tx*c.dir,p.tz*c.dir))}}
  for(const m of CAR_MODELS){const im=carMeshes[m];im.count=Math.min(counts[m],im.instanceMatrix.count);im.instanceMatrix.needsUpdate=true}
  for(const [k,im] of Object.entries(realMeshes)){im.count=Math.min(rc[k]||0,im.instanceMatrix.count);im.instanceMatrix.needsUpdate=true}

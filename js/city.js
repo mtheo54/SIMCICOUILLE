@@ -8,9 +8,10 @@ import {generate,typeOf,TILE,PALETTES,autoPalette,STATS} from './buildings.js';
 import {Mesher,V} from './mesher.js';
 import {setProps} from './assets.js';
 import {waterMat,glowMat,slotOrigin,SLOT,CAP,groundAt} from './world.js';
+import {zoneLights} from './lights.js';
 import {ROAD_TYPES,buildRoadMeshes,roadDressing,samplePts,bez,roadProfile,profileY} from './roads.js';
 import {TH,S} from './data.js';
-import {mintNow,mintModel} from './mint.js';
+import {mintNow,mintModel,footprint} from './mint.js';
 import {rng,pick,clamp,TAU,hash,fbm,smooth,lerp} from './util.js';
 
 export const T={GRASS:0,ROAD:1,PATH:2,WATER:3,PAVE:4};
@@ -115,6 +116,7 @@ export class Zone{
   if(paths.length)add(drape(paths,.05),pathMat);if(paves.length)add(drape(paves,.04),paveMat);
   // routes
   for(const m of buildRoadMeshes(this.roads,hl)){m.position.set(this.ox,0,this.oz);g.add(m)}
+  {const fl=zoneLights(this,(x,z)=>this.roadY(x,z)??hl(x,z));fl.position.set(this.ox,0,this.oz);g.add(fl)}
   // bâtiments (un seul maillage fusionné + néons)
   const M=new Mesher(),N=new Mesher(),props=[],r=rng(hash(this.id+'dress')),waitMint=new Set(),bv=this._bv=(this._bv||0)+1;
   roadDressing(this.roads,hl,M,N,props,r);for(const p of props){p.x+=this.ox;p.z+=this.oz}
@@ -126,6 +128,7 @@ export class Zone{
    if(y-mn>.1)M.box(cx,mn-.5,cz,w*TILE-.2,y-mn+.56,d*TILE-.2,{c:CELL.STONE,col:0xb8b2a6,top:0xc8c2b6});
    const mat=new THREE.Matrix4().compose(V(cx,y,cz),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),ry),V(1,1,1));
    M.append(gen.m,mat);N.append(gen.n,mat);
+   b._fp=gen.mint?mintNow(gen.mint)?.fp:(gen.fp!==undefined?gen.fp:(gen.fp=gen.m?.p?.length?footprint({attributes:{position:{array:gen.m.p}},index:null}):null));
    if(gen.mint){const mm=mintNow(gen.mint);if(mm){const o=new THREE.Mesh(mm.geo,mm.mat);o.position.set(this.ox+cx,y,this.oz+cz);o.rotation.y=ry;o.castShadow=true;o.receiveShadow=true;o.userData.shared=true;o.userData.zone=this.id;g.add(o)}
     else{waitMint.add(gen.mint);M.box(cx,y,cz,w*TILE-3,Math.min(gen.h,30),d*TILE-3,{col:0xd8d4cc,top:0xb0aca4})}}
    const c=Math.cos(ry),s=Math.sin(ry);
@@ -141,10 +144,16 @@ export class Zone{
   this.d.forEach((d,i)=>{if(keep<1&&/Tree|Willow|Bush|Grass|Flowers|Plant/.test(d.m)&&((i*2654435761)>>>0)/4294967296>keep)return;props.push({m:d.m,x:this.ox+d.x,z:this.oz+d.z,y:this.hl(d.x,d.z)-.05,r:d.r,s:d.s})});
   this.props=props;setProps('zone:'+this.id,props);
   this.colBoxes=this.b.map(b=>{const ty=typeOf(b.t);if(ty.cat==='lei'&&!['stade','piscine','granderoue','kiosque','parking'].includes(b.t))return null;const [w,d]=this.dims(b);const ins=ty.id==='pavillon'||ty.id==='chalet'?1.2:.6;
+   const fp=b._fp;
+   if(fp){const cx=this.ox+(b.x+w/2)*TILE,cz=this.oz+(b.z+d/2)*TILE,ry=b.r*Math.PI/2;return{x0:cx-fp.r,z0:cz-fp.r,x1:cx+fp.r,z1:cz+fp.r,fp,cx,cz,c:Math.cos(ry),s:Math.sin(ry)}}
    return{x0:this.ox+b.x*TILE+ins,z0:this.oz+b.z*TILE+ins,x1:this.ox+(b.x+w)*TILE-ins,z1:this.oz+(b.z+d)*TILE-ins}}).filter(Boolean);
-  this.circles=props.filter(p=>/Tree|Willow|Rock_|Stump|Car|SUV|Taxi/.test(p.m)).map(p=>({x:p.x,z:p.z,r:/Rock/.test(p.m)?.5*p.s:/Tree|Willow|Stump/.test(p.m)?.35*p.s:1.2}));
+  this.circles=props.filter(p=>/Tree|Willow|Rock_|Stump|Car|SUV|Taxi/.test(p.m)).map(p=>({x:p.x,z:p.z,r:/Rock/.test(p.m)?.5*p.s:/Tree|Willow|Stump/.test(p.m)?.35*p.s:1.2}));for(const q of this._poles||[])this.circles.push({x:q[0]+this.ox,z:q[1]+this.oz,r:.12});
  }
- blocked(wx,wz,r=.35){for(const c of this.colBoxes||[])if(wx>c.x0-r&&wx<c.x1+r&&wz>c.z0-r&&wz<c.z1+r)return c;return null}
+ blocked(wx,wz,r=.35){for(const c of this.colBoxes||[])if(wx>c.x0-r&&wx<c.x1+r&&wz>c.z0-r&&wz<c.z1+r){if(!c.fp)return c;
+  // modèle détaillé : point ramené dans le repère du modèle (rotation inverse), puis test de la grille (rayon r compris)
+  const dx=wx-c.cx,dz=wz-c.cz,lx=dx*c.c-dz*c.s,lz=dx*c.s+dz*c.c,f=c.fp,R=Math.ceil(r/f.res);const i0=Math.floor((lx-f.x0)/f.res),k0=Math.floor((lz-f.z0)/f.res);
+  for(let k=k0-R;k<=k0+R;k++)for(let i=i0-R;i<=i0+R;i++){if(i<0||k<0||i>=f.nx||k>=f.nz)continue;if(f.c[k*f.nx+i]&&Math.hypot((i+.5)*f.res+f.x0-lx,(k+.5)*f.res+f.z0-lz)<r+f.res*.71)return c}}
+  return null}
  waterAt(wx,wz){const t=this.toTile(wx,wz);return this.tile(t.x,t.z)===T.WATER}
 }
 const cache=new Map();
@@ -219,6 +228,8 @@ export function capitalZone(){const z=new Zone('__capital',{slot:CAP,size:SLOT,t
  const put=(t,x,y,ro)=>{if(ro==null)ro=z.bestRot(t,x,y);if(z.canPlace(t,x,y,ro)){z.b.push({t,x,z:y,r:ro,v:Math.floor(r()*1e6),p:pick(r,[0,1,2,-1])});z.refreshB();return true}return false};
  put('parlement',30,12,0);put('radio',50,31,3);
  for(const [t,x,y] of [['mairie',18,18],['musee',42,42],['bibliotheque',42,19],['hopital',18,42],['ecole',24,18],['police',38,17],['pompiers',18,25],['grandparc',41,36],['cinema',25,44],['salleconcert',28,44],['granderoue',18,35],['statue',35,42],['stade',6,22],['piscine',8,44]])put(t,x,y);
+ // la Banque centrale (cible des braquages), près de la place
+ for(const [x,y] of [[44,24],[20,38],[44,38],[24,24],[46,30],[16,30],[30,46]])if(put('m_neoclassical_bank_building',x,y))break;
  for(let y=14;y<20;y++)for(let x=28;x<36;x++)if(!z.rocc[z.idx(x,y)]&&z.occ[z.idx(x,y)]<0)z.tiles[z.idx(x,y)]=T.PAVE;
  // quartier d'affaires : les tours se dressent au-delà du second anneau, dans les angles de la capitale
  const used=new Set();for(let i=0,got=0;i<4000&&got<6;i++){const x=Math.floor(r()*n),y=Math.floor(r()*n);const d=Math.hypot((x+.5)*TILE-C,(y+.5)*TILE-C);if(d<R+26||!z.nearRoad((x+.5)*TILE,(y+.5)*TILE,TILE*3))continue;const t=pick(r,MINT_SKY.filter(t=>!used.has(t)));if(put(t,x,y)){got++;used.add(t)}}

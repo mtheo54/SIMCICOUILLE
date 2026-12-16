@@ -35,6 +35,19 @@ export async function geoFrom(j){await MeshoptDecoder.ready;
   for(let i=0;i<nv*2;i++)uv[i]=U[i]/j.qu;
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setIndex(new THREE.BufferAttribute(I,1));
   geo.computeVertexNormals();geo.computeBoundingSphere();return geo}
+/* empreinte au sol réelle du modèle (murs entre 0,3 et 2,6 m de haut + intérieur fermé), grille de 0,5 m :
+   les collisions suivent la vraie forme du bâtiment (arcades, piliers, cours) au lieu d'une boîte */
+export function footprint(geo,res=.5,y0=.3,y1=2.6){const p=geo.attributes.position.array,ix=geo.index?geo.index.array:null,n=ix?ix.length:p.length/3;
+ let mnx=1e9,mnz=1e9,mxx=-1e9,mxz=-1e9;for(let i=0;i<p.length;i+=3){if(p[i+1]>y1)continue;mnx=Math.min(mnx,p[i]);mxx=Math.max(mxx,p[i]);mnz=Math.min(mnz,p[i+2]);mxz=Math.max(mxz,p[i+2])}
+ if(mnx>mxx)return null;mnx-=res*2;mnz-=res*2;const nx=Math.ceil((mxx-mnx)/res)+3,nz=Math.ceil((mxz-mnz)/res)+3,c=new Uint8Array(nx*nz);
+ const mark=(x,y,z)=>{if(y<y0||y>y1)return;const i=Math.floor((x-mnx)/res),k=Math.floor((z-mnz)/res);if(i>=0&&k>=0&&i<nx&&k<nz)c[k*nx+i]=1};
+ for(let t=0;t<n;t+=3){const a=(ix?ix[t]:t)*3,b=(ix?ix[t+1]:t+1)*3,d=(ix?ix[t+2]:t+2)*3;
+  const ya=p[a+1],yb=p[b+1],yd=p[d+1];if(Math.max(ya,yb,yd)<y0||Math.min(ya,yb,yd)>y1)continue;
+  const L=Math.max(Math.hypot(p[a]-p[b],ya-yb,p[a+2]-p[b+2]),Math.hypot(p[a]-p[d],ya-yd,p[a+2]-p[d+2]),Math.hypot(p[b]-p[d],yb-yd,p[b+2]-p[d+2])),m=Math.min(60,Math.ceil(L/(res*.7)));
+  for(let u=0;u<=m;u++)for(let v=0;v<=m-u;v++){const w=m-u-v;mark((p[a]*u+p[b]*v+p[d]*w)/m,(ya*u+yb*v+yd*w)/m,(p[a+2]*u+p[b+2]*v+p[d+2]*w)/m)}}
+ // tout ce qui n'est pas atteignable depuis l'extérieur est l'intérieur du bâtiment : plein
+ const out=new Uint8Array(nx*nz),st=[0];out[0]=1;while(st.length){const q=st.pop(),i=q%nx,k=(q-i)/nx;for(const [di,dk] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=k+dk;if(a<0||b<0||a>=nx||b>=nz)continue;const r=b*nx+a;if(!out[r]&&!c[r]){out[r]=1;st.push(r)}}}
+ for(let i=0;i<c.length;i++)c[i]=out[i]?0:1;return{x0:mnx,z0:mnz,res,nx,nz,c,r:Math.max(-mnx,mxx,-mnz,mxz)}}
 const done=new Map(),pending=new Map();
 export const mintNow=slug=>done.get(slug)||null;
 export function mintModel(slug){if(done.has(slug))return Promise.resolve(done.get(slug));if(pending.has(slug))return pending.get(slug);
@@ -43,11 +56,11 @@ export function mintModel(slug){if(done.has(slug))return Promise.resolve(done.ge
  const rich=Q.tier==='haute'||Q.tier==='equilibre',base='assets/mint/'+slug;
  const p=Promise.all([fetch(base+'.json').then(r=>r.json()),MeshoptDecoder.ready,texture(base+'.col.webp',true)])
  .then(async([j,_,map])=>{const [mr,nrm]=await Promise.all([rich&&j.mr?texture(j.mr):null,rich&&j.nrm?texture(j.nrm):null]);
-  const geo=await geoFrom(j);
+  const geo=await geoFrom(j);const fp=footprint(geo);
   // matériau PBR complet (comme le modèle d'origine) : les vitres métalliques reflètent le ciel, la normal map donne le relief des pierres et des briques.
   // glTF : l'axe vert de la normal map est inversé par rapport à three.js quand il n'y a pas de tangentes
   const mat=new THREE.MeshStandardMaterial({map,normalMap:nrm,normalScale:new THREE.Vector2(1,-1),roughnessMap:mr,metalnessMap:mr,roughness:mr?1:.85,metalness:mr?1:0,envMapIntensity:1});
   const ghost=new THREE.MeshStandardMaterial({map,transparent:true,opacity:.72,roughness:.6,emissive:0x2a6a3a,emissiveIntensity:.35});
-  const o2={geo,mat,ghost,h:m.h};done.set(slug,o2);pending.delete(slug);return o2})
+  const o2={geo,mat,ghost,h:m.h,fp};done.set(slug,o2);pending.delete(slug);return o2})
   .catch(e=>{console.warn('Modèle 3D',slug,e);pending.delete(slug);return null});
  pending.set(slug,p);return p}
