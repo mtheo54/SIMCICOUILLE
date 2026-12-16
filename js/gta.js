@@ -194,11 +194,11 @@ function updPolice(dt){const P=G.player;if(!P)return;const me=drive.on?drive.st:
  const sirOn=st.pcars.length>0&&st.stars>0;if(sirOn!==!!st.sir){st.sir=sirOn;if(!(drive.on&&drive.st.siren))siren(sirOn)}if(sirOn)sirenLevel(clamp(1-near/150,0,1));
  // perte des étoiles quand on n'est plus vu
  if(st.stars){if(seen&&near<200)st.seenT=0;else{st.seenT+=dt;if(st.seenT>9+st.stars*2){st.stars--;st.seenT=0;hud();if(!st.stars)escaped()}}}}
-function escaped(){toast('Tu as semé la police !');if(st.bag>0){S.cash+=st.bag;cashSound();toast('Butin mis à l’abri : +'+fmt(st.bag));st.bag=0;save()}hud()}
+function escaped(){toast('Tu as semé la police !');G.jobs?.escaped(st.bag);if(st.bag>0){S.cash+=st.bag;cashSound();toast('Butin mis à l’abri : +'+fmt(st.bag));st.bag=0;save()}hud()}
 function clearPolice(){st.stars=0;st.seenT=0;for(const o of st.police)o.p.group.parent?.remove(o.p.group);st.police=[];for(const c of st.pcars)removeVehicle(c);st.pcars=[];extraCars.length=0;if(st.sir){siren(false);st.sir=false}stopHeist(false)}
-function busted(){const fine=Math.max(250,Math.round(S.cash*.1)),secs=15+st.stars*10;S.cash=Math.max(0,S.cash-fine);const lost=st.bag;st.bag=0;save();clearPolice();st.busted=0;
+function busted(){G.jobs?.failed('Arrêté·e par la police');const fine=Math.max(250,Math.round(S.cash*.1)),secs=15+st.stars*10;S.cash=Math.max(0,S.cash-fine);const lost=st.bag;st.bag=0;save();clearPolice();st.busted=0;
  G.ui.banner?.('ARRÊTÉ·E','Amende '+fmt(fine)+(lost?' · butin saisi ('+fmt(lost)+')':'')+' · '+secs+' s de prison');sendToPrison(S.me,secs);hud()}
-function wasted(){if(st.dead)return;st.dead=true;const P=G.player;if(drive.on)exitCar();if(!P.rag)knock(P,0,1,0,99);const fine=Math.max(200,Math.round(S.cash*.08));
+function wasted(){if(st.dead)return;st.dead=true;G.jobs?.failed('K.O.');const P=G.player;if(drive.on)exitCar();if(!P.rag)knock(P,0,1,0,99);const fine=Math.max(200,Math.round(S.cash*.08));
  setTimeout(()=>{S.cash=Math.max(0,S.cash-fine);st.bag=0;save();clearPolice();st.hp=100;st.dead=false;P.rag=null;rags.delete(P);P.getUp=0;G.ui.banner?.('K.O.','Soigné·e à l’hôpital · frais '+fmt(fine));
   const cap=zones.get('__capital'),h=cap?.b.find(b=>b.t==='hopital');if(h){const [w,d]=cap.dims(h);teleport(cap.ox+(h.x+w/2)*TILE,cap.oz+(h.z+d+.6)*TILE)}else visitZone(S.me);hud()},3500)}
 
@@ -336,7 +336,7 @@ function bar(){if(!barEl){barEl=document.createElement('div');barEl.id='wbar';do
  const show=G.started&&G.mode==='explore'&&!drive.on&&!G.seat&&!G.riding;barEl.style.display=show?'':'none';if(!show)return;const w=WEAPONS[G.weapon];
  barEl.innerHTML=WEAPONS.map((x,i)=>`<button data-i="${i}" class="${i===G.weapon?'on':''}" title="${x.n}"><kbd>${i+1}</kbd><span>${x.ic}</span><small>${x.n}</small></button>`).join('')+
   (w.gun?`<div class="ammo">${st.reload>0&&st.rlW===G.weapon?'<em>Recharge…</em>':`<b>${magOf(G.weapon)}</b><i>/ ${w.mag}</i>`}</div>`:'')+
-  (MOBILE?'':`<div class="tip">${w.gun?'<kbd>Clic</kbd> tirer · <kbd>Clic droit</kbd> maintenu : viser · <kbd>R</kbd> recharger':w.id==='fists'?'<kbd>F</kbd> frapper · <kbd>1</kbd>–<kbd>6</kbd> armes · <kbd>P</kbd> objets':'<kbd>Clic</kbd> ou <kbd>F</kbd> frapper'}</div>`)}
+  (MOBILE?'':`<div class="tip">${w.gun?'<kbd>Clic</kbd> tirer · <kbd>Clic droit</kbd> maintenu : viser · <kbd>R</kbd> recharger':w.id==='fists'?'<kbd>F</kbd> frapper · <kbd>1</kbd>–<kbd>6</kbd> armes · <kbd>M</kbd> carte · <kbd>J</kbd> boulots':'<kbd>Clic</kbd> ou <kbd>F</kbd> frapper'}</div>`)}
 function xhair(){if(!xhEl){xhEl=document.createElement('div');xhEl.id='xh';xhEl.innerHTML='<i></i><i></i><i></i><i></i><b></b>';document.body.append(xhEl)}
  const w=WEAPONS[G.weapon],on=G.started&&G.mode==='explore'&&!drive.on&&(G.aim||(G.fp&&!G.seat))&&w;xhEl.style.display=on?'':'none';if(!on)return;
  const g=6+(w.spread||.01)*260*(G.aim?.55:1)*(1+st.bloom*2);xhEl.style.setProperty('--g',g.toFixed(1)+'px');xhEl.classList.toggle('hit',st.hitT>0);xhEl.classList.toggle('kill',st.killT>0);xhEl.classList.toggle('melee',!w.gun)}

@@ -13,6 +13,8 @@ import {buildPrison,PRISON,PRISON_ROAD,inPrison} from './landscape.js';
 import {buildLinks,onLink} from './links.js';
 import {loadMintIndex} from './mint.js';
 import {updMap} from './map.js';
+import {updJobs} from './jobs.js';
+import {updWeather} from './weather.js';
 import {interiorAction,updInterior,interiorCam} from './interiors.js';
 import {initTraffic,updTraffic,refreshZoneCars,train,initTrain,drive,trainOn,hitTraffic} from './traffic.js';
 import {loadVehIndex,VEH,VEHB,garageFor,defaultVeh,spawnVehicle,removeVehicle,stepVehicle,vehCamera,hudShow,openGarage,CAMS,tuneOf,repair} from './vehicles.js';
@@ -278,7 +280,7 @@ export function loop(){if(G.shotFrames!=null&&--G.shotFrames<0){window.__ready=t
  windU.value=G.time;waterT.value=G.time;
  if(G.started&&G.mode!=='explore'&&G.fp&&!drive.on)toggleFP();
  if(G.started){updTime(dt);if(G.mode==='explore')updPlayer(dt);else G.builder?.update(dt);updPeople(dt)}
- animate(dt);animateProjects(dt);updTraffic(dt,camera.position,drive.on?drive.st:null);if(G.started){updGta(dt);updInterior(dt);updMap(dt)}updFx(dt);updTracers(dt);
+ animate(dt);animateProjects(dt);updTraffic(dt,camera.position,drive.on?drive.st:null);if(G.started){updGta(dt);updInterior(dt);updMap(dt);updJobs(dt);updWeather(dt)}updFx(dt);updTracers(dt);
  if(G.camFix){controls.maxDistance=9000;controls.minDistance=0;camera.position.set(...G.camFix.p);if(G.camFix.t.length===3)controls.target.set(...G.camFix.t)}if(!G.camLock){applyZoom(dt);controls.update()}camGuard();if(G.inside)interiorCam();setFocus(controls.target.x,controls.target.z);flushProps();updSun(controls.target);frameSky(G.time,camera.position);G.ui.frame?.(dt);
  renderer.render(scene,camera);autoQ(dt)}
 

@@ -82,3 +82,12 @@ export function sirenLevel(v){if(sir)sir.g.gain.setTargetAtTime(.012+.06*v,AC.cu
 let alarmN=null;export function alarm(on){if(!audioCtx())return;if(on&&!alarmN){const o=AC.createOscillator(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();o.type='square';o.frequency.value=1200;l.type='square';l.frequency.value=3;lg.gain.value=.04;g.gain.value=.04;
   l.connect(lg).connect(g.gain);o.connect(g).connect(master);o.start();l.start();alarmN={o,l,g}}else if(!on&&alarmN){alarmN.o.stop();alarmN.l.stop();alarmN=null}}
 export function beep(){if(sample('beep',.6))return;tone(1000,.08,.08,'sine')}
+
+/* ----- météo : pluie continue (bruit filtré) et tonnerre ----- */
+let rainN=null;
+export function rainSnd(v){if(!audioCtx()||!ok())return;if(!rainN){if(v<.01)return;const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=700;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;
+  const g=AC.createGain();g.gain.value=0;s.connect(hp).connect(lp).connect(g).connect(master);s.start();rainN={s,g,lp,hp}}
+ if(!rainN.real&&PACK.on&&PACK.map.rain_loop){const f=[].concat(PACK.map.rain_loop)[0];decode(f);const b=PACK.buf[f];if(b&&b!=='…'){rainN.real=true;try{rainN.s.stop()}catch(e){}const s2=AC.createBufferSource();s2.buffer=b;s2.loop=true;s2.connect(rainN.lp);s2.start();rainN.s=s2}}
+ rainN.g.gain.setTargetAtTime(v*.16,AC.currentTime,.4)}
+export function rainMuffle(on){if(rainN)rainN.lp.frequency.setTargetAtTime(on?900:5200,AC.currentTime,.2)}
+export function thunder(d=.5){if(sample('thunder',1-d*.6))return;const del=d*2.5;setTimeout(()=>{burst(3.2,90+Math.random()*60,.7,.9*(1-d*.6),'lowpass',.6,.05);burst(1.2,400,.8,.35*(1-d*.7),'lowpass',.9,.01)},del*1000)}

@@ -259,7 +259,7 @@ function startHeist(h){const I=cur;if(!I||I.heist)return;const cd=(G.heistCD?.[I
  for(const n of I.people){if(n.t==='guard'){spawnGuard(n.p);n.gone=true}else if(!n.p.rag&&n.t!=='lie'){n.handsUp=h.dur+6;n.p.sit=0}}
  if(h.vault&&I.vault){I.vaultT=0}toast(h.label.replace(/^\S+ /,'')+' : reste près de l’objectif');}
 function stopHeist(ok){const I=cur;if(!I?.heist)return;const H=I.heist;I.heist=null;G.heistUI=null;alarm(false);
- if(ok){addLoot(Math.round(H.max));(G.heistCD||(G.heistCD={}))[I.seed+H.h.key]=Date.now()+6*60000;crime(H.h.stars+1,'braquage réussi');pickup();G.ui.banner?.('BUTIN : '+fmt(H.max),'Sors et sème la police pour le garder')}
+ if(ok){addLoot(Math.round(H.max));G.jobs?.heistDone(I);(G.heistCD||(G.heistCD={}))[I.seed+H.h.key]=Date.now()+6*60000;crime(H.h.stars+1,'braquage réussi');pickup();G.ui.banner?.('BUTIN : '+fmt(H.max),'Sors et sème la police pour le garder')}
  else toast('Braquage interrompu')}
 function updHeist(dt){const I=cur,H=I?.heist;if(!H)return;const P=G.player.pos,d=Math.hypot(P.x-(OX+H.h.x),P.z-(OZ+H.h.z));if(d>6||G.player.rag){stopHeist(false);return}
  H.t+=dt;if(Math.floor(H.t)!==Math.floor(H.t-dt))beep();if(H.t>=H.h.dur)stopHeist(true);G.heistUI={label:H.h.label,p:H.t/H.h.dur,left:Math.ceil(H.h.dur-H.t)}}

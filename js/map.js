@@ -63,7 +63,7 @@ function astar(s,t,car){const g=graph(),n=g.n,gs=new Float64Array(n).fill(Infini
 const R={wp:null,route:null,t:0,len:0,beacon:null,instr:null};
 export const gps=R;
 function here(){const I=inside();if(I){const o=I.out||I.parentI?.out;if(o)return{x:o.x,z:o.z}}const p=drive.on?drive.st:G.player?.group.position;return p?{x:p.x,z:p.z}:null}
-export function setWaypoint(x,z,label){R.wp={x,z,label:label||'Repère'};R.route=null;R.t=99;beacon(true);pickup();updRoute(true);if(!R.route)G.ui.toast?.('📍 '+R.wp.label+' · aucun chemin routier, ligne directe');else G.ui.toast?.('📍 Itinéraire vers '+R.wp.label+' · '+fmtD(R.len))}
+export function setWaypoint(x,z,label,o={}){R.wp={x,z,label:label||'Repère',job:o.job||0};R.route=null;R.t=99;beacon(true);updRoute(true);if(o.quiet)return;pickup();if(!R.route)G.ui.toast?.('📍 '+R.wp.label+' · aucun chemin routier, ligne directe');else G.ui.toast?.('📍 Itinéraire vers '+R.wp.label+' · '+fmtD(R.len))}
 export function clearWaypoint(){R.wp=null;R.route=null;R.instr=null;beacon(false)}
 function fmtD(m){return m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':Math.round(m/10)*10+' m'}
 function updRoute(force){const h=here();if(!R.wp||!h)return;const car=drive.on;
@@ -72,7 +72,7 @@ function updRoute(force){const h=here();if(!R.wp||!h)return;const car=drive.on;
  R.route=pts;R.len=0;if(pts)for(let i=1;i<pts.length;i++)R.len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);else R.len=Math.hypot(R.wp.x-h.x,R.wp.z-h.z);R.car=car}
 /* distance au tracé et consigne suivante */
 function follow(){const h=here();if(!R.wp||!h)return;const P=R.route;const dw=Math.hypot(R.wp.x-h.x,R.wp.z-h.z);
- if(dw<(drive.on?14:7)){G.ui.banner?.('Arrivée',R.wp.label);ding();clearWaypoint();return}
+ if(dw<(drive.on?14:7)&&!R.wp.job){G.ui.banner?.('Arrivée',R.wp.label);ding();clearWaypoint();return}
  if(!P){R.instr={dir:0,d:dw,tot:dw};return}
  let bi=0,bd=1e9;for(let i=0;i<P.length-1;i++){const [ax,az]=P[i],[bx,bz]=P[i+1],vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=clamp(((h.x-ax)*vx+(h.z-az)*vz)/L2,0,1),d=Math.hypot(ax+vx*t-h.x,az+vz*t-h.z);if(d<bd){bd=d;bi=i}}
  if(bd>(drive.on?28:20)||R.car!==drive.on){if(R.t>1.2){R.t=0;updRoute()}return}
@@ -120,7 +120,7 @@ function drawWorld(x,V,o={}){UK=V.k||1;const s=V.s,W=V.w,Hh=V.h,rad=Math.hypot(W
  // lieux spéciaux
  const ic=(wx,wz,e,col,sz=1)=>{const [a,b]=P(wx,wz);icon(x,a,b,e,col,sz,V.rot)};
  if(!o.noIcons){const IS=s>.5?1.1:s>.15?.95:.8;
-  for(const z of ZS)for(const b of z.b){const k=kindOf(b.t);if(!k)continue;const K=KINDS[k];if(K.imp<1)continue;const im=(k==='shop'||k==='food')?1.5:K.imp;if(im<3&&s<.22*UK)continue;if(im<2&&s<.5*UK)continue;const r=rectOf(z,b);ic((r.x0+r.x1)/2,(r.z0+r.z1)/2,K.ic,K.col,K.imp>=3?IS*1.1:IS)}
+  for(const z of ZS)for(const b of z.b){const k=kindOf(b.t);if(!k)continue;const K=KINDS[k];if(K.imp<1)continue;const im=(k==='shop'||k==='food')?1.5:K.imp;if(im<3&&s<.22*UK)continue;if(im<2&&s<(o.mini?1.6:.5)*UK)continue;if(o.mini&&im<3&&k!=='shop'&&k!=='food'&&s<1.1*UK)continue;const r=rectOf(z,b);ic((r.x0+r.x1)/2,(r.z0+r.z1)/2,K.ic,K.col,K.imp>=3?IS*1.1:IS)}
   if(o.far)for(const z of zones.values()){if(ZS.includes(z))continue;for(const b of z.b){if(kindOf(b.t)!=='bank')continue;const r=rectOf(z,b);ic((r.x0+r.x1)/2,(r.z0+r.z1)/2,'🏦',KINDS.bank.col,IS)}}
   ic(ASM.x,ASM.z,'🏛️','#e0b030',IS*1.15);ic(PRISON_P.x,PRISON_P.z,'⛓️','#777',IS);if(trainOn())for(const st of RAIL.stations)ic(st.x,st.z,'🚉','#8a8f99',IS);
   if(SITES.aeroport&&projectOn('aeroport'))ic(SITES.aeroport.x,SITES.aeroport.z,'✈️','#5aa0d6',IS)}
@@ -157,7 +157,7 @@ function drawMini(){const m=miniEl(),cv=m.cv,x=cv.getContext('2d');
  const me=here();if(!me)return;const W=cv.width,spd=drive.on?Math.hypot(drive.st.vx,drive.st.vz):0;
  const s=(drive.on?clamp(1.1-spd*.018,.55,1.1):1.6)*(W/400);const rot=-Math.PI/2-camYaw();
  x.save();x.clearRect(0,0,W,W);x.beginPath();x.arc(W/2,W/2,W/2-2,0,7);x.clip();x.translate(W/2,W/2);x.rotate(rot);
- drawWorld(x,{cx:me.x,cz:me.z,s,w:W,h:W,rot,k:W/200},{});x.restore();
+ drawWorld(x,{cx:me.x,cz:me.z,s,w:W,h:W,rot,k:W/200},{mini:true});x.restore();
  // repère hors champ : flèche au bord
  if(R.wp){const dx=R.wp.x-me.x,dz=R.wp.z-me.z,c=Math.cos(rot),sn=Math.sin(rot),px=(dx*c-dz*sn)*s,pz=(dx*sn+dz*c)*s,d=Math.hypot(px,pz),rr=W/2-16;if(d>rr){const a=px/d*rr+W/2,b=pz/d*rr+W/2;x.fillStyle='#c76bff';x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(a,b,9,0,7);x.fill();x.stroke()}}
  x.strokeStyle='#ffffffcc';x.lineWidth=4;x.beginPath();x.arc(W/2,W/2,W/2-2,0,7);x.stroke();

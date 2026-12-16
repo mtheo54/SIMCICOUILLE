@@ -54,6 +54,11 @@ function render(){$$('.mv-it').forEach((b,i)=>{b.classList.toggle('on',i===st.se
   <p class="mv-note">Recommandé pour cet appareil : <b>${tierOf(st.rec).n}</b>. Tu pourras changer plus tard dans Réglages.</p></div>`;
  else P.innerHTML=`<div class="mv-card mv-keys"><h3>COMMANDES</h3><ul>
   <li><kbd>ZQSD</kbd>/<kbd>WASD</kbd><span>Marcher · <kbd>Maj</kbd> courir</span></li><li><kbd>E</kbd><span>Interagir : s’asseoir, monter en voiture, prendre le train, écouter la radio</span></li>
+  <li><kbd>1</kbd>–<kbd>6</kbd> ou <kbd>Tab</kbd><span>Choisir une arme (poings, couteau, batte, pistolet, mitraillette, fusil à pompe)</span></li>
+  <li><kbd>Clic droit</kbd> maintenu<span>Viser par-dessus l’épaule · <kbd>Clic gauche</kbd> tirer / frapper · <kbd>R</kbd> recharger</span></li>
+  <li><kbd>E</kbd> devant une porte<span>Entrer dans le bâtiment (banques, magasins, cafés, immeubles, commissariat, cinéma…)</span></li>
+  <li><kbd>M</kbd><span>Grande carte : clique pour poser un repère, le GPS trace l’itinéraire</span></li><li><kbd>J</kbd><span>Téléphone : petits boulots (livraison, taxi, course, braquage) et météo</span></li>
+  <li><kbd>G</kbd><span>Garage · <kbd>V</kbd> vue à la 1re personne · <kbd>P</kbd> objets (rampes, barrières…)</span></li>
   <li><kbd>Molette</kbd><span>Zoomer / dézoomer · clic droit pour tourner la caméra</span></li><li><kbd>B</kbd><span>Mode construction de ton quartier (64 × 64)</span></li>
   <li><kbd>Route</kbd><span>Hors de ton carré, trace routes et chemins pour relier les quartiers des autres</span></li><li><kbd>Ctrl Z</kbd><span>Annuler en construction</span></li></ul>${MOBILE?'<p class="mv-note">Sur téléphone : joystick à gauche, bouton d’action en bas.</p>':''}</div>`}
 const $$=s=>[...document.querySelectorAll(s)];
