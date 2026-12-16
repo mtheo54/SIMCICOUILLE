@@ -1,5 +1,5 @@
 /* mint.js — bâtiments 3D détaillés (modèles CC0 de mint.gg, allégés : 4,5 à 11 k triangles, texture 512 à 1024 px,
-   géométrie quantifiée et compressée gzip dans <slug>.dat, texture dans <slug>.jpg).
+   géométrie quantifiée et compressée gzip (en base64) dans <slug>.json, texture dans <slug>.jpg).
    L'index (noms, tailles, vignettes) est chargé au démarrage ; chaque modèle n'est téléchargé
    que lorsqu'un bâtiment de ce type apparaît (quartier, fantôme de placement). */
 import * as THREE from '../vendor/three.module.min.js';
@@ -15,15 +15,15 @@ export async function loadMintIndex(){
     :m.cat==='sky'?(/apartment|panel|hong-kong/.test(m.slug)?[Math.round(fl*ar*2.5),20]:[0,Math.round(Math.min(fl*ar*4,6000))]):m.cat==='mon'?[0,40]:m.cat==='ind'?[0,ar*8]:[0,30]}
  }catch(e){console.warn('Bâtiments 3D indisponibles',e)}}
 
-// <slug>.dat : positions u16 ×3, normales i8 ×3, UV u16 ×2, indices u16 (gzip, ou brut si le serveur l'a déjà décompressé)
-async function bytes(url){const b=new Uint8Array(await (await fetch(url)).arrayBuffer());
+// <slug>.json {gz: base64} : positions u16 ×3, normales i8 ×3, UV u16 ×2, indices u16 (gzip, ou brut si le serveur l'a déjà décompressé)
+async function bytes(url){const j=await (await fetch(url)).json(),s=atob(j.gz),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);
  if(b[0]===0x1f&&b[1]===0x8b){if(typeof DecompressionStream==='undefined')throw new Error('gzip non pris en charge');
   return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}return b}
 const done=new Map(),pending=new Map();
 export const mintNow=slug=>done.get(slug)||null;
 export function mintModel(slug){if(done.has(slug))return Promise.resolve(done.get(slug));if(pending.has(slug))return pending.get(slug);
  const j=MINT.get(slug);if(!j)return Promise.resolve(null);
- const p=Promise.all([bytes('assets/mint/'+slug+'.dat'),new Promise((ok,ko)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=ko;img.src='assets/mint/'+slug+'.jpg'})]).then(([B,img])=>{
+ const p=Promise.all([bytes('assets/mint/'+slug+'.json'),new Promise((ok,ko)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=ko;img.src='assets/mint/'+slug+'.jpg'})]).then(([B,img])=>{
   const nv=j.nv,sl=(a,n,C)=>new C(B.slice(a,a+n*C.BYTES_PER_ELEMENT).buffer);
   const Q=sl(0,nv*3,Uint16Array),N=sl(nv*6,nv*3,Int8Array),U=sl(nv*9,nv*2,Uint16Array),I=sl(nv*13,j.tris*3,Uint16Array);
   const pos=new Float32Array(nv*3),s=j.scale,cx=(j.min[0]+j.max[0])/2,cz=(j.min[2]+j.max[2])/2;

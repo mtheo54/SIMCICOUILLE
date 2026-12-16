@@ -15,5 +15,5 @@ Ils ont été convertis depuis l'OBJ d'origine vers un format binaire compact
 **CC0 1.0** (domaine public : usage libre, modification et redistribution autorisées, sans attribution obligatoire).
 Ils ont été allégés pour le jeu (maillage simplifié à 4,5–11 k triangles, texture de 512 à 1024 px) et mis à l'échelle
 réelle (par exemple Tour Eiffel 330 m, Big Ben 96 m, Flatiron Building 87 m). Chaque modèle est stocké en deux fichiers :
-`<nom>.dat` (géométrie quantifiée, compressée gzip) et `<nom>.jpg` (texture).
+`<nom>.json` (géométrie quantifiée, compressée gzip puis encodée en base64) et `<nom>.jpg` (texture).
 La liste complète figure dans `assets/mint/index.json`.
