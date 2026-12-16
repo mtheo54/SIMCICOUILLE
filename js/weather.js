@@ -28,7 +28,7 @@ let fl=null;
 export function updWeather(dt){if(!G.started)return;if(!rain){makeRain();W.mode=S.opt?.weather||'auto';pick(true);if(W.mode==='auto'){W.target=0;W.next=120+Math.random()*120}}
  if((W.next-=dt)<0)pick();W.r+=(W.target-W.r)*Math.min(1,dt*.12);if(Math.abs(W.target-W.r)<.002)W.r=W.target;const r=W.r,night=skyU.night.value;
  // ciel couvert
- if(r>.01){const k=Math.min(1,r*1.25);tmp.copy(night>.5?GRAYN:GRAY);skyU.top.value.lerp(tmp,k*.85);skyU.hor.value.lerp(tmp,k*.7);skyU.low.value.lerp(tmp,k*.6);skyU.sunCol.value.multiplyScalar(1-k*.8);
+ if(r>.01&&!G.inside){const k=Math.min(1,r*1.25);tmp.copy(night>.5?GRAYN:GRAY);skyU.top.value.lerp(tmp,k*.85);skyU.hor.value.lerp(tmp,k*.7);skyU.low.value.lerp(tmp,k*.6);skyU.sunCol.value.multiplyScalar(1-k*.8);
   sun.intensity*=1-k*.75;hemi.intensity*=1-k*.3;renderer.toneMappingExposure*=1-k*(W.storm?.38:.27);scene.fog.color.lerp(tmp,k*.8);scene.fog.near=Q.P.far*.18*(1-k*.85);scene.fog.far=Q.P.far*(1-k*.62)}
  else{scene.fog.near=Q.P.far*.18;scene.fog.far=Q.P.far}
  // éclairs

@@ -234,7 +234,7 @@ function spawnNpcs(I){const L=[];let extra=0;const CAP=MOBILE?7:12;I.npc=I.npc.f
 export function enterBuilding(z,b,kind,opt={}){if(cur&&!opt.sub)return;G.leaveInterior=leave;const P=G.player;if(!P)return;doorSnd();
  fadeTo(()=>{const I=build(kind,z,b,opt);I.zone=z;I.b=b;I.kind=kind;if(opt.sub){I.parentI=cur;stack.push(cur);hide(cur)}else{const d=doorOf(z,b);I.out={x:d.x+d.nx*2.2,z:d.z+d.nz*2.2,yaw:Math.atan2(d.nx,d.nz)}}
   cur=I;G.inside=I;spawnNpcs(I);if(!light){light=new THREE.PointLight(0xfff0d8,0,40,1.4);scene.add(light)}light.position.set(OX,OY+(I.rooms[0].h-.6),OZ+(I.rooms[0].z1)/2);light.intensity=I.rooms[0].h*5;light.distance=Math.max(30,I.rooms[0].z1*2);
-  const sp=opt.sub?[0,1.8]:[0,1.6];place(OX+sp[0],OZ+sp[1],0);G.ui.banner?.(I.name,opt.sub?'':'E près de la porte pour sortir');if(gtaState.stars>0&&!opt.sub)setTimeout(()=>{if(cur===I)toast('La police te suit à l’intérieur !')},1500)})}
+  let sp=opt.sub?[0,1.8]:[0,2.7];if(I.blocked(OX+sp[0],OZ+sp[1],.4))for(const q of [[0,1.6],[1,2.7],[-1,2.7],[1.4,1.7],[-1.4,1.7],[0,3.6],[2,3.4],[-2,3.4],[0,1.2]])if(!I.blocked(OX+q[0],OZ+q[1],.4)){sp=q;break}place(OX+sp[0],OZ+sp[1],0);G.ui.banner?.(I.name,opt.sub?'':'E près de la porte pour sortir');if(gtaState.stars>0&&!opt.sub)setTimeout(()=>{if(cur===I)toast('La police te suit à l’intérieur !')},1500)})}
 function place(x,z,yaw){const P=G.player;P.pos={x,z};P.group.position.set(x,OY,z);P.group.rotation.y=yaw;P.vy=0;P.onGround=true;const c=G.controls;c.target.set(x,OY+1.5,z);camera.position.set(x-Math.sin(yaw)*2.6,OY+2.1,z-Math.cos(yaw)*2.6+.2)}
 function hide(I){I.g.visible=false;for(const e of I.extra)e.visible=false;for(const n of I.people)n.p.group.visible=false}
 function dispose(I){scene.remove(I.g);for(const e of I.extra)scene.remove(e);for(const n of I.people)n.p.group.parent?.remove(n.p.group);I.g.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
@@ -321,7 +321,11 @@ function drawScreen(s,t){const x=s.x,W=s.c.width,H=s.c.height,k=s.draw;
  s.t.needsUpdate=true}
 /* caméra : reste dans la pièce où se trouve le joueur */
 export function interiorCam(){if(!cur)return;const P=G.player,lx=P.pos.x-OX,lz=P.pos.z-OZ;const R=cur.rooms.find(R=>lx>R.x0&&lx<R.x1&&lz>R.z0&&lz<R.z1)||cur.rooms[0];
- const c=camera.position;c.x=clamp(c.x,OX+R.x0+.3,OX+R.x1-.3);c.z=clamp(c.z,OZ+R.z0+.3,OZ+R.z1-.3);c.y=clamp(c.y,OY+.4,OY+R.h-.25)}
+ const c=camera.position;
+ // 3e personne : caméra à hauteur d'épaule, 2,2 à 3,4 m derrière (jamais collée au plafond en vue plongeante)
+ if(!G.fp&&!G.aim&&!G.seat){const t=G.controls.target;let dx=c.x-t.x,dz=c.z-t.z,h=Math.hypot(dx,dz);if(h<.8){const y=P.group.rotation.y;dx=-Math.sin(y);dz=-Math.cos(y);h=1}
+  const hd=clamp(h,2.2,3.4),dy=clamp(c.y-t.y,-.2,.85);c.set(t.x+dx/h*hd,t.y+dy,t.z+dz/h*hd)}
+ c.x=clamp(c.x,OX+R.x0+.3,OX+R.x1-.3);c.z=clamp(c.z,OZ+R.z0+.3,OZ+R.z1-.3);if(!G.fp&&!G.aim&&!G.seat){const t=G.controls.target,h2=Math.hypot(c.x-t.x,c.z-t.z);c.y=Math.min(c.y,t.y+Math.max(.15,h2*.3))}c.y=clamp(c.y,OY+.4,OY+R.h-.25)}
 /* plan de la pièce pour la mini-carte */
 export function drawInteriorMini(x,V,P){if(!cur)return false;const s=V.s;x.fillStyle='#14161c';x.fillRect(-V.w*1.5,-V.h*1.5,V.w*3,V.h*3);
  for(const R of cur.rooms){const [a,b]=P(OX+R.x0,OZ+R.z0);x.fillStyle='#3a3f4a';x.fillRect(a,b,(R.x1-R.x0)*s,(R.z1-R.z0)*s);x.strokeStyle='#cfd4dc';x.lineWidth=2;x.strokeRect(a,b,(R.x1-R.x0)*s,(R.z1-R.z0)*s)}

@@ -128,7 +128,7 @@ const CSS=`#jobh{position:fixed;right:14px;top:150px;z-index:36;display:flex;ali
 #phone .of{display:block;width:100%;text-align:left;background:#ffffff0d;border:1px solid #ffffff14;border-radius:16px;padding:10px 12px;margin:0 0 8px;color:inherit;cursor:pointer;font:inherit}
 #phone .of:hover{background:#ffffff1c;border-color:#c76bff88}#phone .of b{font-size:15px}#phone .of span{display:block;font-size:12.5px;opacity:.75;margin:3px 0}#phone .of em{font-style:normal;font-size:12px;color:#7ee08f}#phone .of i{font-style:normal;font-size:11px;color:#ffcf5a;margin-left:6px}
 #phone .cur{background:#2a1640;border:1px solid #c76bff66;border-radius:16px;padding:10px 12px;margin-bottom:10px}#phone .cur button{margin-top:8px;background:#ff5a5a22;border:1px solid #ff5a5a66;color:#fff;border-radius:10px;padding:6px 10px;cursor:pointer;font:inherit}
-@media (max-width:760px){#jobh{top:auto;bottom:150px;padding:6px 12px;font-size:12.5px}#jobh .tm{font-size:17px;min-width:48px}#phone{left:10px;right:10px;width:auto;bottom:10px}}`;
+@media (max-width:760px){#jobh{top:238px;right:10px;max-width:62vw;padding:6px 10px;font-size:12px;gap:8px}#jobh small{font-size:11px}#jcd{font-size:72px}#jobh .tm{font-size:17px;min-width:48px}#phone{left:10px;right:10px;width:auto;bottom:10px}}`;
 let cssOn=false;function css(){if(cssOn)return;cssOn=true;const s=document.createElement('style');s.textContent=CSS;document.head.append(s)}
 function hud(){css();if(!J.el){J.el=document.createElement('div');J.el.id='jobh';document.body.append(J.el)}
  const j=J.job;J.el.style.display=j&&G.mode==='explore'&&G.started?'':'none';if(!j)return;const h=here(),d=j.tgt&&h?Math.hypot(j.tgt.x-h.x,j.tgt.z-h.z):null;
