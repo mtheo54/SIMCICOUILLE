@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import {scene,camera} from './render.js';
 
 const KIND={
- exhaust:{life:1.1,s0:.18,s1:.9,a:.32,col:[.78,.78,.8],rise:.5,drag:1.5,add:0},
+ exhaust:{life:1,s0:.14,s1:.65,a:.16,col:[.78,.78,.8],rise:.5,drag:1.5,add:0},
  tire:{life:1.6,s0:.5,s1:2.6,a:.42,col:[.92,.92,.92],rise:.35,drag:2,add:0},
  dark:{life:1.8,s0:.4,s1:2.2,a:.5,col:[.16,.16,.17],rise:1.4,drag:1,add:0},
  dust:{life:1,s0:.3,s1:1.4,a:.35,col:[.55,.48,.38],rise:.3,drag:2.5,add:0},

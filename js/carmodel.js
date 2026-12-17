@@ -17,18 +17,18 @@ let M0=null;
 /* les matériaux qui ne sont pas la peinture ignorent la couleur d'instance (circulation instanciée) */
 function noInst(m){m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <color_vertex>','#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )\n vColor = vec3( 1.0 );\n#endif')};m.customProgramCacheKey=()=>'noinst';return m}
 export function carMats(){if(M0)return M0;const S=(o)=>noInst(new THREE.MeshStandardMaterial(o)),P=(o)=>noInst(new THREE.MeshPhysicalMaterial(o));
- M0={glass:P({color:0x0b1216,metalness:0,roughness:.03,transparent:true,opacity:.42,envMapIntensity:2.4,clearcoat:1,clearcoatRoughness:0,depthWrite:false}),
+ M0={glass:P({color:0x0a1014,metalness:0,roughness:.03,transparent:true,opacity:.6,envMapIntensity:2.4,clearcoat:1,clearcoatRoughness:0,depthWrite:false}),
   trim:S({color:0x0f1012,roughness:.5,metalness:.1}),chrome:S({color:0xe8ebef,roughness:.09,metalness:1,envMapIntensity:1.6}),
   head:P({color:0xd8e0e8,roughness:.04,metalness:.6,emissive:0xfff3dc,emissiveIntensity:0,clearcoat:1,envMapIntensity:2}),
-  tail:P({color:0x5a0606,roughness:.08,metalness:.1,emissive:0xff1608,emissiveIntensity:.12,clearcoat:1,transparent:false}),
-  interior:S({color:0x232427,roughness:.88}),grille:S({color:0x0b0b0c,roughness:.45,metalness:.5}),
+  tail:P({color:0x3c0303,roughness:.08,metalness:.1,emissive:0xff1608,emissiveIntensity:.32,clearcoat:1,transparent:false}),
+  interior:S({color:0x18191c,roughness:.9}),grille:S({color:0x0b0b0c,roughness:.45,metalness:.5}),
   tire:S({color:0x161616,roughness:.93}),rim:S({color:0xc9cdd3,roughness:.22,metalness:1,envMapIntensity:1.4}),disc:S({color:0x6a6e73,roughness:.4,metalness:.85}),
   plate:S({color:0xffffff,roughness:.45}),drl:S({color:0xffffff,emissive:0xeaf2ff,emissiveIntensity:1.4}),dark:S({color:0x050505,roughness:1}),
   bred:S({color:0x400000,emissive:0xff1010,emissiveIntensity:0}),bblue:S({color:0x000840,emissive:0x1a40ff,emissiveIntensity:0}),amber:S({color:0x553000,emissive:0xff9a10,emissiveIntensity:.3})};
  M0.rimDark=S({color:0x24262a,roughness:.3,metalness:.9});M0.rimGold=S({color:0xb08a3a,roughness:.25,metalness:1});
  M0.plate.map=plateTex();return M0}
 /* éclairage nocturne partagé (phares / feux de toutes les voitures instanciées) */
-export function carNight(k){const m=carMats();m.head.emissiveIntensity=k*2.2;m.tail.emissiveIntensity=.12+k*.9}
+export function carNight(k){const m=carMats();m.head.emissiveIntensity=k*2.2;m.tail.emissiveIntensity=.32+k*.9}
 function plateTex(){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle='#f4f4f0';x.fillRect(0,0,256,64);x.fillStyle='#1d3ea8';x.fillRect(0,0,26,64);x.fillRect(230,0,26,64);
  x.fillStyle='#111';x.font='bold 40px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText('DS-972-VR',128,34);x.strokeStyle='#111';x.lineWidth=3;x.strokeRect(2,2,252,60);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
 
@@ -185,10 +185,12 @@ export function buildCar(slug,lo=0){const S=carSpec(slug),L=S.l,W=S.w,H=S.h,R=S.
  if(S.bar===1){const by=RH+.02,bz=tz((S.rTop+S.wsTop)/2+.02);put(parts,'trim',rbox(W*.62,.05,.26,.02),0,by+.025,bz);put(parts,'bred',rbox(W*.27,.08,.22,.03),W*.15,by+.09,bz);put(parts,'bblue',rbox(W*.27,.08,.22,.03),-W*.15,by+.09,bz)}
  if(S.bar===2){const y=S.box?S.box[3]*H:RH,z=S.box?tz(S.box[1])-.15:tz(S.wsTop);for(const sd of [1,-1])put(parts,sd>0?'bred':'bblue',rbox(.35,.1,.18,.03),sd*W*.33,y+.05,z);put(parts,'bred',rbox(.12,.12,.12,.03),W*.4,y-.2,tz(S.box?S.box[0]:.02)-.05)}
  if(S.taxi){const z=tz((S.rTop+S.wsTop)/2);put(parts,'amber',rbox(.62,.16,.2,.04),0,RH+.08,z);put(parts,'trim',new THREE.BoxGeometry(.66,.03,.24),0,RH+.01,z)}
- const dec=(key,cx,cy,hx,hy,dir,shape,off=.005,nu=12,nv=7)=>{if(lo){nu=Math.max(3,nu>>1);nv=Math.max(2,nv>>1)}const P=[],Nn=[],I=[];const V3=THREE.Vector3;
+ const dec=(key,cx,cy,hx,hy,dir,shape,off=.005,nu=12,nv=7)=>{if(lo){nu=Math.max(3,nu>>1);nv=Math.max(2,nv>>1)}const P=[],Nn=[],I=[],ok=[];const V3=THREE.Vector3;
   for(let a=0;a<=nu;a++)for(let b=0;b<=nv;b++){let u=a/nu*2-1,v=b/nv*2-1;if(shape)[u,v]=shape(u,v);const x=cx+u*hx,y=cy+v*hy;ray.set(new V3(x,y,dir*(L/2+1)),new V3(0,0,-dir));const h=ray.intersectObject(probe)[0];
-   if(!h){P.push(x,y,dir*L/2);Nn.push(0,0,dir);continue}const nn=h.face.normal.clone();if(nn.z*dir<0)nn.negate();P.push(h.point.x+nn.x*off,h.point.y+nn.y*off,h.point.z+nn.z*off);Nn.push(nn.x,nn.y,nn.z)}
-  for(let a=0;a<nu;a++)for(let b=0;b<nv;b++){const i=a*(nv+1)+b,j=i+nv+1;if(dir>0)I.push(i,j,i+1,i+1,j,j+1);else I.push(i,i+1,j,i+1,j+1,j)}
+   // rayon raté ou impact sur le flanc (et non sur la face avant/arrière) : sommet invalide, ses triangles sont retirés (évite les pointes étirées)
+   if(!h){P.push(x,y,dir*L/2);Nn.push(0,0,dir);ok.push(0);continue}const nn=h.face.normal.clone();if(nn.z*dir<0)nn.negate();P.push(h.point.x+nn.x*off,h.point.y+nn.y*off,h.point.z+nn.z*off);Nn.push(nn.x,nn.y,nn.z);ok.push(Math.abs(nn.z)>.2&&Math.abs(h.point.z)>L/2-.9?1:0)}
+  for(let a=0;a<nu;a++)for(let b=0;b<nv;b++){const i=a*(nv+1)+b,j=i+nv+1;if(!(ok[i]&&ok[j]&&ok[i+1]&&ok[j+1]))continue;if(dir>0)I.push(i,j,i+1,i+1,j,j+1);else I.push(i,i+1,j,i+1,j+1,j)}
+  if(!I.length)return;
   const g=geoOf(P,Nn,null,I);g.computeVertexNormals();(parts[key]||(parts[key]=[])).push(norm(g))};
  const rr=(r)=>(u,v)=>{const au=Math.abs(u),av=Math.abs(v),k=1-r;if(au>k&&av>k){const dx=au-k,dy=av-k,d=Math.hypot(dx,dy);if(d>r){const f=r/d;return[Math.sign(u)*(k+dx*f),Math.sign(v)*(k+dy*f)]}}return[u,v]};
  const slant=(sl,r)=>(u,v)=>{[u,v]=rr(r)(u,v);return[u,v+sl*(u+1)/2*(v>0?1:.3)]};
@@ -199,7 +201,7 @@ export function buildCar(slug,lo=0){const S=carSpec(slug),L=S.l,W=S.w,H=S.h,R=S.
   const gy=(bot0+.22+hy-hh)/2+.02,gh_=Math.max(.06,(hy-hh-.04-(bot0+.22))/2+.03);dec('chrome',0,gy,W*.21,gh_+.012,1,rr(.35),.004);dec('grille',0,gy,W*.2,gh_,1,rr(.35),.008);
   dec('trim',0,bot0+.11,W*.36,.06,1,rr(.5),.006);for(const sd of [1,-1])dec(S.grillLights?(sd>0?'bred':'bblue'):'chrome',sd*W*.38,bot0+.13,.045,.035,1,rr(1),.009,8,6)}
  // arrière
- {const ty=Math.min(tailY,big?1.05:tailY)-.1,th=big?.09:.055;for(const sd of [1,-1]){if(big&&S.st!=='bus'){dec('tail',sd*W*.43,ty,.07,th*1.6,-1,rr(.4),.008);dec('amber',sd*W*.43,ty-th*1.6-.06,.07,.04,-1,rr(.4),.008)}else{dec('tail',sd*W*.34,ty,W*.13,th,-1,slant(-.2,.4),.008);dec('amber',sd*W*.34,ty-th-.045,W*.1,.022,-1,rr(.5),.008)}}
+ {const ty=Math.min(tailY,big?1.05:tailY)-(big?.1:.15),th=big?.09:.055;for(const sd of [1,-1]){if(big&&S.st!=='bus'){dec('tail',sd*W*.43,ty,.07,th*1.6,-1,rr(.4),.008);dec('amber',sd*W*.43,ty-th*1.6-.06,.07,.04,-1,rr(.4),.008)}else{dec('tail',sd*W*.3,ty,W*.12,th,-1,slant(-.15,.4),.008,16,7);dec('amber',sd*W*.3,ty-th-.045,W*.09,.022,-1,rr(.5),.008)}}
   dec('trim',0,bot0+.1,W*.4,.07,-1,rr(.4),.006);if(!big)dec('chrome',0,ty+.005,W*.17,.012,-1,null,.007,8,2)}
  /* ---- roues ---- */
  const wheels=[];for(const [z,front] of [[zF,true],[zR,false]])for(const sd of [1,-1])wheels.push({x:sd*wx,y:R,z,r:R,front,s:sd});

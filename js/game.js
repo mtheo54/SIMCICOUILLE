@@ -225,7 +225,8 @@ function removeParked(){if(G.parked){removeVehicle(G.parked);G.parked=null}}
 /* normale d'un obstacle au point (x,z) : direction moyenne vers l'espace libre */
 const DIRS=[...Array(16)].map((_,i)=>[Math.sin(i/16*TAU),Math.cos(i/16*TAU)]);
 export function wallNormal(x,z){let nx=0,nz=0;for(const r of [.45,1.1])for(const [a,b] of DIRS)if(!blocked(x+a*r,z+b*r,.05)){nx+=a;nz+=b}const q=Math.hypot(nx,nz);return q<1e-6?[0,0]:[nx/q,nz/q]}
-export const vEnv={groundY,blocked:(x,z,r)=>blocked(x,z,r,true),normal:wallNormal,hitCar:(x,z,st)=>hitTraffic(x,z,st.info.w*.5,st.info.l*.5,st.yaw,st),
+function onRoad(x,z){if(G.inside)return true;if(asmHeight(x,z)!=null)return true;const zn=zoneOf(x,z);if(zn)return zn.roadY(x-zn.ox,z-zn.oz)!=null;return deckAt(x,z)!=null||onLink(x,z)!=null}
+export const vEnv={groundY,road:onRoad,blocked:(x,z,r)=>blocked(x,z,r,true),normal:wallNormal,hitCar:(x,z,st)=>hitTraffic(x,z,st.info.w*.5,st.info.l*.5,st.yaw,st),
  onHit:(v,st,lx,lz,gx,gz,car)=>{crash(v);const c=Math.cos(st.yaw),s=Math.sin(st.yaw),px=st.x+s*lz+c*lx,pz=st.z+c*lz-s*lx;for(let i=0;i<Math.min(24,v*2);i++)emit('spark',px,st.y+.5+Math.random()*.4,pz,gx*3+(Math.random()-.5)*5,1+Math.random()*3,gz*3+(Math.random()-.5)*5);
   emit('dust',px,st.y+.4,pz,gx,1,gz,1.5);gtaCarHit(v,st,car);if(v>14)G.ui.toast?.('Choc à '+Math.round(v*3.6)+' km/h !')},
  onLand:(v,st)=>{thud();for(let i=0;i<6;i++)emit('dust',st.x+(Math.random()-.5)*st.info.w,st.y+.2,st.z+(Math.random()-.5)*st.info.l,(Math.random()-.5)*2,.5,(Math.random()-.5)*2,1.6)}};
@@ -234,11 +235,11 @@ function enterCar(){const p=G.player;if(!VEH.length)return;if(G.inside){G.ui.toa
   // la voiture apparaît à côté du joueur, dans l'axe où il regarde, à un endroit libre
   let x=p.pos.x,z=p.pos.z;for(const d of [I.w+1,-(I.w+1),I.w+3,-(I.w+3),0]){const tx=p.pos.x+Math.cos(yaw)*d,tz=p.pos.z-Math.sin(yaw)*d;if(!blocked(tx,tz,I.w*.6)&&!blocked(tx+Math.sin(yaw)*I.l*.4,tz+Math.cos(yaw)*I.l*.4,.3)){x=tx;z=tz;break}}
   st=spawnVehicle(slug,x,groundY(x,z),z,yaw,tuneOf(S,slug),lookOf(G.me||meM()))}
- G.parked=null;drive.on=true;drive.st=st;drive.obj=st.g;st.cam.yaw=st.yaw;st.cam.pos=null;st.cam.mode=G.fp?'driver':(st.cam.mode==='driver'||st.cam.mode==='hood'?'chase':st.cam.mode);p.group.visible=false;controls.enabled=false;G.camLock=true;
+ G.parked=null;drive.on=true;drive.st=st;st.off=false;drive.obj=st.g;st.cam.yaw=st.yaw;st.cam.pos=null;st.cam.mode=G.fp?'driver':(st.cam.mode==='driver'||st.cam.mode==='hood'?'chase':st.cam.mode);p.group.visible=false;controls.enabled=false;G.camLock=true;
  G.ui.toast?.(st.info.n+' · Z/W accélérer · S freiner / reculer · Espace frein à main · N nitro · K klaxon · C caméra · V vue conducteur · G garage · E sortir')}
 export function exitCar(){if(!drive.on)return;const p=G.player,st=drive.st;drive.on=false;hudShow(null);st.snd?.stop();horn(false);siren(false);st.siren=false;st.dash.visible=false;st.shell.visible=true;for(const w of st.wheels)w.steer.visible=true;
  // on descend côté conducteur ; la voiture reste garée
- const side=st.info.w*.5+.7,x=st.x+Math.cos(st.yaw)*side,z=st.z-Math.sin(st.yaw)*side;st.vx=st.vz=st.yr=0;st.thr=st.brk=0;G.parked=st;p.group.visible=!G.fp;
+ const side=st.info.w*.5+.7,x=st.x+Math.cos(st.yaw)*side,z=st.z-Math.sin(st.yaw)*side;st.vx=st.vz=st.yr=0;st.thr=st.brk=0;st.off=true;G.parked=st;p.group.visible=!G.fp;
  let tx=x,tz=z;if(blocked(tx,tz))[tx,tz]=[st.x-Math.cos(st.yaw)*side,st.z+Math.sin(st.yaw)*side];if(blocked(tx,tz))[tx,tz]=[st.x-Math.sin(st.yaw)*(st.info.l*.5+1),st.z-Math.cos(st.yaw)*(st.info.l*.5+1)];
  placePerson(p,tx,tz);p.onGround=true;p.vy=0;p.group.rotation.set(0,st.yaw,0);controls.enabled=true;G.camLock=G.fp;
  if(!G.fp){controls.target.set(tx,p.group.position.y+1.6,tz);camera.position.set(tx-Math.sin(st.yaw)*7,p.group.position.y+3.5,tz-Math.cos(st.yaw)*7);camera.fov=50;camera.updateProjectionMatrix()}}

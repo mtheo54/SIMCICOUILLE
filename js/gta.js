@@ -43,7 +43,7 @@ export function weaponMesh(id){const g=new THREE.Group(),add=(geo,mat,x,y,z)=>{c
   add(new THREE.BoxGeometry(.05,.06,.18),gun,0,.03,0);add(new THREE.BoxGeometry(.045,.05,.14),wood,0,.02,.24);const s=add(new THREE.BoxGeometry(.04,.09,.3),wood,0,-.02,-.2);s.rotation.x=.18;const h=add(new THREE.BoxGeometry(.032,.09,.04),wood,0,-.04,-.04);h.rotation.x=-.3}
  g.rotation.x=Math.PI/2;return g}
 const ammo={};const magOf=i=>{const w=WEAPONS[i];if(!w.gun)return 0;if(ammo[w.id]==null)ammo[w.id]=w.mag;return ammo[w.id]};
-function setWeapon(i){if(i<0||i>=WEAPONS.length)return;if(G.weapon!==i)pickup(.3);G.weapon=i;st.reload=0;const w=WEAPONS[i],p=G.player;if(p)p.hold(w.id==='fists'?null:w.id,w.id==='fists'?null:weaponMesh(w.id));
+function setWeapon(i){if(i<0||i>=WEAPONS.length)return;st.wT=performance.now();if(G.weapon!==i)pickup(.3);G.weapon=i;st.reload=0;const w=WEAPONS[i],p=G.player;if(p)p.hold(w.id==='fists'?null:w.id,w.id==='fists'?null:weaponMesh(w.id));
  if(!w.gun&&G.aim)setAim(false);hud();bar();if(!st.helped&&w.id!=='fists'){st.helped=true;toast(MOBILE?'Touche 👊 ou l’écran pour attaquer':(w.gun?'Clic gauche : tirer · maintiens le clic droit pour viser · R : recharger':'Clic gauche (ou F) : frapper'))}}
 function reload(){const w=WEAPONS[G.weapon];if(!w.gun||st.reload>0||magOf(G.weapon)>=w.mag)return;st.reload=w.rl;st.rlW=G.weapon;G.player?.attack('reload',w.rl);reloadSnd(w.rl);bar()}
 /* ======================= État ======================= */
@@ -273,7 +273,7 @@ function openSpawn(){if(spawnEl){closeSpawn();return}spawnEl=document.createElem
  spawnEl.innerHTML=`<div class="sp-box"><div class="sp-top"><b>Faire apparaître</b><span style="flex:1"></span><button class="sp-x" aria-label="Fermer">✕</button></div>
   <div class="sp-grid">${ITEMS.map(i=>`<button data-k="${i.k}"><span>${i.ic}</span>${i.n}</button>`).join('')}</div>
   <div class="sp-row"><button data-del>🗑️ Retirer l’objet visé</button><button data-clear>Tout retirer (${props.length})</button></div>
-  <h4>Armes</h4><div class="sp-grid">${WEAPONS.map((w,i)=>`<button data-w="${i}" class="${G.weapon===i?'on':''}"><span>${w.ic}</span>${w.n} <kbd>${i+1}</kbd></button>`).join('')}</div>
+  <h4>Armes</h4><div class="sp-grid">${WEAPONS.map((w,i)=>`<button data-w="${i}" class="${G.weapon===i?'on':''}"><span>${wIcon(w.id)}</span>${w.n} <kbd>${i+1}</kbd></button>`).join('')}</div>
   <p class="sp-help">Objets : la voiture les renverse, les tremplins font sauter. Braquages : approche-toi d’une banque ou d’un commerce avec une arme et appuie sur E. Sème la police pour garder le butin.</p></div>`;
  document.body.append(spawnEl);spawnEl.onclick=e=>{if(e.target===spawnEl)closeSpawn()};spawnEl.querySelector('.sp-x').onclick=closeSpawn;
  spawnEl.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>placeItem(b.dataset.k));spawnEl.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{setWeapon(+b.dataset.w);closeSpawn()});
@@ -281,36 +281,57 @@ function openSpawn(){if(spawnEl){closeSpawn();return}spawnEl=document.createElem
 function closeSpawn(){spawnEl?.remove();spawnEl=null}
 
 /* ======================= Interface ======================= */
-const CSS=`#gta{position:fixed;top:78px;right:14px;z-index:35;display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;font:700 15px system-ui,sans-serif;color:#fff;text-shadow:0 2px 6px #000a}
-#gta .cash{font-size:22px;color:#8ff0a4;letter-spacing:.02em}#gta .bag{color:#ffd56a;font-size:14px}#gta .stars{font-size:22px;letter-spacing:2px}#gta .stars i{font-style:normal;color:#ffffff40}#gta .stars i.on{color:#ffd21a}#gta .stars.blink i.on{animation:gb .5s steps(2) infinite}
-@keyframes gb{50%{opacity:.25}}#gta .hp{width:130px;height:7px;border-radius:4px;background:#0006;overflow:hidden}#gta .hp b{display:block;height:100%;background:#4ade80}#gta .wpn{font-size:13px;opacity:.9;background:#0005;border-radius:8px;padding:3px 8px}
-#gta .heist{width:200px;background:#0008;border-radius:10px;padding:6px 8px;font-size:12px}#gta .heist div{height:6px;background:#ffffff22;border-radius:3px;margin-top:4px;overflow:hidden}#gta .heist div b{display:block;height:100%;background:#ffd21a}
-#gtab{position:fixed;right:14px;bottom:200px;z-index:35;display:flex;flex-direction:column;gap:10px}#gtab .car,#gtab.drv .foot{display:none}#gtab.drv .car{display:block}#gtab button{width:56px;height:56px;border-radius:50%;border:1px solid #ffffff30;background:rgba(18,20,28,.6);font-size:24px;color:#fff;touch-action:manipulation}
-@media (max-width:760px){#gta{top:192px;font-size:13px}#gta .cash{font-size:18px}#gta .stars{font-size:18px}}
-#wbar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:34;display:flex;align-items:flex-end;gap:5px;font:600 12px system-ui,sans-serif;color:#fff}
-#wbar button{position:relative;width:58px;height:58px;border-radius:12px;border:1px solid #ffffff22;background:rgba(14,16,24,.62);color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;backdrop-filter:blur(6px);transition:transform .12s}
-#wbar button span{font-size:24px;line-height:1}#wbar button small{font-size:9.5px;opacity:.75;white-space:nowrap;max-width:54px;overflow:hidden;text-overflow:ellipsis}#wbar button kbd{position:absolute;left:4px;top:2px;font:700 9px system-ui;opacity:.55}
-#wbar button.on{border-color:#ffd21a;background:rgba(40,34,10,.75);transform:translateY(-6px);box-shadow:0 0 0 2px #ffd21a55,0 8px 20px #0007}#wbar button:hover{background:rgba(40,46,64,.8)}
-#wbar .ammo{margin-left:8px;align-self:center;background:rgba(14,16,24,.62);border-radius:10px;padding:8px 12px;font:800 22px system-ui;min-width:74px;text-align:center}#wbar .ammo i{font:600 13px system-ui;opacity:.6;font-style:normal;margin-left:3px}#wbar .ammo em{font:600 13px system-ui;color:#ffd56a;font-style:normal}
-#wbar .tip{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 12px system-ui;background:rgba(14,16,24,.5);padding:4px 10px;border-radius:8px;opacity:.85}#wbar .tip kbd{background:#ffffff22;border-radius:4px;padding:0 4px;font:700 11px system-ui}
+/* icônes vectorielles des armes (silhouettes, viewBox 64×32) */
+export const WICON={
+ fists:'<path d="M19 11a3 3 0 016 0v4h1v-6a3 3 0 016 0v6h1V9a3 3 0 016 0v6h1v-5a3 3 0 015.5 0V20c0 5-3.5 8-8 8H27c-4.5 0-8-3-8-7.5z"/><path d="M12 17c1.5-2.6 5-3 7-1.2V22h-4.3c-2.6 0-3.9-2.4-2.7-5z"/>',
+ knife:'<path d="M3 19.5C13 13 25 11 37 11v8.5z"/><rect x="37" y="7" width="3.2" height="16.5" rx="1"/><rect x="40.5" y="12" width="20" height="6.6" rx="3"/>',
+ bat:'<path d="M9 14.6l34-3.4c7-.7 15-1 17.5 1.8.9 1-.1 2.4-1 2.9-2.6 1.4-9.6 1.3-16.5.6L9 17.4z"/><rect x="3" y="12.6" width="6.5" height="6.8" rx="2"/>',
+ pistol:'<path d="M12 8h41l2 2v5H31.5l-1.2 2.4h-3.8L24 29h-9.5l3.6-13.8H12z"/><path d="M27 17.5c0 3 1.5 4.5 4.5 4.5h3V19h-2.5c-1 0-1.7-.6-1.7-1.5z"/>',
+ smg:'<path d="M3 9.5h8v-2h33v2h12v5H44v2.5H34.5l-1 2.5h-4l-2.6 9.5H19l2.8-12H11v3H4z"/><rect x="35" y="16" width="5.5" height="13" rx="1"/>',
+ shotgun:'<path d="M2 11h49l11 .8v3.6H44v2.4H33v-2.4H23.5L16 25.5H5.5l6.5-8.5H2z"/><rect x="38" y="15.4" width="11" height="4" rx="1.5"/>'};
+export const wIcon=(id,cls='')=>`<svg class="wi ${cls}" viewBox="0 0 64 32" fill="currentColor">${WICON[id]||''}</svg>`;
+const STAR='<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6 6 21l1.3-6.7-5-4.7 6.8-.8z"/></svg>';
+const CSS=`#gta{position:fixed;top:84px;right:22px;z-index:35;display:flex;flex-direction:column;align-items:flex-end;gap:2px;pointer-events:none;font:700 15px var(--f2,system-ui),sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 12px #0008;transition:top .35s ease}
+body.calm #gta{top:22px}
+#gta .cash{font:700 36px/1 var(--f2,system-ui);letter-spacing:.02em;color:#fff}#gta .cash i{font-style:normal;color:#8fe6a0;margin-left:2px}#gta .bag{font:600 18px var(--f2,system-ui);color:#ffd56a;letter-spacing:.04em}
+#gta .stars{display:flex;gap:3px;margin-top:4px}#gta .stars svg{width:24px;height:24px;fill:#ffffff1c;stroke:#ffffff90;stroke-width:1.3;filter:drop-shadow(0 1px 2px #000a)}#gta .stars svg.on{fill:#fff;stroke:#fff}#gta .stars.blink svg.on{animation:gb .55s steps(2) infinite}
+@keyframes gb{50%{fill:#ffffff30;stroke:#ffffff70}}
+#gta .wpn{display:flex;align-items:center;gap:10px;margin-top:8px;padding:6px 4px 6px 12px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.45));font:700 26px/1 var(--f2,system-ui);letter-spacing:.02em}#gta .wpn .wi{width:64px;height:32px;filter:drop-shadow(0 1px 2px #000)}#gta .wpn small{font:600 16px var(--f2,system-ui);opacity:.6;margin-left:2px}#gta .wpn em{font:600 15px var(--f2,system-ui);color:#ffd56a;font-style:normal;letter-spacing:.08em;text-transform:uppercase}
+#gta .heist{width:230px;margin-top:8px;background:rgba(8,10,14,.72);border-left:3px solid #ffb72b;padding:7px 10px;font:600 15px var(--f2,system-ui);letter-spacing:.04em;text-transform:uppercase;text-shadow:none}#gta .heist div{height:4px;background:#ffffff22;margin-top:5px;overflow:hidden}#gta .heist div b{display:block;height:100%;background:#ffb72b}
+#hpb{position:fixed;left:16px;bottom:12px;z-index:30;width:250px;display:flex;gap:3px;pointer-events:none}#hpb i{flex:1;height:7px;background:rgba(0,0,0,.55);box-shadow:0 0 0 1px rgba(0,0,0,.4);overflow:hidden}#hpb i b{display:block;height:100%;background:#58c26a;transition:width .3s}#hpb i.low b{background:#e24a3b;animation:gb2 .8s infinite alternate}#hpb i.arm b{background:#5aa7e6}
+@keyframes gb2{to{opacity:.45}}
+#gtab{position:fixed;right:14px;bottom:200px;z-index:35;display:flex;flex-direction:column;gap:10px}#gtab .car,#gtab.drv .foot{display:none}#gtab.drv .car{display:block}#gtab button{width:56px;height:56px;border-radius:50%;border:1.5px solid #ffffff40;background:rgba(8,10,14,.55);font-size:22px;color:#fff;touch-action:manipulation}
+@media (max-width:760px){#gta{top:192px}#gta .cash{font-size:26px}#gta .stars svg{width:18px;height:18px}#gta .wpn{font-size:20px}#gta .wpn .wi{width:44px;height:22px}#hpb{width:140px}}
+#wbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:34;display:flex;align-items:flex-end;gap:3px;font:600 12px var(--f2,system-ui),sans-serif;color:#fff;transition:opacity .4s,transform .4s}
+#wbar.idle{opacity:.38;transform:translateX(-50%) translateY(6px)}#wbar:hover{opacity:1;transform:translateX(-50%)}
+#wbar button{position:relative;width:78px;height:50px;border:0;background:rgba(8,10,14,.62);color:#ffffffb0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background .15s,color .15s}
+#wbar button:first-child{border-radius:3px 0 0 3px}#wbar button:last-of-type{border-radius:0 3px 3px 0}
+#wbar button .wi{width:46px;height:23px}#wbar button small{font:600 11px var(--f2,system-ui);letter-spacing:.1em;text-transform:uppercase;opacity:.75;white-space:nowrap;max-width:72px;overflow:hidden;text-overflow:ellipsis}#wbar button kbd{position:absolute;left:5px;top:3px;font:700 10px var(--f2,system-ui);opacity:.5;background:none;border:0;padding:0;min-width:0;color:inherit}
+#wbar button.on{background:rgba(255,255,255,.92);color:#111}#wbar button.on small{opacity:.8}#wbar button:not(.on):hover{background:rgba(30,34,44,.85);color:#fff}
+#wbar .tip{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 13px var(--f2,system-ui);letter-spacing:.06em;color:#ffffffcc;text-shadow:0 1px 3px #000;opacity:.9}#wbar .tip kbd{background:#ffffffe6;color:#111;border:0;border-radius:2px;padding:0 5px;font:700 11px/16px var(--f2,system-ui);min-width:0}
+#wbar.idle .tip{opacity:0}
 #xh{position:fixed;left:50%;top:50%;width:0;height:0;z-index:33;pointer-events:none;--g:8px}#xh i{position:absolute;background:#fff;box-shadow:0 0 2px #000c}#xh i:nth-child(1){width:2px;height:8px;left:-1px;top:calc(-1*var(--g) - 8px)}#xh i:nth-child(2){width:2px;height:8px;left:-1px;top:var(--g)}
 #xh i:nth-child(3){height:2px;width:8px;top:-1px;left:calc(-1*var(--g) - 8px)}#xh i:nth-child(4){height:2px;width:8px;top:-1px;left:var(--g)}#xh b{position:absolute;width:3px;height:3px;left:-1.5px;top:-1.5px;border-radius:50%;background:#fff;box-shadow:0 0 2px #000}
 #xh.hit i{background:#ff5050}#xh.kill b{width:14px;height:14px;left:-7px;top:-7px;background:none;border:2px solid #ff3030;border-radius:0;transform:rotate(45deg)}#xh.melee i{display:none}
-body:has(#wbar:not([style*="none"])) #act{bottom:112px}
-@media (max-width:760px){#wbar{bottom:156px;gap:3px}#wbar button{width:40px;height:44px;border-radius:10px}#wbar button span{font-size:19px}#wbar button small,#wbar button kbd{display:none}#wbar .ammo{font-size:16px;padding:6px 8px;min-width:0}body:has(#wbar:not([style*="none"])) #act{bottom:34px}}
-#spawnm{position:fixed;inset:0;z-index:60;background:rgba(6,8,14,.5);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(3px)}#spawnm .sp-box{background:#151821;color:#eef;border-radius:18px;padding:16px;width:min(620px,94vw);max-height:86vh;overflow:auto;font:14px system-ui,sans-serif}
-#spawnm .sp-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}#spawnm .sp-top b{font-size:19px}#spawnm .sp-x{background:#ffffff14;color:#fff;border:0;border-radius:10px;width:34px;height:34px;cursor:pointer}
-#spawnm .sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}#spawnm button{background:#1f2330;color:#eef;border:1px solid #ffffff14;border-radius:12px;padding:10px;cursor:pointer;font:600 13px inherit;display:flex;align-items:center;gap:8px}
-#spawnm button span{font-size:22px}#spawnm button:hover{background:#283045}#spawnm button.on{border-color:#5b9dff}#spawnm .sp-row{display:flex;gap:8px;margin-top:10px}#spawnm h4{margin:14px 0 6px;font-size:12px;opacity:.7;text-transform:uppercase}#spawnm .sp-help{opacity:.6;font-size:12px;margin:12px 0 0}#spawnm kbd{opacity:.6;font-size:11px}`;
+body:has(#wbar:not([style*="none"])) #act{bottom:96px}
+@media (max-width:760px){#wbar{bottom:156px}#wbar button{width:46px;height:40px}#wbar button .wi{width:34px;height:17px}#wbar button small,#wbar button kbd{display:none}#wbar.idle{opacity:.7}body:has(#wbar:not([style*="none"])) #act{bottom:34px}}
+#spawnm{position:fixed;inset:0;z-index:60;background:rgba(4,5,8,.55);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}#spawnm .sp-box{position:relative;background:rgba(12,14,19,.92);color:#eef;border:1px solid #ffffff14;border-radius:4px;padding:20px;width:min(640px,94vw);max-height:86vh;overflow:auto;font:14px system-ui,sans-serif;box-shadow:0 30px 80px #0009}
+#spawnm .sp-box::before{content:"";position:absolute;left:0;top:0;width:56px;height:3px;background:#ffb72b}
+#spawnm .sp-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}#spawnm .sp-top b{font:700 26px var(--f2,system-ui);letter-spacing:.04em;text-transform:uppercase}#spawnm .sp-x{background:#ffffff10;color:#fff;border:0;border-radius:3px;width:34px;height:34px;cursor:pointer}
+#spawnm .sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}#spawnm button{background:#ffffff0a;color:#eef;border:1px solid #ffffff12;border-radius:3px;padding:10px;cursor:pointer;font:600 13px inherit;display:flex;align-items:center;gap:8px}
+#spawnm button span{font-size:20px}#spawnm button span .wi{width:36px;height:18px;display:block}#spawnm button:hover{background:#ffffff16}#spawnm button.on{border-color:#ffb72b;background:#ffb72b1f}#spawnm .sp-row{display:flex;gap:8px;margin-top:10px}#spawnm h4{margin:16px 0 8px;font:600 13px var(--f2,system-ui);letter-spacing:.18em;opacity:.6;text-transform:uppercase}#spawnm .sp-help{opacity:.6;font-size:12px;margin:12px 0 0}#spawnm kbd{opacity:.6;font-size:11px}`;
 function hud(){if(!st.hd){const css=document.createElement('style');css.textContent=CSS;document.head.append(css);st.hd=document.createElement('div');st.hd.id='gta';document.body.append(st.hd);
   if(MOBILE||matchMedia('(pointer:coarse)').matches){const b=document.createElement('div');b.id='gtab';b.innerHTML='<button class="foot" data-a aria-label="Attaquer">👊</button><button class="foot" data-w aria-label="Changer d’arme">🔁</button><button class="foot" data-s aria-label="Objets">📦</button><button class="car" data-k="space" aria-label="Frein à main">🅿️</button><button class="car" data-k="n" aria-label="Nitro">🔥</button><button class="car" data-h aria-label="Klaxon">📯</button>';document.body.append(b);
    b.querySelectorAll('[data-k]').forEach(x=>{const k=x.dataset.k;x.onpointerdown=e=>{e.preventDefault();G.keys[k]=true};x.onpointerup=x.onpointercancel=x.onpointerleave=()=>{G.keys[k]=false}});
    const hn=b.querySelector('[data-h]');hn.onpointerdown=e=>{e.preventDefault();horn(true)};hn.onpointerup=hn.onpointercancel=hn.onpointerleave=()=>horn(false);
    b.querySelector('[data-a]').onclick=attack;b.querySelector('[data-w]').onclick=()=>setWeapon((G.weapon+1)%WEAPONS.length);b.querySelector('[data-s]').onclick=openSpawn;st.btn=b}}
  const w=WEAPONS[G.weapon],h=st.heist;st.hd.style.display=G.started&&G.mode==='explore'?'':'none';if(st.btn){st.btn.style.display=G.started&&G.mode==='explore'?'':'none';st.btn.classList.toggle('drv',!!drive.on)}
- st.hd.innerHTML=`<div class="cash">${fmt(S.cash??0)}</div>${st.bag?`<div class="bag">Butin : ${fmt(st.bag)}</div>`:''}<div class="stars${st.stars&&st.seenT>2?' blink':''}">${[1,2,3,4,5].map(i=>`<i class="${i<=st.stars?'on':''}">★</i>`).join('')}</div>
-  ${st.hp<100?`<div class="hp"><b style="width:${Math.max(0,st.hp)}%;background:${st.hp<35?'#ef4444':'#4ade80'}"></b></div>`:''}
-  ${h?`<div class="heist">Braquage de ${h.t.n} · ${Math.ceil(h.dur-h.time)} s<div><b style="width:${h.time/h.dur*100}%"></b></div></div>`:''}${G.heistUI?`<div class="heist">${G.heistUI.label.replace(/^\S+ /,'')} · ${G.heistUI.left} s<div><b style="width:${G.heistUI.p*100}%"></b></div></div>`:''}`}
+ const sw=w.gun?`<div class="wpn">${st.reload>0&&st.rlW===G.weapon?'<em>Recharge…</em>':`<span>${magOf(G.weapon)}<small>/ ${w.mag}</small></span>`}${wIcon(w.id)}</div>`:(G.weapon>0?`<div class="wpn">${wIcon(w.id)}</div>`:'');
+ st.hd.innerHTML=`<div class="cash">${fmt(S.cash??0).replace(/\s?€/,'')}<i>€</i></div>${st.bag?`<div class="bag">Butin ${fmt(st.bag)}</div>`:''}<div class="stars${st.stars&&st.seenT>2?' blink':''}">${[1,2,3,4,5].map(i=>STAR.replace('<svg',`<svg class="${i<=st.stars?'on':''}"`)).join('')}</div>
+  ${!drive.on&&!G.seat?sw:''}
+  ${h?`<div class="heist">Braquage · ${h.t.n} · ${Math.ceil(h.dur-h.time)} s<div><b style="width:${h.time/h.dur*100}%"></b></div></div>`:''}${G.heistUI?`<div class="heist">${G.heistUI.label.replace(/^\S+ /,'')} · ${G.heistUI.left} s<div><b style="width:${G.heistUI.p*100}%"></b></div></div>`:''}`;
+ if(!st.hpEl){st.hpEl=document.createElement('div');st.hpEl.id='hpb';st.hpEl.innerHTML='<i class="hp"><b></b></i><i class="arm"><b></b></i>';document.body.append(st.hpEl)}
+ st.hpEl.style.display=st.hd.style.display;const hp=Math.max(0,st.hp);st.hpEl.querySelector('.hp b').style.width=hp+'%';st.hpEl.querySelector('.hp').classList.toggle('low',hp<35);st.hpEl.querySelector('.arm b').style.width=(drive.on?100-drive.st.dmg:0)+'%';st.hpEl.querySelector('.arm').style.visibility=drive.on?'':'hidden'}
 
 /* ======================= Visée à l'épaule (clic droit maintenu) ======================= */
 let aimK=0,aimDist=null;
@@ -334,9 +355,9 @@ function aimCamera(dt){const p=G.player;if(!G.aim){aimK=0;return}if(!canAim()){s
 let barEl=null,xhEl=null;
 function bar(){if(!barEl){barEl=document.createElement('div');barEl.id='wbar';document.body.append(barEl);barEl.onclick=e=>{const b=e.target.closest('[data-i]');if(b){setWeapon(+b.dataset.i);unlockAudio()}}}
  const show=G.started&&G.mode==='explore'&&!drive.on&&!G.seat&&!G.riding;barEl.style.display=show?'':'none';if(!show)return;const w=WEAPONS[G.weapon];
- barEl.innerHTML=WEAPONS.map((x,i)=>`<button data-i="${i}" class="${i===G.weapon?'on':''}" title="${x.n}"><kbd>${i+1}</kbd><span>${x.ic}</span><small>${x.n}</small></button>`).join('')+
-  (w.gun?`<div class="ammo">${st.reload>0&&st.rlW===G.weapon?'<em>Recharge…</em>':`<b>${magOf(G.weapon)}</b><i>/ ${w.mag}</i>`}</div>`:'')+
-  (MOBILE?'':`<div class="tip">${w.gun?'<kbd>Clic</kbd> tirer · <kbd>Clic droit</kbd> maintenu : viser · <kbd>R</kbd> recharger':w.id==='fists'?'<kbd>F</kbd> frapper · <kbd>1</kbd>–<kbd>6</kbd> armes · <kbd>M</kbd> carte · <kbd>J</kbd> boulots':'<kbd>Clic</kbd> ou <kbd>F</kbd> frapper'}</div>`)}
+ barEl.innerHTML=WEAPONS.map((x,i)=>`<button data-i="${i}" class="${i===G.weapon?'on':''}" title="${x.n}"><kbd>${i+1}</kbd>${wIcon(x.id)}<small>${x.n}</small></button>`).join('')+
+  (MOBILE?'':`<div class="tip">${w.gun?'<kbd>Clic</kbd> tirer · <kbd>Clic droit</kbd> viser · <kbd>R</kbd> recharger':w.id==='fists'?'<kbd>F</kbd> frapper · <kbd>1</kbd>–<kbd>6</kbd> armes · <kbd>M</kbd> carte · <kbd>J</kbd> téléphone':'<kbd>Clic</kbd> ou <kbd>F</kbd> frapper'}</div>`);
+ barEl.classList.toggle('idle',!MOBILE&&performance.now()-(st.wT||0)>3500&&performance.now()-(G.startT||0)>12000);hud()}
 function xhair(){if(!xhEl){xhEl=document.createElement('div');xhEl.id='xh';xhEl.innerHTML='<i></i><i></i><i></i><i></i><b></b>';document.body.append(xhEl)}
  const w=WEAPONS[G.weapon],on=G.started&&G.mode==='explore'&&!drive.on&&(G.aim||(G.fp&&!G.seat))&&w;xhEl.style.display=on?'':'none';if(!on)return;
  const g=6+(w.spread||.01)*260*(G.aim?.55:1)*(1+st.bloom*2);xhEl.style.setProperty('--g',g.toFixed(1)+'px');xhEl.classList.toggle('hit',st.hitT>0);xhEl.classList.toggle('kill',st.killT>0);xhEl.classList.toggle('melee',!w.gun)}
@@ -361,7 +382,7 @@ addEventListener('blur',()=>{fireHeld=false;setAim(false)});
 
 /* ======================= Boucle ======================= */
 let hudT=0,barT=0,started=false;
-export function updGta(dt){if(!G.player)return;if(!started){started=true;G.weapon=0;G.aim=false;G.aimYaw=0;G.aimPitch=0;G.armed=()=>G.weapon>0&&G.mode==='explore';G.heistCD={};G.ui.cash=hud;gtaReady();for(const o of S.props||[])addProp(o.k,o.x,o.z,o.yaw,false);G.rampY=rampY;G.solid=solidAt;hud();bar()}
+export function updGta(dt){if(!G.player)return;if(!started){started=true;G.startT=performance.now();G.weapon=0;G.aim=false;G.aimYaw=0;G.aimPitch=0;G.armed=()=>G.weapon>0&&G.mode==='explore';G.heistCD={};G.ui.cash=hud;gtaReady();for(const o of S.props||[])addProp(o.k,o.x,o.z,o.yaw,false);G.rampY=rampY;G.solid=solidAt;hud();bar()}
  st.cd=Math.max(0,st.cd-dt);st.bloom=Math.max(0,st.bloom-dt*2.2);st.hitT-=dt;st.killT-=dt;
  if(st.reload>0){st.reload-=dt;if(st.reload<=0){const w=WEAPONS[st.rlW];if(w)ammo[w.id]=w.mag;bar()}}
  if(fireHeld&&WEAPONS[G.weapon].auto&&st.cd<=0&&(G.aim||G.fp))attack();

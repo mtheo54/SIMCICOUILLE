@@ -158,7 +158,7 @@ const pac=a=>Math.sin(1.55*Math.atan(10.5*a-.9*(10.5*a-Math.atan(10.5*a))));
 
 /* entrées : thr 0..1, brk 0..1 (frein / marche arrière), st -1..1, hb frein à main, nos nitro */
 const G9=9.81;
-export function stepVehicle(st,inp,dt,env){const I=st.info;inp={thr:inp.thr||0,brk:inp.brk||0,st:inp.st||0,hb:!!inp.hb,nos:!!inp.nos};let rem=Math.min(dt,.1);while(rem>1e-4){const h=Math.min(rem,1/120);step(st,I,inp,h,env);rem-=h}
+export function stepVehicle(st,inp,dt,env){const I=st.info;if(env?.road&&((st.gT=(st.gT||0)+dt)>.2)){st.gT=0;st.onRoad=env.road(st.x,st.z);st.gk=st.onRoad?1:.72}inp={thr:inp.thr||0,brk:inp.brk||0,st:inp.st||0,hb:!!inp.hb,nos:!!inp.nos};let rem=Math.min(dt,.1);while(rem>1e-4){const h=Math.min(rem,1/120);step(st,I,inp,h,env);rem-=h}
  // pose : position du centre de gravité, tangage / roulis issus de la suspension simulée (pivot au centre de gravité)
  const gm=st.gm,cp=Math.cos(st.pitch),sp=Math.sin(st.pitch),cr=Math.cos(st.roll),sr=Math.sin(st.roll),c=Math.cos(st.yaw),s=Math.sin(st.yaw);
  // R·(0,−hc,0) : décalage du pivot
@@ -171,12 +171,12 @@ export function stepVehicle(st,inp,dt,env){const I=st.info;inp={thr:inp.thr||0,b
  const night=sky_.lamp>.15,on=(night||st.lightsOn)&&!st.dead,inCab=st.cam.mode==='driver'||st.cam.mode==='hood';for(const o of st.head){o.material.opacity=on?1:0;o.visible=!inCab}st.spot.intensity=on&&Q.tier!=='mini'?1200:0;
  for(const o of st.tail)o.material.opacity=st.brk>.05&&st.fwd>-.5?1:on?.45:0;st.rev.material.opacity=st.fwd<-.3&&st.brk>.05?1:0;
  if(st.beacon){const t=performance.now()/1000,a=st.siren?1:0;st.beacon.forEach((o,k)=>o.material.opacity=a*(Math.sin(t*14+k*Math.PI)>0?1:.1));if(st.em.bred)st.em.bred.emissiveIntensity=a*(Math.sin(t*14)>0?3:0);if(st.em.bblue)st.em.bblue.emissiveIntensity=a*(Math.sin(t*14)>0?0:3)}
- if(st.em.tail)st.em.tail.emissiveIntensity=st.brk>.05&&st.fwd>-.5?2.6:on?.9:.12;if(st.em.head)st.em.head.emissiveIntensity=on?2.2:0;
+ if(st.em.tail)st.em.tail.emissiveIntensity=st.brk>.05&&st.fwd>-.5?2.6:on?.9:.32;if(st.em.head)st.em.head.emissiveIntensity=on?2.2:0;
  if(st.wheelG)st.wheelG.rotation.z=-st.steer*7;if(st.dash.visible&&(st.cluster.t+=dt)>.06){st.cluster.t=0;drawCluster(st)}
  // particules : échappement, nitro, fumée de pneus, moteur abîmé
- st.emitT+=dt;const rate=I.ev?0:(st.dead?0:6+st.thr*28),wx=(v)=>{const q=v.clone();q.applyEuler(st.body.rotation);q.applyAxisAngle(_Y,st.yaw);return q.add(st.g.position)};
+ st.emitT+=dt;const rate=I.ev||st.dead||st.off?0:2.5+st.thr*10,wx=(v)=>{const q=v.clone();q.applyEuler(st.body.rotation);q.applyAxisAngle(_Y,st.yaw);return q.add(st.g.position)};
  if(rate&&st.emitT>1/rate){st.emitT=0;for(const e of st.exh){const p=wx(e);emit('exhaust',p.x,p.y,p.z,-s*(1+st.thr*2)+st.vx*.3+(Math.random()-.5)*.4,.2,-c*(1+st.thr*2)+st.vz*.3+(Math.random()-.5)*.4,1+st.thr*.6);if(st.nosOn)emit('nitro',p.x,p.y,p.z,-s*6,0,-c*6)}}
- if(st.slip>3.5&&!st.air&&Math.hypot(st.vx,st.vz)>3&&Math.random()<dt*30)for(const sd of [1,-1]){const p=wx(new THREE.Vector3(sd*I.w*.38,.15,-I.l*.32));emit('tire',p.x,p.y,p.z,(Math.random()-.5),.4,(Math.random()-.5))}
+ if(st.slip>3.5&&!st.air&&Math.hypot(st.vx,st.vz)>3&&Math.random()<dt*30)for(const sd of [1,-1]){const p=wx(new THREE.Vector3(sd*I.w*.38,.15,-I.l*.32));emit(st.onRoad===false?'dust':'tire',p.x,p.y,p.z,(Math.random()-.5),.4,(Math.random()-.5))}
  if(st.dmg>45&&Math.random()<dt*(st.dmg-40)*.25){const p=wx(new THREE.Vector3(0,I.h*.7,I.l*.38));emit('dark',p.x,p.y,p.z,(Math.random()-.5)*.5,1,(Math.random()-.5)*.5,.6+st.dmg/100);if(st.dead&&Math.random()<.5)emit('fire',p.x,p.y-.2,p.z,0,.5,0)}
  st.idleOnly=st.thr<.05;st.snd?.update(st)}
 const _Y=new THREE.Vector3(0,1,0);
@@ -184,7 +184,7 @@ const _Y=new THREE.Vector3(0,1,0);
 const RING=[[.5,.5],[.5,0],[.5,-.5],[.25,.5],[.25,-.5],[0,.5],[0,-.5],[-.25,.5],[-.25,-.5],[-.5,.5],[-.5,0],[-.5,-.5]];
 function step(st,I,inp,dt,env){const T=st.T,gm=st.gm,m=I.mass;let c=Math.cos(st.yaw),s=Math.sin(st.yaw);
  let vf=st.vx*s+st.vz*c,vl=st.vx*c-st.vz*s;st.fwd=vf;
- const spd=Math.abs(vf),mu=I.mu*T.mu*(st.surf||1);
+ const spd=Math.abs(vf),mu=I.mu*T.mu*(st.surf||1)*(st.gk||1);
  const maxSt=I.steer/(1+Math.pow(spd/22,1.6)*.9),tgt=inp.st*maxSt,rate=(inp.st?1.6:2.6)*I.steer;st.steer+=clamp(tgt-st.steer,-rate*dt,rate*dt);
  let thr=st.dead?0:inp.thr,brk=inp.brk,rev=false;if(brk>0&&vf<1.2&&!thr){rev=true;thr=st.dead?0:brk;brk=0}if(thr>0&&vf<-1.2&&!rev){brk=thr;thr=0}
  st.thr=thr;st.brk=brk||inp.hb?Math.max(brk,inp.hb?.6:0):0;
@@ -293,20 +293,31 @@ export function vehCamera(st,cam,dt,controls){const I=st.info,c=st.cam;
  cam.fov=lerp(cam.fov,55+Math.min(18,spd*.22)+(st.nosOn?10:0),Math.min(1,dt*2));cam.updateProjectionMatrix()}
 
 /* ----- compteur à l'écran (HUD) ----- */
-let hud=null;
-export function hudShow(st){if(!hud){hud=document.createElement('div');hud.id='vhud';hud.innerHTML=`<div class="vh-name"></div><div class="vh-spd"><b>0</b><span>km/h</span></div><div class="vh-row"><div class="vh-gear">N</div><div class="vh-rpm"><i></i></div></div>
- <div class="vh-bars"><label>État <span class="vh-dmg"><i></i></span></label><label class="vh-nosl">Nitro <span class="vh-nos"><i></i></span></label></div><div class="vh-help">Z/W gaz · S frein/arrière · Espace frein à main · N nitro · K klaxon · C caméra · V vue conducteur · L phares · E sortir</div>`;
-  const css=document.createElement('style');css.textContent=`#vhud{position:fixed;right:18px;bottom:18px;z-index:40;background:rgba(12,14,20,.72);color:#fff;border-radius:16px;padding:12px 16px;font:600 13px system-ui,sans-serif;min-width:200px;backdrop-filter:blur(6px);pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.35)}
-#vhud .vh-name{opacity:.75;font-size:12px;margin-bottom:2px}#vhud .vh-spd b{font-size:44px;font-variant-numeric:tabular-nums;line-height:1}#vhud .vh-spd span{margin-left:6px;opacity:.7}
-#vhud .vh-row{display:flex;gap:10px;align-items:center;margin-top:6px}#vhud .vh-gear{font-size:20px;width:26px;text-align:center;background:#ffffff1a;border-radius:6px}#vhud .vh-rpm{flex:1;height:8px;background:#ffffff22;border-radius:4px;overflow:hidden}
-#vhud .vh-rpm i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4ade80,#facc15 70%,#ef4444)}#vhud .vh-bars{display:flex;gap:10px;margin-top:8px;font-size:11px;opacity:.85}#vhud .vh-bars label{flex:1;display:flex;flex-direction:column;gap:3px}
-#vhud .vh-bars span{height:6px;background:#ffffff22;border-radius:3px;overflow:hidden}#vhud .vh-bars i{display:block;height:100%;background:#4ade80}#vhud .vh-nos i{background:#60a5fa}
-#vhud .vh-help{margin-top:8px;font-weight:400;font-size:11px;opacity:.6;max-width:240px}
-@media (max-width:760px){#vhud{bottom:auto;top:192px;right:auto;left:14px;min-width:0;padding:8px 10px}#vhud .vh-spd b{font-size:30px}#vhud .vh-help{display:none}}`;document.head.append(css);document.body.append(hud)}
- hud.style.display=st?'':'none';if(!st)return;hud.querySelector('.vh-name').textContent=st.info.n+(st.dead?' · HORS SERVICE':'');
- const kmh=Math.round(Math.hypot(st.vx,st.vz)*3.6);hud.querySelector('b').textContent=kmh;hud.querySelector('.vh-gear').textContent=st.fwd<-.5?'R':st.info.cyl?(kmh<1&&!st.thr?'N':st.gear):'D';
- hud.querySelector('.vh-rpm i').style.width=clamp(st.rpm/st.info.red*100,0,100)+'%';const d=hud.querySelector('.vh-dmg i');d.style.width=(100-st.dmg)+'%';d.style.background=st.dmg>60?'#ef4444':st.dmg>30?'#facc15':'#4ade80';
- hud.querySelector('.vh-nosl').style.display=st.T.nos?'':'none';hud.querySelector('.vh-nos i').style.width=st.nos*100+'%'}
+let hud=null,hudSt=null,hudT0=0;
+const ARC=2*Math.PI*80*.75,CIRC=2*Math.PI*80;
+export function hudShow(st){if(!hud){hud=document.createElement('div');hud.id='vhud';
+  const ticks=[...Array(9)].map((_,i)=>{const a=(135+i*270/8)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return`<line x1="${(100+c*70).toFixed(1)}" y1="${(100+s*70).toFixed(1)}" x2="${(100+c*62).toFixed(1)}" y2="${(100+s*62).toFixed(1)}"/>`}).join('');
+  hud.innerHTML=`<div class="vh-name"></div><div class="vh-dial"><svg viewBox="0 0 200 200"><circle class="tr" cx="100" cy="100" r="80" stroke-dasharray="${ARC} ${CIRC}" transform="rotate(135 100 100)"/><circle class="red" cx="100" cy="100" r="80" transform="rotate(135 100 100)"/>
+   <circle class="rpm" cx="100" cy="100" r="80" stroke-dasharray="0 ${CIRC}" transform="rotate(135 100 100)"/><g class="tk">${ticks}</g><circle class="nos" cx="100" cy="100" r="90" stroke-dasharray="0 ${CIRC}" transform="rotate(135 100 100)"/></svg>
+   <div class="vh-c"><b>0</b><span>km/h</span><i class="vh-gear">N</i></div></div><div class="vh-dmg"><span>Carrosserie</span><i><b></b></i></div><div class="vh-help">Z/W gaz · S frein · Espace frein à main · N nitro · K klaxon · C caméra · V vue conducteur · L phares · E sortir</div>`;
+  const css=document.createElement('style');css.textContent=`#vhud{position:fixed;right:26px;bottom:20px;z-index:40;width:206px;color:#fff;font:600 13px var(--f2,system-ui),sans-serif;pointer-events:none;text-shadow:0 1px 3px #000a}
+#vhud .vh-name{text-align:center;font:600 14px var(--f2,system-ui);letter-spacing:.18em;text-transform:uppercase;opacity:.8;margin-bottom:-6px}
+#vhud .vh-dial{position:relative;width:206px;height:206px}#vhud svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 2px 6px #0009)}
+#vhud circle{fill:none;stroke-linecap:butt}#vhud .tr{stroke:rgba(0,0,0,.45);stroke-width:10}#vhud .red{stroke:#e2463a;stroke-width:10;opacity:.75}#vhud .rpm{stroke:#fff;stroke-width:10;transition:stroke-dasharray .06s linear}#vhud .rpm.hi{stroke:#ff5a48}
+#vhud .tk line{stroke:#ffffffa0;stroke-width:2}#vhud .nos{stroke:#59b8ff;stroke-width:3;opacity:.9}
+#vhud .vh-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:8px}#vhud .vh-c b{font:700 62px/0.9 var(--f2,system-ui);font-variant-numeric:tabular-nums;letter-spacing:-.01em}#vhud .vh-c span{font:600 13px var(--f2,system-ui);letter-spacing:.22em;opacity:.7;text-transform:uppercase}
+#vhud .vh-gear{margin-top:8px;font:700 20px/26px var(--f2,system-ui);font-style:normal;min-width:30px;text-align:center;border:1.5px solid #ffffff80;border-radius:3px;background:rgba(0,0,0,.35)}
+#vhud .vh-dmg{display:flex;align-items:center;gap:8px;margin:-14px 18px 0;font:600 11px var(--f2,system-ui);letter-spacing:.14em;text-transform:uppercase;opacity:.85}#vhud .vh-dmg i{flex:1;height:4px;background:rgba(0,0,0,.5)}#vhud .vh-dmg b{display:block;height:100%;background:#fff}
+#vhud .vh-help{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);width:max-content;max-width:90vw;text-align:center;font:600 13px var(--f2,system-ui);letter-spacing:.06em;opacity:0;transition:opacity .6s;background:rgba(8,10,14,.6);padding:6px 14px;border-radius:3px}#vhud .vh-help.on{opacity:.9}
+@media (max-width:760px){#vhud{bottom:auto;top:186px;right:auto;left:10px;transform:scale(.62);transform-origin:0 0}#vhud .vh-help{display:none}}`;document.head.append(css);document.body.append(hud)}
+ hud.style.display=st?'':'none';if(st!==hudSt){hudSt=st;hudT0=performance.now()}if(!st)return;
+ hud.querySelector('.vh-help').classList.toggle('on',performance.now()-hudT0<9000);
+ hud.querySelector('.vh-name').textContent=st.info.n+(st.dead?' · hors service':'');
+ const kmh=Math.round(Math.hypot(st.vx,st.vz)*3.6);hud.querySelector('.vh-c b').textContent=kmh;hud.querySelector('.vh-gear').textContent=st.fwd<-.5?'R':st.info.cyl?(kmh<1&&!st.thr?'N':st.gear):'D';
+ const rf=clamp(st.rpm/(st.info.red*1.1),0,1),R=hud.querySelector('.rpm');R.setAttribute('stroke-dasharray',`${(ARC*rf).toFixed(1)} ${CIRC}`);R.classList.toggle('hi',rf>.88);
+ const red=hud.querySelector('.red');if(!red.dataset.k){red.dataset.k=1;red.setAttribute('stroke-dasharray',`0 ${(ARC*.9).toFixed(1)} ${(ARC*.1).toFixed(1)} ${CIRC}`)}
+ const d=hud.querySelector('.vh-dmg b');d.style.width=(100-st.dmg)+'%';d.style.background=st.dmg>60?'#e2463a':st.dmg>30?'#f2c14e':'#fff';
+ const n=hud.querySelector('.nos');n.style.display=st.T.nos?'':'none';n.setAttribute('stroke-dasharray',`${(ARC*st.nos).toFixed(1)} ${CIRC}`)}
 
 /* ----- garage : choix du véhicule selon le rôle + atelier de préparation ----- */
 const GCSS=`#vgar{position:fixed;inset:0;z-index:60;background:rgba(6,8,14,.55);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}

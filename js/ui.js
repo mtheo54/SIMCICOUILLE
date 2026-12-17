@@ -227,11 +227,12 @@ addEventListener('pointerup',e=>{G.dragging=false;if(G.mode==='build'){pointerUp
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ---------- Invite d'action, horloge, mini-carte : à chaque image ---------- */
-let acc=0;
+let acc=0,topT=performance.now();
+addEventListener('mousemove',e=>{if(e.clientY<130||e.clientX<380&&e.clientY<110)topT=performance.now()});addEventListener('keydown',e=>{if(e.code==='Escape')topT=performance.now()});
 G.ui.frame=(dt)=>{if(!G.started)return;acc+=dt;
  const a=G.mode==='explore'?contextAction():null,el=$('#act');
  if(a){el.hidden=false;const k=a.label;if(el.dataset.k!==k){el.dataset.k=k;el.innerHTML=`${MOBILE?'':'<kbd>E</kbd>'}<span>${esc(k)}</span>`}el.classList.toggle('off',!a.go)}else el.hidden=true;
- if(acc>.5){acc=0;const vb=$('#vbtn');vb.hidden=G.mode!=='explore';$('#b-fp').classList.toggle('on',!!G.fp);updClock();if(panel==='carte')drawMap()}};
+ if(acc>.5){acc=0;document.body.classList.toggle('calm',!MOBILE&&G.mode==='explore'&&!panel&&!G.inside&&performance.now()-topT>6000);const vb=$('#vbtn');vb.hidden=G.mode!=='explore';$('#b-fp').classList.toggle('on',!!G.fp);updClock();if(panel==='carte')drawMap()}};
 $('#act').onclick=()=>{const a=contextAction();a?.go?.()};
 $('#b-fp').onclick=e=>{e.currentTarget.blur();toggleFP()};$('#b-gar').onclick=e=>{e.currentTarget.blur();chooseVehicle()};
 

@@ -37,7 +37,7 @@ export function menu(){window.__menu=true;load();st.rec=detect();st.q=(S.opt.qua
  <header class="mv-title"><span class="mv-tag">${esc(D().server.name)}</span><h1><b>VILLE</b><em>DU SERVEUR</em></h1></header>
  <nav class="mv-menu" id="mv-menu">${ITEMS.map(([k,n,s],i)=>`<button class="mv-it" data-i="${i}" style="--d:${i}"><b>${n}</b><small>${s}</small></button>`).join('')}</nav>
  <section class="mv-panel" id="mv-panel"></section>
- <footer class="mv-foot"><span><kbd>↑</kbd><kbd>↓</kbd> Choisir</span><span><kbd>Entrée</kbd> Valider</span><span><kbd>Échap</kbd> Retour</span><span class="mv-ver">v6</span></footer>
+ <footer class="mv-foot"><span><kbd>↑</kbd><kbd>↓</kbd> Choisir</span><span><kbd>Entrée</kbd> Valider</span><span><kbd>Échap</kbd> Retour</span><span class="mv-ver">v9</span></footer>
  <div class="mv-load" id="mv-load" hidden><div class="mv-wipe"></div><div class="mv-lbox"><h2>CHARGEMENT<em>…</em></h2><div class="mv-prog"><i id="ld-bar"></i></div><div id="ld-txt">Chargement du moteur…</div><div id="ld-err"></div><p class="mv-tip" id="mv-tip"></p></div></div>`;
  L.classList.add('mv');render();
  L.addEventListener('click',onClick);addEventListener('keydown',onKey);

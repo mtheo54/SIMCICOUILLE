@@ -5,6 +5,7 @@ import {Person,PS,LOOK,TRAITS,TRAIT_IDS,PREM_ITEMS,sanitizeLook,stripPremium,loa
 import {S,save,meM,isPrem} from './data.js';
 import {G,lookOf} from './game.js';
 import {$,esc,hex} from './util.js';
+import {HUM} from './human.js';
 
 let scn=null,cam=null,P=null,L=null,open=false,tab='corps',dragX=null,yaw=.4;
 const TABS=[['corps','Corps'],['visage','Visage'],['cheveux','Cheveux'],['tenue','Tenue'],['acc','Accessoires'],['perso','Personnalité']];
@@ -29,6 +30,7 @@ const H=(t)=>`<h4>${t}</h4>`;
 function renderTabs(){$('#cr-tabs').innerHTML=TABS.map(([id,n])=>`<button class="${id===tab?'on':''}" data-tab="${id}">${n}</button>`).join('');
  let h='';
  if(tab==='corps')h=H('Silhouette')+chips('sil',LOOK.sil)+H('Gabarit')+slider('height','Taille',.85,1.18,.01)+slider('build','Carrure',0,1,.01)+slider('head','Tête',.88,1.18,.01)+H('Peau')+swatches('skin',LOOK.skin);
+ else if(tab==='visage'&&HUM.ready)h=H('Pilosité')+chips('beard',LOOK.beard)+`<p class="hint">La barbe s’affiche sur les silhouettes masculines. Le visage suit maintenant un modèle 3D réaliste : la couleur des sourcils suit celle des cheveux.</p>`;
  else if(tab==='visage')h=H('Yeux')+chips('eyes',LOOK.eyes)+swatches('eyeC',LOOK.eyeC)+H('Sourcils')+chips('brows',LOOK.brows)+H('Bouche')+chips('mouth',LOOK.mouth)+H('Nez')+chips('nose',LOOK.nose)+H('Barbe')+chips('beard',LOOK.beard)+H('Détails')+toggle('blush','Joues roses')+toggle('freckles','Taches de rousseur');
  else if(tab==='cheveux')h=H('Coupe')+chips('hairStyle',LOOK.hair)+H('Couleur')+swatches('hairC',LOOK.hairC);
  else if(tab==='tenue')h=H('Haut')+chips('top',LOOK.top)+swatches('topC',LOOK.cloth)+H('Détail du haut')+swatches('top2C',LOOK.cloth)+H('Bas')+chips('bottom',LOOK.bottom)+swatches('botC',LOOK.cloth)+H('Chaussures')+chips('shoes',LOOK.shoes)+swatches('shoeC',LOOK.cloth);

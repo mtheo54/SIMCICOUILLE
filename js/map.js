@@ -148,22 +148,26 @@ function arrow(x,a,b,ang){x.save();x.translate(a,b);x.rotate(ang+Math.PI/2);x.sc
 
 /* ======================= Mini-carte (HUD) ======================= */
 let mm=null,mmT=0;
-function miniEl(){if(mm)return mm;const d=document.createElement('div');d.id='minimap';d.innerHTML='<canvas width="400" height="400"></canvas><b class="n">N</b><div class="gi"></div>';document.body.append(d);
+function miniEl(){if(mm)return mm;const d=document.createElement('div');d.id='minimap';d.innerHTML='<canvas width="500" height="320"></canvas><b class="n">N</b><div class="gi"></div>';document.body.append(d);
  d.onclick=()=>openMap();mm={d,cv:d.querySelector('canvas'),n:d.querySelector('.n'),gi:d.querySelector('.gi')};return mm}
 function camYaw(){const v=new THREE.Vector3();camera.getWorldDirection(v);return Math.atan2(v.z,v.x)}
-function drawMini(){const m=miniEl(),cv=m.cv,x=cv.getContext('2d');
- if(inside()){const W=cv.width,P0=G.player.pos,s=W/200*9,rot=-Math.PI/2-camYaw();x.save();x.clearRect(0,0,W,W);x.beginPath();x.arc(W/2,W/2,W/2-2,0,7);x.clip();x.translate(W/2,W/2);x.rotate(rot);const P=(a,b)=>[(a-P0.x)*s,(b-P0.z)*s];
-  drawInteriorMini(x,{s,w:W,h:W,k:W/200},P);UK=W/200;arrow(x,0,0,Math.atan2(Math.cos(G.player.group.rotation.y),Math.sin(G.player.group.rotation.y)));x.restore();x.strokeStyle='#ffffffcc';x.lineWidth=4;x.beginPath();x.arc(W/2,W/2,W/2-2,0,7);x.stroke();m.gi.style.display='none';return}
- const me=here();if(!me)return;const W=cv.width,spd=drive.on?Math.hypot(drive.st.vx,drive.st.vz):0;
+function rrect(x,W,H,r){x.beginPath();x.roundRect?x.roundRect(0,0,W,H,r):x.rect(0,0,W,H)}
+function drawMini(){const m=miniEl(),cv=m.cv,x=cv.getContext('2d'),W=cv.width,H=cv.height,CY=H*.56,K=W/250;
+ if(inside()){const P0=G.player.pos,s=K*9,rot=-Math.PI/2-camYaw();x.save();x.clearRect(0,0,W,H);rrect(x,W,H,10);x.clip();x.fillStyle='#1b2028';x.fillRect(0,0,W,H);x.translate(W/2,CY);x.rotate(rot);const P=(a,b)=>[(a-P0.x)*s,(b-P0.z)*s];
+  drawInteriorMini(x,{s,w:W,h:H,k:K},P);UK=K;arrow(x,0,0,Math.atan2(Math.cos(G.player.group.rotation.y),Math.sin(G.player.group.rotation.y)));x.restore();m.gi.style.display='none';m.n.style.display='none';return}
+ m.n.style.display='';
+ const me=here();if(!me)return;const spd=drive.on?Math.hypot(drive.st.vx,drive.st.vz):0;
  const s=(drive.on?clamp(1.1-spd*.018,.55,1.1):1.6)*(W/400);const rot=-Math.PI/2-camYaw();
- x.save();x.clearRect(0,0,W,W);x.beginPath();x.arc(W/2,W/2,W/2-2,0,7);x.clip();x.translate(W/2,W/2);x.rotate(rot);
- drawWorld(x,{cx:me.x,cz:me.z,s,w:W,h:W,rot,k:W/200},{mini:true});x.restore();
- // repère hors champ : flèche au bord
- if(R.wp){const dx=R.wp.x-me.x,dz=R.wp.z-me.z,c=Math.cos(rot),sn=Math.sin(rot),px=(dx*c-dz*sn)*s,pz=(dx*sn+dz*c)*s,d=Math.hypot(px,pz),rr=W/2-16;if(d>rr){const a=px/d*rr+W/2,b=pz/d*rr+W/2;x.fillStyle='#c76bff';x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(a,b,9,0,7);x.fill();x.stroke()}}
- x.strokeStyle='#ffffffcc';x.lineWidth=4;x.beginPath();x.arc(W/2,W/2,W/2-2,0,7);x.stroke();
- // N tourne avec la carte
- const na=rot-Math.PI/2,r=(W/2-14)/W*m.d.clientWidth;m.n.style.transform=`translate(${(Math.cos(na)*r).toFixed(1)}px,${(Math.sin(na)*r).toFixed(1)}px)`;
- // consigne GPS sous la mini-carte
+ x.save();x.clearRect(0,0,W,H);rrect(x,W,H,10);x.clip();x.translate(W/2,CY);x.rotate(rot);
+ drawWorld(x,{cx:me.x,cz:me.z,s,w:W*1.3,h:W*1.3,rot,k:K},{mini:true});x.restore();
+ // assombrit légèrement les bords (lisibilité)
+ const g=x.createRadialGradient(W/2,CY,H*.35,W/2,CY,W*.62);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.35)');x.fillStyle=g;x.fillRect(0,0,W,H);
+ // repère hors champ : pastille au bord du rectangle
+ const edge=(px,pz,ins)=>{const hx=W/2-ins,hy1=CY-ins,hy2=H-CY-ins;const k=Math.min(Math.abs(px)>0?hx/Math.abs(px):1e9,pz<0?hy1/-pz:pz>0?hy2/pz:1e9);return k<1?[W/2+px*k,CY+pz*k]:null};
+ if(R.wp){const dx=R.wp.x-me.x,dz=R.wp.z-me.z,c=Math.cos(rot),sn=Math.sin(rot),px=(dx*c-dz*sn)*s,pz=(dx*sn+dz*c)*s,e=edge(px,pz,14);if(e){x.fillStyle='#c76bff';x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(e[0],e[1],9,0,7);x.fill();x.stroke()}}
+ // N tourne avec la carte, posé sur le bord
+ const na=rot-Math.PI/2,e=edge(Math.cos(na)*1e4,Math.sin(na)*1e4,13),sc=m.d.clientWidth/W;if(e)m.n.style.transform=`translate(${((e[0]-W/2)*sc).toFixed(1)}px,${((e[1]-H/2)*sc).toFixed(1)}px)`;
+ // consigne GPS au-dessus de la mini-carte
  const I=R.instr;m.gi.style.display=R.wp?'':'none';if(R.wp&&I)m.gi.innerHTML=`<i>${['↶','↰','↑','↱','↷'][I.dir+2]}</i><span>${I.dir?fmtD(I.d):esc(R.wp.label)}</span><small>${fmtD(I.tot)}</small>`}
 
 /* ======================= Écran GPS dans la voiture ======================= */
@@ -211,11 +215,11 @@ function list(){if(!BM)return;const me=here()||{x:0,z:0},groups={};for(const {z,
  BM.querySelector('.bm-wp').innerHTML=R.wp?`<div class="bm-cur">📍 <b>${esc(R.wp.label)}</b><small>${R.route?'Itinéraire GPS · '+fmtD(R.len):'Pas de route : ligne directe · '+fmtD(R.len)}</small><div><button data-clear>Effacer</button><button data-tp>Y aller (téléportation)</button></div></div>`:''}
 
 /* ======================= Boucle ======================= */
-const CSS=`#minimap{position:fixed;left:14px;bottom:14px;width:200px;height:200px;z-index:30;border-radius:50%;box-shadow:0 6px 22px #0008;cursor:pointer}#minimap canvas{width:100%;height:100%;border-radius:50%}
-#minimap .n{position:absolute;left:50%;top:50%;margin:-9px 0 0 -9px;width:18px;height:18px;border-radius:50%;background:#111c;color:#fff;font:800 11px/18px system-ui;text-align:center;pointer-events:none}
-#minimap .gi{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#1a1030ee;color:#fff;border:1px solid #c76bff88;border-radius:10px;padding:3px 9px;font:700 13px system-ui;white-space:nowrap}
-#minimap .gi i{font-style:normal;font-size:18px;color:#d9a6ff}#minimap .gi small{opacity:.6;font-weight:600}
-#vbtn{bottom:232px!important}
+const CSS=`#minimap{position:fixed;left:16px;bottom:26px;width:250px;height:160px;z-index:30;border-radius:5px;box-shadow:0 0 0 1.5px rgba(0,0,0,.55),0 8px 24px #0007;cursor:pointer;background:#1b2028}#minimap canvas{width:100%;height:100%;border-radius:5px;display:block}
+#minimap .n{position:absolute;left:50%;top:50%;margin:-9px 0 0 -9px;width:18px;height:18px;border-radius:50%;background:#0d0f14e6;color:#fff;font:700 12px/18px var(--f2,system-ui);text-align:center;pointer-events:none}
+#minimap .gi{position:absolute;left:0;bottom:calc(100% + 6px);display:flex;align-items:center;gap:8px;background:rgba(8,10,14,.78);color:#fff;border-left:3px solid #c76bff;border-radius:2px;padding:4px 10px 4px 8px;font:700 16px var(--f2,system-ui);letter-spacing:.03em;white-space:nowrap}
+#minimap .gi i{font-style:normal;font-size:20px;color:#d9a6ff}#minimap .gi small{opacity:.6;font-weight:600}
+#vbtn{bottom:196px!important}
 #bigmap{position:fixed;inset:0;z-index:70;background:#141a12}#bigmap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
 #bigmap .bm-top{position:absolute;left:12px;right:12px;top:12px;display:flex;align-items:center;gap:10px;background:#0d1117d9;color:#fff;border-radius:14px;padding:8px 12px;font:14px system-ui;backdrop-filter:blur(6px)}
 #bigmap .bm-top b{font-size:18px}#bigmap .bm-sub{opacity:.6;font-size:12px}#bigmap button{background:#ffffff14;color:#fff;border:1px solid #ffffff22;border-radius:9px;padding:7px 11px;cursor:pointer;font:600 13px system-ui}
@@ -223,7 +227,7 @@ const CSS=`#minimap{position:fixed;left:14px;bottom:14px;width:200px;height:200p
 #bigmap .bm-h{display:flex;width:100%;align-items:center;gap:8px;margin-top:4px;background:none;border:0;padding:6px 4px}#bigmap .bm-h span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px}#bigmap .bm-h small{opacity:.55}#bigmap .bm-h em{margin-left:auto;opacity:.5;font-style:normal}
 #bigmap .bm-i{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;margin:2px 0 2px 0;padding:6px 10px 6px 36px;background:#ffffff08;border:0;font-weight:600}#bigmap .bm-i small{opacity:.55;font-weight:500}#bigmap .bm-i:hover{background:#ffffff18}
 #bigmap .bm-cur{margin-top:10px;padding:10px;border-radius:10px;background:#2a1640;border:1px solid #c76bff66}#bigmap .bm-cur small{display:block;opacity:.7;margin:3px 0 8px}#bigmap .bm-cur div{display:flex;gap:6px}#bigmap .bm-e{opacity:.6}
-@media (max-width:760px){#minimap{left:12px;bottom:auto;top:196px;width:112px;height:112px}#minimap .gi{font-size:11px;bottom:-14px}#bigmap .bm-side{top:auto;left:12px;right:12px;width:auto;height:34%}#bigmap .bm-sub{display:none}#vbtn{bottom:214px!important}}`;
+@media (max-width:760px){#minimap{left:12px;bottom:auto;top:196px;width:150px;height:96px}#minimap .gi{font-size:12px;bottom:auto;top:calc(100% + 4px)}#bigmap .bm-side{top:auto;left:12px;right:12px;width:auto;height:34%}#bigmap .bm-sub{display:none}#vbtn{bottom:214px!important}}`;
 let css=false;
 export function updMap(dt){if(!css){css=true;const s=document.createElement('style');s.textContent=CSS;document.head.append(s)}
  const show=G.started&&G.mode==='explore';const m=miniEl();m.d.style.display=show&&!BM?'':'none';if(!show)return;
