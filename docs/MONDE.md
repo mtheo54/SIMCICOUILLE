@@ -210,7 +210,7 @@ Le terrain est **entièrement déformable** :
 
 ## 6. Easter eggs
 
-Des **secrets et clins d'œil** cachés dans le monde. Les deux premiers sont des idées du créateur du serveur, les dix suivants des propositions à valider.
+Des **secrets et clins d'œil** cachés dans le monde. Les deux premiers sont des idées du créateur du serveur, les dix suivants des propositions validées par lui.
 
 Un **registre caché** garde la liste des secrets trouvés par chaque joueur. Ceux qui les trouvent tous gagnent le titre *Celui qui a tout vu*.
 
@@ -240,7 +240,7 @@ Un **registre caché** garde la liste des secrets trouvés par chaque joueur. Ce
 - **Récompense** : équipement blanc légendaire, pages de grimoire uniques, et le titre *Conquérant du Palais blanc*.
 - Le palais, les Gardiens et leurs noms sont **nos propres créations**, inspirées de l'ambiance de l'œuvre que tu cites, sans reprendre ses personnages ni ses noms.
 
-### Propositions
+### Propositions validées
 
 #### 3. La cabine des appels perdus
 - **Où** : une vieille cabine téléphonique dans une ruelle (Surface).
