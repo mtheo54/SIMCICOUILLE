@@ -1,17 +1,20 @@
-# Magie élémentaire : éléments, fusions, 100 sorts, 100 attributs
+# Magie et science : éléments, fusions jusqu'au niveau 10, 200 pouvoirs, 150 attributs
 
-Principe : on part de 6 éléments primaires. On fusionne deux éléments (primaires **ou déjà fusionnés**) pour en obtenir un nouveau, sans limite de profondeur. Un élément peut :
-- se **lancer** comme sort (projectile, zone, sur soi, invocation) ;
+Principe : on part de **11 éléments de base**, 6 magiques et 5 scientifiques. On fusionne deux éléments (de base **ou déjà fusionnés**) pour en obtenir un nouveau, jusqu'au **niveau 10**. La magie et la science se mélangent librement. Un élément peut :
+- se **lancer** comme pouvoir (projectile, zone, sur soi, invocation, objet posé) ;
 - s'**incruster** dans un équipement (arme, vêtement, véhicule, outil, accessoire) pour lui donner un attribut spécial.
+
+**Règle des niveaux** : le niveau d'une fusion vaut le niveau de son ingrédient le plus haut, plus 1. Pour atteindre le niveau 10, il faut donc enchaîner au moins 9 fusions. Le niveau d'un pouvoir est celui de son élément.
 
 ---
 
 ## 1. Les éléments
 
-### Primaires (niveau 1)
-Feu · Eau · Terre · Air · Lumière · Ombre
+### Niveau 1 : éléments de base
+- **Magie** : Feu · Eau · Terre · Air · Lumière · Ombre
+- **Science** : Atome · Molécule · Circuit · Cellule · Engrenage
 
-### Fusions de niveau 2 (primaire + primaire)
+### Niveau 2 : magie + magie
 
 | | Feu | Eau | Terre | Air | Lumière | Ombre |
 |---|---|---|---|---|---|---|
@@ -22,39 +25,144 @@ Feu · Eau · Terre · Air · Lumière · Ombre
 | **Lumière** | | | | | Sacré | Arcane |
 | **Ombre** | | | | | | Néant |
 
-### Fusions de niveau 3 (au moins un élément déjà fusionné)
+### Niveau 2 : science + science
+
+| | Atome | Molécule | Circuit | Cellule | Engrenage |
+|---|---|---|---|---|---|
+| **Atome** | Fission | Isotope | Accélérateur | Mutation | Réacteur |
+| **Molécule** | | Polymère | Batterie | Virus | Carburant |
+| **Circuit** | | | Processeur | Implant | Robot |
+| **Cellule** | | | | ADN | Exosquelette |
+| **Engrenage** | | | | | Moteur |
+
+### Niveau 2 : magie + science
+
+| | Atome | Molécule | Circuit | Cellule | Engrenage |
+|---|---|---|---|---|---|
+| **Feu** | Radiation | Napalm | Surtension | Fièvre | Forge |
+| **Eau** | Eau lourde | Solvant | Électrolyse | Sérum | Hydraulique |
+| **Terre** | Uranium | Béton | Silicium | Fossile | Foreuse |
+| **Air** | Ion | Gaz | Radio | Pollen | Hélice |
+| **Lumière** | Photon | Phosphore | Hologramme | Photosynthèse | Lentille |
+| **Ombre** | Matière noire | Neurotoxine | Piratage | Nécrose | Furtif |
+
+### Niveau 3
+
+**Magie**
 
 | Élément | Recette | | Élément | Recette |
 |---|---|---|---|---|
 | Magnétisme | Foudre + Métal | | Explosion | Feu + Vapeur |
 | Blizzard | Glace + Tempête | | Acide | Poison + Feu |
 | Gravité | Arcane + Terre | | Son | Air + Métal |
-| Télékinésie | Gravité + Air | | Sang | Vie + Ombre |
-| Espace | Arcane + Air | | Esprit | Vie + Mort |
-| Temps | Arcane + Sable | | Spores | Nature + Poison |
-| Obsidienne | Lave + Eau | | Pétrification | Cristal + Mort |
-| Prisme | Cristal + Lumière | | Vélocité | Foudre + Air |
-| Orage | Vapeur + Foudre | | Cauchemar | Illusion + Ombre |
-| Mécanique | Métal + Vie | | Rouille | Métal + Eau |
-| Miroir | Cristal + Illusion | | Rempart | Sacré + Terre |
-| Plume | Air + Vie | | Singularité | Gravité + Néant |
+| Espace | Arcane + Air | | Sang | Vie + Ombre |
+| Temps | Arcane + Sable | | Esprit | Vie + Mort |
+| Obsidienne | Lave + Eau | | Spores | Nature + Poison |
+| Prisme | Cristal + Lumière | | Pétrification | Cristal + Mort |
+| Orage | Vapeur + Foudre | | Vélocité | Foudre + Air |
+| Mécanique | Métal + Vie | | Cauchemar | Illusion + Ombre |
+| Miroir | Cristal + Illusion | | Rouille | Métal + Eau |
+| Plume | Air + Vie | | Rempart | Sacré + Terre |
+| Étoile | Soleil + Plasma | | | |
 
-### Niveau 4 et plus (exemples)
-- **Vampirisme** = Sang + Mort
-- **Supernova** = Soleil + Singularité
-- **Chronofoudre** = Temps + Foudre (éclairs qui frappent 3 s dans le futur)
+**Science et hybrides**
+
+| Élément | Recette | | Élément | Recette |
+|---|---|---|---|---|
+| Laser | Photon + Circuit | | IEM | Accélérateur + Foudre |
+| Plutonium | Uranium + Fission | | Canon électrique | Accélérateur + Métal |
+| Thermite | Métal + Napalm | | Cryogénie | Gaz + Glace |
+| Drone | Robot + Hélice | | Mutant | Mutation + Vie |
+| Nanites | Robot + Cellule | | Roquette | Carburant + Feu |
+| Épidémie | Virus + Air | | Technomancie | Processeur + Arcane |
+| Clone | ADN + Vie | | Gaz innervant | Neurotoxine + Gaz |
+| Zombie | Virus + Mort | | Mécha | Exosquelette + Métal |
+
+### Niveau 4
+
+| Élément | Recette | | Élément | Recette |
+|---|---|---|---|---|
+| Télékinésie | Gravité + Air | | Cyborg | Mutant + Implant |
+| Singularité | Gravité + Néant | | Essaim | Nanites + Tempête |
+| Vampirisme | Sang + Mort | | Peste | Épidémie + Mort |
+| Chronofoudre | Temps + Foudre | | Horde | Zombie + Clone |
+| Bombe sale | Radiation + Explosion | | Cryo-bombe | Cryogénie + Explosion |
+| Missile | Roquette + Processeur | | IA | Processeur + Esprit |
+| Électroaimant | Magnétisme + Batterie | | Météore | Gravité + Lave |
+| Antigravité | Gravité + Accélérateur | | Cœur critique | Plutonium + Réacteur |
+
+### Niveau 5
+
+| Élément | Recette | | Élément | Recette |
+|---|---|---|---|---|
+| Ogive nucléaire | Cœur critique + Explosion | | Satellite | Missile + Radio |
+| Fusion nucléaire | Cœur critique + Étoile | | Apocalypse zombie | Horde + Épidémie |
+| Supernova | Singularité + Soleil | | Pluie de météores | Météore + Tempête |
+| Trou de ver | Singularité + Espace | | Nanoforge | Essaim + Forge |
+| Titan | IA + Mécha | | Stase | Chronofoudre + Glace |
+| Champ de force | Antigravité + Rempart | | | |
+
+### Niveau 6
+
+| Élément | Recette | | Élément | Recette |
+|---|---|---|---|---|
+| Bombe atomique | Ogive nucléaire + Missile | | Usine autonome | Nanoforge + Robot |
+| Laser orbital | Satellite + Laser | | Portail | Trou de ver + Prisme |
+| Soleil artificiel | Fusion nucléaire + Arcane | | Hiver nucléaire | Ogive nucléaire + Blizzard |
+| Boucle temporelle | Stase + Temps | | Magnétar | Supernova + Magnétisme |
+
+### Niveau 7
+
+| Élément | Recette |
+|---|---|
+| Bombe H | Bombe atomique + Fusion nucléaire |
+| Barres divines | Laser orbital + Métal |
+| Dimension de poche | Portail + Espace |
+| Moteur de distorsion | Portail + Moteur |
+| Âge de glace | Hiver nucléaire + Blizzard |
+| Esprit-ruche | Usine autonome + Esprit |
+| Machine temporelle | Boucle temporelle + Engrenage |
+
+### Niveau 8
+
+| Élément | Recette |
+|---|---|
+| Bombe tsar | Bombe H + Explosion |
+| Gelée grise | Esprit-ruche + Nanites |
+| Effacement | Machine temporelle + Néant |
+| Impact de comète | Barres divines + Glace |
+| Invasion dimensionnelle | Dimension de poche + Cauchemar |
+
+### Niveau 9
+
+| Élément | Recette |
+|---|---|
+| Antimatière | Bombe tsar + Accélérateur |
+| Extinction | Impact de comète + Peste |
+| Fusion des mondes | Invasion dimensionnelle + Moteur de distorsion |
+| Dieu-machine | Gelée grise + Sacré |
+
+### Niveau 10 : les ultimes
+
+| Élément | Recette |
+|---|---|
+| Big Bang | Antimatière + Singularité |
+| Genèse | Dieu-machine + Vie |
+| Ascension | Dieu-machine + Esprit |
+| Apocalypse | Extinction + Bombe tsar |
+| Fin des temps | Fusion des mondes + Machine temporelle |
 
 ### Règle pour les fusions infinies
-Chaque élément porte des **traits** chiffrés : Chaleur (−froid / +chaud), Masse, Mouvement, Énergie, Vie (−mort / +vie), Ordre (−ombre / +lumière).
+Chaque élément porte des **traits** chiffrés : Chaleur (−froid / +chaud), Masse, Mouvement, Énergie, Vie (−mort / +vie), Ordre (−ombre / +lumière), plus deux traits scientifiques : Technologie et Instabilité (radioactivité, réaction en chaîne).
 - Une fusion **additionne et normalise** les traits des deux éléments.
 - Si la combinaison a une recette connue (tables ci-dessus), on prend l'élément nommé.
-- Sinon le jeu **génère** un nouvel élément : un nom composé (préfixe et suffixe tirés des traits dominants), une couleur mélangée et un effet construit à partir des traits (chaleur → brûlure, masse → poids/impact, mouvement → poussée/vitesse, énergie → électricité/explosion, vie → soin/vol de vie, ordre → aveuglement/invisibilité).
+- Sinon le jeu **génère** un nouvel élément : un nom composé (préfixe et suffixe tirés des traits dominants), une couleur mélangée et un effet construit à partir des traits (chaleur → brûlure, masse → poids/impact, mouvement → poussée/vitesse, énergie → électricité/explosion, vie → soin/vol de vie, ordre → aveuglement/invisibilité, technologie → machines/drones, instabilité → radiations et explosions en chaîne).
 - La première personne qui découvre une fusion la **baptise** pour tout le serveur, comme dans les jeux d'alchimie à découverte.
-- Plus le niveau est haut, plus c'est **puissant et cher en mana**, et plus la fusion est longue à préparer.
+- Plus le niveau est haut, plus c'est **puissant et cher**, et plus la fusion est longue à préparer (voir les règles en fin de document).
 
 ---
 
-## 2. Les 100 effets magiques (sorts)
+## 2. Pouvoirs 1 à 100 (magie)
 
 ### Feu, Plasma, Cendre
 | # | Sort | Élément | Effet |
@@ -190,11 +298,157 @@ Chaque élément porte des **traits** chiffrés : Chaleur (−froid / +chaud), M
 
 ---
 
-## 3. Les 100 attributs spéciaux (équipement)
+## 3. Pouvoirs 101 à 200 (science, hybrides et hauts niveaux)
+
+### Niveau 1 : science de base
+| # | Pouvoir | Élément | Effet |
+|---|---|---|---|
+| 101 | Scanner | Circuit | Affiche la vie, l'arme et l'argent de la cible. |
+| 102 | Crochetage numérique | Circuit | Ouvre une porte, un distributeur ou une voiture verrouillée. |
+| 103 | Catalyse | Molécule | Transforme un liquide : eau, essence ou acide léger. |
+| 104 | Adrénaline | Cellule | +vitesse et insensible à la douleur pendant 10 s. |
+| 105 | Tourelle | Engrenage | Pose une petite tourelle automatique. |
+
+### Niveau 2
+| # | Pouvoir | Élément | Effet |
+|---|---|---|---|
+| 106 | Rayon de fission | Fission | Projectile d'énergie qui irradie ce qu'il touche. |
+| 107 | Mousse polymère | Polymère | Mousse qui durcit en 2 s : mur, bouchon de porte ou piège à voiture. |
+| 108 | Overclock | Processeur | Réflexes ×2 : tout paraît ralenti sauf toi pendant 6 s. |
+| 109 | Double génétique | ADN | Un clone de toi agit tout seul 20 s. |
+| 110 | Turbo | Moteur | Le véhicule conduit gagne +50 % de puissance pendant 15 s. |
+| 111 | Traceur | Isotope | Marque une cible, visible à travers tout pendant 2 min. |
+| 112 | Faisceau de particules | Accélérateur | Tir qui traverse 3 ennemis à la suite. |
+| 113 | Mutation | Mutation | Mutation au hasard pendant 30 s : bras géant, griffes, peau de pierre ou ailes. |
+| 114 | Réacteur portatif | Réacteur | Recharge le mana et alimente les machines proches. |
+| 115 | Virus | Virus | Rend un passant malade ; il contamine les autres. |
+| 116 | Cocktail | Carburant | Lance une bouteille d'essence qui prend feu. |
+| 117 | Vision thermique | Implant | Voir les corps chauds à travers fumée et murs fins pendant 30 s. |
+| 118 | Drone espion | Robot | Petit drone pilotable pour repérer. |
+| 119 | Exosquelette | Exosquelette | Force ×3 pendant 30 s : soulever et lancer des voitures. |
+| 120 | Napalm | Napalm | Gel collant qui brûle longtemps. |
+| 121 | Électrolyse | Électrolyse | Électrifie toute l'eau de la zone (flaques, fontaines, rivière). |
+| 122 | Vérin | Hydraulique | Soulève une voiture ou force une porte blindée. |
+| 123 | Foreuse | Foreuse | Creuse un tunnel dans le sol ou à travers un mur. |
+| 124 | Nuage de gaz | Gaz | Gaz invisible qui explose à la moindre flamme. |
+| 125 | Brouillage | Radio | Coupe le GPS, la mini-carte et les radios de police de la zone. |
+| 126 | Hologramme | Hologramme | Projette un faux objet, une fausse personne ou une fausse voiture. |
+| 127 | Matière noire | Matière noire | Zone invisible où tout devient lourd : plus de saut, voitures au ralenti. |
+| 128 | Neurotoxine | Neurotoxine | Paralyse la cible 4 s. |
+| 129 | Piratage | Piratage | Prend le contrôle d'une voiture, d'une caméra ou d'un feu tricolore. |
+
+### Niveau 3
+| # | Pouvoir | Élément | Effet |
+|---|---|---|---|
+| 130 | Laser | Laser | Rayon précis qui découpe le métal. |
+| 131 | Thermite | Thermite | Brûle à travers les coffres-forts et les blindages. |
+| 132 | Drones d'attaque | Drone | Trois drones armés te suivent et tirent. |
+| 133 | Nanites soignants | Nanites | Répare ton corps et ton véhicule pendant 20 s. |
+| 134 | Épidémie | Épidémie | Maladie qui se propage dans la foule. |
+| 135 | Clone | Clone | Un clone durable (2 min) qui obéit à tes ordres. |
+| 136 | Zombies | Zombie | Les morts se relèvent en zombies, hostiles à tous. |
+| 137 | Mécha | Mécha | Armure robot pilotable pendant 60 s. |
+| 138 | IEM | IEM | Coupe toute l'électronique sur 200 m : voitures, lumières, armes électriques. |
+| 139 | Canon électrique | Canon électrique | Projectile qui traverse un immeuble de part en part. |
+| 140 | Cryogénie | Cryogénie | Congèle instantanément la cible ou la zone. |
+| 141 | Roquette | Roquette | Tir de roquette. |
+| 142 | Technomancie | Technomancie | Contrôle toutes les machines de la zone : voitures, portes, tourelles. |
+| 143 | Gaz innervant | Gaz innervant | Nuage paralysant et mortel. |
+| 144 | Réaction en chaîne | Plutonium | Chaque explosion dans la zone en déclenche une autre. |
+| 145 | Étoile | Étoile | Une petite étoile flotte au-dessus de toi : lumière, chaleur, brûle les proches. |
+| 146 | Mutant | Mutant | Tu deviens un mutant géant pendant 30 s. |
+
+### Niveau 4
+| # | Pouvoir | Élément | Effet |
+|---|---|---|---|
+| 147 | Bombe sale | Bombe sale | Explosion et zone radioactive pendant 2 min. |
+| 148 | Missile guidé | Missile | Missile qui suit la cible verrouillée. |
+| 149 | Électroaimant | Électroaimant | Grue magnétique : soulève les voitures et les fracasse entre elles. |
+| 150 | Antigravité | Antigravité | Le véhicule conduit vole pendant 60 s. |
+| 151 | Fusion du cœur | Cœur critique | Tout fond autour de toi ; si tu tiens trop longtemps, tu exploses. |
+| 152 | Cyborg | Cyborg | Corps mi-machine pendant 60 s : armure, visée auto, bras-canon. |
+| 153 | Essaim | Essaim | Nuage de nanites qui dévore le métal. |
+| 154 | Peste | Peste | Maladie mortelle sur tout un quartier. |
+| 155 | Horde | Horde | Invoque 20 zombies-clones qui t'obéissent. |
+| 156 | Cryo-bombe | Cryo-bombe | Explosion qui gèle tout sur 40 m. |
+| 157 | IA alliée | IA | Une IA pilote tes drones et tourelles et vise pour toi. |
+| 158 | Météore | Météore | Appelle un météore sur un point. |
+| 159 | Chronofoudre | Chronofoudre | Éclairs qui frappent là où les ennemis seront dans 3 s. |
+| 160 | Vampirisme | Vampirisme | Forme vampire : vol, vol de vie, mais vulnérable au soleil. |
+
+### Niveau 5
+| # | Pouvoir | Élément | Effet |
+|---|---|---|---|
+| 161 | Nuke tactique | Ogive nucléaire | Charge nucléaire posée avec minuteur : rayon 60 m. |
+| 162 | Supernova | Supernova | Tu exploses comme une étoile (100 m) ; tu meurs sauf avec un bouclier. |
+| 163 | Rayon de fusion | Fusion nucléaire | Rayon de plasma continu, chaud comme le soleil. |
+| 164 | Trou de ver | Trou de ver | Portail vers n'importe quel point de la carte, véhicules compris. |
+| 165 | Titan | Titan | Un robot géant de 15 m piloté par une IA combat pour toi. |
+| 166 | Satellite espion | Satellite | Vue du ciel sur toute la ville, ennemis marqués. |
+| 167 | Apocalypse zombie | Apocalypse zombie | Tout un quartier se transforme en zombies. |
+| 168 | Pluie de météores | Pluie de météores | Bombardement de météores sur une grande zone. |
+| 169 | Nanoforge | Nanoforge | Construit en quelques secondes un objet, un véhicule ou un bâtiment. |
+| 170 | Stase | Stase | Le temps s'arrête dans la zone pour tous sauf toi (8 s). |
+| 171 | Champ de force | Champ de force | Dôme indestructible pendant 30 s. |
+
+### Niveau 6
+| # | Pouvoir | Élément | Effet |
+|---|---|---|---|
+| 172 | Bombe atomique | Bombe atomique | Missile nucléaire : champignon, souffle sur 400 m, retombées, vitres soufflées dans toute la ville. |
+| 173 | Laser orbital | Laser orbital | Rayon tiré depuis l'espace, que tu diriges au sol. |
+| 174 | Soleil artificiel | Soleil artificiel | Un soleil fixe au-dessus du quartier : jour et chaleur pendant 5 min. |
+| 175 | Boucle temporelle | Boucle temporelle | Les 30 dernières secondes se rejouent dans la zone. |
+| 176 | Usine autonome | Usine autonome | Bâtiment qui fabrique des robots en continu. |
+| 177 | Portail | Portail | Portail permanent entre deux endroits. |
+| 178 | Hiver nucléaire | Hiver nucléaire | Ciel noir, neige grise et froid sur toute la carte pendant 10 min. |
+| 179 | Magnétar | Magnétar | Tout le métal de la ville est aspiré vers un point. |
+
+### Niveau 7
+| # | Pouvoir | Élément | Effet |
+|---|---|---|---|
+| 180 | Bombe H | Bombe H | Souffle sur 1,5 km : rase un quartier entier. |
+| 181 | Barres divines | Barres divines | Barres de métal lâchées depuis l'orbite : frappes précises, cratères, sans radiations. |
+| 182 | Dimension de poche | Dimension de poche | Ton garage ou ton repaire dans une autre dimension, accessible de partout. |
+| 183 | Moteur de distorsion | Moteur de distorsion | Ton véhicule va à une vitesse folle et traverse la matière. |
+| 184 | Âge de glace | Âge de glace | Toute la carte gèle : mer prise dans la glace, routes verglacées. |
+| 185 | Esprit-ruche | Esprit-ruche | Contrôle tous les passants d'un quartier. |
+| 186 | Machine temporelle | Machine temporelle | Remonte de 5 min l'heure et l'état d'une zone. |
+
+### Niveau 8
+| # | Pouvoir | Élément | Effet |
+|---|---|---|---|
+| 187 | Bombe tsar | Bombe tsar | La plus grosse bombe : flash visible de toute la carte, rase 3 km. |
+| 188 | Gelée grise | Gelée grise | Des nanites dévorent tout et se multiplient jusqu'à ce qu'on les arrête. |
+| 189 | Effacement | Effacement | Un bâtiment ou un PNJ disparaît comme s'il n'avait jamais existé. |
+| 190 | Impact de comète | Impact de comète | Cratère géant ; raz-de-marée si elle tombe en mer. |
+| 191 | Invasion | Invasion dimensionnelle | Des créatures d'une autre dimension envahissent la ville. |
+
+### Niveau 9
+| # | Pouvoir | Élément | Effet |
+|---|---|---|---|
+| 192 | Antimatière | Antimatière | Une goutte annihile tout sur 2 km, sans radiations. |
+| 193 | Extinction | Extinction | Météore et peste : toute vie disparaît de la carte (les PNJ reviennent ensuite). |
+| 194 | Fusion des mondes | Fusion des mondes | La carte fusionne avec une autre zone ou un autre serveur pendant 10 min. |
+| 195 | Dieu-machine | Dieu-machine | Invoque une entité robotique colossale. |
+
+### Niveau 10 : les ultimes
+| # | Pouvoir | Élément | Effet |
+|---|---|---|---|
+| 196 | Big Bang | Big Bang | Tout disparaît dans la zone, puis un nouveau terrain vierge se forme. |
+| 197 | Genèse | Genèse | Fait apparaître une île ou un quartier entier, jouable et constructible. |
+| 198 | Ascension | Ascension | Tu deviens un être divin pendant 60 s : vol, invincible, tous les pouvoirs gratuits. |
+| 199 | Apocalypse | Apocalypse | Bombes, météores et peste en même temps sur toute la carte. |
+| 200 | Fin des temps | Fin des temps | Le temps s'arrête pour tout le serveur, sauf pour toi, pendant 20 s. |
+
+---
+
+## 4. Attributs spéciaux (équipement)
 
 Chaque équipement a **1 à 3 emplacements**. On y incruste un élément, et l'attribut obtenu dépend de **l'élément et du type d'objet** : le même Feu ne donne pas la même chose sur un pistolet, une veste ou une voiture. Les fusions inconnues donnent des attributs générés par les traits, comme pour les sorts.
 
-### Armes à feu
+### Attributs 1 à 100 (magie)
+
+#### Armes à feu
 | # | Attribut | Élément | Effet |
 |---|---|---|---|
 | 1 | Incendiaire | Feu | Les balles enflamment la cible. |
@@ -218,7 +472,7 @@ Chaque équipement a **1 à 3 emplacements**. On y incruste un élément, et l'a
 | 19 | Fragmentante | Cristal | Les balles éclatent en éclats (dégâts de zone). |
 | 20 | Entravante | Nature | Des racines immobilisent la cible touchée. |
 
-### Armes de mêlée (et poings)
+#### Armes de mêlée (et poings)
 | # | Attribut | Élément | Effet |
 |---|---|---|---|
 | 21 | Lame ardente | Feu | Les coups brûlent. |
@@ -237,7 +491,7 @@ Chaque équipement a **1 à 3 emplacements**. On y incruste un élément, et l'a
 | 34 | Rouilleuse | Rouille | Abîme petit à petit les armes et l'équipement adverses. |
 | 35 | Résonance | Son | Dégâts ×3 sur les objets, vitres et carrosseries. |
 
-### Vêtements et armure
+#### Vêtements et armure
 | # | Attribut | Élément | Effet |
 |---|---|---|---|
 | 36 | Ignifugé | Feu | Immunité au feu. |
@@ -261,7 +515,7 @@ Chaque équipement a **1 à 3 emplacements**. On y incruste un élément, et l'a
 | 54 | Discrétion | Brume | Le niveau de recherche de la police baisse deux fois plus vite. |
 | 55 | Ancre | Gravité | Impossible d'être repoussé ou mis au sol. |
 
-### Véhicules
+#### Véhicules
 | # | Attribut | Élément | Effet |
 |---|---|---|---|
 | 56 | Moteur foudre | Foudre | +25 % de puissance, éclairs sur les roues. |
@@ -285,7 +539,7 @@ Chaque équipement a **1 à 3 emplacements**. On y incruste un élément, et l'a
 | 74 | Grappin magnétique | Magnétisme | Attrape une voiture ou un objet et le remorque. |
 | 75 | Carrosserie miroir | Miroir | Les balles et les sorts ricochent sur la carrosserie. |
 
-### Outils de construction (mode bac à sable)
+#### Outils de construction (mode bac à sable)
 | # | Attribut | Élément | Effet |
 |---|---|---|---|
 | 76 | Soudure | Métal | Soude deux objets entre eux. |
@@ -299,7 +553,7 @@ Chaque équipement a **1 à 3 emplacements**. On y incruste un élément, et l'a
 | 84 | Moteur | Mécanique | L'objet touché tourne ou avance seul (roue, hélice, rotor). |
 | 85 | Matérialisation | Cristal | Crée des plateformes et des murs translucides solides. |
 
-### Accessoires (bagues, amulettes, talismans)
+#### Accessoires (bagues, amulettes, talismans)
 | # | Attribut | Élément | Effet |
 |---|---|---|---|
 | 86 | Réservoir | Arcane | +50 % de mana. |
@@ -318,11 +572,114 @@ Chaque équipement a **1 à 3 emplacements**. On y incruste un élément, et l'a
 | 99 | Plume légère | Plume | Saut doublé et chute ralentie. |
 | 100 | Pierre élémentaire | Au choix | +50 % de puissance pour tous les sorts de l'élément incrusté. |
 
+### Attributs 101 à 150 (science et hauts niveaux)
+
+#### Armes à feu
+| # | Attribut | Élément | Effet |
+|---|---|---|---|
+| 101 | Irradiée | Radiation | Les balles irradient : dégâts qui continuent. |
+| 102 | Visée laser | Laser | Point laser et précision parfaite. |
+| 103 | Rail | Canon électrique | Un tir chargé traverse tout. |
+| 104 | Intelligente | IA | Les balles se guident toutes seules sur la cible verrouillée. |
+| 105 | Napalm | Napalm | Chaque impact laisse du feu collant. |
+| 106 | Nanites | Nanites | Les balles injectent des nanites qui rongent la cible. |
+| 107 | Thermite | Thermite | Les balles percent coffres et blindages. |
+| 108 | Cryo | Cryogénie | Trois balles et la cible est congelée. |
+| 109 | Mini-nuke | Ogive nucléaire | Le lance-roquettes tire des mini-bombes nucléaires (rayon 30 m). |
+| 110 | Chargeur infini | Nanoforge | Les nanites fabriquent les munitions en continu. |
+| 111 | Annihilation | Antimatière | Chaque balle désintègre ce qu'elle touche. |
+| 112 | Virale | Virus | La cible touchée contamine ceux qui l'approchent. |
+
+#### Mêlée
+| # | Attribut | Élément | Effet |
+|---|---|---|---|
+| 113 | Tronçonneuse | Moteur | Découpe les portes et les voitures. |
+| 114 | Presse | Hydraulique | Chaque coup projette comme une presse. |
+| 115 | Sabre de plasma | Fusion nucléaire | Coupe tout et renvoie les balles. |
+| 116 | Choc IEM | IEM | Les coups mettent hors service robots, drones et cyborgs. |
+
+#### Vêtements et armure
+| # | Attribut | Élément | Effet |
+|---|---|---|---|
+| 117 | Combinaison NBC | Polymère | Immunité aux radiations, aux gaz et aux virus. |
+| 118 | Thermique | Implant | Vision thermique en continu. |
+| 119 | Exosquelette | Exosquelette | Force ×2, porte des objets lourds, chute sans dégâts. |
+| 120 | Camouflage optique | Furtif | Invisibilité active quand on se déplace lentement. |
+| 121 | Jetpack | Roquette | Vol au jetpack. |
+| 122 | Nano-armure | Nanites | Se répare seule et absorbe 30 % des dégâts. |
+| 123 | Bouclier personnel | Champ de force | Bulle qui absorbe 200 dégâts puis se recharge. |
+| 124 | Mutation stable | Mutant | Régénération et force, mais apparence de mutant. |
+| 125 | Ancrage temporel | Stase | Immunité aux pouvoirs liés au temps. |
+| 126 | Absorbeur | Cœur critique | Les radiations rechargent ton mana au lieu de te blesser. |
+| 127 | Implant neural | IA | Visée assistée et détection des pièges. |
+
+#### Véhicules
+| # | Attribut | Élément | Effet |
+|---|---|---|---|
+| 128 | Réacteur nucléaire | Réacteur | Carburant infini et +puissance, mais explosion énorme si détruit. |
+| 129 | Booster fusée | Roquette | Poussée de fusée à l'arrière. |
+| 130 | Pilote automatique | IA | La voiture conduit seule, suit ou poursuit une cible. |
+| 131 | Voiture volante | Antigravité | La voiture vole. |
+| 132 | Blindage nanite | Nanites | La carrosserie se répare en roulant. |
+| 133 | Lance-missiles | Missile | Missiles à tête chercheuse sur le toit. |
+| 134 | Brouilleur | Radio | Invisible sur les radars et la mini-carte de la police. |
+| 135 | Sous-marin | Eau lourde | La voiture plonge et roule sous l'eau. |
+| 136 | Distorsion | Moteur de distorsion | Vitesse extrême ; traverse les obstacles. |
+| 137 | Transformation | Mécha | La voiture se déplie en robot de combat. |
+| 138 | Lasers frontaux | Laser | Rayons à l'avant qui découpent les voitures. |
+
+#### Outils de construction (mode bac à sable)
+| # | Attribut | Élément | Effet |
+|---|---|---|---|
+| 139 | Imprimante 3D | Nanoforge | Fabrique n'importe quel objet du catalogue. |
+| 140 | Câblage | Circuit | Relie boutons, capteurs, portes et moteurs entre eux. |
+| 141 | Capteur | Processeur | Déclencheurs : présence, minuterie, contact. |
+| 142 | Servomoteur | Robot | Articulations motorisées pilotables. |
+| 143 | Puce programmable | IA | La construction agit seule : suivre, patrouiller, tirer. |
+| 144 | Propulseur ionique | Ion | Poussée douce mais infinie. |
+
+#### Accessoires
+| # | Attribut | Élément | Effet |
+|---|---|---|---|
+| 145 | Compteur Geiger | Isotope | Détecte les radiations, les éléments rares et les trésors cachés. |
+| 146 | Batterie arcanique | Technomancie | Le mana se recharge au contact des appareils électriques. |
+| 147 | Labo portatif | Molécule | Les fusions sont plus rapides et moins chères. |
+| 148 | Réacteur de poche | Fusion nucléaire | Mana illimité pendant 30 s, toutes les 5 min. |
+| 149 | Clé du temps | Machine temporelle | Une fois par heure, annule ta dernière mort. |
+| 150 | Fragment de genèse | Genèse | +100 % de puissance à tous les pouvoirs. Objet unique sur le serveur. |
+
 ---
 
-## 4. Idées de règles (à valider)
-- **Mana** : jauge sous la vie, qui se recharge lentement. Les sorts de haut niveau en coûtent beaucoup.
-- **Découverte** : au départ on ne connaît que les 6 primaires ; les recettes se découvrent en essayant, et un carnet garde celles trouvées.
-- **Incrustation** : retirer un élément d'un équipement le détruit, donc chaque choix compte. Les objets rares ont 3 emplacements.
-- **Combos en jeu** : les éléments réagissent entre eux dans le monde (eau + foudre = zone électrifiée, feu + glace = vapeur, huile/essence + feu = explosion), en plus des fusions faites volontairement.
-- **Équilibrage en ligne** : les sorts les plus destructeurs (trou noir, séisme, raz-de-marée) peuvent être limités dans les zones sûres ou par le serveur.
+## 5. Règles (à valider)
+
+### Paliers de puissance
+| Niveaux | Ce qu'il faut | Exemples |
+|---|---|---|
+| 1 à 3 | Mana seulement, lancé à la main. | Boule de feu, laser, drones. |
+| 4 à 6 | Un **catalyseur** (laboratoire, autel ou réacteur) et 10 à 60 s de préparation. | Missile, Titan, bombe atomique. |
+| 7 et 8 | Un **site spécial** (base militaire, observatoire, centrale) et 2 à 10 min de préparation, visible par tout le serveur sur la carte. | Bombe H, Bombe tsar. |
+| 9 et 10 | **Plusieurs joueurs** ensemble, un objet rare et un seul lancement par serveur et par jour. | Antimatière, Big Bang. |
+
+### Mana
+- Jauge sous la vie, qui se recharge lentement.
+- Le coût double à chaque niveau : environ 10 mana au niveau 1, 160 au niveau 5, 5 000 au niveau 10.
+- Pour les gros niveaux, on stocke de l'énergie dans des cristaux de mana, des batteries ou des réacteurs.
+
+### Nukes et grosses destructions
+- **Sirène et compte à rebours** visibles par tout le monde : les joueurs ont le temps de fuir ou d'essayer de désamorcer.
+- **Réponse de l'armée** : un niveau de recherche au-delà des 5 étoiles, avec blindés, hélicoptères et chasseurs.
+- **Retombées radioactives** : zone dangereuse pendant quelques minutes, combinaison NBC conseillée.
+- **Reconstruction** : en mode GTA, la ville détruite se reconstruit toute seule petit à petit (chantiers, grues). Les maisons et constructions des joueurs sont protégées ou restaurées.
+- Le serveur peut désactiver certains niveaux par zone (zones sûres, ville du créateur).
+
+### Découverte et incrustation
+- Au départ, on ne connaît que les éléments de base ; les recettes se découvrent en essayant, et un carnet garde celles trouvées.
+- Retirer un élément d'un équipement le détruit : chaque choix compte. Les objets rares ont 3 emplacements.
+
+### Combos en jeu
+Les éléments réagissent entre eux dans le monde, en plus des fusions faites volontairement :
+- eau + foudre = zone électrifiée ;
+- feu + glace = vapeur ;
+- essence + feu = explosion ;
+- gaz + étincelle = détonation ;
+- radiation + cellule = mutation.
