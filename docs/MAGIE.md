@@ -653,14 +653,45 @@ Chaque équipement a **1 à 3 emplacements**. On y incruste un élément, et l'a
 ## 5. Règles (à valider)
 
 ### Paliers de puissance
-| Niveaux | Ce qu'il faut | Où | Exemples |
-|---|---|---|---|
-| 1 à 3 | Mana seulement, lancé à la main. | Partout, Surface comprise | Boule de feu, laser, drones. |
-| 4 à 6 | Un **catalyseur** (laboratoire, autel ou réacteur) et 10 à 60 s de préparation. | Envers : Cité, Fosses, Ceinture | Missile, Titan, bombe atomique. |
-| 7 et 8 | Un **site spécial** (centrale, observatoire, ruines anciennes) et 2 à 10 min de préparation, visible par tout le serveur sur la carte. | Terres profondes | Bombe H, Bombe tsar. |
-| 9 et 10 | **Plusieurs joueurs** ensemble, un objet rare et un seul lancement par serveur et par jour. | Le Noyau, lors d'événements | Antimatière, Big Bang. |
+Tous les niveaux sont utilisables **partout**. Ce qui change, c'est ce qu'il faut pour les lancer :
 
-Les limites exactes par zone sont dans `EQUILIBRAGE.md`, et les zones dans `MONDE.md`. **La Surface reste calme : rien au-dessus du niveau 3, et jamais de dégâts aux constructions des autres.**
+| Niveaux | Ce qu'il faut | Exemples |
+|---|---|---|
+| 1 à 3 | Mana seulement, lancé à la main. | Boule de feu, laser, drones. |
+| 4 à 6 | Un **catalyseur** posé sur place (autel portatif, labo portable, réacteur) et 10 à 60 s de préparation. | Missile, Titan, bombe atomique. |
+| 7 et 8 | Un **grand rituel ou assemblage** sur place, de 2 à 10 min, visible par tout le serveur sur la carte. | Bombe H, Bombe tsar. |
+| 9 et 10 | **Plusieurs joueurs** ensemble, un objet rare et un seul lancement par serveur et par jour. | Antimatière, Big Bang. |
+
+Ce qui garde le jeu équitable (coût, maîtrise, conséquences, protection des parcelles) est expliqué dans `EQUILIBRAGE.md` et `REPUTATION.md`.
+
+### Physique réaliste
+Les pouvoirs ne sont pas des effets visuels collés sur le décor : ils **agissent sur le monde comme dans la réalité**, à partir des propriétés des matériaux.
+
+| Matériau | Brûle | Conduit l'électricité | Fond / casse | Remarque |
+|---|---|---|---|---|
+| Bois | Oui, bien | Non | Casse sous les chocs | Propage les incendies. |
+| Béton, pierre | Non | Peu | Se fissure, s'effondre | Résiste aux explosions moyennes. |
+| Acier | Non | Oui | Fond à très haute température | Rendu cassant par le froid extrême. |
+| Verre | Non | Non | Éclate sous l'onde de choc | Les vitres soufflent loin autour d'une explosion. |
+| Eau | Éteint le feu | Oui | Gèle, s'évapore | Coule, remplit les creux, électrifiable. |
+| Glace | Non | Peu | Fond avec la chaleur | Glissante ; fondue, elle redevient de l'eau. |
+| Essence, gaz | Explose | – | – | Une flaque ou une fuite + une flamme = explosion. |
+| Végétation | Oui | Non | – | Repousse avec le temps. |
+| Corps | Brûle | Oui | – | Gèle, s'électrocute, se fait projeter (ragdoll). |
+
+Les règles qui en découlent :
+- **Feu** : il lui faut de quoi brûler et de l'air. Il se propage de proche en proche et produit de la fumée qui étouffe.
+- **Foudre et électricité** : elles suivent les conducteurs (eau, métal, corps).
+- **Explosions** : onde de choc qui faiblit avec la distance ; les objets sont projetés selon leur masse ; les bâtiments perdent des morceaux.
+- **Gravité et télékinésie** : la force nécessaire dépend vraiment de la masse. Soulever une caisse est facile, un camion épuisant.
+- **Bâtiments** : ils ont une structure. Si l'on détruit les piliers, ce qui est au-dessus s'effondre.
+- **Nukes** : elles se déroulent en phases réalistes :
+  1. un flash qui aveugle ;
+  2. une vague de chaleur qui allume les incendies ;
+  3. le souffle, qui rase selon la distance ;
+  4. une impulsion électromagnétique qui coupe l'électronique ;
+  5. le champignon ;
+  6. les retombées radioactives.
 
 ### Écriture et entraînement
 Une fusion s'écrit à la main dans un **grimoire** (Magicien) ou un **carnet de labo** (Scientifique). Il faut :
@@ -675,11 +706,14 @@ Le nombre de pages est limité. Détails dans `EQUILIBRAGE.md`.
 - Le coût double à chaque niveau : environ 10 mana au niveau 1, 160 au niveau 5, 5 000 au niveau 10.
 - Pour les gros niveaux, on stocke de l'énergie dans des cristaux de mana, des batteries ou des réacteurs.
 
-### Nukes et grosses destructions (uniquement dans l'Envers)
+### Nukes et grosses destructions
 - **Sirène et compte à rebours** visibles par tout le monde : les joueurs ont le temps de fuir ou d'essayer de désamorcer (Démineur, Policier niveau 15).
 - **Retombées radioactives** : zone dangereuse pendant quelques minutes, combinaison NBC conseillée.
-- **Régénération** : le terrain et les îles touchés se reforment petit à petit.
-- Les avant-postes des joueurs dans l'Envers peuvent être touchés. Les parcelles de la Surface, jamais.
+- **En ville** : la police puis l'armée interviennent, et la prime et la perte d'honneur sont énormes (voir `REPUTATION.md`).
+- **Reconstruction** :
+  - Les parcelles des joueurs reviennent à leur dernier état sauvegardé.
+  - La ville commune est reconstruite par des chantiers.
+  - Le terrain sauvage de l'Envers se régénère lentement.
 
 ### Découverte et incrustation
 - Au départ, on ne connaît que les éléments de base ; les recettes se découvrent en essayant, et on les écrit dans son grimoire ou son carnet de labo.

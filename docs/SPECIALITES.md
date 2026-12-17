@@ -1,6 +1,6 @@
 # Spécialités
 
-À sa **première connexion**, chaque joueur choisit **deux spécialités différentes** parmi les 12. Ce duo lui donne un **titre** (par exemple Magicien + Scientifique = Technomancien) et un **bonus de duo**.
+À sa **première connexion**, chaque joueur choisit **deux spécialités différentes** parmi les 13. Ce duo lui donne un **titre** (par exemple Magicien + Scientifique = Technomancien) et un **bonus de duo**.
 
 Tout le monde peut conduire, tirer, construire un peu et utiliser des objets magiques ou scientifiques simples. Les spécialités donnent :
 - des **bonus** ;
@@ -22,7 +22,7 @@ Le serveur a donc besoin de tous les profils, et les joueurs ont intérêt à s'
 - Ensuite, il faut réussir une quête difficile, et la spécialité abandonnée retombe au niveau 1.
 
 ### Écran de choix
-- 12 cartes avec une illustration, une phrase d'accroche et les compétences.
+- 13 cartes avec une illustration, une phrase d'accroche et les compétences.
 - Dès qu'on en sélectionne deux, le titre du duo s'affiche.
 - On passe ensuite au créateur de personnage.
 
@@ -45,7 +45,7 @@ Chaque spécialité a des **éléments d'affinité**. Les pouvoirs et attributs 
 
 ---
 
-## 2. Les 12 spécialités
+## 2. Les 13 spécialités
 
 ### 1. Magicien
 *Maître des éléments magiques.*
@@ -181,23 +181,37 @@ Chaque spécialité a des **éléments d'affinité**. Les pouvoirs et attributs 
 - **Départ** : bombe de peinture, guitare, appareil photo.
 - **Affinités** : Lumière, Illusion, Son, Hologramme, Phosphore.
 
+
+### 13. Athlète
+*Le corps poussé au maximum : physique hors norme et mouvements de fou.*
+- **Passif** : +25 % de vitesse, +30 % d'endurance, −50 % de dégâts de chute ; porte des charges plus lourdes.
+- **Niv. 1 · Parkour** : course murale de 3 s, 4 sauts muraux d'affilée, escalade rapide.
+- **Niv. 5 · Acrobate** : course murale tant qu'il reste de l'endurance ; saltos qui évitent les balles.
+- **Niv. 10 · Force brute** : triple saut ; soulève et lance des objets lourds ; l'écrasement au sol projette les gens autour.
+- **Niv. 15 · Élan** : 4 charges de dash, vitesse maximale relevée, élan jamais perdu au sol.
+- **Niv. 20 · Surhumain** : ralenti en l'air quand il vise ; dash qui traverse les ennemis ; coups de poing qui fissurent le béton.
+- **Départ** : tenue de sport, chaussures de course, boissons énergétiques.
+- **Affinités** : Air, Vélocité, Plume, Cellule.
+- Détails des mouvements dans `MOUVEMENT.md`.
+
 ---
 
-## 3. Titres des 66 duos
+## 3. Titres des 78 duos
 
-| | Scientifique | Ingénieur | Bâtisseur | Combattant | Pilote | Médecin | Hors-la-loi | Policier | Entrepreneur | Survivaliste | Artiste |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| **Magicien** | Technomancien | Forgemage | Géomancien | Mage de guerre | Coureur d'éther | Clerc | Illusionniste | Inquisiteur | Marchand d'enchantements | Druide | Barde |
-| **Scientifique** | | Inventeur | Architecte du futur | Expert en armement | Pilote d'essai | Généticien | Savant fou | Police scientifique | Industriel | Biologiste | Artiste numérique |
-| **Ingénieur** | | | Maître d'œuvre | Sapeur | Préparateur | Bionicien | Maquilleur | Démineur | Constructeur auto | Débrouillard | Customiseur |
-| **Bâtisseur** | | | | Fortificateur | Conducteur d'engins | Sauveteur | Promoteur véreux | Préfet | Promoteur | Paysagiste | Architecte |
-| **Combattant** | | | | | Pilote de combat | Médecin de guerre | Gangster | Agent spécial | Mercenaire | Ranger | Gladiateur |
-| **Pilote** | | | | | | Ambulancier | Chauffeur de braquage | Motard de police | Transporteur | Baroudeur | Cascadeur |
-| **Médecin** | | | | | | | Doc du milieu | Médecin légiste | Pharmacien | Herboriste | Chirurgien esthétique |
-| **Hors-la-loi** | | | | | | | | Flic ripou | Blanchisseur | Braconnier | Faussaire |
-| **Policier** | | | | | | | | | Sécurité privée | Garde forestier | Infiltré |
-| **Entrepreneur** | | | | | | | | | | Exploitant | Producteur |
-| **Survivaliste** | | | | | | | | | | | Documentariste |
+| | Scientifique | Ingénieur | Bâtisseur | Combattant | Pilote | Médecin | Hors-la-loi | Policier | Entrepreneur | Survivaliste | Artiste | Athlète |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Magicien** | Technomancien | Forgemage | Géomancien | Mage de guerre | Coureur d'éther | Clerc | Illusionniste | Inquisiteur | Marchand d'enchantements | Druide | Barde | Moine élémentaire |
+| **Scientifique** | | Inventeur | Architecte du futur | Expert en armement | Pilote d'essai | Généticien | Savant fou | Police scientifique | Industriel | Biologiste | Artiste numérique | Surhomme |
+| **Ingénieur** | | | Maître d'œuvre | Sapeur | Préparateur | Bionicien | Maquilleur | Démineur | Constructeur auto | Débrouillard | Customiseur | Traceur |
+| **Bâtisseur** | | | | Fortificateur | Conducteur d'engins | Sauveteur | Promoteur véreux | Préfet | Promoteur | Paysagiste | Architecte | Cordiste |
+| **Combattant** | | | | | Pilote de combat | Médecin de guerre | Gangster | Agent spécial | Mercenaire | Ranger | Gladiateur | Pugiliste |
+| **Pilote** | | | | | | Ambulancier | Chauffeur de braquage | Motard de police | Transporteur | Baroudeur | Cascadeur | Voltigeur |
+| **Médecin** | | | | | | | Doc du milieu | Médecin légiste | Pharmacien | Herboriste | Chirurgien esthétique | Coach |
+| **Hors-la-loi** | | | | | | | | Flic ripou | Blanchisseur | Braconnier | Faussaire | Monte-en-l'air |
+| **Policier** | | | | | | | | | Sécurité privée | Garde forestier | Infiltré | Agent de terrain |
+| **Entrepreneur** | | | | | | | | | | Exploitant | Producteur | Sportif sponsorisé |
+| **Survivaliste** | | | | | | | | | | | Documentariste | Aventurier |
+| **Artiste** | | | | | | | | | | | | Danseur |
 
 ### Bonus de duo
 Chaque duo débloque un **bonus unique** quand les deux spécialités atteignent le niveau 10. Aucun bonus ne donne de puissance brute en plus : ils ouvrent un **style de jeu** (voir `EQUILIBRAGE.md`).
@@ -311,3 +325,19 @@ Chaque duo débloque un **bonus unique** quand les deux spécialités atteignent
 | Duo | Bonus |
 |---|---|
 | Documentariste | Ses photos et films de créatures rares se vendent cher ; s'il découvre une espèce, il lui donne son nom pour tout le serveur. |
+
+#### Avec Athlète
+| Duo | Bonus |
+|---|---|
+| Moine élémentaire (+ Magicien) | Ses coups de poing et de pied portent l'élément de sa page active (poing de feu, coup de pied de vent), sans mana en plus. |
+| Surhomme (+ Scientifique) | Ses sérums et implants physiques durent deux fois plus longtemps. |
+| Traceur (+ Ingénieur) | Grappin fait maison sans temps de recharge hors combat ; propulseurs de chaussures. |
+| Cordiste (+ Bâtisseur) | Escalade n'importe quel bâtiment sans prise ; pose des échafaudages et des cordes instantanément. |
+| Pugiliste (+ Combattant) | Fenêtre de parade deux fois plus large ; ses combos au corps à corps s'enchaînent sans fin. |
+| Voltigeur (+ Pilote) | Saute d'un véhicule à un autre en pleine course et monte dans un véhicule en marche. |
+| Coach (+ Médecin) | Les alliés autour récupèrent leur endurance et leurs dashs deux fois plus vite. |
+| Monte-en-l'air (+ Hors-la-loi) | Entre par les toits et les fenêtres ; ses chutes et ses escalades sont silencieuses. |
+| Agent de terrain (+ Policier) | Rattrape les fuyards à pied ; son plaquage immobilise 3 s. |
+| Sportif sponsorisé (+ Entrepreneur) | Des sponsors le paient pour chaque course, défi de parcours ou record battu ; il peut organiser des compétitions. |
+| Aventurier (+ Survivaliste) | Escalade les falaises sans équipement, nage longtemps et supporte les climats extrêmes des biomes. |
+| Danseur (+ Artiste) | Ses figures et chorégraphies attirent la foule et rapportent argent et réputation ; sa jauge de style monte deux fois plus vite. |

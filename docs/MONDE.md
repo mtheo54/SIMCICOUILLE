@@ -7,7 +7,7 @@ Le jeu a **deux mondes** très différents :
 | Ambiance | Normale, réaliste, calme | Hyper futuriste, puis de plus en plus sauvage |
 | Rôle | Vivre, construire, s'amuser, commercer | Combattre, explorer, récolter les ressources rares |
 | Gravité | Normale | Inversée, sphérique, changeante |
-| Puissance des pouvoirs | Limitée (niveau 3 maximum) | Augmente avec la profondeur, jusqu'au niveau 10 |
+| Pouvoirs | Tous les niveaux, mais avec des conséquences (police, armée, primes, réputation) | Tous les niveaux ; dans les zones sauvages, pas de police pour te le reprocher |
 
 ---
 
@@ -31,7 +31,7 @@ Un monde **simple et normal** : une ville et une campagne réalistes, avec une q
   - les courses, les concerts et la vie de quartier ;
   - la police et un peu de criminalité façon GTA, mais légère.
 - Le **combat entre joueurs** est coupé par défaut. Il ne s'active qu'en levant son drapeau JcJ, pendant un braquage ou lors d'une arrestation.
-- La magie et la science y restent **utilitaires et fun**, jusqu'au niveau 3, sans jamais abîmer les constructions des autres.
+- La magie et la science y sont utilisables **à tous les niveaux**, avec des effets physiques réalistes. On en paie les conséquences : police, puis armée, primes et réputation (voir `REPUTATION.md`). Après une catastrophe, les parcelles des joueurs reviennent automatiquement à leur dernier état sauvegardé, et la ville commune est reconstruite par des chantiers.
 
 ### L'Académie
 - Bâtiment de la ville où l'on **s'entraîne** à la magie et à la science : salles de tir à cibles, parcours, salles de duel d'entraînement, bibliothèque, laboratoires.
@@ -91,13 +91,13 @@ Le **circuit de combat clandestin**, entre joueurs et contre des monstres. On y 
 - Zone industrielle de l'ancienne civilisation, encore futuriste : usines automatiques, mines, réacteurs, conduits géants.
 - Premiers dangers : robots de sécurité déréglés, créatures qui ont colonisé les machines.
 - Ressources : métaux, circuits anciens, uranium.
-- Pouvoirs jusqu'au niveau 6.
+- Pas de police, mais les robots de sécurité réagissent aux gros pouvoirs.
 
 #### 4. Les Terres profondes (20 km et plus)
 - La caverne devient **immense**. Des **îles-planètes** de 500 m à 3 km flottent autour d'un **cœur lumineux** qui sert de soleil, avec un cycle jour/nuit (le cœur pulse).
 - Chaque île a son **biome**, sa faune et sa flore.
 - On voyage en canon à gravité, en véhicule antigravité ou en volant.
-- Pouvoirs jusqu'au niveau 8 : c'est là que les nukes sont permises.
+- Ni police ni armée : c'est l'endroit idéal pour lâcher les gros pouvoirs, nukes comprises, sans perdre d'honneur, tant qu'on ne vise pas d'autres joueurs ou leurs avant-postes.
 
 | Biome | Paysage | Faune |
 |---|---|---|
@@ -115,7 +115,7 @@ Le **circuit de combat clandestin**, entre joueurs et contre des monstres. On y 
 #### 5. Le Noyau (le plus profond)
 - Le cœur de l'Envers, où vivent les **boss mondiaux**.
 - On n'y va qu'en groupe, lors d'**événements de serveur**.
-- Seul endroit où les pouvoirs de niveau 9 et 10 sont permis, comme le Big Bang ou l'Apocalypse.
+- Les boss du Noyau ne tombent qu'avec les pouvoirs les plus puissants (niveaux 9 et 10), lancés à plusieurs.
 - Boss prévus :
   - **le Dévoreur**, un ver colossal qui creuse à travers les îles ;
   - **l'Architecte**, l'IA de l'ancienne civilisation ;
@@ -137,7 +137,95 @@ Le **circuit de combat clandestin**, entre joueurs et contre des monstres. On y 
 
 ---
 
-## 4. Notes techniques (Godot)
+## 4. Façonnage de l'Envers : un monde immense et fait main
+
+Ambition : des **paysages à couper le souffle** façon grands mondes ouverts de fantasy sombre, avec la **densité magique et les détails** des jeux d'école de sorcellerie. Le tout dans un monde où l'on peut aller **partout** grâce aux mouvements (voir `MOUVEMENT.md`).
+
+### Règles de conception
+- **Toujours quelque chose à l'horizon** : une tour, une île, une lueur, un monstre géant. Où qu'on soit, on a envie d'aller voir.
+- **Verticalité totale** :
+  - on peut monter partout, descendre partout, passer par-dessous ;
+  - il existe des **mondes sous le monde** : des cavernes dans les îles, des îles cachées sous d'autres îles.
+- **La curiosité est récompensée** : chaque détour cache quelque chose (coffre, recette rare, raccourci, panorama, créature unique).
+- **Chaque île a** : un panorama, un donjon, un secret, une énigme et une créature qu'on ne trouve que là.
+- **Raccourcis** : on ouvre des passages qui relient les zones déjà explorées, au lieu de toujours revenir à pied.
+
+### Grands donjons intégrés au paysage
+Des lieux immenses, à explorer en plusieurs heures, avec un boss au bout :
+
+| Donjon | Où | Idée |
+|---|---|---|
+| Citadelle de l'Architecte | Ruines anciennes | Palais-machine dont les salles se réorganisent. |
+| Cathédrale des Spores | Forêt fongique | Église vivante qui respire ; ses couloirs poussent et se referment. |
+| Forge engloutie | Forge volcanique | Usine des anciens, à moitié noyée dans le magma. |
+| Observatoire inversé | Montagnes renversées | Tour qui pend dans le vide, où la gravité change à chaque étage. |
+| Bibliothèque infinie | Sous la Cité d'Envers | Bibliothèque sans fin ; on y trouve les pages de grimoire les plus rares. |
+| Arène des Anciens | Désert de verre | Colisée oublié, avec les champions d'une autre époque. |
+
+### Énigmes avec la physique et les pouvoirs
+- Geler une cascade pour l'escalader, ou faire fondre un mur de glace.
+- Dévier un rayon de lumière avec des prismes pour ouvrir une porte.
+- Diriger une rivière pour remplir un bassin, puis l'électrifier.
+- Changer la gravité d'une salle pour marcher au plafond.
+- Brûler des ronces, faire pousser un pont de lianes, soulever des blocs par télékinésie.
+
+### Montures
+- **Terrestres** (lumipaisseurs, félins), **volantes** (rapaces, raies géantes) et **aquatiques** (pour l'océan suspendu).
+- On les apprivoise (Survivaliste) ou on les achète. Les véhicules antigravité servent d'alternative.
+- **Défis de vol** et de course à travers les îles.
+
+---
+
+## 5. Terraformage par les joueurs
+
+Le terrain est **entièrement déformable** :
+- sur **ta parcelle** en Surface ;
+- **partout dans l'Envers** ;
+- dans la ville commune pour les Bâtisseurs autorisés par le maire.
+
+### Avec quoi
+| Outil | Ce qu'il fait |
+|---|---|
+| Magie de Terre | Lever des montagnes, creuser des gouffres, ouvrir des grottes. |
+| Magie d'Eau, Marée | Créer des rivières et des lacs **qui coulent vraiment**. |
+| Lave | Coulées qui refroidissent en roche, ce qui crée de nouvelles terres. |
+| Glace | Glaciers, ponts et patinoires naturelles. |
+| Nature | Forêts et jungles qui poussent toutes seules avec le temps. |
+| Explosions, météores, nukes | Vrais cratères, qui restent. |
+| Science | Foreuse, tunnelier, Nanoforge (sculpter au millimètre), Genèse (créer une île entière). |
+| Bâtisseur | Pinceaux de terrain précis : aplanir, lisser, peindre les sols. |
+
+### Un monde qui réagit
+- **L'eau s'écoule** : elle remplit les creux, déborde et inonde.
+- **Érosion** : les rivières creusent leur lit avec le temps.
+- **Effondrements** : un pan de falaise ou une voûte qui n'est plus soutenu s'écroule.
+- **Les biomes évoluent** : un désert inondé verdit petit à petit, une forêt brûlée repousse, une zone gelée finit par fondre.
+- **Créer ses propres îles** dans l'Envers, avec la Nanoforge ou la Genèse, pour y installer un avant-poste.
+
+### Régénération
+- Les zones sauvages de l'Envers **reviennent lentement** à leur état d'origine, sauf les terrains revendiqués par des joueurs.
+- Les **parcelles** de la Surface ont une **sauvegarde** : après une catastrophe, elles reviennent automatiquement à leur dernier état enregistré (voir `EQUILIBRAGE.md`).
+
+---
+
+## 6. Easter eggs
+
+Le monde contiendra des **secrets et clins d'œil** choisis par le créateur du serveur. Cette liste est à remplir avec ses idées :
+
+| # | Où | Comment le déclencher | Ce qui se passe |
+|---|---|---|---|
+| 1 | *à définir* | *à définir* | *à définir* |
+
+Mécanismes prévus pour les déclencher :
+- un endroit précis, à une heure précise du jeu ;
+- un objet à poser ou à utiliser au bon endroit ;
+- une suite d'actions (une danse, une combinaison de sorts, un parcours) ;
+- une phrase à écrire dans le chat ou dans son grimoire ;
+- un registre caché qui garde la liste des secrets trouvés par chaque joueur, avec un titre pour ceux qui les trouvent tous.
+
+---
+
+## 7. Notes techniques (Godot)
 
 - **Deux mondes séparés**, chargés en arrière-plan pendant la descente en ascenseur.
 - **Gravité** :
@@ -146,3 +234,8 @@ Le **circuit de combat clandestin**, entre joueurs et contre des monstres. On y 
   - Le personnage aligne son « haut » sur la gravité locale, et la caméra suit en douceur.
 - **Îles des Terres profondes** : chargées et déchargées selon la distance, avec des versions simplifiées au loin. Le cœur lumineux éclaire le tout.
 - **Arènes** : des scènes séparées et instanciées, pour pouvoir faire tourner plusieurs combats en même temps.
+- **Terrain déformable** :
+  - Le terrain est en voxels, avec le module libre Voxel Tools (licence MIT). Ça permet les grottes, les surplombs, les planètes rondes et les modifications en direct, pour l'Envers et les parcelles.
+  - Les grandes étendues de la Surface utilisent un terrain en carte de hauteur, plus léger.
+  - Les modifications sont envoyées aux autres joueurs comme des opérations (« creuser une sphère de 3 m ici »), pas comme des blocs.
+- **Eau** : une simulation simplifiée sur une grille, assez légère pour que les rivières créées par les joueurs coulent en temps réel.

@@ -94,23 +94,36 @@ Le **Technomancien** (Magicien + Scientifique) a un **seul livre partagé** pour
 
 ---
 
-## 5. Limites par zone
+## 5. Tout est permis partout, mais avec des conséquences
 
-La puissance autorisée dépend de l'endroit (détails des zones dans `MONDE.md`).
+**Tous les pouvoirs, de tous les niveaux, sont utilisables partout**, Surface comprise. Leurs effets suivent une **physique réaliste** (voir `MAGIE.md`) : un incendie se propage, une explosion souffle les vitres, une nuke rase réellement un quartier.
 
-| Zone | Niveau max des pouvoirs | Combat entre joueurs | Destruction |
-|---|---|---|---|
-| Ta parcelle (surface) | 3 | Non, sauf invités qui acceptent | Toi seul touches à tes constructions |
-| Ville commune (surface) | 3, sans dégâts aux constructions | Désactivé par défaut ; activé si tu lèves ton drapeau JcJ, pendant un braquage ou une arrestation | Aucune sur les biens des joueurs |
-| Cité d'Envers (souterrain) | 4 | Seulement dans les arènes | Aucune |
-| Les Fosses (arènes) | Selon la division, de 2 à 6 | Oui | L'arène se répare après chaque combat |
-| La Ceinture | 6 | Oui | Décor destructible, régénéré |
-| Terres profondes | 8 | Oui | Terrain modifiable, régénéré |
-| Le Noyau | 10, lors d'événements de serveur | Oui | Tout |
+L'équilibre ne vient pas d'interdictions, mais de quatre choses :
 
-Conséquence : **les nukes et les pouvoirs de niveau 7 à 10 n'existent que dans les profondeurs de l'Envers**. La surface reste un endroit calme où chacun construit tranquille.
+1. **Le coût** : il faut des semaines de maîtrise, de l'encre rare, du mana stocké et de la préparation pour les gros niveaux (voir sections 1 à 3). Une nuke ne se lance pas sur un coup de tête.
+2. **La préparation visible** : à partir du niveau 7, le serveur entier voit le rituel ou l'assemblage sur la carte, avec un compte à rebours. On peut venir l'interrompre ou le désamorcer.
+3. **Les conséquences** (voir `REPUTATION.md`) :
 
----
+| Lieu | Qui réagit | Ce que ça coûte |
+|---|---|---|
+| Ta parcelle | Personne | Rien, c'est chez toi. |
+| Ville commune | Police, puis armée pour les grosses destructions | Grosse prime, honneur en chute, factions Habitants et Commerçants hostiles. |
+| Cité d'Envers | Milice de la Cité | Bannissement temporaire de la Cité, prime locale. |
+| Ceinture, Terres profondes, Noyau | Personne (les Gardes forestiers seulement pour la faune) | Rien, sauf si on vise d'autres joueurs ou leurs avant-postes. |
+
+4. **La protection des constructions** :
+   - Les **parcelles** des joueurs ont une sauvegarde automatique. Après une catastrophe, elles reviennent à leur dernier état en quelques minutes : on voit les dégâts, mais personne ne perd son travail.
+   - La **ville commune** est reconstruite par des chantiers PNJ. Les ruines restent visibles un moment, comme dans la réalité.
+   - Les **avant-postes** de l'Envers ne sont pas protégés : c'est le risque de vivre en bas.
+
+### Joueurs pris dans une explosion
+- Les dégâts de zone touchent **tout le monde**, c'est la physique.
+- Tuer ainsi un joueur qui n'a pas levé son drapeau JcJ coûte **très cher** en honneur et en prime.
+- La victime ne perd rien : ni argent, ni objet.
+- Les nouveaux joueurs (10 premières heures) réapparaissent instantanément, avec leur parcelle restaurée.
+
+### Arènes
+Les Fosses ont **leurs propres règles** : chaque division fixe un niveau maximum de pouvoirs (de 2 à 6) et l'arène se répare après chaque combat.
 
 ## 6. Combats équitables
 
