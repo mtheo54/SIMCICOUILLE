@@ -1,0 +1,1994 @@
+{
+ "license": "CC0 1.0 mint.gg/free-3d-models",
+ "models": [
+  {
+   "id": "art-deco-apartment-building",
+   "name": "Immeuble Art déco",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 35.6,
+   "size": [
+    19.61,
+    35.6,
+    24
+   ]
+  },
+  {
+   "id": "brownstone-townhouse",
+   "name": "Maison de ville en brique",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 16,
+   "size": [
+    12.75,
+    16,
+    13.44
+   ]
+  },
+  {
+   "id": "japanese-apartment-building",
+   "name": "Petit immeuble japonais",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 26,
+   "size": [
+    24.02,
+    26,
+    23.03
+   ]
+  },
+  {
+   "id": "low-poly-apartment-building",
+   "name": "Immeuble orange",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 33.2,
+   "size": [
+    24.01,
+    33.2,
+    20.36
+   ]
+  },
+  {
+   "id": "low-poly-modern-house",
+   "name": "Maison moderne",
+   "cat": "res",
+   "w": 3,
+   "d": 2,
+   "h": 14.3,
+   "size": [
+    24.12,
+    14.3,
+    12.47
+   ]
+  },
+  {
+   "id": "low-poly-suburban-house",
+   "name": "Maison de banlieue",
+   "cat": "res",
+   "w": 3,
+   "d": 2,
+   "h": 15.2,
+   "size": [
+    23.97,
+    15.2,
+    15.39
+   ]
+  },
+  {
+   "id": "low-poly-villa",
+   "name": "Villa avec piscine",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 13.1,
+   "size": [
+    22.75,
+    13.1,
+    23.99
+   ]
+  },
+  {
+   "id": "modern-apartment-building",
+   "name": "Résidence moderne",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 32.7,
+   "size": [
+    24,
+    32.7,
+    18.98
+   ]
+  },
+  {
+   "id": "modern-house",
+   "name": "Maison contemporaine",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 10.2,
+   "size": [
+    15.86,
+    10.2,
+    15.93
+   ]
+  },
+  {
+   "id": "modern-minimalist-villa",
+   "name": "Villa minimaliste",
+   "cat": "res",
+   "w": 3,
+   "d": 2,
+   "h": 9,
+   "size": [
+    23.9,
+    9,
+    13.7
+   ]
+  },
+  {
+   "id": "modern-townhouse",
+   "name": "Maison de ville moderne",
+   "cat": "res",
+   "w": 1,
+   "d": 2,
+   "h": 16,
+   "size": [
+    8.36,
+    16,
+    14.38
+   ]
+  },
+  {
+   "id": "parisian-apartment-building",
+   "name": "Immeuble parisien",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 35.8,
+   "size": [
+    24,
+    35.8,
+    21.67
+   ]
+  },
+  {
+   "id": "residential-building",
+   "name": "Immeuble à balcons",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 34.4,
+   "size": [
+    23.97,
+    34.4,
+    21.68
+   ]
+  },
+  {
+   "id": "small-apartment-building",
+   "name": "Immeuble méditerranéen",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 28.6,
+   "size": [
+    23.25,
+    28.6,
+    23.95
+   ]
+  },
+  {
+   "id": "stucco-apartment-building",
+   "name": "Immeuble en stuc",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 33,
+   "size": [
+    22.84,
+    33,
+    24
+   ]
+  },
+  {
+   "id": "three-storey-house",
+   "name": "Maison à trois étages",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 16,
+   "size": [
+    12.43,
+    16,
+    12.51
+   ]
+  },
+  {
+   "id": "two-storey-house",
+   "name": "Maison à tuiles",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 10.3,
+   "size": [
+    15.96,
+    10.3,
+    13.55
+   ]
+  },
+  {
+   "id": "yellow-suburban-house",
+   "name": "Maison jaune",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 11.7,
+   "size": [
+    15.96,
+    11.7,
+    13.86
+   ]
+  },
+  {
+   "id": "blue-suburban-house",
+   "name": "Maison bleue",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 10.6,
+   "size": [
+    16.05,
+    10.6,
+    15.16
+   ]
+  },
+  {
+   "id": "red-suburban-house",
+   "name": "Maison rouge",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 10,
+   "size": [
+    15.95,
+    10,
+    14.76
+   ]
+  },
+  {
+   "id": "scandinavian-modern-house",
+   "name": "Maison scandinave",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 14.9,
+   "size": [
+    11.93,
+    14.9,
+    15.98
+   ]
+  },
+  {
+   "id": "brick-bakery-shop",
+   "name": "Boulangerie",
+   "cat": "com",
+   "w": 2,
+   "d": 1,
+   "h": 13,
+   "size": [
+    10.32,
+    13,
+    8.74
+   ]
+  },
+  {
+   "id": "corner-cafe-building",
+   "name": "Café d’angle",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 13,
+   "size": [
+    13.54,
+    13,
+    12.19
+   ]
+  },
+  {
+   "id": "corner-grocery-store",
+   "name": "Épicerie d’angle",
+   "cat": "com",
+   "w": 2,
+   "d": 1,
+   "h": 13,
+   "size": [
+    10.02,
+    13,
+    9.91
+   ]
+  },
+  {
+   "id": "downtown-storefront-row",
+   "name": "Rangée de boutiques",
+   "cat": "com",
+   "w": 3,
+   "d": 3,
+   "h": 13,
+   "size": [
+    25.5,
+    13,
+    25.27
+   ]
+  },
+  {
+   "id": "fast-food-restaurant",
+   "name": "Fast-food",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 9.8,
+   "size": [
+    16.01,
+    9.8,
+    11.54
+   ]
+  },
+  {
+   "id": "flower-shop-storefront",
+   "name": "Fleuriste",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 13,
+   "size": [
+    14.55,
+    13,
+    11.28
+   ]
+  },
+  {
+   "id": "low-poly-restaurant",
+   "name": "Restaurant terrasse",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 7.8,
+   "size": [
+    16.04,
+    7.8,
+    10.24
+   ]
+  },
+  {
+   "id": "low-poly-shop-building",
+   "name": "Petite boutique",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 10.5,
+   "size": [
+    16.01,
+    10.5,
+    15.54
+   ]
+  },
+  {
+   "id": "low-poly-supermarket",
+   "name": "Supérette",
+   "cat": "com",
+   "w": 3,
+   "d": 2,
+   "h": 8.7,
+   "size": [
+    23.98,
+    8.7,
+    16.23
+   ]
+  },
+  {
+   "id": "modern-coffee-shop",
+   "name": "Coffee shop",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 8.6,
+   "size": [
+    15.08,
+    8.6,
+    15.96
+   ]
+  },
+  {
+   "id": "modern-gas-station",
+   "name": "Station-service",
+   "cat": "com",
+   "w": 3,
+   "d": 3,
+   "h": 8.4,
+   "size": [
+    24.04,
+    8.4,
+    20.88
+   ]
+  },
+  {
+   "id": "modern-shopping-mall",
+   "name": "Centre commercial",
+   "cat": "com",
+   "w": 5,
+   "d": 4,
+   "h": 20.6,
+   "size": [
+    40.1,
+    20.6,
+    30.25
+   ]
+  },
+  {
+   "id": "supermarket-building",
+   "name": "Supermarché",
+   "cat": "com",
+   "w": 4,
+   "d": 3,
+   "h": 11,
+   "size": [
+    31.94,
+    11,
+    20.29
+   ]
+  },
+  {
+   "id": "small-retail-shop-building",
+   "name": "Magasin",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 9.5,
+   "size": [
+    16.08,
+    9.5,
+    11
+   ]
+  },
+  {
+   "id": "ice-cream-shop",
+   "name": "Glacier",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 13,
+   "size": [
+    13.17,
+    13,
+    10.16
+   ]
+  },
+  {
+   "id": "donut-shop",
+   "name": "Boutique de donuts",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 13,
+   "size": [
+    12.12,
+    13,
+    12.7
+   ]
+  },
+  {
+   "id": "barber-shop-building",
+   "name": "Barbier",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 11.1,
+   "size": [
+    16.04,
+    11.1,
+    11.77
+   ]
+  },
+  {
+   "id": "bookstore-storefront",
+   "name": "Librairie",
+   "cat": "com",
+   "w": 1,
+   "d": 1,
+   "h": 13,
+   "size": [
+    8.48,
+    13,
+    6.36
+   ]
+  },
+  {
+   "id": "toy-store",
+   "name": "Magasin de jouets",
+   "cat": "com",
+   "w": 1,
+   "d": 1,
+   "h": 13,
+   "size": [
+    9.94,
+    13,
+    9.61
+   ]
+  },
+  {
+   "id": "glass-office-building",
+   "name": "Bureaux vitrés",
+   "cat": "off",
+   "w": 3,
+   "d": 3,
+   "h": 37.6,
+   "size": [
+    23.97,
+    37.6,
+    22.2
+   ]
+  },
+  {
+   "id": "low-poly-skyscraper",
+   "name": "Gratte-ciel classique",
+   "cat": "off",
+   "w": 3,
+   "d": 3,
+   "h": 101.7,
+   "size": [
+    23.96,
+    101.7,
+    24
+   ]
+  },
+  {
+   "id": "low-poly-office-building",
+   "name": "Immeuble de bureaux",
+   "cat": "off",
+   "w": 3,
+   "d": 3,
+   "h": 33.5,
+   "size": [
+    20.2,
+    33.5,
+    23.97
+   ]
+  },
+  {
+   "id": "modern-office-building",
+   "name": "Siège moderne",
+   "cat": "off",
+   "w": 3,
+   "d": 3,
+   "h": 28.5,
+   "size": [
+    24.03,
+    28.5,
+    23.06
+   ]
+  },
+  {
+   "id": "hospital-building",
+   "name": "Hôpital moderne",
+   "cat": "pub",
+   "w": 4,
+   "d": 3,
+   "h": 27.6,
+   "size": [
+    31.98,
+    27.6,
+    23.8
+   ]
+  },
+  {
+   "id": "low-poly-fire-station",
+   "name": "Caserne de pompiers",
+   "cat": "pub",
+   "w": 4,
+   "d": 2,
+   "h": 21.9,
+   "size": [
+    31.93,
+    21.9,
+    16.2
+   ]
+  },
+  {
+   "id": "low-poly-police-station",
+   "name": "Commissariat",
+   "cat": "pub",
+   "w": 3,
+   "d": 3,
+   "h": 26.9,
+   "size": [
+    24.04,
+    26.9,
+    23.54
+   ]
+  },
+  {
+   "id": "modern-school-building",
+   "name": "École moderne",
+   "cat": "pub",
+   "w": 4,
+   "d": 4,
+   "h": 13.9,
+   "size": [
+    32.11,
+    13.9,
+    31.98
+   ]
+  },
+  {
+   "id": "low-poly-school-building",
+   "name": "École colorée",
+   "cat": "pub",
+   "w": 4,
+   "d": 3,
+   "h": 18.3,
+   "size": [
+    31.88,
+    18.3,
+    23.44
+   ]
+  },
+  {
+   "id": "neoclassical-bank-building",
+   "name": "Banque",
+   "cat": "pub",
+   "w": 3,
+   "d": 3,
+   "h": 19.8,
+   "size": [
+    24.03,
+    19.8,
+    20.52
+   ]
+  },
+  {
+   "id": "pharmacy-store-building",
+   "name": "Pharmacie",
+   "cat": "pub",
+   "w": 3,
+   "d": 2,
+   "h": 6.9,
+   "size": [
+    23.9,
+    6.9,
+    13.14
+   ]
+  },
+  {
+   "id": "modern-multiplex-cinema",
+   "name": "Cinéma multiplexe",
+   "cat": "cul",
+   "w": 4,
+   "d": 3,
+   "h": 20,
+   "size": [
+    32.02,
+    20,
+    23.86
+   ]
+  },
+  {
+   "id": "modern-library-building",
+   "name": "Médiathèque",
+   "cat": "cul",
+   "w": 4,
+   "d": 2,
+   "h": 10.2,
+   "size": [
+    31.93,
+    10.2,
+    17.75
+   ]
+  },
+  {
+   "id": "art-deco-skyscraper",
+   "name": "Gratte-ciel Art déco",
+   "cat": "sky",
+   "w": 8,
+   "d": 7,
+   "h": 320,
+   "size": [
+    60.63,
+    320,
+    53.36
+   ]
+  },
+  {
+   "id": "glass-skyscraper-tower",
+   "name": "Tour de verre effilée",
+   "cat": "sky",
+   "w": 8,
+   "d": 9,
+   "h": 260,
+   "size": [
+    65.28,
+    260,
+    66.08
+   ]
+  },
+  {
+   "id": "modern-office-skyscraper",
+   "name": "Tour de bureaux en verre bleu",
+   "cat": "sky",
+   "w": 15,
+   "d": 15,
+   "h": 300,
+   "size": [
+    119.56,
+    300,
+    121.12
+   ]
+  },
+  {
+   "id": "futuristic-skyscraper",
+   "name": "Tour futuriste à flèche",
+   "cat": "sky",
+   "w": 22,
+   "d": 20,
+   "h": 300,
+   "size": [
+    177.79,
+    300,
+    154.4
+   ]
+  },
+  {
+   "id": "hong-kong-apartment-tower",
+   "name": "Tour d'habitation hongkongaise",
+   "cat": "sky",
+   "w": 5,
+   "d": 5,
+   "h": 160,
+   "size": [
+    40.27,
+    160,
+    38.8
+   ]
+  },
+  {
+   "id": "new-york-city-building",
+   "name": "Building new-yorkais",
+   "cat": "sky",
+   "w": 11,
+   "d": 12,
+   "h": 210,
+   "size": [
+    84.68,
+    210,
+    96.22
+   ]
+  },
+  {
+   "id": "flatiron-building",
+   "name": "Flatiron Building",
+   "cat": "sky",
+   "w": 5,
+   "d": 5,
+   "h": 87,
+   "size": [
+    40.43,
+    87,
+    40.73
+   ]
+  },
+  {
+   "id": "cyberpunk-city-building",
+   "name": "Tour néon",
+   "cat": "sky",
+   "w": 9,
+   "d": 9,
+   "h": 240,
+   "size": [
+    70.58,
+    240,
+    69.86
+   ]
+  },
+  {
+   "id": "japanese-city-building",
+   "name": "Immeuble de Tokyo",
+   "cat": "sky",
+   "w": 6,
+   "d": 4,
+   "h": 95,
+   "size": [
+    45.96,
+    95,
+    32.21
+   ]
+  },
+  {
+   "id": "apartment-tower-block",
+   "name": "Barre d'habitation haute",
+   "cat": "sky",
+   "w": 5,
+   "d": 4,
+   "h": 85,
+   "size": [
+    37.03,
+    85,
+    29.47
+   ]
+  },
+  {
+   "id": "soviet-panel-apartment-block",
+   "name": "Immeuble en panneaux",
+   "cat": "sky",
+   "w": 3,
+   "d": 3,
+   "h": 48,
+   "size": [
+    25.28,
+    48,
+    23.12
+   ]
+  },
+  {
+   "id": "skyscraper-under-construction",
+   "name": "Gratte-ciel en chantier",
+   "cat": "sky",
+   "w": 15,
+   "d": 15,
+   "h": 200,
+   "size": [
+    118.63,
+    200,
+    116.52
+   ]
+  },
+  {
+   "id": "vertical-farm-building",
+   "name": "Ferme verticale",
+   "cat": "sky",
+   "w": 8,
+   "d": 8,
+   "h": 120,
+   "size": [
+    59.39,
+    120,
+    59.21
+   ]
+  },
+  {
+   "id": "futuristic-building",
+   "name": "Immeuble futuriste",
+   "cat": "sky",
+   "w": 9,
+   "d": 9,
+   "h": 150,
+   "size": [
+    68.89,
+    150,
+    69.44
+   ]
+  },
+  {
+   "id": "television-tower",
+   "name": "Tour de télévision",
+   "cat": "sky",
+   "w": 13,
+   "d": 13,
+   "h": 300,
+   "size": [
+    104.7,
+    300,
+    104.76
+   ]
+  },
+  {
+   "id": "realistic-city-building",
+   "name": "Immeuble de bureaux",
+   "cat": "off",
+   "w": 5,
+   "d": 5,
+   "h": 60,
+   "size": [
+    41.33,
+    60,
+    36.75
+   ]
+  },
+  {
+   "id": "brutalist-concrete-building",
+   "name": "Immeuble brutaliste",
+   "cat": "off",
+   "w": 4,
+   "d": 4,
+   "h": 45,
+   "size": [
+    26.45,
+    45,
+    26.04
+   ]
+  },
+  {
+   "id": "mid-rise-office-building",
+   "name": "Bureaux en grille",
+   "cat": "off",
+   "w": 4,
+   "d": 4,
+   "h": 36,
+   "size": [
+    26.66,
+    36,
+    29.83
+   ]
+  },
+  {
+   "id": "hotel-building",
+   "name": "Hôtel",
+   "cat": "com",
+   "w": 3,
+   "d": 3,
+   "h": 32,
+   "size": [
+    23.53,
+    32,
+    20.28
+   ]
+  },
+  {
+   "id": "victorian-commercial-building",
+   "name": "Immeuble commercial victorien",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 24,
+   "size": [
+    14.43,
+    24,
+    13.67
+   ]
+  },
+  {
+   "id": "city-block-corner-building",
+   "name": "Immeuble d'angle",
+   "cat": "com",
+   "w": 2,
+   "d": 2,
+   "h": 24,
+   "size": [
+    16.78,
+    24,
+    15.1
+   ]
+  },
+  {
+   "id": "department-store",
+   "name": "Grand magasin",
+   "cat": "com",
+   "w": 4,
+   "d": 4,
+   "h": 30,
+   "size": [
+    29.93,
+    30,
+    26.51
+   ]
+  },
+  {
+   "id": "casino-building",
+   "name": "Casino",
+   "cat": "cul",
+   "w": 4,
+   "d": 3,
+   "h": 28,
+   "size": [
+    26.48,
+    28,
+    25.89
+   ]
+  },
+  {
+   "id": "movie-theater-building",
+   "name": "Cinéma ancien",
+   "cat": "cul",
+   "w": 2,
+   "d": 2,
+   "h": 20,
+   "size": [
+    14.84,
+    20,
+    15.99
+   ]
+  },
+  {
+   "id": "opera-house",
+   "name": "Opéra",
+   "cat": "cul",
+   "w": 7,
+   "d": 7,
+   "h": 45,
+   "size": [
+    50.84,
+    45,
+    50.27
+   ]
+  },
+  {
+   "id": "english-pub",
+   "name": "Pub anglais",
+   "cat": "com",
+   "w": 2,
+   "d": 1,
+   "h": 11,
+   "size": [
+    10.44,
+    11,
+    7.44
+   ]
+  },
+  {
+   "id": "pizza-restaurant-building",
+   "name": "Pizzeria",
+   "cat": "com",
+   "w": 1,
+   "d": 1,
+   "h": 9,
+   "size": [
+    9.39,
+    9,
+    8.57
+   ]
+  },
+  {
+   "id": "japanese-convenience-store",
+   "name": "Supérette japonaise",
+   "cat": "com",
+   "w": 1,
+   "d": 1,
+   "h": 7,
+   "size": [
+    7.07,
+    7,
+    7.04
+   ]
+  },
+  {
+   "id": "japanese-ramen-shop",
+   "name": "Restaurant de ramen",
+   "cat": "com",
+   "w": 1,
+   "d": 1,
+   "h": 9,
+   "size": [
+    7.96,
+    9,
+    6.92
+   ]
+  },
+  {
+   "id": "laundromat-building",
+   "name": "Laverie",
+   "cat": "com",
+   "w": 2,
+   "d": 1,
+   "h": 7,
+   "size": [
+    10.56,
+    7,
+    7.16
+   ]
+  },
+  {
+   "id": "pet-shop",
+   "name": "Animalerie",
+   "cat": "com",
+   "w": 1,
+   "d": 1,
+   "h": 9,
+   "size": [
+    8.4,
+    9,
+    7.88
+   ]
+  },
+  {
+   "id": "tailor-shop-storefront",
+   "name": "Tailleur",
+   "cat": "com",
+   "w": 1,
+   "d": 1,
+   "h": 12,
+   "size": [
+    7.32,
+    12,
+    4.1
+   ]
+  },
+  {
+   "id": "hardware-store-building",
+   "name": "Quincaillerie",
+   "cat": "com",
+   "w": 3,
+   "d": 3,
+   "h": 8,
+   "size": [
+    20.21,
+    8,
+    20.02
+   ]
+  },
+  {
+   "id": "roadside-motel",
+   "name": "Motel",
+   "cat": "com",
+   "w": 3,
+   "d": 3,
+   "h": 9,
+   "size": [
+    25.49,
+    9,
+    25.24
+   ]
+  },
+  {
+   "id": "brick-apartment-building",
+   "name": "Immeuble en brique",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 22,
+   "size": [
+    17.39,
+    22,
+    13.4
+   ]
+  },
+  {
+   "id": "italian-apartment-building",
+   "name": "Immeuble italien",
+   "cat": "res",
+   "w": 2,
+   "d": 3,
+   "h": 20,
+   "size": [
+    16.9,
+    20,
+    18.96
+   ]
+  },
+  {
+   "id": "turkish-apartment-building",
+   "name": "Immeuble méditerranéen",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 24,
+   "size": [
+    19.7,
+    24,
+    18.34
+   ]
+  },
+  {
+   "id": "korean-villa-apartment-building",
+   "name": "Petit collectif coréen",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 16,
+   "size": [
+    17.51,
+    16,
+    17.77
+   ]
+  },
+  {
+   "id": "dutch-canal-house",
+   "name": "Maison de canal hollandaise",
+   "cat": "res",
+   "w": 1,
+   "d": 1,
+   "h": 16,
+   "size": [
+    5.97,
+    16,
+    9.97
+   ]
+  },
+  {
+   "id": "victorian-townhouse",
+   "name": "Maison victorienne mitoyenne",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 14,
+   "size": [
+    10.1,
+    14,
+    10.03
+   ]
+  },
+  {
+   "id": "townhouse-row",
+   "name": "Rangée de maisons de ville",
+   "cat": "res",
+   "w": 2,
+   "d": 1,
+   "h": 12,
+   "size": [
+    15.03,
+    12,
+    9.53
+   ]
+  },
+  {
+   "id": "british-terraced-house",
+   "name": "Maisons en bande anglaises",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 10,
+   "size": [
+    12.17,
+    10,
+    10.24
+   ]
+  },
+  {
+   "id": "gray-suburban-house",
+   "name": "Maison grise",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 9,
+   "size": [
+    11.56,
+    9,
+    11.09
+   ]
+  },
+  {
+   "id": "white-suburban-house",
+   "name": "Maison blanche à porche",
+   "cat": "res",
+   "w": 2,
+   "d": 1,
+   "h": 9,
+   "size": [
+    12.13,
+    9,
+    7.78
+   ]
+  },
+  {
+   "id": "suburban-family-house",
+   "name": "Maison familiale",
+   "cat": "res",
+   "w": 2,
+   "d": 1,
+   "h": 10,
+   "size": [
+    10.05,
+    10,
+    9.78
+   ]
+  },
+  {
+   "id": "georgian-brick-house",
+   "name": "Maison géorgienne",
+   "cat": "res",
+   "w": 2,
+   "d": 1,
+   "h": 12,
+   "size": [
+    12,
+    12,
+    8.86
+   ]
+  },
+  {
+   "id": "queen-anne-victorian-house",
+   "name": "Maison victorienne",
+   "cat": "res",
+   "w": 2,
+   "d": 1,
+   "h": 13,
+   "size": [
+    12.69,
+    13,
+    9.84
+   ]
+  },
+  {
+   "id": "mediterranean-villa",
+   "name": "Villa méditerranéenne",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 10,
+   "size": [
+    11.29,
+    10,
+    10.88
+   ]
+  },
+  {
+   "id": "luxury-mansion",
+   "name": "Manoir de luxe",
+   "cat": "res",
+   "w": 3,
+   "d": 3,
+   "h": 12,
+   "size": [
+    18.96,
+    12,
+    18.58
+   ]
+  },
+  {
+   "id": "modern-duplex-house",
+   "name": "Duplex moderne",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 9,
+   "size": [
+    11.5,
+    9,
+    13.73
+   ]
+  },
+  {
+   "id": "semi-detached-house",
+   "name": "Maisons jumelées",
+   "cat": "res",
+   "w": 1,
+   "d": 1,
+   "h": 9,
+   "size": [
+    9.74,
+    9,
+    8.87
+   ]
+  },
+  {
+   "id": "cape-cod-house",
+   "name": "Maison Cape Cod",
+   "cat": "res",
+   "w": 1,
+   "d": 1,
+   "h": 8,
+   "size": [
+    9.86,
+    8,
+    6.33
+   ]
+  },
+  {
+   "id": "tudor-style-house",
+   "name": "Maison Tudor",
+   "cat": "res",
+   "w": 1,
+   "d": 1,
+   "h": 10,
+   "size": [
+    9.87,
+    10,
+    8.14
+   ]
+  },
+  {
+   "id": "modern-glass-house",
+   "name": "Maison de verre",
+   "cat": "res",
+   "w": 5,
+   "d": 2,
+   "h": 7,
+   "size": [
+    34.82,
+    7,
+    14.98
+   ]
+  },
+  {
+   "id": "mountain-chalet",
+   "name": "Chalet de montagne",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 11,
+   "size": [
+    11.98,
+    11,
+    10.94
+   ]
+  },
+  {
+   "id": "modern-two-story-house",
+   "name": "Maison moderne à étage",
+   "cat": "res",
+   "w": 2,
+   "d": 2,
+   "h": 8,
+   "size": [
+    14.76,
+    8,
+    13.47
+   ]
+  },
+  {
+   "id": "police-station-building",
+   "name": "Commissariat",
+   "cat": "pub",
+   "w": 3,
+   "d": 3,
+   "h": 14,
+   "size": [
+    20.79,
+    14,
+    21.74
+   ]
+  },
+  {
+   "id": "modern-police-station",
+   "name": "Hôtel de police moderne",
+   "cat": "pub",
+   "w": 2,
+   "d": 2,
+   "h": 14,
+   "size": [
+    17.7,
+    14,
+    15.06
+   ]
+  },
+  {
+   "id": "brick-fire-station",
+   "name": "Caserne de pompiers",
+   "cat": "pub",
+   "w": 1,
+   "d": 1,
+   "h": 14,
+   "size": [
+    9.32,
+    14,
+    5.54
+   ]
+  },
+  {
+   "id": "large-city-hospital",
+   "name": "Grand hôpital",
+   "cat": "pub",
+   "w": 10,
+   "d": 9,
+   "h": 40,
+   "size": [
+    80.78,
+    40,
+    67.71
+   ]
+  },
+  {
+   "id": "medical-clinic",
+   "name": "Clinique",
+   "cat": "pub",
+   "w": 3,
+   "d": 3,
+   "h": 9,
+   "size": [
+    18.81,
+    9,
+    19.61
+   ]
+  },
+  {
+   "id": "public-library-building",
+   "name": "Bibliothèque",
+   "cat": "pub",
+   "w": 2,
+   "d": 2,
+   "h": 16,
+   "size": [
+    15.43,
+    16,
+    15.11
+   ]
+  },
+  {
+   "id": "college-building",
+   "name": "Faculté",
+   "cat": "pub",
+   "w": 3,
+   "d": 3,
+   "h": 22,
+   "size": [
+    21.8,
+    22,
+    21.78
+   ]
+  },
+  {
+   "id": "modern-university-building",
+   "name": "Université moderne",
+   "cat": "pub",
+   "w": 5,
+   "d": 4,
+   "h": 24,
+   "size": [
+    37.21,
+    24,
+    32.17
+   ]
+  },
+  {
+   "id": "city-hall-building",
+   "name": "Hôtel de ville",
+   "cat": "pub",
+   "w": 4,
+   "d": 2,
+   "h": 30,
+   "size": [
+    30.2,
+    30,
+    17.84
+   ]
+  },
+  {
+   "id": "courthouse-building",
+   "name": "Palais de justice",
+   "cat": "pub",
+   "w": 3,
+   "d": 3,
+   "h": 26,
+   "size": [
+    24.93,
+    26,
+    23.31
+   ]
+  },
+  {
+   "id": "concrete-parking-garage",
+   "name": "Parking à étages",
+   "cat": "pub",
+   "w": 5,
+   "d": 3,
+   "h": 16,
+   "size": [
+    35.35,
+    16,
+    21.03
+   ]
+  },
+  {
+   "id": "brick-train-station",
+   "name": "Gare en brique",
+   "cat": "pub",
+   "w": 4,
+   "d": 3,
+   "h": 18,
+   "size": [
+    33.91,
+    18,
+    18.49
+   ]
+  },
+  {
+   "id": "museum-exhibition-hall",
+   "name": "Musée",
+   "cat": "cul",
+   "w": 2,
+   "d": 3,
+   "h": 18,
+   "size": [
+    16.79,
+    18,
+    23.28
+   ]
+  },
+  {
+   "id": "natural-history-museum",
+   "name": "Muséum d'histoire naturelle",
+   "cat": "cul",
+   "w": 6,
+   "d": 5,
+   "h": 30,
+   "size": [
+    43.96,
+    30,
+    36.74
+   ]
+  },
+  {
+   "id": "modern-church-building",
+   "name": "Église moderne",
+   "cat": "cul",
+   "w": 2,
+   "d": 2,
+   "h": 22,
+   "size": [
+    15.67,
+    22,
+    16.44
+   ]
+  },
+  {
+   "id": "baroque-church",
+   "name": "Église baroque",
+   "cat": "cul",
+   "w": 4,
+   "d": 2,
+   "h": 40,
+   "size": [
+    30.99,
+    40,
+    17.86
+   ]
+  },
+  {
+   "id": "gothic-stone-cathedral",
+   "name": "Cathédrale gothique",
+   "cat": "cul",
+   "w": 6,
+   "d": 7,
+   "h": 60,
+   "size": [
+    48.84,
+    60,
+    50.27
+   ]
+  },
+  {
+   "id": "soccer-stadium",
+   "name": "Stade de football",
+   "cat": "lei",
+   "w": 21,
+   "d": 19,
+   "h": 45,
+   "size": [
+    162.44,
+    45,
+    153.52
+   ]
+  },
+  {
+   "id": "domed-sports-stadium",
+   "name": "Stade couvert",
+   "cat": "lei",
+   "w": 30,
+   "d": 30,
+   "h": 60,
+   "size": [
+    237.44,
+    60,
+    237.17
+   ]
+  },
+  {
+   "id": "data-center",
+   "name": "Centre de données",
+   "cat": "ind",
+   "w": 7,
+   "d": 6,
+   "h": 14,
+   "size": [
+    50.64,
+    14,
+    48.07
+   ]
+  },
+  {
+   "id": "industrial-factory-building",
+   "name": "Usine",
+   "cat": "ind",
+   "w": 3,
+   "d": 2,
+   "h": 18,
+   "size": [
+    25.74,
+    18,
+    12.91
+   ]
+  },
+  {
+   "id": "industrial-metal-warehouse",
+   "name": "Entrepôt",
+   "cat": "ind",
+   "w": 4,
+   "d": 3,
+   "h": 12,
+   "size": [
+    28.12,
+    12,
+    20.66
+   ]
+  },
+  {
+   "id": "eiffel-tower",
+   "name": "Tour Eiffel",
+   "cat": "mon",
+   "w": 25,
+   "d": 26,
+   "h": 330,
+   "size": [
+    200.65,
+    330,
+    202.46
+   ]
+  },
+  {
+   "id": "big-ben-clock-tower",
+   "name": "Big Ben",
+   "cat": "mon",
+   "w": 3,
+   "d": 3,
+   "h": 96,
+   "size": [
+    25.27,
+    96,
+    19.82
+   ]
+  },
+  {
+   "id": "tower-bridge",
+   "name": "Tower Bridge",
+   "cat": "mon",
+   "w": 13,
+   "d": 12,
+   "h": 65,
+   "size": [
+    105.88,
+    65,
+    90.68
+   ]
+  },
+  {
+   "id": "leaning-tower-of-pisa",
+   "name": "Tour de Pise",
+   "cat": "mon",
+   "w": 4,
+   "d": 4,
+   "h": 56,
+   "size": [
+    28.96,
+    56,
+    29.01
+   ]
+  },
+  {
+   "id": "arc-de-triomphe",
+   "name": "Arc de triomphe",
+   "cat": "mon",
+   "w": 7,
+   "d": 5,
+   "h": 50,
+   "size": [
+    50.38,
+    50,
+    34.03
+   ]
+  },
+  {
+   "id": "notre-dame-cathedral",
+   "name": "Notre-Dame de Paris",
+   "cat": "mon",
+   "w": 8,
+   "d": 8,
+   "h": 69,
+   "size": [
+    63.04,
+    69,
+    61.66
+   ]
+  },
+  {
+   "id": "sacre-coeur-basilica",
+   "name": "Sacré-Cœur",
+   "cat": "mon",
+   "w": 10,
+   "d": 7,
+   "h": 83,
+   "size": [
+    79.11,
+    83,
+    56.58
+   ]
+  },
+  {
+   "id": "st-peters-basilica",
+   "name": "Basilique Saint-Pierre",
+   "cat": "mon",
+   "w": 17,
+   "d": 14,
+   "h": 136,
+   "size": [
+    135.8,
+    136,
+    112.85
+   ]
+  },
+  {
+   "id": "us-capitol-building",
+   "name": "Capitole",
+   "cat": "mon",
+   "w": 19,
+   "d": 11,
+   "h": 88,
+   "size": [
+    150.72,
+    88,
+    88.11
+   ]
+  },
+  {
+   "id": "white-house",
+   "name": "Maison Blanche",
+   "cat": "mon",
+   "w": 7,
+   "d": 7,
+   "h": 21,
+   "size": [
+    52.95,
+    21,
+    52.16
+   ]
+  },
+  {
+   "id": "washington-monument-obelisk",
+   "name": "Obélisque de Washington",
+   "cat": "mon",
+   "w": 17,
+   "d": 17,
+   "h": 169,
+   "size": [
+    136.64,
+    169,
+    136.17
+   ]
+  },
+  {
+   "id": "cologne-cathedral",
+   "name": "Cathédrale de Cologne",
+   "cat": "mon",
+   "w": 14,
+   "d": 15,
+   "h": 157,
+   "size": [
+    111.26,
+    157,
+    115.19
+   ]
+  },
+  {
+   "id": "saint-basils-cathedral",
+   "name": "Cathédrale Saint-Basile",
+   "cat": "mon",
+   "w": 6,
+   "d": 6,
+   "h": 65,
+   "size": [
+    45.85,
+    65,
+    48.05
+   ]
+  },
+  {
+   "id": "galata-tower",
+   "name": "Tour de Galata",
+   "cat": "mon",
+   "w": 3,
+   "d": 3,
+   "h": 67,
+   "size": [
+    21.03,
+    67,
+    20.91
+   ]
+  },
+  {
+   "id": "westminster-abbey",
+   "name": "Abbaye de Westminster",
+   "cat": "mon",
+   "w": 9,
+   "d": 8,
+   "h": 69,
+   "size": [
+    72.73,
+    69,
+    58.8
+   ]
+  },
+  {
+   "id": "st-pauls-cathedral",
+   "name": "Cathédrale Saint-Paul",
+   "cat": "mon",
+   "w": 15,
+   "d": 15,
+   "h": 111,
+   "size": [
+    120.71,
+    111,
+    120.4
+   ]
+  },
+  {
+   "id": "hungarian-parliament-building",
+   "name": "Parlement de Budapest",
+   "cat": "mon",
+   "w": 26,
+   "d": 8,
+   "h": 96,
+   "size": [
+    203.98,
+    96,
+    60.13
+   ]
+  },
+  {
+   "id": "milan-cathedral",
+   "name": "Dôme de Milan",
+   "cat": "mon",
+   "w": 14,
+   "d": 10,
+   "h": 108,
+   "size": [
+    110.65,
+    108,
+    81.06
+   ]
+  },
+  {
+   "id": "taj-mahal",
+   "name": "Taj Mahal",
+   "cat": "mon",
+   "w": 12,
+   "d": 12,
+   "h": 73,
+   "size": [
+    95.38,
+    73,
+    95.58
+   ]
+  },
+  {
+   "id": "grand-central-terminal",
+   "name": "Grand Central",
+   "cat": "mon",
+   "w": 7,
+   "d": 4,
+   "h": 40,
+   "size": [
+    57.58,
+    40,
+    33.38
+   ]
+  },
+  {
+   "id": "buckingham-palace",
+   "name": "Buckingham Palace",
+   "cat": "mon",
+   "w": 6,
+   "d": 6,
+   "h": 24,
+   "size": [
+    44.32,
+    24,
+    45.18
+   ]
+  },
+  {
+   "id": "lincoln-memorial",
+   "name": "Mémorial Lincoln",
+   "cat": "mon",
+   "w": 7,
+   "d": 6,
+   "h": 30,
+   "size": [
+    51.27,
+    30,
+    48.76
+   ]
+  }
+ ]
+}

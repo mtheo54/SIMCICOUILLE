@@ -1,0 +1,24 @@
+{
+ "server": {"name": "FC Onirique"},
+ "roles": [
+  {"id": "fond", "name": "Fondateur", "color": "#f5b82e", "rank": 0},
+  {"id": "admin", "name": "Admin", "color": "#ff5470", "rank": 1},
+  {"id": "modo", "name": "Modérateur", "color": "#3fb6ff", "rank": 2},
+  {"id": "hab", "name": "Habitant", "color": "#4cc47f", "rank": 3},
+  {"id": "new", "name": "Nouveau", "color": "#a59fb8", "rank": 4}
+ ],
+ "members": [
+  {"id": "1", "name": "nyx.wav", "role": "fond", "level": 24, "gov": "Président", "onirique": true},
+  {"id": "2", "name": "Bati", "role": "admin", "level": 19},
+  {"id": "3", "name": "Keno", "role": "admin", "level": 16, "gov": "Ministre de l’Éducation"},
+  {"id": "4", "name": "Bismouth", "role": "modo", "level": 13, "gov": "Ministre de l’Économie", "onirique": true},
+  {"id": "5", "name": "pixelmoth", "role": "modo", "level": 11, "onirique": true},
+  {"id": "6", "name": "Orion", "role": "hab", "level": 9},
+  {"id": "7", "name": "juno.mp3", "role": "hab", "level": 8, "onirique": true},
+  {"id": "8", "name": "Tetra", "role": "hab", "level": 7},
+  {"id": "9", "name": "bloom", "role": "hab", "level": 6},
+  {"id": "10", "name": "Vex", "role": "hab", "level": 5},
+  {"id": "11", "name": "kaze", "role": "new", "level": 2},
+  {"id": "12", "name": "mirø", "role": "new", "level": 1}
+ ]
+}
