@@ -163,6 +163,7 @@ func _add_crowd() -> void:
 func focus_member(id: String) -> void:
 	if districts.has(id):
 		rig.focus(districts[id].position, 230.0)
+		Sfx.play("chime", 0.0)
 
 
 func relocate(id: String) -> void:
@@ -246,6 +247,7 @@ func enter_car(c: Car) -> void:
 	walker.set_physics_process(false)
 	walker.visible = false
 	c.set_driving(true)
+	Sfx.play_at("car_in", c.global_position)
 	if hud:
 		hud.toast("Au volant : Z/S accélérer et freiner, Q/D tourner, Espace frein à main, E pour sortir")
 
@@ -256,6 +258,7 @@ func exit_car() -> void:
 	var c := car
 	car = null
 	c.set_driving(false)
+	Sfx.play_at("car_out", c.global_position)
 	walker.global_position = c.global_position - c.global_basis.x * 1.9 + Vector3.UP * 0.6
 	walker.velocity = Vector3.ZERO
 	walker.visible = true

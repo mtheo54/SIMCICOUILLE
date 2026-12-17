@@ -44,6 +44,7 @@ La ville est sauvegardée automatiquement dans `user://ville.json`.
 | `scripts/world/downtown.gd` | quartier d'affaires au sud de la ville : 10 îlots dallés, une vingtaine de tours (mur-rideau, bandeaux, pierre, tours rondes, tour vrillée de 330 m), socles vitrés, toits techniques, héliports |
 | `scripts/world/mist.gd` | brume locale : nappes au ras du sol en forêt, écharpes de nuages sur la montagne, voile sur le lac et l'étang |
 | `scripts/world/props.gd` | accessoires Poly Haven : bancs, poubelles, bornes incendie, lampadaires anciens ; rochers, souches, fougères, buissons semés dans la campagne |
+| `scripts/audio/sfx.gd` | autoload `Sfx` : bruitages (interface, construction, pas, voitures, musicien de rue de la Grande Place) |
 | `scripts/vehicles/car.gd` | voiture conduisible (VehicleBody3D) : suspension, direction, traction ou propulsion, peinture vernie, phares, feux stop |
 | `scripts/world/geo.gd` | outils de géométrie et matériaux partagés |
 | `scripts/player/cam_rig.gd` | caméra de city-builder |
@@ -52,6 +53,7 @@ La ville est sauvegardée automatiquement dans `user://ville.json`.
 | `scripts/player/walker.gd` | promenade à pied à la 3e personne (CharacterBody3D) |
 | `scripts/ui/hud.gd` | interface : choix du membre, barre d'outils, catalogue, essences d'arbres |
 | `shaders/` | ciel, eau, façades des tours (`tower.gdshader`), feuillage, herbe, chaussée (usure, rapiéçages, fissures, flaques, relief), pavés et dalles, peau, tissu |
+| `tools/import_cymatics.py` | copie les sons utilisés depuis le pack Cymatics (voir « Sons ») |
 | `tools/blender/make_clothes.py` | fabrique les vêtements dans Blender à partir du corps (voir plus bas) |
 | `tools/blender/make_cars.py` | fabrique les 5 voitures et leurs roues dans Blender |
 | `tools/blender/make_weapons.py` | fabrique les 12 armes légendaires (docs/BOSS.md) dans Blender |
@@ -119,6 +121,35 @@ Les données : `data/server.json` (rôles et membres du serveur, pour l'instant 
   borne incendie neuve et usée (fire_hydrant), lampadaire ancien (street_lamp_01), souche (tree_stump_01),
   rochers (boulder_01, namaqualand_boulder_02, rock_moss_set_01 et 02), buissons (shrub_02, shrub_04), fougères (fern_02).
   Les packs low-poly (Kenney, Quaternius, Poly Pizza) ont été écartés : leur style dessiné jurerait avec le rendu réaliste.
+
+## Sons
+
+Les bruitages viennent du pack **« Cymatics - Ultimate Percussion Vol 1 »**. Sa licence ne permet pas de
+redistribuer les fichiers tels quels : ils **ne sont pas dans le dépôt** (`assets/audio/cymatics/` est ignoré par Git).
+Pour les avoir, il faut sa propre copie du pack, puis :
+
+```
+python godot/tools/import_cymatics.py "C:/chemin/vers/Cymatics - Utimate Percussion Vol 1"
+```
+
+Le script copie les 38 sons choisis sous des noms courts (`build_1.wav`, `step_3.wav`…). Sans eux, le jeu tourne
+normalement, en silence (la console affiche « pack Cymatics absent »).
+
+| Moment | Groupe | Sons du pack |
+|---|---|---|
+| clic sur un bouton, changement d'outil | `ui_tap`, `ui_switch` | Pen Tap, Thick Switch |
+| bâtiment posé / refusé | `build`, `deny` | Wood Tom, Wood Tonk, Wrapped Wood Strike / Empty Jug |
+| route ou chemin tracé | `road` | Nylon Stick, Various Stick Hit |
+| arbre planté / élément effacé | `tree`, `erase` | Bag Crunch, Gift Bag, Gum Pack / Plastic Scrape, Soda Can |
+| déménager, tourner (R) | `move`, `rotate` | Toolbox, Dice Box |
+| aller à son quartier | `chime` | Tingsha Bells |
+| pas, réception d'un saut | `step`, `land` | Homemade Gravel et Rock Shakers, Stacked Shakers |
+| monter en voiture, en descendre | `car_in`, `car_out` | Key Rattle |
+| musicien de rue près de la fontaine ouest de la Grande Place (son en 3D, audible à 90 m) | `plaza` | 5 boucles de percussions entre 78 et 95 BPM |
+
+Ajouter un son : l'ajouter à `SOUNDS` dans `tools/import_cymatics.py` (nom `groupe_numéro`), relancer le script,
+régler son volume dans `VOL` de `scripts/audio/sfx.gd`, puis appeler `Sfx.play("groupe")` (son d'interface) ou
+`Sfx.play_at("groupe", position)` (son placé dans le monde). Un groupe tire un son au hasard parmi ses fichiers.
 
 ## Vêtements (Blender)
 

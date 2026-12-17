@@ -242,6 +242,8 @@ func _plaza() -> void:
 	# fontaines
 	for sx: float in [-1.0, 1.0]:
 		_fountain(Vector3(sx * half * 0.62, Y + 0.2, half * 0.08))
+	# un musicien de rue joue des percussions près de la fontaine ouest
+	Sfx.busker(self, Vector3(-half * 0.62, Y + 1.2, half * 0.08 + 9.0))
 	# arbres en alignement autour de la place
 	var trees := []
 	var n := 10

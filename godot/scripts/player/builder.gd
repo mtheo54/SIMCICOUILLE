@@ -61,6 +61,8 @@ func _ready() -> void:
 
 
 func set_tool(t: String) -> void:
+	if t != tool:
+		Sfx.ui("ui_switch")
 	tool = t
 	_drag = false
 	_clear_ghost()
@@ -112,6 +114,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var k := (e as InputEventKey).physical_keycode
 		if k == KEY_R:
 			rot = (rot + 1) % 4
+			Sfx.play("rotate")
 			_update_hover()
 		elif k == KEY_ESCAPE:
 			set_tool("look")
@@ -136,7 +139,10 @@ func _press() -> void:
 			if _hover_ok:
 				var it := {"t": "b", "id": building_id, "x": _hover.x, "z": _hover.y, "r": rot}
 				if district().add_item(it):
+					Sfx.play("build")
 					_changed("Bâtiment posé : " + str(Game.cat_by_id[building_id].name))
+			else:
+				Sfx.play("deny")
 		"road", "path":
 			if _in_plot(_hover):
 				_drag = true
@@ -151,6 +157,7 @@ func _press() -> void:
 			if s != null and Game.slot_free(s):
 				Game.move_member(Game.me, s)
 				world.relocate(Game.me)
+				Sfx.play("move")
 				_changed("Quartier déménagé")
 				set_tool("look")
 
@@ -167,6 +174,7 @@ func _release() -> void:
 				dist.items().append({"t": tool, "x": t.x, "z": t.y})
 				n += 1
 		if n > 0:
+			Sfx.play("road")
 			dist.rebuild()
 			_changed("%d tuile(s) de %s" % [n, "route" if tool == "road" else "chemin"])
 	elif tool == "tree" or tool == "erase":
@@ -183,9 +191,11 @@ func _paint(t: Vector2i) -> void:
 		if dist.can_place(t.x, t.y, Vector2i.ONE):
 			dist.add_item({"t": "tree", "sp": tree_sp, "x": t.x, "z": t.y})
 			_painted[t] = true
+			Sfx.play("tree", 0.15)
 	elif tool == "erase":
 		if dist.remove_at(t.x, t.y):
 			_painted[t] = true
+			Sfx.play("erase", 0.12)
 
 
 ## Tracé en L : d'abord le long de l'axe le plus long, puis l'autre.

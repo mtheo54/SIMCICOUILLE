@@ -1,3 +1,6 @@
 # Godot
 .godot/
 *.translation
+
+# Sons du pack Cymatics : licence non redistribuable, copiés par tools/import_cymatics.py
+assets/audio/cymatics/

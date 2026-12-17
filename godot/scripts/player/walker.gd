@@ -15,6 +15,7 @@ var _yaw := 0.0
 var _pitch := -0.25
 var _air := 0.0
 var active := false
+var _stride := 0.0          # distance parcourue depuis le dernier pas
 
 
 func setup(look: Dictionary) -> void:
@@ -95,6 +96,8 @@ func _physics_process(dt: float) -> void:
 	velocity.x = move_toward(velocity.x, target.x, acc * speed * dt)
 	velocity.z = move_toward(velocity.z, target.z, acc * speed * dt)
 	if is_on_floor():
+		if _air > 0.35:
+			Sfx.play_at("land", global_position, 0.1)
 		_air = 0.0
 		if active and Input.is_key_pressed(KEY_SPACE):
 			velocity.y = JUMP
@@ -110,6 +113,15 @@ func _physics_process(dt: float) -> void:
 		human.rotation.y = lerp_angle(human.rotation.y, want, 1.0 - exp(-dt * 12.0))
 	# animation selon la vitesse
 	var v := flat.length()
+	# pas : un bruit de gravier à chaque foulée (plus espacés et plus forts en courant)
+	if is_on_floor() and v > 0.3:
+		_stride += v * dt
+		var foot := 1.45 if v > 3.2 else 0.72
+		if _stride >= foot:
+			_stride = 0.0
+			Sfx.play_at("step", global_position, 0.12, 2.0 if v > 3.2 else 0.0)
+	else:
+		_stride = 0.6
 	if not is_on_floor() and _air > 0.15:
 		human.play("Jump_Loop", 0.2)
 	elif v > 3.2:

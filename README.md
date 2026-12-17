@@ -33,6 +33,9 @@ Toutes les ressources tierces sont libres (CC0 ou MIT) : on peut les modifier et
 3. Ouvrir `godot/project.godot` dans Godot. Le premier import prend plusieurs minutes (environ 420 Mo de modèles et
    de textures ; le cache `.godot/` n'est pas dans le dépôt, Godot le reconstruit).
 4. F5. Le premier lancement calcule le relief (environ 10 s) puis le garde en cache.
+5. Facultatif, pour les bruitages : ils viennent d'un pack payant (Cymatics) qui n'est pas dans le dépôt.
+   Avec sa propre copie du pack, lancer `python godot/tools/import_cymatics.py "<dossier du pack>"`
+   (voir la partie « Sons » de `godot/README.md`). Sans le pack, le jeu tourne en silence.
 
 Une carte graphique récente est conseillée (rendu Forward+ avec SDFGI, brouillard volumétrique, herbe 3D) :
 le jeu tourne entre 55 et 85 images/s en 1600 × 900 sur la machine de développement.
