@@ -95,7 +95,7 @@ Le **circuit de combat clandestin**, entre joueurs et contre des monstres. On y 
 
 #### 4. Les Terres profondes (20 km et plus)
 - La caverne devient **immense**. Des **îles-planètes** de 500 m à 3 km flottent autour d'un **cœur lumineux** qui sert de soleil, avec un cycle jour/nuit (le cœur pulse).
-- Chaque île a son **biome**, sa faune et sa flore.
+- Chaque île a son **biome**, sa faune et sa flore, ainsi qu'un **boss** et une **arme légendaire** (voir `BOSS.md`).
 - On voyage en canon à gravité, en véhicule antigravité ou en volant.
 - Ni police ni armée : c'est l'endroit idéal pour lâcher les gros pouvoirs, nukes comprises, sans perdre d'honneur, tant qu'on ne vise pas d'autres joueurs ou leurs avant-postes.
 
