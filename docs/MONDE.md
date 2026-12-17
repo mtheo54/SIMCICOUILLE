@@ -210,18 +210,97 @@ Le terrain est **entièrement déformable** :
 
 ## 6. Easter eggs
 
-Le monde contiendra des **secrets et clins d'œil** choisis par le créateur du serveur. Cette liste est à remplir avec ses idées :
+Des **secrets et clins d'œil** cachés dans le monde. Les deux premiers sont des idées du créateur du serveur, les dix suivants des propositions à valider.
 
-| # | Où | Comment le déclencher | Ce qui se passe |
-|---|---|---|---|
-| 1 | *à définir* | *à définir* | *à définir* |
+Un **registre caché** garde la liste des secrets trouvés par chaque joueur. Ceux qui les trouvent tous gagnent le titre *Celui qui a tout vu*.
 
-Mécanismes prévus pour les déclencher :
-- un endroit précis, à une heure précise du jeu ;
-- un objet à poser ou à utiliser au bon endroit ;
-- une suite d'actions (une danse, une combinaison de sorts, un parcours) ;
-- une phrase à écrire dans le chat ou dans son grimoire ;
-- un registre caché qui garde la liste des secrets trouvés par chaque joueur, avec un titre pour ceux qui les trouvent tous.
+### Idées du créateur
+
+#### 1. La tour radio et le dragon
+- **Où** : une tour radio en haut d'une colline, à l'écart de la capitale (Surface).
+- **Déclenchement** : monter tout en haut **la nuit** et activer l'émetteur.
+- **Ce qui se passe** :
+  - Le ciel se couvre, une fréquence étrange grésille dans toutes les radios des voitures du coin.
+  - Puis un **dragon japonais** (long corps de serpent, crinière, moustaches) descend des nuages en spirale autour de la tour.
+  - Combat en hauteur : on se bat accroché à la tour, au grappin ou en volant.
+- **Récompense** : **Katana en peau de dragon**, arme légendaire.
+  - Attribut unique *Souffle du dragon* : les coups chargés envoient une vague de feu en forme de dragon.
+  - Il compte dans la capacité d'enchantement, comme le reste (voir `EQUILIBRAGE.md`).
+- **Fréquence** : une fois par joueur et par semaine ; le dragon n'apparaît qu'une nuit sur trois.
+- Référence du créateur : « a twisted ».
+
+#### 2. Le Palais blanc
+- **Où** : tout au bout du Désert de verre (Envers), après des kilomètres de dunes. Le sable noir devient **blanc**, il fait **nuit en permanence** et une fausse lune pâle éclaire tout.
+- **Découverte** : un **palais blanc immense**, dont les tours et les dômes dépassent de l'horizon, presque vide et silencieux.
+- **Ce qui se passe** : le palais est gardé par les **Dix Gardiens**, des monstres classés du 10e au 1er, avec :
+  - une **vitesse énorme** (ils se téléportent presque, apparaissent dans le dos) ;
+  - **énormément de points de vie** et des **dégâts massifs** (deux ou trois coups suffisent à tuer un joueur bien équipé) ;
+  - chacun son style : lame, foudre, poison, gravité, illusions…
+- Les combats se font salle par salle, en groupe conseillé. Le 1er Gardien attend au sommet de la plus haute tour.
+- **Récompense** : équipement blanc légendaire, pages de grimoire uniques, et le titre *Conquérant du Palais blanc*.
+- Le palais, les Gardiens et leurs noms sont **nos propres créations**, inspirées de l'ambiance de l'œuvre que tu cites, sans reprendre ses personnages ni ses noms.
+
+### Propositions
+
+#### 3. La cabine des appels perdus
+- **Où** : une vieille cabine téléphonique dans une ruelle (Surface).
+- **Déclenchement** : à **3 h 33** du jeu, composer un numéro gravé ailleurs en ville, sous un banc.
+- **Ce qui se passe** : une voix qui ressemble à la tienne te donne des coordonnées.
+- **Récompense** : un coffre enterré à l'endroit indiqué.
+
+#### 4. La statue reconnaissante
+- **Où** : une statue usée au milieu d'un parc (Surface).
+- **Déclenchement** : y déposer une fleur **7 jours de suite**.
+- **Ce qui se passe** : le dernier jour, la statue s'anime, s'incline et te parle.
+- **Récompense** : une bénédiction permanente (+5 % d'endurance) et le titre *Ami de pierre*.
+
+#### 5. Le navire fantôme
+- **Où** : le phare sur la côte (Surface).
+- **Déclenchement** : allumer le phare **pendant une tempête**.
+- **Ce qui se passe** : un navire fantôme sort de la brume. On l'aborde et on combat son équipage de squelettes.
+- **Récompense** : le trésor du capitaine et un bateau fantôme qui marche aussi sous l'eau.
+
+#### 6. Le saut dans le temps
+- **Où** : la place de l'horloge de la capitale (Surface).
+- **Déclenchement** : traverser la place à **exactement 141 km/h pendant un orage**.
+- **Ce qui se passe** : éclair, la voiture disparaît en laissant deux traînées de feu sur la route, et réapparaît **30 secondes plus tôt**.
+- **Récompense** : le titre *Voyageur du temps* et une plaque d'immatriculation spéciale.
+
+#### 7. Le train de minuit
+- **Où** : une station de métro abandonnée (Surface).
+- **Déclenchement** : attendre sur le quai à **minuit pile**.
+- **Ce qui se passe** : une rame qui n'existe sur aucun plan arrive, sans conducteur.
+- **Récompense** : elle mène à un **raccourci secret vers les Terres profondes**, utilisable ensuite à volonté.
+
+#### 8. Le bureau du créateur
+- **Où** : la Bibliothèque infinie (Envers).
+- **Déclenchement** : écrire **le nom du serveur Discord** sur une page de grimoire et la poser sur le pupitre central.
+- **Ce qui se passe** : une étagère pivote et dévoile une pièce secrète, le bureau du créateur. Les pseudos des membres du serveur sont gravés sur le mur, et il y a des souvenirs de la communauté.
+- **Récompense** : le titre *Membre fondateur* pour ceux qui y entrent pendant la première saison.
+
+#### 9. Le chant du léviathan
+- **Où** : l'Océan suspendu (Envers).
+- **Déclenchement** : jouer une mélodie précise près du léviathan endormi. Les notes sont cachées dans trois biomes.
+- **Ce qui se passe** : il se réveille et te prend sur son dos.
+- **Récompense** : il t'emmène sur une **île cachée** qui n'apparaît sur aucune carte.
+
+#### 10. Le champignon qui fait voir
+- **Où** : la Forêt fongique (Envers).
+- **Déclenchement** : manger le seul champignon doré de la forêt.
+- **Ce qui se passe** : pendant 5 minutes, le monde devient coloré et dessiné comme un dessin animé, les monstres deviennent amicaux et mignons, et un **chemin invisible** apparaît.
+- **Récompense** : un jardin secret plein d'ingrédients rares.
+
+#### 11. La Ville-Miroir
+- **Où** : sept fragments de carte stellaire cachés dans les Ruines anciennes (Envers).
+- **Déclenchement** : réunir les **7 fragments** et les placer sur l'autel des ruines.
+- **Ce qui se passe** : un portail mène à une **copie de la capitale, à l'envers et plongée dans le noir**, où tout est inversé : les PNJ sont des ombres et les rues mènent ailleurs.
+- **Récompense** : un boss qui est **ton propre reflet**, avec tes pouvoirs et ton équipement.
+
+#### 12. Les canards d'or
+- **Où** : **100 petits canards en caoutchouc** cachés partout, en Surface et dans l'Envers (sur les toits, au fond des lacs, dans les donjons…).
+- **Déclenchement** : les trouver tous.
+- **Ce qui se passe** : un canard géant doré tombe du ciel au milieu de la capitale.
+- **Récompense** : il devient ta **monture**, il nage, il vole et il fait coin-coin.
 
 ---
 
