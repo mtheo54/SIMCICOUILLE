@@ -4,6 +4,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import {mergeGeometries} from '../vendor/addons/utils/BufferGeometryUtils.js';
 import {rng,pick,hash,clamp,TAU,canvas,lerp} from './util.js';
+import {HUM,loadHumans,buildHuman,holdHuman,disposeHuman,dressHuman} from './human.js';
+/* position de la caméra (mise à jour par le jeu) : niveau de détail des personnages */
+export const VIEW={x:0,y:0,z:0};
 
 /* ===== Garde-robe ===== */
 export const LOOK={
@@ -98,7 +101,7 @@ const TOR=(r,t,q,arc=TAU)=>new THREE.TorusGeometry(r,t,Math.max(3,Math.round(6*q
 
 /* Positions de repos (avant mise à l'échelle) */
 export const PS=.98;/* échelle des personnages dans le monde (≈ 1,72 m pour une taille moyenne) */
-export const sitY=p=>R.hipSit*p.group.scale.y;
+export const sitY=p=>(p.real?HUM.sitH:R.hipSit)*p.group.scale.y;
 const J={hip:.46,shoulder:.8,neck:.86,head:1.1,HR:.25};
 /* Proportions réelles : le personnage est d'abord modelé dans le gabarit d'origine (grosse tête), puis chaque partie
    est replacée sur un squelette d'adulte (≈ 7,5 têtes de haut) : jambes et bras allongés, tête réduite, torse élargi.
@@ -229,16 +232,25 @@ const ACT={punch:{c:'Punch_Jab',r:1.7},stab:{c:'Sword_Attack',r:2.4,o:.25,up:tru
  interact:{c:'Interact',r:1.3},pickup:{c:'PickUp_Table',r:1},kick:{c:'Punch_Cross',r:1.7},reload:{c:'Pistol_Reload',r:1.3,up:true},throw:{c:'Spell_Simple_Shoot',r:1.2,up:true},fix:{c:'Fixing_Kneeling',r:1},push:{c:'Push_Loop',r:1},roll:{c:'Roll',r:1.1}};
 export const ANIM={ready:false,C:{}};
 const _q1=new THREE.Quaternion(),SPC=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.23);
-export async function loadAnims(){if(ANIM.ready)return;try{const j=await (await fetch('assets/anim/ual.json')).json();
+export async function loadAnims(){if(ANIM.ready)return;const hp=loadHumans();try{const j=await (await fetch('assets/anim/ual.json')).json();
  const dec=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Int16Array(u.buffer)};
  for(const [k,c] of Object.entries(j.clips)){const qi=dec(c.q),pi=dec(c.p),q=new Float32Array(qi.length),p=new Float32Array(pi.length);for(let i=0;i<qi.length;i++)q[i]=qi[i]/32767;for(let i=0;i<pi.length;i++)p[i]=pi[i]/1000;
   /* le buste du squelette source est cambré au repos : on le redresse (~13°) pour une posture droite */
   for(let f=0;f<c.n;f++){_q1.fromArray(q,(f*NA+1)*4).multiply(SPC).toArray(q,(f*NA+1)*4)}ANIM.C[k]={...c,q,p,fps:j.fps}}
- ANIM.ready=true}catch(e){console.warn('Animations indisponibles',e)}}
+ ANIM.ready=true}catch(e){console.warn('Animations indisponibles',e)}await hp}
 function sample(name,t,out){const c=ANIM.C[name];if(!c)return false;const n=c.n,f=c.loop?(((t/c.dur)%1+1)%1)*(n-1):clamp(t*c.fps,0,n-1),i0=Math.floor(f),i1=Math.min(n-1,i0+1),u=f-i0;
  for(let k=0;k<NA;k++)THREE.Quaternion.slerpFlat(out,k*4,c.q,(i0*NA+k)*4,c.q,(i1*NA+k)*4,u);for(let j=0;j<3;j++)out[NA*4+j]=c.p[i0*3+j]*(1-u)+c.p[i1*3+j]*u;return true}
 function mix(a,b,w,mask){if(w<=0)return;w=Math.min(1,w);for(const k of mask||ALL)THREE.Quaternion.slerpFlat(a,k*4,a,k*4,b,k*4,w);if(!mask)for(let j=0;j<3;j++)a[NA*4+j]+=(b[NA*4+j]-a[NA*4+j])*w}
 const angDiffP=(a,b)=>{let d=a-b;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;return d};
+
+
+/* ===== personnages réalistes : échantillonnage des clips (52 os) et rotation en repère modèle ===== */
+function sampleH(name,t,out,mask){const A=HUM.A,c=A.C[name];if(!c)return false;const NA=A.NA,n=c.n,f=c.loop?(((t/c.dur)%1+1)%1)*(n-1):clamp(t*c.fps,0,n-1),i0=Math.floor(f),i1=Math.min(n-1,i0+1),u=f-i0;
+ for(const k of mask)THREE.Quaternion.slerpFlat(out,k*4,c.q,(i0*NA+k)*4,c.q,(i1*NA+k)*4,u);for(let j=0;j<3;j++)out[NA*4+j]=c.p[i0*3+j]*(1-u)+c.p[i1*3+j]*u;return true}
+function mixH(a,b,w,mask,pos){if(w<=0)return;w=Math.min(1,w);for(const k of mask)THREE.Quaternion.slerpFlat(a,k*4,a,k*4,b,k*4,w);if(pos){const o=HUM.A.NA*4;for(let j=0;j<3;j++)a[o+j]+=(b[o+j]-a[o+j])*w}}
+const _Z=new THREE.Vector3(0,0,1),_X=new THREE.Vector3(1,0,0),_Y=new THREE.Vector3(0,1,0),_qa=new THREE.Quaternion(),_qb=new THREE.Quaternion(),_qc=new THREE.Quaternion();
+function rotM(bone,stop,axis,ang){_qa.identity();const ch=[];let p=bone.parent;while(p&&p!==stop){ch.push(p);p=p.parent}for(let i=ch.length-1;i>=0;i--)_qa.multiply(ch[i].quaternion);
+ _qb.setFromAxisAngle(axis,ang);_qc.copy(_qa).invert();bone.quaternion.premultiply(_qa).premultiply(_qb).premultiply(_qc)}
 
 export class Person{
  constructor(look,opts={}){
@@ -247,6 +259,8 @@ export class Person{
   this.build();
  }
  build(){
+  if(this.h){disposeHuman(this.h);this.piv?.parent?.remove(this.piv);this.h=null}
+  if(HUM.ready&&!this.noReal)return this.buildReal();
   if(this.mesh){this.group.remove(this.mesh);this.mesh.geometry.dispose()}
   const geo=buildGeometry(this.look,this.q);
   const bones=[];for(let i=0;i<NB;i++)bones.push(new THREE.Bone());
@@ -260,7 +274,7 @@ export class Person{
   this.mesh=m;this.bones=bones;this.hip0=bones[B.hips].position.clone();this.P=null;this.seed=Math.random()*5;this.group.add(m);this.group.scale.setScalar(this.look.height*PS);
   this.extras();
  }
- extras(){/* auréole et ailes lumineuses */
+ extras(){/* auréole et ailes lumineuses */if(this.real)return;
   if(this.fx){this.fx.forEach(o=>o.parent.remove(o))}this.fx=[];const A=new Set(this.look.acc);
   if(A.has('aureole')){const o=new THREE.Mesh(new THREE.TorusGeometry(.16,.018,6,24),new THREE.MeshBasicMaterial({color:0xfff2a8,toneMapped:false}));o.rotation.x=Math.PI/2;o.scale.setScalar(.6);o.position.set(0,(J.head+.36-J.neck)*R.head,0);this.bones[B.head].add(o);this.fx.push(o)}
   if(A.has('ailes')){for(const s of [-1,1]){const g=new THREE.SphereGeometry(1,12,8);const o=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xc4a2ff,transparent:true,opacity:.75,toneMapped:false}));o.scale.set(.3,.48,.03);o.position.set(s*.22,.35,-.2);o.rotation.set(0,s*.5,s*.4);this.bones[B.spine].add(o);this.fx.push(o)}}
@@ -334,7 +348,7 @@ export class Person{
    else if(e==='mains'){aL.rotation.set(0,0,2.8);aR.rotation.set(0,0,-2.8);fL.rotation.z=.4;fR.rotation.z=-.4}
    if(this.emoteT<=0)this.emote=null}
  /* ===== Animations capturées : couches (base, haut du corps, action), fondus, inclinaison dans les virages ===== */
- update(dt,o={}){this.t+=dt;if(!ANIM.ready){this.updateProc(dt,o);return}
+ update(dt,o={}){if(this.real)return this.updateReal(dt,o);this.t+=dt;if(!ANIM.ready){this.updateProc(dt,o);return}
   const b=this.bones,sp=this.speed,T=this.T||(this.T=new Float32Array(PL)),S=this.S||(this.S=new Float32Array(PL));
   if(this.rag&&this.rag.state==='air'){this.updateProc(dt,o);this.P=null;return}
   if(!this.P){this.P=new Float32Array(PL);for(let k=0;k<NA;k++)b[ABI[k]].quaternion.toArray(this.P,k*4)}
@@ -371,6 +385,59 @@ export class Person{
   const yaw=this.group.rotation.y,dy=angDiffP(yaw,this.lastYaw??yaw)/Math.max(dt,1e-3);this.lastYaw=yaw;this.lean=lerp(this.lean||0,clamp(-dy*sp*.035,-.3,.3),Math.min(1,dt*6));
   if(moving)b[B.hips].rotateZ(this.lean);
   this.emoteOver(dt,true);if(this.talk>0)this.talk-=dt;this.face(dt)}
+
+ /* ===== Personnage réaliste (human.js) ===== */
+ buildReal(){const h=buildHuman(this.look);this.h=h;this.real=true;this.mesh=h.body;
+  const piv=new THREE.Group();piv.position.y=h.T.hipY;h.root.position.y=-h.T.hipY;piv.add(h.root);this.piv=piv;this.group.add(piv);
+  const b=h.bones,M={root:h.root,hips:b.pelvis,spine:b.spine_03,head:b.Head,armL:b.upperarm_l,armR:b.upperarm_r,legL:b.thigh_l,legR:b.thigh_r,foreL:b.lowerarm_l,foreR:b.hand_r,shinL:b.calf_l,shinR:b.calf_r,footL:b.foot_l,footR:b.foot_r};
+  this.bones=Object.keys(B).map(k=>M[k]||b.Head);this.hb=HUM.A.bones.map(n=>b[n]);this.pel0=b.pelvis.position.clone();
+  this.eye=h.eyeY;this.P=null;this.seed=Math.random()*5;this.group.scale.setScalar(this.look.height*h.scale);this.fx=[]}
+ updateReal(dt,o={}){const A=HUM.A,C=A.C,NA=A.NA,hb=this.hb;this.t+=dt;
+  // niveau de détail : visage au-delà de 30 m, animation ralentie au-delà de 45 m, doigts figés au-delà de 14 m
+  const gp=this.group.position,d=Math.hypot(gp.x-VIEW.x,gp.z-VIEW.z),det=d<30;if(det!==this._det){this._det=det;for(const m of this.h.meshes)if(m.userData.detail)m.visible=det;for(const m of this.h.att)m.visible=d<70}
+  if(d>45&&!this.isMe){this._acc=(this._acc||0)+dt;if(this._acc<(d>100?.22:.11))return;dt=this._acc;this._acc=0}
+  const MK=d<14||this.isMe?A.ALL:A.CORE,T=this.T||(this.T=new Float32Array(A.PL)),S=this.S||(this.S=new Float32Array(A.PL)),X=this.X||(this.X=new Float32Array(A.PL)),sp=this.speed;
+  const smp=(n,t,out,m=A.ALL)=>sampleH(n,t,out,m),calm=this.trait===TRAITS.calme||this.trait===TRAITS.timide;let moving=false;
+  if(!this.P){this.P=new Float32Array(A.PL);for(let k=0;k<NA;k++)hb[k].quaternion.toArray(this.P,k*4);this.P[NA*4]=this.pel0.x;this.P[NA*4+1]=this.pel0.y;this.P[NA*4+2]=this.pel0.z}
+  const r=this.rag;let rx=0,rz=0;
+  if(r&&r.state==='air'){r.rx=(r.rx||0)+(r.wx||0)*dt;r.rz=(r.rz||0)+(r.wz||0)*dt;rx=r.rx;rz=r.rz;smp('Jump_Loop',this.t*2.5,T)}
+  else if(r)smp('Death01',C.Death01.dur-.02,T);
+  else if(this.getUp>0){this.getUp-=dt;smp('Crouch_Idle_Loop',.3,T)}
+  else if(o.drive)smp('Driving_Loop',this.t,T);
+  else if(this.sit>.5)smp(this.talk>0?'Sitting_Talking_Loop':'Sitting_Idle_Loop',this.t,T);
+  else if(o.swim)smp(sp>.3?'Swim_Fwd_Loop':'Swim_Idle_Loop',this.t,T);
+  else if(o.air)smp('Jump_Loop',.5+Math.sin(this.t*2)*.2,T);
+  else if(this.emote==='danse'&&sp<.1)smp('Dance_Loop',this.t,T);
+  else if(this.emote==='peur'&&sp<.1)smp('Crouch_Idle_Loop',this.t,T);
+  else if(sp<.06){this.ph=0;smp(this.talk>0||this.emote==='parle'||this.emote==='rire'?'Idle_Talking_Loop':'Idle_Loop',this.t+this.seed,T)}
+  else{moving=true;const wk=calm?'Walk_Formal_Loop':'Walk_Loop';let a,bn,w;const sc=this.group.scale.y;
+   if(o.crouch){a=bn='Crouch_Fwd_Loop';w=0}else if(sp<3){a=wk;bn='Jog_Fwd_Loop';w=clamp((sp-1.7)/1.3,0,1)}else{a='Jog_Fwd_Loop';bn='Sprint_Loop';w=clamp((sp-3)/2.6,0,1)}
+   const ca=C[a],cb=C[bn],rate=((1-w)*sp/(ca.speed*ca.dur)+w*sp/(cb.speed*cb.dur))/sc;this.ph=((this.ph||0)+dt*rate)%1;
+   smp(a,this.ph*ca.dur,T);if(w>0){smp(bn,this.ph*cb.dur,S);mixH(T,S,w,A.ALL,true)}}
+  // tumble du ragdoll (pivot au bassin)
+  this.piv.rotation.x=lerp(this.piv.rotation.x,rx,r&&r.state==='air'?1:Math.min(1,dt*8));this.piv.rotation.z=lerp(this.piv.rotation.z,rz,r&&r.state==='air'?1:Math.min(1,dt*8));
+  const H=this.holdKind;if(H&&!r&&!(this.sit>.5)&&!o.drive){
+   if(H==='pistol'||H==='smg'||H==='shotgun'){const aim=this.aiming||(this.act&&this.act.k==='shoot');
+    if(aim){smp('Pistol_Aim_Neutral',0,S);const ap=this.aimPitch||0;if(ap>.05){smp('Pistol_Aim_Up',0,X);mixH(S,X,Math.min(1,ap*1.6),A.ALL)}else if(ap<-.05){smp('Pistol_Aim_Down',0,X);mixH(S,X,Math.min(1,-ap*1.6),A.ALL)}mixH(T,S,1,A.UPPER)}
+    else{smp('Pistol_Idle_Loop',this.t,S);mixH(T,S,moving?.75:1,moving?A.ARMS:A.UPPER)}}
+   else{smp('Sword_Idle',this.t,S);mixH(T,S,moving?.6:.9,moving?A.ARMR:A.ARMS)}}
+  if(this.act){const a=this.act,M=ACT[a.k]||ACT.punch,clip=a.k==='punch'?(this.pj?'Punch_Cross':'Punch_Jab'):M.c,c=C[clip];a.e=(a.e||0)+dt;const at=a.e*M.r+(M.o||0);
+   if(!c||at>=c.dur){this.act=null;if(a.k==='punch')this.pj=!this.pj}else{smp(clip,at,S);const w=Math.min(1,a.e/.07,(c.dur-at)/(M.r*.18));mixH(T,S,w,moving||M.up?A.UPPER:A.ALL,!(moving||M.up))}}
+  const k=1-Math.exp(-dt*(r?14:20)),P=this.P;for(const i of MK)THREE.Quaternion.slerpFlat(P,i*4,P,i*4,T,i*4,k);for(let j=0;j<3;j++)P[NA*4+j]+=(T[NA*4+j]-P[NA*4+j])*k;
+  for(const i of MK)hb[i].quaternion.fromArray(P,i*4);hb[0].position.set(P[NA*4],P[NA*4+1],P[NA*4+2]);
+  // inclinaison dans les virages
+  const yaw=this.group.rotation.y,dy=angDiffP(yaw,this.lastYaw??yaw)/Math.max(dt,1e-3);this.lastYaw=yaw;this.lean=lerp(this.lean||0,clamp(-dy*sp*.035,-.3,.3),Math.min(1,dt*6));
+  if(moving&&!r)this.piv.rotation.z=this.lean;
+  this.emoteReal(dt);if(this.talk>0)this.talk-=dt}
+ emoteReal(dt){if(!this.emote||this.act||this.rag)return;const e=this.emote,b=this.h.bones,t=this.t,R=this.h.root;this.emoteT-=dt;
+  if(e==='salut'){rotM(b.upperarm_r,R,_Z,-2.45);rotM(b.lowerarm_r,R,_Z,Math.sin(t*10)*.45-.3)}
+  else if(e==='mains'||e==='victoire'||e==='saut'){rotM(b.upperarm_r,R,_Z,-2.6);rotM(b.upperarm_l,R,_Z,2.6);if(e!=='mains')this.piv.position.y=this.h.T.hipY+Math.abs(Math.sin(t*7))*.2}
+  else if(e==='etire'){rotM(b.upperarm_r,R,_Z,-2.9);rotM(b.upperarm_l,R,_Z,2.9);rotM(b.spine_03,R,_X,-.15)}
+  else if(e==='ciel')rotM(b.Head,R,_X,-.5);
+  else if(e==='gene'||e==='soupir'||e==='boude')rotM(b.Head,R,_X,.35);
+  else if(e==='reflechit'){rotM(b.upperarm_r,R,_X,-1.2);rotM(b.lowerarm_r,R,_X,-1.9);rotM(b.Head,R,_Z,.12)}
+  else if(e==='bras'){rotM(b.upperarm_r,R,_X,-.7);rotM(b.upperarm_l,R,_X,-.7);rotM(b.lowerarm_r,R,_Y,-1.5);rotM(b.lowerarm_l,R,_Y,1.5)}
+  if(this.emoteT<=0){this.emote=null;this.piv.position.y=this.h.T.hipY}}
  /* ragdoll : membres qui battent l'air pendant le vol, corps étendu au sol, puis on se relève */
  ragPose(dt){const b=this.bones,r=this.rag,t=this.t;r.rx=(r.rx||0)+(r.wx||0)*dt;r.rz=(r.rz||0)+(r.wz||0)*dt;
   if(r.state==='air'){b[B.hips].rotation.set(r.rx,0,r.rz);const f=Math.sin(t*13),g=Math.cos(t*11);
@@ -381,7 +448,7 @@ export class Person{
    b[B.armL].rotation.set(-.2+s*.4,0,1.3-s*.5);b[B.armR].rotation.set(-.4,0,-1.1-s*.4);b[B.foreL].rotation.x=-.6;b[B.foreR].rotation.x=-.3-s*.5;
    b[B.legL].rotation.set(-.15-s*.3,0,.28);b[B.legR].rotation.set(-.05,0,-.18-s*.2);b[B.shinL].rotation.x=.3+s*.5;b[B.shinR].rotation.x=.15;b[B.head].rotation.set(0,(s-.5)*1.2,0)}}
  /* objet en main (couteau, batte, pistolet) attaché au poignet droit */
- hold(kind,mesh){if(this.held){this.held.parent?.remove(this.held);this.held=null}this.holdKind=kind||null;if(mesh){mesh.position.set(0,-.37,.03);this.bones[B.foreR].add(mesh);this.held=mesh}}
+ hold(kind,mesh){if(this.real){if(this.held){this.held.parent?.remove(this.held);this.held=null}this.holdKind=kind||null;if(mesh){holdHuman(this.h,kind,mesh);this.held=mesh}return}if(this.held){this.held.parent?.remove(this.held);this.held=null}this.holdKind=kind||null;if(mesh){mesh.position.set(0,-.37,.03);this.bones[B.foreR].add(mesh);this.held=mesh}}
  attack(k,d=.45){this.act={k,t:0,d,e:0}}
  knock(vx,vy,vz){this.rag={state:'air',vx,vy,vz,wx:(Math.random()-.5)*12,wz:(Math.random()-.5)*10,t:0,seed:Math.random(),back:Math.random()<.65};this.emote=null;this.act=null;this.speed=0}
  rise(){this.rag=null;this.getUp=.9}

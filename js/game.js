@@ -21,7 +21,7 @@ import {loadVehIndex,VEH,VEHB,garageFor,defaultVeh,spawnVehicle,removeVehicle,st
 import {crash,thud,horn,siren,sirenLevel,unlockAudio,loadSoundPack,stepSnd} from './sfx.js';
 import {emit,updFx,updTracers} from './fx.js';
 import {updGta,carHitPeople,gtaKey,gtaPerson,gtaPlayer,gtaCarHit,heistAction} from './gta.js';
-import {Person,sitY,defaultLook,sanitizeLook,stripPremium,labelSprite,bubbleSprite,TRAITS,loadAnims} from './people.js';
+import {Person,VIEW,sitY,defaultLook,sanitizeLook,stripPremium,labelSprite,bubbleSprite,TRAITS,loadAnims} from './people.js';
 import {lampU} from './textures.js';
 import {TILE} from './buildings.js';
 import {S,load,save,DATA as _D,memberById,meM,isPrem,themeOf,zoneSizeOf,roleOf,TH,projectOn} from './data.js';
@@ -140,7 +140,7 @@ function wander(n,dt,zn,fast){const p=n.p;
   const sp=(fast?3.6:1.5)*p.trait.speed,vx=dx/d*sp*dt,vz=dz/d*sp*dt;
   if(!blocked(p.pos.x+vx,p.pos.z+vz,.3)){p.pos.x+=vx;p.pos.z+=vz}else if(!blocked(p.pos.x+vx,p.pos.z,.3))p.pos.x+=vx;else if(!blocked(p.pos.x,p.pos.z+vz,.3))p.pos.z+=vz;else{if(++n.stuck>20){n.state='idle';n.t=.5}}
   p.speed=sp;p.group.rotation.y+=angDiff(Math.atan2(dx,dz),p.group.rotation.y)*Math.min(1,dt*8);p.group.position.set(p.pos.x,groundY(p.pos.x,p.pos.z),p.pos.z)}}
-function updPeople(dt){const pp=G.player?G.player.group.position:camera.position,far=Q.P.people>.7?260:180;
+function updPeople(dt){VIEW.x=camera.position.x;VIEW.y=camera.position.y;VIEW.z=camera.position.z;const pp=G.player?G.player.group.position:camera.position,far=Q.P.people>.7?260:180;
  for(const n of G.npcs){const p=n.p,d=Math.hypot(p.group.position.x-pp.x,p.group.position.z-pp.z);p.group.visible=d<far;if(!p.group.visible)continue;
   if(n.where==='home')wander(n,dt,n.home);else if(n.where==='prison')wanderBox(n,dt);else if(n.where==='seance'){if(Math.random()<dt*.04)p.play(pick(Math.random,['parle','rire','reflechit']),2.5)}
   else if(n.bot&&Math.random()<dt*.05)p.play('salut',2);
@@ -152,7 +152,7 @@ function wanderBox(n,dt){const p=n.p;if(n.state==='idle'){n.t-=dt;p.speed=0;if(n
 
 /* ===== Joueur ===== */
 export function spawnPlayer(){const m=meM();if(G.player)npcGroup.remove(G.player.group);
- const p=spawnPerson(lookOf(m),1);addLabel(p,m);G.player=p;G.me=m;p.vy=0;
+ const p=spawnPerson(lookOf(m),1);p.isMe=true;addLabel(p,m);G.player=p;G.me=m;p.vy=0;
  const zn=zones.get(m.id);let x,z;if(G.jail?.has(m.id)){x=PRISON.x;z=PRISON.z}else if(zn){[x,z]=spawnPoint(zn)}else{x=ASM.x;z=ASM.z+ASM.R+14}
  placePerson(p,x,z);controls.target.set(x,p.group.position.y+1.5,z);camera.position.set(x-8,p.group.position.y+7,z+12);G.zoneAt=undefined}
 function spawnPoint(zn){const c=zn.n*TILE/2;let best=null,bd=1e9;
