@@ -6,6 +6,10 @@ de quartiers (un par membre), des forêts, une montagne, un lac, un quartier d'a
 **Le jeu actuel est dans [`godot/`](godot/)** (Godot 4.8). C'est là qu'on continue. Tout le détail technique est dans
 [`godot/README.md`](godot/README.md).
 
+> **À lire en premier : [`docs/LISEZMOI.md`](docs/LISEZMOI.md).** C'est le sommaire de la conception du jeu
+> (le monde Surface / Envers, les spécialités, la magie, l'équilibrage, les mouvements, les boss, la réputation).
+> Il faut le lire avant de coder quoi que ce soit : il dit ce que le jeu doit devenir.
+
 ## Où est quoi
 
 | Dossier / fichier | Contenu |
@@ -20,6 +24,7 @@ Toutes les ressources tierces sont libres (CC0 ou MIT) : on peut les modifier et
 
 ## Reprendre le projet en 5 minutes
 
+0. Lire [`docs/LISEZMOI.md`](docs/LISEZMOI.md) et les documents qu'il liste.
 1. Cloner le dépôt :
    ```
    git clone https://github.com/mtheo54/SIMCICOUILLE.git
