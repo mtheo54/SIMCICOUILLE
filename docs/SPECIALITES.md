@@ -31,12 +31,12 @@ Le serveur a donc besoin de tous les profils, et les joueurs ont intérêt à s'
 |---|---|---|---|
 | Magicien | jusqu'au niveau 10 | jusqu'au niveau 2 | jusqu'au niveau 5 |
 | Scientifique | jusqu'au niveau 2 | jusqu'au niveau 10 | jusqu'au niveau 5 |
-| Magicien + Scientifique (Technomancien) | jusqu'au niveau 10 | jusqu'au niveau 10 | jusqu'au niveau 10 |
+| Magicien + Scientifique (Technomancien) | jusqu'au niveau 10 | jusqu'au niveau 10 | jusqu'au niveau 10, mais un seul livre partagé |
 | Autres spécialités | aucune fusion | aucune fusion | aucune fusion |
 
-Le **niveau maximum de fusion** augmente avec le niveau de spécialité : 3 au départ, 5 au niveau 5, 7 au niveau 10, 9 au niveau 15, 10 au niveau 20.
+Le **niveau maximum de fusion** augmente avec le niveau de spécialité : 3 au départ, 5 au niveau 5, 7 au niveau 10, 9 au niveau 15, 10 au niveau 20. Il faut aussi la **maîtrise** des éléments, gagnée à l'entraînement, et écrire chaque fusion dans son grimoire ou son carnet de labo (voir `EQUILIBRAGE.md`).
 
-Les autres spécialités ne fusionnent pas, mais elles utilisent les **parchemins** (magie) et les **gadgets** (science) fabriqués par les Magiciens et les Scientifiques, jusqu'au niveau 6. Ça crée un vrai commerce entre joueurs.
+Les autres spécialités ne fusionnent pas, mais elles utilisent les **parchemins** (magie) et les **gadgets** (science) fabriqués par les Magiciens et les Scientifiques, jusqu'au niveau 4, à usage unique et à puissance réduite. Ça crée un vrai commerce entre joueurs.
 
 Une **fusion à deux** est possible : un Magicien et un Scientifique se retrouvent à un autel ou un laboratoire pour faire ensemble une fusion hybride au-delà du niveau 5.
 
@@ -200,27 +200,114 @@ Chaque spécialité a des **éléments d'affinité**. Les pouvoirs et attributs 
 | **Survivaliste** | | | | | | | | | | | Documentariste |
 
 ### Bonus de duo
-Chaque duo débloque un **bonus unique** quand les deux spécialités atteignent le niveau 10. Exemples :
+Chaque duo débloque un **bonus unique** quand les deux spécialités atteignent le niveau 10. Aucun bonus ne donne de puissance brute en plus : ils ouvrent un **style de jeu** (voir `EQUILIBRAGE.md`).
 
+#### Avec Magicien
 | Duo | Bonus |
 |---|---|
-| Technomancien | Fusionne seul les hybrides magie + science jusqu'au niveau 10. |
-| Savant fou | Fusions instables : une chance sur deux d'obtenir un résultat deux fois plus puissant… ou d'exploser. |
-| Druide | Se transforme en animal (loup, ours, aigle). |
-| Barde | Ses morceaux de musique sont des sorts qui boostent les alliés autour. |
-| Inquisiteur | Détecte la magie, l'annule, et a des menottes anti-magie. |
-| Géomancien | Terraformage magique sans coût. |
-| Généticien | Crée des créatures hybrides et des animaux mutants. |
-| Démineur | Peut désamorcer les bombes jusqu'au niveau 8, nukes comprises. |
-| Sauveteur | Après une catastrophe, reconstruit trois fois plus vite et dégage les survivants. |
-| Préfet | Déclare des zones sûres où les pouvoirs au-dessus du niveau 3 sont interdits. |
-| Chauffeur de braquage | En voiture, la police perd ta trace deux fois plus vite. |
-| Flic ripou | Peut effacer un avis de recherche contre de l'argent, au risque de se faire prendre. |
-| Chirurgien esthétique | Change le visage d'un joueur, ce qui remet son niveau de recherche à zéro. |
-| Faussaire | Faux billets, faux papiers et copies d'objets rares. |
-| Constructeur auto | Conçoit un modèle de voiture et le vend en série dans les concessions. |
-| Pilote de combat | Pilote des avions et des hélicoptères armés. |
-| Médecin légiste | Identifie l'auteur d'un crime en examinant le corps. |
-| Producteur | Organise des événements (concerts, courses, combats) qui rapportent de l'argent. |
+| Technomancien (+ Scientifique) | Écrit seul des recettes hybrides magie + science, sans partenaire. Un seul livre partagé pour les deux domaines. |
+| Forgemage (+ Ingénieur) | Enchante les machines et les constructions : une porte qui lance des éclairs, une tourelle de glace. |
+| Géomancien (+ Bâtisseur) | Modèle le terrain par la magie, deux fois plus vite et sans engins. |
+| Mage de guerre (+ Combattant) | Lance les sorts jusqu'au niveau 3 sans ranger son arme. |
+| Coureur d'éther (+ Pilote) | Le véhicule conduit reçoit un sort d'Air ou de Vélocité (saut, accélération) sans prendre d'emplacement. |
+| Clerc (+ Médecin) | Les sorts de Vie et de Sacré soignent aussi le poison, les brûlures et les radiations. |
+| Illusionniste (+ Hors-la-loi) | Ses illusions trompent aussi les caméras et la police PNJ ; ses déguisements durent deux fois plus longtemps. |
+| Inquisiteur (+ Policier) | Détecte les sorts actifs autour de lui et pose des menottes anti-magie. |
+| Marchand d'enchantements (+ Entrepreneur) | Sa boutique vend ses parchemins même quand il n'est pas connecté. |
+| Druide (+ Survivaliste) | Se transforme en animal (loup, ours, aigle) pendant 2 min. |
+| Barde (+ Artiste) | Tant qu'il joue de la musique, les alliés autour gagnent en vitesse ou en défense. |
 
-Les autres duos ont un bonus plus simple : les passifs des deux spécialités sont renforcés de 10 %.
+#### Avec Scientifique
+| Duo | Bonus |
+|---|---|
+| Inventeur (+ Ingénieur) | Ses gadgets ont deux fois plus de charges. |
+| Architecte du futur (+ Bâtisseur) | Construit du high-tech en Surface : portes automatiques, ascenseurs, panneaux solaires, plaques de gravité. |
+| Expert en armement (+ Combattant) | Fabrique des armes expérimentales (laser, canon électrique) utilisables par les autres, avec des munitions limitées. |
+| Pilote d'essai (+ Pilote) | Ses prototypes (antigravité, fusée) ne s'abîment pas quand ils ratent ; il voit les données du véhicule en direct. |
+| Généticien (+ Médecin) | Crée des compagnons mutants à partir d'échantillons de créatures. |
+| Savant fou (+ Hors-la-loi) | Fusions instables : une chance sur deux d'obtenir 50 % de puissance en plus… ou que ça lui explose dessus. |
+| Police scientifique (+ Policier) | Analyse ADN et empreintes : retrouve l'auteur d'un crime en une minute. |
+| Industriel (+ Entrepreneur) | Une usine fabrique ses gadgets en série, en qualité réduite. |
+| Biologiste (+ Survivaliste) | Identifie la faune et la flore rares ; ses échantillons valent plus cher ; immunisé aux toxines naturelles. |
+| Artiste numérique (+ Artiste) | Pose des hologrammes permanents : pubs, statues, décors de concert. |
+
+#### Avec Ingénieur
+| Duo | Bonus |
+|---|---|
+| Maître d'œuvre (+ Bâtisseur) | Ses bâtiments peuvent avoir des parties mobiles (pont-levis, porte de garage, toit ouvrant) sans câblage. |
+| Sapeur (+ Combattant) | Pose barricades, mines et tourelles deux fois plus vite en combat. |
+| Préparateur (+ Pilote) | Règle son véhicule en pleine course et répare instantanément au stand. |
+| Bionicien (+ Médecin) | Pose des prothèses qui donnent un petit bonus (saut ou force). |
+| Maquilleur (+ Hors-la-loi) | Change en 30 s la plaque et la couleur d'une voiture volée, qui n'est plus recherchée. |
+| Démineur (+ Policier) | Désamorce les bombes jusqu'au niveau 8, nukes comprises, ainsi que les pièges et gadgets. |
+| Constructeur auto (+ Entrepreneur) | Conçoit un modèle de voiture et le vend en série en concession. |
+| Débrouillard (+ Survivaliste) | Fabrique outils et véhicules de fortune avec des déchets et des matériaux récoltés. |
+| Customiseur (+ Artiste) | Kits carrosserie, néons, peintures spéciales ; ses voitures rapportent de la réputation. |
+
+#### Avec Bâtisseur
+| Duo | Bonus |
+|---|---|
+| Fortificateur (+ Combattant) | Murs et bunkers deux fois plus solides ; construit des forts dans l'Envers. |
+| Conducteur d'engins (+ Pilote) | Conduit grues, bulldozers et tunneliers, qui avancent deux fois plus vite. |
+| Sauveteur (+ Médecin) | Après une catastrophe, dégage les survivants et reconstruit trois fois plus vite. |
+| Promoteur véreux (+ Hors-la-loi) | Construit des passages secrets, des pièces cachées et des tunnels. |
+| Préfet (+ Policier) | Déclare des zones sûres temporaires (événements) où les pouvoirs au-dessus du niveau 2 sont coupés. |
+| Promoteur (+ Entrepreneur) | Ses bâtiments se louent 30 % plus cher. |
+| Paysagiste (+ Survivaliste) | Fait pousser forêts, parcs et jardins trois fois plus vite ; des animaux viennent s'y installer. |
+| Architecte (+ Artiste) | Débloque des styles d'architecture uniques et des décorations de façade. |
+
+#### Avec Combattant
+| Duo | Bonus |
+|---|---|
+| Pilote de combat (+ Pilote) | Pilote des hélicoptères et des avions armés dans les zones autorisées, et tire depuis un véhicule sans malus. |
+| Médecin de guerre (+ Médecin) | Soigne en se déplaçant et sous le feu, sans être interrompu. |
+| Gangster (+ Hors-la-loi) | Recrute 2 hommes de main PNJ qui le suivent. |
+| Agent spécial (+ Policier) | Marque les ennemis pour toute son équipe ; accès aux missions d'élite. |
+| Mercenaire (+ Entrepreneur) | Accepte les contrats des autres joueurs (escorte, protection, combats en arène), payés automatiquement. |
+| Ranger (+ Survivaliste) | +20 % de dégâts contre les monstres ; pose des pièges à monstres. |
+| Gladiateur (+ Artiste) | Gagne la faveur du public dans les Fosses : le public lui lance des bonus, et ses gains de paris sont multipliés par 1,5. |
+
+#### Avec Pilote
+| Duo | Bonus |
+|---|---|
+| Ambulancier (+ Médecin) | Soigne depuis un véhicule en marche ; le trafic s'écarte sur son passage. |
+| Chauffeur de braquage (+ Hors-la-loi) | En voiture, la police perd sa trace deux fois plus vite. |
+| Motard de police (+ Policier) | Herses, manœuvres de poursuite parfaites et moto de police rapide. |
+| Transporteur (+ Entrepreneur) | Livraisons et courses de taxi deux fois mieux payées ; camion à grande remorque. |
+| Baroudeur (+ Survivaliste) | Garde son adhérence partout (sable, neige, boue) et passe les zones de gravité de l'Envers en véhicule normal. |
+| Cascadeur (+ Artiste) | Les cascades enchaînées rapportent argent et réputation, avec un ralenti automatique. |
+
+#### Avec Médecin
+| Duo | Bonus |
+|---|---|
+| Doc du milieu (+ Hors-la-loi) | Clinique clandestine : soigne les recherchés sans les signaler et vend des soins au marché noir. |
+| Médecin légiste (+ Policier) | Trouve la cause d'une mort et l'identité du coupable en examinant le corps. |
+| Pharmacien (+ Entrepreneur) | Fabrique des médicaments et des antidotes vendus en boutique. |
+| Herboriste (+ Survivaliste) | Crée des remèdes avec les plantes des Terres profondes. |
+| Chirurgien esthétique (+ Artiste) | Change le visage d'un joueur, ce qui remet son niveau de recherche à zéro (une fois par jour). |
+
+#### Avec Hors-la-loi
+| Duo | Bonus |
+|---|---|
+| Flic ripou (+ Policier) | Efface un avis de recherche contre de l'argent, au risque d'une enquête interne. |
+| Blanchisseur (+ Entrepreneur) | Transforme l'argent des braquages en argent propre grâce à ses commerces, sans perte. |
+| Braconnier (+ Survivaliste) | Capture des monstres vivants pour les vendre aux Fosses. |
+| Faussaire (+ Artiste) | Faux billets, faux papiers et copies d'objets rares (que la Police scientifique peut repérer). |
+
+#### Avec Policier
+| Duo | Bonus |
+|---|---|
+| Sécurité privée (+ Entrepreneur) | Vend des contrats de protection : les propriétés protégées ont une alarme et des gardes PNJ. |
+| Garde forestier (+ Survivaliste) | Fait la police dans les Terres profondes : voit les braconniers et a accès aux postes avancés. |
+| Infiltré (+ Artiste) | Se déguise en membre de gang pour entrer dans les planques sans déclencher d'alerte. |
+
+#### Avec Entrepreneur
+| Duo | Bonus |
+|---|---|
+| Exploitant (+ Survivaliste) | Installe des mines et des scieries automatiques dans l'Envers. |
+| Producteur (+ Artiste) | Organise des événements (concerts, courses, combats) qui rapportent de l'argent. |
+
+#### Survivaliste + Artiste
+| Duo | Bonus |
+|---|---|
+| Documentariste | Ses photos et films de créatures rares se vendent cher ; s'il découvre une espèce, il lui donne son nom pour tout le serveur. |

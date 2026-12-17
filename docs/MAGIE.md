@@ -653,27 +653,36 @@ Chaque équipement a **1 à 3 emplacements**. On y incruste un élément, et l'a
 ## 5. Règles (à valider)
 
 ### Paliers de puissance
-| Niveaux | Ce qu'il faut | Exemples |
-|---|---|---|
-| 1 à 3 | Mana seulement, lancé à la main. | Boule de feu, laser, drones. |
-| 4 à 6 | Un **catalyseur** (laboratoire, autel ou réacteur) et 10 à 60 s de préparation. | Missile, Titan, bombe atomique. |
-| 7 et 8 | Un **site spécial** (base militaire, observatoire, centrale) et 2 à 10 min de préparation, visible par tout le serveur sur la carte. | Bombe H, Bombe tsar. |
-| 9 et 10 | **Plusieurs joueurs** ensemble, un objet rare et un seul lancement par serveur et par jour. | Antimatière, Big Bang. |
+| Niveaux | Ce qu'il faut | Où | Exemples |
+|---|---|---|---|
+| 1 à 3 | Mana seulement, lancé à la main. | Partout, Surface comprise | Boule de feu, laser, drones. |
+| 4 à 6 | Un **catalyseur** (laboratoire, autel ou réacteur) et 10 à 60 s de préparation. | Envers : Cité, Fosses, Ceinture | Missile, Titan, bombe atomique. |
+| 7 et 8 | Un **site spécial** (centrale, observatoire, ruines anciennes) et 2 à 10 min de préparation, visible par tout le serveur sur la carte. | Terres profondes | Bombe H, Bombe tsar. |
+| 9 et 10 | **Plusieurs joueurs** ensemble, un objet rare et un seul lancement par serveur et par jour. | Le Noyau, lors d'événements | Antimatière, Big Bang. |
+
+Les limites exactes par zone sont dans `EQUILIBRAGE.md`, et les zones dans `MONDE.md`. **La Surface reste calme : rien au-dessus du niveau 3, et jamais de dégâts aux constructions des autres.**
+
+### Écriture et entraînement
+Une fusion s'écrit à la main dans un **grimoire** (Magicien) ou un **carnet de labo** (Scientifique). Il faut :
+- avoir assez de **maîtrise** des deux ingrédients, gagnée en s'entraînant ;
+- avoir de l'**encre** ou des matériaux ;
+- réussir le **tracé des runes** ou le mini-jeu de fabrication.
+
+Le nombre de pages est limité. Détails dans `EQUILIBRAGE.md`.
 
 ### Mana
 - Jauge sous la vie, qui se recharge lentement.
 - Le coût double à chaque niveau : environ 10 mana au niveau 1, 160 au niveau 5, 5 000 au niveau 10.
 - Pour les gros niveaux, on stocke de l'énergie dans des cristaux de mana, des batteries ou des réacteurs.
 
-### Nukes et grosses destructions
-- **Sirène et compte à rebours** visibles par tout le monde : les joueurs ont le temps de fuir ou d'essayer de désamorcer.
-- **Réponse de l'armée** : un niveau de recherche au-delà des 5 étoiles, avec blindés, hélicoptères et chasseurs.
+### Nukes et grosses destructions (uniquement dans l'Envers)
+- **Sirène et compte à rebours** visibles par tout le monde : les joueurs ont le temps de fuir ou d'essayer de désamorcer (Démineur, Policier niveau 15).
 - **Retombées radioactives** : zone dangereuse pendant quelques minutes, combinaison NBC conseillée.
-- **Reconstruction** : en mode GTA, la ville détruite se reconstruit toute seule petit à petit (chantiers, grues). Les maisons et constructions des joueurs sont protégées ou restaurées.
-- Le serveur peut désactiver certains niveaux par zone (zones sûres, ville du créateur).
+- **Régénération** : le terrain et les îles touchés se reforment petit à petit.
+- Les avant-postes des joueurs dans l'Envers peuvent être touchés. Les parcelles de la Surface, jamais.
 
 ### Découverte et incrustation
-- Au départ, on ne connaît que les éléments de base ; les recettes se découvrent en essayant, et un carnet garde celles trouvées.
+- Au départ, on ne connaît que les éléments de base ; les recettes se découvrent en essayant, et on les écrit dans son grimoire ou son carnet de labo.
 - Retirer un élément d'un équipement le détruit : chaque choix compte. Les objets rares ont 3 emplacements.
 
 ### Combos en jeu
