@@ -1,7 +1,8 @@
 /* traffic.js — circulation : voitures sur l'autoroute (2 x 2 voies, à droite), voitures sur les routes des quartiers,
    voiture du joueur, train (si la ligne existe) et avion de ligne (si l'aéroport existe). */
 import * as THREE from '../vendor/three.module.min.js';
-import {scene,Q} from './render.js';
+import {scene,Q,sky_} from './render.js';
+import {carNight} from './carmodel.js';
 import {MODELS,carMat,modelMat} from './assets.js';
 import {HW,RAIL,SITES} from './world.js';
 import {ROAD_TYPES,samplePts,roadProfile} from './roads.js';
@@ -83,7 +84,7 @@ function updPlane(dt){const on=projectOn('aeroport');if(!on){if(plane)plane.visi
 /* ----- Mise à jour ----- */
 /* file d'attente : on ralentit derrière une voiture plus lente sur la même route */
 function queueK(c,list,L){let k=1;for(const o of list){if(o===c||o.o!==c.o||o.dir!==c.dir)continue;const d=(o.s-c.s)*c.dir;if(d>0&&d<14)k=Math.min(k,Math.max(0,(d-6)/8))}return k}
-export function updTraffic(dt,cam,player){updLights(performance.now()/1000);
+export function updTraffic(dt,cam,player){updLights(performance.now()/1000);carNight(sky_.lamp||0);
  const counts={},rc={};for(const m of CAR_MODELS)counts[m]=0;const far=Math.min(900,Q.P.far*.4),near=NEAR[Q.tier]??150;live.length=0;
  const put=(c,x,y,z,yaw)=>{tmpQ.setFromAxisAngle(UP,yaw);tmpV.set(x,y,z);tmpM.compose(tmpV,tmpQ,ONE);const dx=x-cam.x,dz=z-cam.z;
   if(c.rs&&dx*dx+dz*dz<near*near){const im=realMesh(c.rs);if(im){const i=rc[c.rs]=(rc[c.rs]||0);if(i<im.instanceMatrix.count){im.setMatrixAt(i,tmpM);rc[c.rs]++;const v=VEHB.get(c.rs);live.push({x,z,w:v.w,l:v.l,yaw,c});return}}}

@@ -7,7 +7,7 @@
    Roues séparées du modèle (rotation, braquage), habitacle détaillé, carrosserie déformable, préparation (atelier), nitro. */
 import * as THREE from '../vendor/three.module.min.js';
 import {scene,Q,sky_} from './render.js';
-import {geoFrom,texture} from './mint.js';
+import {carModel,carSpec,paintMat,matsFor,carMats} from './carmodel.js';
 import {clamp,lerp,angDiff} from './util.js';
 import {EngineSound} from './sfx.js';
 import {emit} from './fx.js';
@@ -33,6 +33,7 @@ export const VEH=[];export const VEHB=new Map();
 export async function loadVehIndex(){try{const j=await (await fetch('assets/veh/index.json')).json();
  for(const m of j){const s=SPEC[m.slug]||[1500,120,200,.95,34,4];const [mass,kw,vmax,mu,steer,cyl,fuel,cab]=s;
   const v=vmax/3.6,P=kw*1000,Crr=.012,g=9.81;
+  const cs=carSpec(m.slug);m.l=cs.l;m.w=cs.w;m.h=cs.h;
   const o={...m,mass,P,vmax:v,mu,steer:steer*Math.PI/180,cyl,diesel:fuel==='d',ev:!cyl,cab:cab||0,wb:m.l*.6,
    CdA:Math.max(.3,(P*.92-Crr*mass*g*v)*2/(1.2*v*v*v)),gears:cyl?(mass>5000?[.2,.36,.52,.7,.86,1]:[.2,.34,.5,.66,.82,1]):[1],red:cyl?(fuel==='d'?3800:cyl>=8?7000:6500):16000};
   VEH.push(o);VEHB.set(m.slug,o)}}catch(e){console.warn('Véhicules indisponibles',e)}}
@@ -43,38 +44,8 @@ export function defaultVeh(role){const own=VEH.filter(v=>v.role===role);return (
 /* ----- modèles : carrosserie + roues séparées (détectées dans le maillage), chargés à la demande ----- */
 const done=new Map(),pending=new Map();
 export const vehNow=s=>done.get(s)||null;
-export function vehModel(slug){if(done.has(slug))return Promise.resolve(done.get(slug));if(pending.has(slug))return pending.get(slug);
- const rich=Q.tier==='haute'||Q.tier==='equilibre',base='assets/veh/'+slug,info=VEHB.get(slug);
- const p=Promise.all([fetch(base+'.json').then(r=>r.json()),texture(base+'.col.webp',true)]).then(async([j,map])=>{
-  const [mr,nrm]=await Promise.all([rich&&j.mr?texture(j.mr):null,rich&&j.nrm?texture(j.nrm):null]);const geo=await geoFrom(j);
-  if(info?.flip)geo.rotateY(Math.PI);
-  const mat=new THREE.MeshStandardMaterial({map,normalMap:nrm,normalScale:new THREE.Vector2(1,-1),roughnessMap:mr,metalnessMap:mr,roughness:mr?1:.5,metalness:mr?1:.3,envMapIntensity:1.2});
-  const o={geo,mat,...splitWheels(geo),avg:avgColor(map)};done.set(slug,o);pending.delete(slug);return o}).catch(e=>{console.warn('Véhicule',slug,e);pending.delete(slug);return null});
- pending.set(slug,p);return p}
-/* couleur dominante de la carrosserie (pour le capot vu de l'intérieur) */
-function avgColor(t){try{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(t.image,0,0,32,32);const d=x.getImageData(0,0,32,32).data,h={};
- for(let i=0;i<d.length;i+=4){const k=(d[i]>>5)+'-'+(d[i+1]>>5)+'-'+(d[i+2]>>5);h[k]=(h[k]||0)+1}const k=Object.entries(h).sort((a,b)=>b[1]-a[1])[0][0].split('-').map(v=>(+v*32+16)/255);return k.map(v=>Math.pow(v,2.2))}catch(e){return null}}
-/* Les modèles sont d'un seul tenant : on retrouve les roues (points de contact au sol regroupés par essieu, rayon du pneu
-   = cercle le plus dense de sommets autour de l'essieu) et on découpe les triangles qui leur appartiennent, pour pouvoir
-   les faire tourner et braquer. */
-function splitWheels(geo){const p=geo.attributes.position.array,ix=geo.index.array,nv=p.length/3;let mnx=1e9,mxx=-1e9;for(let i=0;i<nv;i++){mnx=Math.min(mnx,p[i*3]);mxx=Math.max(mxx,p[i*3])}
- const W=mxx-mnx,low=[];for(let i=0;i<nv;i++)if(p[i*3+1]<.05&&Math.abs(p[i*3])>W*.18)low.push(i);if(low.length<6)return{body:geo,wheels:[]};
- low.sort((a,b)=>p[a*3+2]-p[b*3+2]);const cl=[];let cur=[low[0]];for(let k=1;k<low.length;k++){if(p[low[k]*3+2]-p[low[k-1]*3+2]>.55){cl.push(cur);cur=[]}cur.push(low[k])}cl.push(cur);
- const axles=cl.filter(c=>c.length>=3).map(c=>{let z0=1e9,z1=-1e9,xl=0,xr=0;for(const i of c){const z=p[i*3+2],x=p[i*3];z0=Math.min(z0,z);z1=Math.max(z1,z);if(x>0)xl=Math.max(xl,x);else xr=Math.min(xr,x)}return{z:(z0+z1)/2,xl,xr}});
- if(axles.length<2||axles.length>4)return{body:geo,wheels:[]};
- for(const a of axles){let best=.3,bc=0;for(let r=.22;r<=.62;r+=.01){let n=0;for(let i=0;i<nv;i++){const x=p[i*3];if(!((x>0&&x>a.xl-.42)||(x<0&&x<a.xr+.42)))continue;const d=Math.hypot(p[i*3+1]-r,p[i*3+2]-a.z);if(d>r-.025&&d<r+.012)n++}if(n>bc*1.04){bc=n;best=r}}a.r=best}
- // affectation des triangles
- const owner=new Int8Array(ix.length/3).fill(-1),wl=[];axles.forEach((a,k)=>{for(const s of [1,-1])wl.push({a,k,s,x:s>0?a.xl-.12:a.xr+.12})});
- for(let t=0;t<ix.length/3;t++){let w=-1;for(let j=0;j<3;j++){const i=ix[t*3+j],x=p[i*3],y=p[i*3+1],z=p[i*3+2];let f=-1;
-   for(let q=0;q<wl.length;q++){const o=wl[q];if(o.s>0?x<o.a.xl-.45:x>o.a.xr+.45)continue;if(Math.hypot(y-o.a.r,z-o.a.z)<=o.a.r*1.05){f=q;break}}
-   if(f<0||(w>=0&&f!==w)){w=-1;break}w=f}owner[t]=w}
- const sub=(pred,off)=>{const map=new Int32Array(nv).fill(-1),P=[],U=[],I=[],uv=geo.attributes.uv.array;for(let t=0;t<owner.length;t++){if(!pred(owner[t]))continue;for(let j=0;j<3;j++){const i=ix[t*3+j];if(map[i]<0){map[i]=P.length/3;P.push(p[i*3]-off[0],p[i*3+1]-off[1],p[i*3+2]-off[2]);U.push(uv[i*2],uv[i*2+1])}I.push(map[i])}}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return g};
- const zMax=Math.max(...axles.map(a=>a.z));
- const wheels=wl.map((o,q)=>({geo:sub(w=>w===q,[o.x,o.a.r,o.a.z]),x:o.x,y:o.a.r,z:o.a.z,r:o.a.r,front:o.a.z===zMax,s:o.s})).filter(w=>w.geo.index.count>60);
- if(wheels.length<4)return{body:geo,wheels:[]};
- return{body:sub(w=>w<0,[0,0,0]),wheels}}
-
+export function vehModel(slug){if(done.has(slug))return Promise.resolve(done.get(slug));
+ try{const c=carModel(slug,1);const o={geo:c.inst.geo,mat:c.inst.mats,car:c};done.set(slug,o);return Promise.resolve(o)}catch(e){console.warn('Véhicule',slug,e);return Promise.resolve(null)}}
 /* ----- feux : halos additifs (phares, feux stop, gyrophares) ----- */
 let glowT=null;function glowTex(){if(glowT)return glowT;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.7)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return glowT=new THREE.CanvasTexture(c)}
@@ -95,11 +66,11 @@ export function tuneOf(S,slug){S.tune=S.tune||{};return S.tune[slug]||(S.tune[sl
 /* ----- véhicule piloté ----- */
 export function spawnVehicle(slug,x,y,z,yaw,tune={},look=null){const info=VEHB.get(slug)||VEH[0];const g=new THREE.Group(),body=new THREE.Group(),shell=new THREE.Group();g.add(body);body.add(shell);scene.add(g);
  const T={P:1+TUNE.eng.v[tune.eng||0]+TUNE.turbo.v[tune.turbo||0],brk:1+TUNE.brk.v[tune.brk||0],mu:1+TUNE.tyre.v[tune.tyre||0],low:TUNE.sus.v[tune.sus||0],armor:TUNE.armor.v[tune.armor||0],nos:!!tune.nos,paint:PAINT[tune.paint||0]};
- const st={slug:info.slug,info,T,g,body,shell,x,y,z,yaw,vx:0,vz:0,vy:0,yr:0,steer:0,thr:0,brk:0,rpm:900,gear:1,pitch:0,roll:0,bp:0,br:0,slip:0,air:false,hit:0,dmg:0,dead:false,nos:1,nosOn:false,spin:0,wheels:[],
+ const st={em:{},slug:info.slug,info,T,g,body,shell,x,y,z,yaw,vx:0,vz:0,vy:0,yr:0,steer:0,thr:0,brk:0,rpm:900,gear:1,pitch:0,roll:0,pr:0,rr:0,bp:0,br:0,slip:0,air:false,hit:0,dmg:0,dead:false,nos:1,nosOn:false,spin:0,wheels:[],
   cam:{yaw,mode:'chase',look:0,pos:null,shake:0},snd:new EngineSound({...info,turbo:!!tune.turbo}),emitT:0};
- vehModel(info.slug).then(m=>{if(!m||!g.parent)return;let mat=m.mat;if(T.paint){mat=m.mat.clone();mat.color=new THREE.Color(T.paint).lerp(new THREE.Color(0xffffff),.25)}
-  if(!T.paint&&st.hoodMat&&m.avg)st.hoodMat.color.setRGB(...m.avg);const bg=m.body.clone();st.orig=bg.attributes.position.array.slice();const o=new THREE.Mesh(bg,mat);o.castShadow=true;o.receiveShadow=true;shell.add(o);st.mesh=o;
-  for(const w of m.wheels){const steer=new THREE.Group();steer.position.set(w.x,w.y,w.z);const sp=new THREE.Mesh(w.geo,m.mat);sp.castShadow=true;steer.add(sp);body.add(steer);st.wheels.push({...w,steer,sp,camber:0})}});
+ {const c=carModel(info.slug);const paint=T.paint?paintMat(info.slug,new THREE.Color(T.paint)):c.paint;const mats=matsFor(c.keys,info.slug,paint).map(m=>{const M=carMats();for(const k of ['tail','head','bred','bblue'])if(m===M[k])return st.em[k]||(st.em[k]=m.clone());return m});
+  st.paintMat=paint;st.gm=suspOf(info,c.dims);const bg=c.geo.clone();st.orig=bg.attributes.position.array.slice();const o=new THREE.Mesh(bg,mats);o.castShadow=true;o.receiveShadow=true;shell.add(o);st.mesh=o;
+  for(const w of c.wheels){const steer=new THREE.Group();steer.position.set(w.x,w.y,w.z);const sp=new THREE.Mesh(c.wheelGeo[w.s].geo,c.wheelMats);sp.castShadow=true;steer.add(sp);body.add(steer);st.wheels.push({...w,steer,sp,camber:0,base:w.y,comp:0})}}
  const {w,h,l}=info,hy=clamp(h*.42,.6,1.05),by=clamp(h*.5,.75,1.3);
  st.head=[1,-1].map(s=>{const o=halo(0xfff4d8,.55);o.position.set(s*w*.33,hy,l/2-.05);shell.add(o);return o});
  st.tail=[1,-1].map(s=>{const o=halo(0xff2a1a,.45);o.position.set(s*w*.36,by,-l/2+.05);shell.add(o);return o});
@@ -107,7 +78,7 @@ export function spawnVehicle(slug,x,y,z,yaw,tune={},look=null){const info=VEHB.g
  if(/police|ambulance|fire/.test(info.slug)){st.beacon=[[1,0xff2020],[-1,0x2050ff]].map(([s,c])=>{const o=halo(c,.9);o.position.set(s*w*.22,h+.05,info.cab?l*.32:-.1);shell.add(o);return o})}
  st.spot=new THREE.SpotLight(0xfff0d0,0,90,.48,.55,1.3);st.spot.position.set(0,hy,l/2);st.spot.target.position.set(0,-1.5,l/2+20);shell.add(st.spot,st.spot.target);
  st.exh=[[info.cyl>=8?-1:0,1],[1,1]].filter(([a])=>a!==0).map(([sd])=>new THREE.Vector3(sd*w*.3,clamp(h*.22,.3,.6),-l/2+.05));if(!st.exh.length)st.exh=[new THREE.Vector3(w*.3,.33,-l/2+.05)];
- buildCabin(st,look);g.position.set(x,y,z);g.rotation.y=yaw;return st}
+ buildCabin(st,look);if(st.hoodMat)st.hoodMat.color.copy(st.paintMat.color);st.yc=y+st.gm.s0*0+st.gm.hc;g.position.set(x,y,z);g.rotation.y=yaw;return st}
 const eyeOf=i=>i.cab?Math.min(i.h-.55,2.3):clamp(i.h*.76,1.05,1.75);
 
 /* ----- habitacle : planche de bord, compteurs animés, écran, volant avec mains, sièges, console, contre-portes, rétroviseur ----- */
@@ -174,21 +145,33 @@ export function damage(st,lx,lz,nx,nz,amt){if(!st.mesh)return;const I=st.info;am
  if(amt>1.2&&st.wheels.length){let best=null,bd=1e9;for(const w of st.wheels){const q=Math.hypot(w.x-lx,w.z-lz);if(q<bd){bd=q;best=w}}if(best&&bd<1.6)best.camber=clamp(best.camber+(Math.random()-.5)*.25,-.3,.3)}}
 export function repair(st){if(!st)return;st.dmg=0;st.dead=false;if(st.mesh){st.mesh.geometry.attributes.position.array.set(st.orig);st.mesh.geometry.attributes.position.needsUpdate=true;st.mesh.geometry.computeVertexNormals()}for(const w of st.wheels)w.camber=0}
 
+/* ----- géométrie de suspension : raideur calée sur une fréquence propre réaliste (1,2 Hz camion … 1,9 Hz sportive),
+   amortissement ~0,4 du critique, centre de gravité (hauteur), inerties de tangage / roulis / lacet ----- */
+function suspOf(I,d){const m=I.mass,sport=I.P/m>180,big=m>5000,f=big?1.15:sport?1.85:m>2200?1.35:1.5,w2=(2*Math.PI*f)**2,kc=m/4*w2;
+ const hc=clamp(I.h*(big?.34:sport?.32:.36),.42,1.2);
+ return{W:[[d.wx,d.zF,1],[-d.wx,d.zF,1],[d.wx,d.zR,0],[-d.wx,d.zR,0]].map(([x,z,f])=>({x,z,front:!!f,comp:G9/w2,g:null,N:0})),
+  k:kc,c:2*.42*Math.sqrt(kc*m/4),s0:G9/w2,trav:big?.2:sport?.1:.14,hc,zF:d.zF,zR:d.zR,R:d.R,
+  Ip:m*(I.l*I.l+I.h*I.h)/15,Ir:m*(I.w*I.w+I.h*I.h)/11,Iz:m*(I.l*I.l+I.w*I.w)/13,
+  drive:/super|sports|electric|hypercar|armored|police-suv|pickup|white-suv/.test(I.slug)?(I.ev||/hypercar|armored|suv/.test(I.slug)?'awd':'rwd'):/limousine|luxury|grand|unmarked|truck|bus|fire|ambulance|van/.test(I.slug)?'rwd':'fwd'}}
+/* pneu : courbe de Pacejka simplifiée (adhérence maximale vers 8° de dérive, puis légère chute en glisse) */
+const pac=a=>Math.sin(1.55*Math.atan(10.5*a-.9*(10.5*a-Math.atan(10.5*a))));
+
 /* entrées : thr 0..1, brk 0..1 (frein / marche arrière), st -1..1, hb frein à main, nos nitro */
 const G9=9.81;
-export function stepVehicle(st,inp,dt,env){const I=st.info;let rem=dt;st.gyCache=null;while(rem>1e-4){const h=Math.min(rem,1/120);step(st,I,inp,h,env);rem-=h}
- // pose : suspension qui suit les 4 roues + tangage / roulis dus aux accélérations
- const c=Math.cos(st.yaw),s=Math.sin(st.yaw),hl=I.l*.34,hw=I.w*.38,P=(fx,lx)=>env.groundY(st.x+s*fx+c*lx,st.z+c*fx-s*lx);
- if(!st.air){const fl=P(hl,hw),fr=P(hl,-hw),rl=P(-hl,hw),rr=P(-hl,-hw);const tp=clamp(Math.atan2((fl+fr)-(rl+rr),4*hl),-.5,.5),tr=clamp(Math.atan2((fl+rl)-(fr+rr),4*hw),-.4,.4);
-  st.pitch=lerp(st.pitch,tp,Math.min(1,dt*12));st.roll=lerp(st.roll,tr,Math.min(1,dt*12))}
- else{st.pitch=lerp(st.pitch,clamp(-st.vy*.03,-.35,.35),dt*1.5)}
- st.g.position.set(st.x,st.y-st.T.low,st.z);st.g.rotation.set(0,st.yaw,0);st.body.rotation.set(-st.pitch+st.bp,0,st.roll+st.br,'YXZ');
- // roues : rotation selon la vitesse, braquage des roues avant, débattement
- const vf=st.fwd||0;st.spin+=0;for(const w of st.wheels){const wsp=st.brk>.5&&inp.hb&&!w.front?0:vf/w.r;w.sp.rotation.x+=wsp*dt;w.steer.rotation.set(0,w.front?st.steer:0,w.camber)}
+export function stepVehicle(st,inp,dt,env){const I=st.info;inp={thr:inp.thr||0,brk:inp.brk||0,st:inp.st||0,hb:!!inp.hb,nos:!!inp.nos};let rem=Math.min(dt,.1);while(rem>1e-4){const h=Math.min(rem,1/120);step(st,I,inp,h,env);rem-=h}
+ // pose : position du centre de gravité, tangage / roulis issus de la suspension simulée (pivot au centre de gravité)
+ const gm=st.gm,cp=Math.cos(st.pitch),sp=Math.sin(st.pitch),cr=Math.cos(st.roll),sr=Math.sin(st.roll),c=Math.cos(st.yaw),s=Math.sin(st.yaw);
+ // R·(0,−hc,0) : décalage du pivot
+ const ox=gm.hc*sr,oy=-gm.hc*cr*cp,oz=gm.hc*cr*sp;st.y=st.yc-gm.hc;
+ st.g.position.set(st.x+c*ox+s*oz,st.yc+oy-st.T.low,st.z-s*ox+c*oz);st.g.rotation.set(0,st.yaw,0);st.body.rotation.set(-st.pitch,0,st.roll,'YXZ');
+ // roues : rotation selon la vitesse (ou patinage), braquage des roues avant, débattement de la suspension
+ const vf=st.fwd||0;for(let i=0;i<st.wheels.length;i++){const w=st.wheels[i],W=gm.W[i]||gm.W[0];const lock=st.brk>.5&&inp.hb&&!w.front,spinX=st.spinW&&!lock&&(gm.drive==='awd'||(gm.drive==='rwd')!==w.front)?Math.sign(st.thr>0?1:vf)*14:0;
+  w.sp.rotation.x+=(lock?0:vf/w.r+spinX)*dt;w.steer.rotation.set(0,w.front?st.steer:0,w.camber);w.steer.position.y=w.base+clamp(W.comp-gm.s0,-gm.s0-.12,gm.trav+.02)}
  // feux
  const night=sky_.lamp>.15,on=(night||st.lightsOn)&&!st.dead,inCab=st.cam.mode==='driver'||st.cam.mode==='hood';for(const o of st.head){o.material.opacity=on?1:0;o.visible=!inCab}st.spot.intensity=on&&Q.tier!=='mini'?1200:0;
  for(const o of st.tail)o.material.opacity=st.brk>.05&&st.fwd>-.5?1:on?.45:0;st.rev.material.opacity=st.fwd<-.3&&st.brk>.05?1:0;
- if(st.beacon){const t=performance.now()/1000,a=st.siren?1:0;st.beacon.forEach((o,k)=>o.material.opacity=a*(Math.sin(t*14+k*Math.PI)>0?1:.1))}
+ if(st.beacon){const t=performance.now()/1000,a=st.siren?1:0;st.beacon.forEach((o,k)=>o.material.opacity=a*(Math.sin(t*14+k*Math.PI)>0?1:.1));if(st.em.bred)st.em.bred.emissiveIntensity=a*(Math.sin(t*14)>0?3:0);if(st.em.bblue)st.em.bblue.emissiveIntensity=a*(Math.sin(t*14)>0?0:3)}
+ if(st.em.tail)st.em.tail.emissiveIntensity=st.brk>.05&&st.fwd>-.5?2.6:on?.9:.12;if(st.em.head)st.em.head.emissiveIntensity=on?2.2:0;
  if(st.wheelG)st.wheelG.rotation.z=-st.steer*7;if(st.dash.visible&&(st.cluster.t+=dt)>.06){st.cluster.t=0;drawCluster(st)}
  // particules : échappement, nitro, fumée de pneus, moteur abîmé
  st.emitT+=dt;const rate=I.ev?0:(st.dead?0:6+st.thr*28),wx=(v)=>{const q=v.clone();q.applyEuler(st.body.rotation);q.applyAxisAngle(_Y,st.yaw);return q.add(st.g.position)};
@@ -199,45 +182,94 @@ export function stepVehicle(st,inp,dt,env){const I=st.info;let rem=dt;st.gyCache
 const _Y=new THREE.Vector3(0,1,0);
 /* points du pourtour de la caisse (repère véhicule) pour les collisions */
 const RING=[[.5,.5],[.5,0],[.5,-.5],[.25,.5],[.25,-.5],[0,.5],[0,-.5],[-.25,.5],[-.25,-.5],[-.5,.5],[-.5,0],[-.5,-.5]];
-function step(st,I,inp,dt,env){const c=Math.cos(st.yaw),s=Math.sin(st.yaw),T=st.T;
+function step(st,I,inp,dt,env){const T=st.T,gm=st.gm,m=I.mass;let c=Math.cos(st.yaw),s=Math.sin(st.yaw);
  let vf=st.vx*s+st.vz*c,vl=st.vx*c-st.vz*s;st.fwd=vf;
- const m=I.mass,mu=I.mu*T.mu*(st.surf||1),spd=Math.abs(vf);
+ const spd=Math.abs(vf),mu=I.mu*T.mu*(st.surf||1);
  const maxSt=I.steer/(1+Math.pow(spd/22,1.6)*.9),tgt=inp.st*maxSt,rate=(inp.st?1.6:2.6)*I.steer;st.steer+=clamp(tgt-st.steer,-rate*dt,rate*dt);
  let thr=st.dead?0:inp.thr,brk=inp.brk,rev=false;if(brk>0&&vf<1.2&&!thr){rev=true;thr=st.dead?0:brk;brk=0}if(thr>0&&vf<-1.2&&!rev){brk=thr;thr=0}
  st.thr=thr;st.brk=brk||inp.hb?Math.max(brk,inp.hb?.6:0):0;
- // nitro : +60 % de puissance tant qu'il en reste (se recharge doucement)
  st.nosOn=T.nos&&inp.nos&&st.nos>0&&thr>0&&!rev;if(st.nosOn)st.nos=Math.max(0,st.nos-dt/4);else if(T.nos)st.nos=Math.min(1,st.nos+dt/25);
- const Pw=I.P*T.P*(st.dmg>75?.6:1)*(st.nosOn?1.6:1),maxF=mu*m*G9*.55*(st.nosOn?1.15:1),gearTop=I.vmax*Math.sqrt(T.P)*I.gears[st.gear-1];let Fe=0;
- if(thr>0){const v=Math.max(spd,2.5);Fe=Math.min(Pw/v,maxF)*thr;if(rev){Fe=-Fe*.6;if(vf<-7)Fe=0}if(!rev&&I.cyl&&spd>gearTop*1.02&&st.gear===I.gears.length&&!st.nosOn)Fe=0}
- const Fd=-.5*1.2*I.CdA*vf*Math.abs(vf),Fr=-Math.sign(vf)*Math.min(spd*4,1)*.012*m*G9,Fs=st.air?0:-m*G9*Math.sin(st.pitch);
- let a=(Fe+Fd+Fr+Fs)/m;
- const bF=brk*mu*G9*.95*T.brk+(inp.hb?mu*G9*.35:0);if(bF>0&&!st.air){const dv=bF*dt;if(Math.abs(vf+a*dt)<=dv){vf=0;a=0}else a-=Math.sign(vf)*bF}
- if(st.air)a=Fd/m;vf+=a*dt;
- if(!thr&&!inp.hb&&!st.air&&Math.abs(vf)<.5&&Math.abs(st.pitch)<.35){vf=0;if(!brk)st.brk=0}
- const latG=mu*G9*(inp.hb?.45:1);let yrT=vf*Math.tan(st.steer)/I.wb;const yrMax=latG/Math.max(spd,1)*1.08;if(!inp.hb)yrT=clamp(yrT,-yrMax,yrMax);else yrT*=1.35;
- if(!st.air)st.yr+=(yrT-st.yr)*Math.min(1,dt*7);st.yaw+=st.yr*dt;
- const dl=st.air?0:latG*dt;st.slip=Math.abs(vl);vl=Math.abs(vl)<=dl?0:vl-Math.sign(vl)*dl;
- const lat=vf*st.yr;st.bp=lerp(st.bp,clamp(-a*.006,-.04,.05),Math.min(1,dt*6));st.br=lerp(st.br,clamp(lat*.008,-.06,.06),Math.min(1,dt*6));
- const c2=Math.cos(st.yaw),s2=Math.sin(st.yaw);st.vx=s2*vf+c2*vl;st.vz=c2*vf-s2*vl;
- // déplacement + collisions sur tout le pourtour : la caisse rebondit, glisse le long des murs et pivote selon le point de choc
- const nx=st.x+st.vx*dt,nz=st.z+st.vz*dt,L=I.l*.96,W=I.w*.9;
- const hits=(x,z)=>{let hx=0,hz=0,n=0,px=0,pz=0;for(const [f,l] of RING){const wx=x+s2*f*L+c2*l*W,wz=z+c2*f*L-s2*l*W;if(env.blocked(wx,wz,.08)){n++;px+=f*L;pz+=l*W;const g=env.normal(wx,wz);hx+=g[0];hz+=g[1]}}return n?{n,hx,hz,f:px/n,l:pz/n}:null};
- const hc=hits(nx,nz),car=env.hitCar?.(nx,nz,st);
- if(!hc&&!car){st.x=nx;st.z=nz}
- else{let gx,gz;if(hc){gx=hc.hx;gz=hc.hz;const q=Math.hypot(gx,gz);if(q<1e-6){gx=-st.vx;gz=-st.vz}}else{gx=-car.dx;gz=-car.dz}const q=Math.hypot(gx,gz)||1;gx/=q;gz/=q;
-  const vn=st.vx*gx+st.vz*gz;if(vn<0){const e=.18,imp=-vn;st.vx-=(1+e)*vn*gx;st.vz-=(1+e)*vn*gz;st.vx*=.92;st.vz*=.92;
-   // couple : un choc sur un coin fait pivoter la voiture
-   if(hc){const arm=hc.f*(gz*s2+gx*c2)-hc.l*(gz*c2-gx*s2);st.yr+=clamp(arm*imp*.06,-2.5,2.5)}
-   if(imp>1.5){st.hit=Math.max(st.hit,imp);st.cam.shake=Math.min(1,imp/15);const lx=hc?hc.l:0,lz=hc?hc.f:(car.f||0);env.onHit?.(imp,st,lx,lz,gx,gz,car);
-    if(imp>3)damage(st,lx,lz,-(gx*c2-gz*s2),-(gx*s2+gz*c2),imp/9)}}
+ /* --- suspension : 4 ressorts-amortisseurs + butées ; points de caisse (coins bas / toit) pour les tonneaux --- */
+ const cp=Math.cos(st.pitch),sp=Math.sin(st.pitch),cr=Math.cos(st.roll),sr=Math.sin(st.roll),up=cp*cr,hc=gm.hc;
+ const H=(x,yl,z)=>st.yc+(x*sr+(yl-hc)*cr)*cp+z*sp;// hauteur monde d'un point de la caisse
+ let Fv=0,tP=0,tR=0,Nf=0,Nr=0,n=0;const gs=[];
+ for(const W of gm.W){const wx=st.x+s*W.z+c*W.x,wz=st.z+c*W.z-s*W.x,g=env.groundY(wx,wz);gs.push(g);const comp=g-H(W.x,0,W.z)+gm.s0;
+  const gv=W.g==null?0:clamp((g-W.g)/dt,-1.2,1.2);W.g=g;const x1=W.x*cr+hc*sr,z2=-(W.x*sr-hc*cr)*sp+W.z*cp;
+  const vpt=st.vy+z2*st.pr+x1*cp*st.rr;let F=0;
+  if(comp>0&&up>.3){F=gm.k*comp+gm.c*(gv-vpt);if(comp>gm.s0+gm.trav)F+=gm.k*12*(comp-gm.s0-gm.trav)+gm.c*3*(gv-vpt);F=Math.max(0,F)*up;n++}
+  W.comp=comp;W.N=F;Fv+=F;tP+=F*z2;tR+=F*x1*cp;if(W.front)Nf+=F;else Nr+=F}
+ // plan du sol sous la voiture (pente pour la gravité, contact de la caisse)
+ const [gFL,gFR,gRL,gRR]=gs,dz=gm.zF-gm.zR||1,dx=2*gm.W[0].x||1,gz=((gFL+gFR)-(gRL+gRR))/2/dz,gx=((gFL+gRL)-(gFR+gRR))/2/dx,g0=(gFL+gFR+gRL+gRR)/4-gz*(gm.zF+gm.zR)/2;
+ let body=0,bfr=0;const L2=I.l*.47,W2=I.w*.46;
+ if(up<.85||st.air||st.yc-hc<g0+.3){for(const yl of [.28,I.h*.97])for(const bx of [W2,-W2])for(const bz of [L2,-L2]){const h=H(bx,yl,bz),gp=g0+gx*bx+gz*bz,d=gp-h;if(d<=0)continue;
+  const x1=bx*cr-(yl-hc)*sr,z2=-(bx*sr+(yl-hc)*cr)*sp+bz*cp,vpt=st.vy+z2*st.pr+x1*cp*st.rr;const F=Math.max(0,gm.k*8*d-gm.c*4*vpt);Fv+=F;tP+=F*z2;tR+=F*x1*cp;body++;bfr+=F}}
+ const Ntot=Nf+Nr;st.air=!n&&!body;
+ /* --- pneus : dérive avant / arrière (courbe de Pacejka), charge de chaque essieu, cercle d'adhérence --- */
+ let Fx=0,Fl=0,Tz=0;const cd=Math.cos(st.steer),sd=Math.sin(st.steer),zF=gm.zF,zR=gm.zR;st.spinW=false;
+ if(Ntot>0){const drv=gm.drive==='awd'?Ntot:gm.drive==='rwd'?Nr:Nf;
+  const Pw=I.P*T.P*(st.dmg>75?.6:1)*(st.nosOn?1.6:1),gearTop=I.vmax*Math.sqrt(T.P)*I.gears[st.gear-1];let Fe=0;
+  if(thr>0&&up>.5){const v=Math.max(spd,2.5);Fe=Pw/v*thr;if(rev){Fe=-Fe*.6;if(vf<-7)Fe=0}if(!rev&&I.cyl&&spd>gearTop*1.02&&st.gear===I.gears.length&&!st.nosOn)Fe=0}
+  const lim=mu*drv*1.05;if(Math.abs(Fe)>lim){st.spinW=Math.abs(Fe)>lim*1.4;Fe=Math.sign(Fe)*lim*.9}
+  const bMax=brk*mu*Ntot*.95*T.brk,hbF=inp.hb?mu*Nr*.75:0;
+  // frein : s'oppose à la vitesse sans l'inverser
+  const bF=Math.min(bMax+hbF,Math.abs(vf)*m/dt);Fx+=Fe-Math.sign(vf)*bF;
+  // dérive
+  const vlf=vl+st.yr*zF,vlr=vl+st.yr*zR,vLf=vf*cd+vlf*sd,vTf=vlf*cd-vf*sd;
+  const aF=Math.atan2(Math.abs(vTf),Math.abs(vLf)+.4),aR=Math.atan2(Math.abs(vlr),Math.abs(vf)+.4);
+  const useR=clamp(Math.abs((gm.drive==='fwd'?0:Fe)-(inp.hb?hbF*Math.sign(vf):0))/(mu*Nr+1),0,.98),circR=Math.sqrt(1-useR*useR)*(inp.hb?.38:1);
+  const useF=clamp(Math.abs(gm.drive==='rwd'?0:Fe)/(mu*Nf+1),0,.98),circF=Math.sqrt(1-useF*useF);
+  const mF=m*Nf/Ntot,mR=m*Nr/Ntot;
+  let Fyf=-Math.sign(vTf)*pac(aF)*mu*Nf*circF,Fyr=-Math.sign(vlr)*pac(aR)*mu*Nr*circR;
+  Fyf=clamp(Fyf,-mF*Math.abs(vTf)/dt*.8,mF*Math.abs(vTf)/dt*.8);Fyr=clamp(Fyr,-mR*Math.abs(vlr)/dt*.8,mR*Math.abs(vlr)/dt*.8);
+  Fx+=-Fyf*sd;Fl+=Fyf*cd+Fyr;Tz+=zF*Fyf*cd+zR*Fyr;
+  st.slip=Math.max(Math.abs(vlr)*(aR>.16?1:.3),st.spinW?5:0)*(inp.hb&&spd>4?1.6:1);
+  // résistance au roulement + pente (composante horizontale de la réaction du sol)
+  Fx+=-Math.sign(vf)*Math.min(spd*4,1)*.012*Ntot-Ntot*gz*cp;Fl+=-Ntot*gx*cr;
+  // pignon de transfert de charge : couple de tangage / roulis dû aux forces au sol (sous le centre de gravité)
+  tP+=Fx*hc;tR+=Fl*hc}
+ else st.slip=0;
+ if(body){// caisse qui frotte au sol : forte décélération, lacet amorti
+  const fr=Math.min(1,.55*bfr*dt/m/Math.max(.5,Math.hypot(vf,vl)));vf*=1-fr;vl*=1-fr;st.yr*=1-Math.min(1,bfr*dt/m*.4)}
+ // traînée aérodynamique
+ Fx+=-.5*1.2*I.CdA*vf*Math.abs(vf);Fl+=-.5*1.2*I.CdA*3*vl*Math.abs(vl);
+ vf+=Fx/m*dt;vl+=Fl/m*dt;
+ // à l'arrêt : l'adhérence statique tient la voiture
+ if(Ntot>0&&!thr&&Math.abs(vf)<.35&&Math.abs(vl)<.6&&Math.abs(gz)<.4){vf*=.6;vl*=.6;if(!brk)st.brk=0;st.yr*=.6}
+ // ESP discret : ramène le lacet vers la trajectoire voulue (désactivé au frein à main pour les dérapages)
+ if(Ntot>0&&spd>3&&!inp.hb){const wb=gm.zF-gm.zR,yk=clamp(vf*Math.tan(st.steer)/wb,-mu*G9/spd,mu*G9/spd);Tz+=(yk-st.yr)*gm.Iz*(thr>.9&&gm.drive!=='fwd'?1.2:2.6)*Math.min(1,Ntot/(m*G9))}
+ st.yr+=Tz/gm.Iz*dt;if(Ntot>0&&spd<1.5&&!thr)st.yr*=1-dt*4;
+ if(st.air){// en l'air : contrôle d'assiette léger (comme dans les GTA)
+  if(Math.abs(st.pr)<1.2)st.pr+=(inp.brk-inp.thr)*.9*dt;if(Math.abs(st.rr)<1.5)st.rr+=-inp.st*1.4*dt;st.yr*=1-dt*.05}
+ st.vx=s*vf+c*vl;st.vz=c*vf-s*vl;st.yaw+=st.yr*dt;const c2=Math.cos(st.yaw),s2=Math.sin(st.yaw);
+ /* --- vertical + rotations (pivot au centre de gravité) --- */
+ const vyB=st.vy;st.vy+=(Fv/m-G9)*dt;st.pr+=tP/gm.Ip*dt;st.rr+=tR/gm.Ir*dt;
+ if(!st.air){st.pr*=1-dt*.6;st.rr*=1-dt*.6}
+ st.yc+=st.vy*dt;st.pitch+=st.pr*dt;st.roll+=st.rr*dt;
+ if(st.roll>Math.PI)st.roll-=2*Math.PI;if(st.roll<-Math.PI)st.roll+=2*Math.PI;if(st.pitch>Math.PI)st.pitch-=2*Math.PI;if(st.pitch<-Math.PI)st.pitch+=2*Math.PI;
+ // garde-fou : jamais sous le sol
+ const gmin=Math.min(...gs);if(st.yc<gmin+.15){st.yc=gmin+.15;if(st.vy<0)st.vy=0}
+ // atterrissage
+ if(st.wasAir&&!st.air){const land=-vyB;if(land>4){st.cam.shake=Math.min(1,land/12);env.onLand?.(land,st);if(land>10)damage(st,0,0,0,0,(land-6)/12)}}
+ st.wasAir=st.air;if(st.air)st.airT=(st.airT||0)+dt;else st.airT=0;
+ // sur le toit / sur le flanc : remise sur les roues après 3 s d'immobilité
+ if(up<.35&&!st.air&&Math.hypot(st.vx,st.vz)<1.5){st.flipT=(st.flipT||0)+dt;if(st.flipT>3){st.flipT=0;st.roll=0;st.pitch=0;st.rr=st.pr=0;st.yc=gmin+hc+.5;st.vy=0}}else st.flipT=0;
+ /* --- collisions (inchangé) : la caisse rebondit, glisse le long des murs et pivote selon le point de choc --- */
+ const nx=st.x+st.vx*dt,nz=st.z+st.vz*dt,L=I.l*.96,W=I.w*.9,gnd=st.yc-hc;
+ const hits=(x,z)=>{let hx=0,hz=0,n=0,px=0,pz=0;for(const [f,l] of RING){const wx=x+s2*f*L+c2*l*W,wz=z+c2*f*L-s2*l*W;if(env.blocked(wx,wz,.08)&&!(st.air&&gnd>env.groundY(wx,wz)+3.5)){n++;px+=f*L;pz+=l*W;const g=env.normal(wx,wz);hx+=g[0];hz+=g[1]}}return n?{n,hx,hz,f:px/n,l:pz/n}:null};
+ const hc2=hits(nx,nz),car=env.hitCar?.(nx,nz,st);
+ if(!hc2&&!car){st.x=nx;st.z=nz}
+ else{let gx_,gz_;if(hc2){gx_=hc2.hx;gz_=hc2.hz;const q=Math.hypot(gx_,gz_);if(q<1e-6){gx_=-st.vx;gz_=-st.vz}}else{gx_=-car.dx;gz_=-car.dz}const q=Math.hypot(gx_,gz_)||1;gx_/=q;gz_/=q;
+  const vn=st.vx*gx_+st.vz*gz_;if(vn<0){const e=.18,imp=-vn;st.vx-=(1+e)*vn*gx_;st.vz-=(1+e)*vn*gz_;st.vx*=.92;st.vz*=.92;
+   if(hc2){const arm=hc2.f*(gz_*s2+gx_*c2)-hc2.l*(gz_*c2-gx_*s2);st.yr+=clamp(arm*imp*.06,-2.5,2.5);
+    // gros choc sur un coin à grande vitesse : la caisse se soulève (tonneau possible)
+    if(imp>12){const lat=-(gx_*c2-gz_*s2);st.rr+=clamp(lat*imp*.035,-2.2,2.2);st.pr+=clamp(-hc2.f/L*imp*.03,-1.5,1.5);st.vy+=imp*.06}}
+   if(imp>1.5){st.hit=Math.max(st.hit,imp);st.cam.shake=Math.min(1,imp/15);const lx=hc2?hc2.l:0,lz=hc2?hc2.f:(car.f||0);env.onHit?.(imp,st,lx,lz,gx_,gz_,car);
+    if(imp>3)damage(st,lx,lz,-(gx_*c2-gz_*s2),-(gx_*s2+gz_*c2),imp/9)}}
   const tx=st.x+st.vx*dt,tz=st.z+st.vz*dt;if(!hits(tx,tz)&&!env.hitCar?.(tx,tz,st)){st.x=tx;st.z=tz}
-  else if(hits(st.x,st.z)){st.x+=gx*.04;st.z+=gz*.04}}
- // hauteur : au sol (suspension) ou en l'air (balistique : sauts sur les tremplins et les bosses)
- const gy=env.groundY(st.x,st.z);
- if(st.air||st.y>gy+.12){st.air=true;st.vy-=G9*dt;st.y+=st.vy*dt;if(st.y<=gy){st.air=false;const land=-st.vy;st.y=gy;st.vy=0;if(land>4){st.cam.shake=Math.min(1,land/12);env.onLand?.(land,st);if(land>9)damage(st,0,0,0,0,land/14)}}}
- else{const ny=lerp(st.y,gy,Math.min(1,dt*25));st.vy=(ny-st.y)/dt;st.y=ny}
+  else if(hits(st.x,st.z)){st.x+=gx_*.04;st.z+=gz_*.04}}
+ /* --- boîte de vitesses / régime --- */
  if(I.cyl){const n=I.gears.length,vm=I.vmax*Math.sqrt(T.P);if(st.gear<n&&spd>vm*I.gears[st.gear-1]*.93)st.gear++;else if(st.gear>1&&spd<vm*I.gears[st.gear-2]*.62)st.gear--;
-  const lo=st.gear>1?vm*I.gears[st.gear-2]*.5:0,top=vm*I.gears[st.gear-1];const r=900+(I.red-900)*clamp((spd-lo*.3)/(top-lo*.3||1),0,1);st.rpm=lerp(st.rpm,st.air&&thr>0?I.red*.95:thr>0&&spd<2?2000+thr*1800:r,Math.min(1,dt*8))}
+  const lo=st.gear>1?vm*I.gears[st.gear-2]*.5:0,top=vm*I.gears[st.gear-1];const r=900+(I.red-900)*clamp((spd-lo*.3)/(top-lo*.3||1),0,1);st.rpm=lerp(st.rpm,(st.air||st.spinW)&&thr>0?I.red*.95:thr>0&&spd<2?2000+thr*1800:r,Math.min(1,dt*8))}
  else st.rpm=spd/I.vmax*I.red}
 
 /* ----- caméras : poursuite (douce), poursuite lointaine, conducteur (habitacle), capot ----- */
