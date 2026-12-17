@@ -20,9 +20,9 @@ Toutes les ressources tierces sont libres (CC0 ou MIT) : on peut les modifier et
 
 ## Reprendre le projet en 5 minutes
 
-1. Cloner le dépôt sur la branche du jeu Godot :
+1. Cloner le dépôt :
    ```
-   git clone -b godot/ville-surface https://github.com/mtheo54/SIMCICOUILLE.git
+   git clone https://github.com/mtheo54/SIMCICOUILLE.git
    ```
 2. Installer **Godot 4.8 stable**, version standard (pas la version .NET) : https://godotengine.org/download
 3. Ouvrir `godot/project.godot` dans Godot. Le premier import prend plusieurs minutes (environ 420 Mo de modèles et
@@ -37,5 +37,5 @@ Python 3 avec Pillow (textures), Node.js (conversion depuis la version navigateu
 
 ## Branches
 
-- `godot/ville-surface` : le jeu Godot (cette version).
-- `claude/bold-cori-v1a1lp` : branche par défaut, avec la version navigateur et les documents de conception.
+- `claude/bold-cori-v1a1lp` : branche par défaut, avec tout (jeu Godot, documents de conception, version navigateur).
+- `godot/ville-surface` : branche de travail du jeu Godot, fusionnée dans la branche par défaut.
