@@ -16,7 +16,7 @@ const HAIRS=['hair_buzzed','hair_buzzedfemale','hair_simpleparted','hair_long','
 
 export async function loadHumans(){if(HUM.ready)return true;try{
  const L=new GLTFLoader();
- const [m,f,anim,...hg]=await Promise.all([L.loadAsync(BASE+'male.gltf'),L.loadAsync(BASE+'female.gltf'),fetch('assets/anim/ubc.json').then(r=>r.json()),...HAIRS.map(h=>L.loadAsync(BASE+h+'.gltf'))]);
+ const [m,f,anim,...hg]=await Promise.all([L.loadAsync(BASE+'male.json'),L.loadAsync(BASE+'female.json'),fetch('assets/anim/ubc.json').then(r=>r.json()),...HAIRS.map(h=>L.loadAsync(BASE+h+'.json'))]);
  HUM.tex={skin:{m:tex(BASE+'skin_m.webp'),f:tex(BASE+'skin_f.webp')},nrm:{m:tex(BASE+'nrm_m.webp',false),f:tex(BASE+'nrm_f.webp',false)},eye:tex(BASE+'eye.webp'),
   hair:[tex(BASE+'hair1.webp'),tex(BASE+'hair2.webp')],hairN:[tex(BASE+'hairn1.webp',false),tex(BASE+'hairn2.webp',false)]};
  prep(m,'m');prep(f,'f');
