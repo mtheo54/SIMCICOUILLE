@@ -8,7 +8,7 @@
    braquer une caisse, un guichet ou le coffre-fort, voler une œuvre, se rendre au commissariat… */
 import * as THREE from '../vendor/three.module.min.js';
 import {mergeGeometries} from '../vendor/addons/utils/BufferGeometryUtils.js';
-import {scene,camera} from './render.js';
+import {scene,camera,renderer} from './render.js';
 import {G,teleport,sitOn} from './game.js';
 import {S,save} from './data.js';
 import {Person,defaultLook,sitY} from './people.js';
@@ -105,7 +105,7 @@ function painting(I,x,y,z,ry,w,h,seed){const r=rng(seed);const t=ctex(256,256*h/
  I.box(w+.12,h+.12,.05,x,y-h/2-.06,z,C.gold(),false,ry);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.8}));m.position.set(x+Math.sin(ry)*.03,y,z+Math.cos(ry)*.03);m.rotation.y=ry;I.mesh(m)}
 function column(I,x,z,h,m){I.cyl(.32,.36,h,x,0,z,m||mat(0xe8e4dc,.4),true,20);I.box(.8,.2,.8,x,0,z,m||mat(0xe8e4dc,.4));I.box(.8,.2,.8,x,h-.2,z,m||mat(0xe8e4dc,.4))}
 function door(I,x,z,ry,label='SORTIE'){// porte d'entrée vitrée, lumière du jour derrière
- const fr=mat(0x2b2b30,.4,.6);I.box(2.3,2.7,.12,x,0,z,fr,false,ry);const day=new THREE.Mesh(new THREE.PlaneGeometry(2,2.5),new THREE.MeshBasicMaterial({color:0xdff0ff,toneMapped:false}));day.position.set(x,1.27,z+Math.cos(ry)*.07);day.rotation.y=ry;I.mesh(day);
+ const fr=mat(0x2b2b30,.4,.6);I.box(2.3,2.7,.12,x,0,z,fr,false,ry);const day=new THREE.Mesh(new THREE.PlaneGeometry(2,2.5),new THREE.MeshBasicMaterial({color:0xdff0ff,toneMapped:false}));day.position.set(x,1.27,z+Math.cos(ry)*.07);day.rotation.y=ry;I.mesh(day);if(!I.dayPlane)I.dayPlane=day;
  I.box(.04,2.5,.14,x,0,z,fr,false,ry);sign(I,label,x,2.95,z+Math.cos(ry)*.08,ry,1.2,'#127a3a')}
 function rug(I,x,z,w,d,col){I.box(w,.012,d,x,0,z,C.fabric(col))}
 function lamp(I,x,z){I.cyl(.18,.22,.04,x,0,z,C.black());I.cyl(.02,.02,1.5,x,0,z,C.metal());I.cyl(.18,.25,.3,x,1.45,z,mat(0xfff1d0,.8,0,{e:0xffd890,ei:1.2}))}
@@ -230,20 +230,51 @@ function spawnNpcs(I){const L=[];let extra=0;const CAP=MOBILE?7:12;I.npc=I.npc.f
   if(n.t==='sit'||n.t==='sitat'||n.t==='sitdesk'){const s=I.seats.filter(s=>!s.taken).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];if(s){s.taken=true;p.pos={x:OX+s.x,z:OZ+s.z};p.group.position.set(OX+s.x,OY+s.y-sitY(p),OZ+s.z);p.group.rotation.y=s.rot;p.sit=1;o.seat=s}}
   if(n.t==='lie'){p.knock(0,0,0);p.rag.state='down';p.rag.back=true;p.koT=1e9;p.group.position.y=OY+.62}
   if(n.t==='guard'||n.t==='cop')p.hold('pistol',weaponMesh('pistol'));
-  L.push(o)}I.people=L;G.indoor=L}
+  L.push(o)}I.people=L}
+/* ======================= Streaming (façon jeux en monde ouvert) =======================
+   En approchant d'une porte, l'intérieur est préparé en arrière-plan (caché) ; on entre en passant la porte,
+   sans écran noir : fondu enchaîné, et la porte vitrée montre la vraie rue (vue capturée depuis le seuil). */
+let pre=null,cool=0,lastP=null;
+const keyOf=(z,b,kind)=>z.id+':'+b.x+','+b.z+':'+kind;
+function prebuild(z,b,kind){const k=keyOf(z,b,kind);if(pre?.key===k)return;if(pre){dispose(pre.I);pre=null}
+ const I=build(kind,z,b,{});I.zone=z;I.b=b;I.kind=kind;spawnNpcs(I);hide(I);pre={key:k,I}}
+function dropPre(){if(pre&&pre.I!==cur){dispose(pre.I)}pre=null}
+let rt=null,rtCam=null;
+function streetView(I,d){if(!I.dayPlane)return;try{if(!rt){rt=new THREE.WebGLRenderTarget(256,320);rtCam=new THREE.PerspectiveCamera(62,256/320,.3,1500)}
+  const y=(G.groundY0?.(d.x+d.nx*.6,d.z+d.nz*.6)??G.player.group.position.y)+1.45;rtCam.position.set(d.x+d.nx*.4,y,d.z+d.nz*.4);rtCam.lookAt(d.x+d.nx*10,y-.4,d.z+d.nz*10);
+  const vis=G.player.group.visible,mv=marks.map(m=>m.visible);G.player.group.visible=false;for(const m of marks)m.visible=false;renderer.setRenderTarget(rt);renderer.render(scene,rtCam);renderer.setRenderTarget(null);G.player.group.visible=vis;marks.forEach((m,i)=>m.visible=mv[i]);
+  const m=I.dayPlane.material;m.map=rt.texture;m.color.setScalar(1);m.needsUpdate=true}catch(e){}}
+function dissolve(f){let o=null;try{const cv=renderer.domElement;renderer.render(scene,camera);o=document.createElement('canvas');o.width=cv.width;o.height=cv.height;o.getContext('2d').drawImage(cv,0,0);
+  o.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:80;pointer-events:none;transition:opacity .5s ease';document.body.append(o)}catch(e){o?.remove();o=null}
+ f();if(o)requestAnimationFrame(()=>requestAnimationFrame(()=>{o.style.opacity='0';setTimeout(()=>o.remove(),600)}))}
 export function enterBuilding(z,b,kind,opt={}){if(cur&&!opt.sub)return;G.leaveInterior=leave;const P=G.player;if(!P)return;doorSnd();
- fadeTo(()=>{const I=build(kind,z,b,opt);I.zone=z;I.b=b;I.kind=kind;if(opt.sub){I.parentI=cur;stack.push(cur);hide(cur)}else{const d=doorOf(z,b);I.out={x:d.x+d.nx*2.2,z:d.z+d.nz*2.2,yaw:Math.atan2(d.nx,d.nz)}}
-  cur=I;G.inside=I;spawnNpcs(I);if(!light){light=new THREE.PointLight(0xfff0d8,0,40,1.4);scene.add(light)}light.position.set(OX,OY+(I.rooms[0].h-.6),OZ+(I.rooms[0].z1)/2);light.intensity=I.rooms[0].h*5;light.distance=Math.max(30,I.rooms[0].z1*2);
-  let sp=opt.sub?[0,1.8]:[0,2.7];if(I.blocked(OX+sp[0],OZ+sp[1],.4))for(const q of [[0,1.6],[1,2.7],[-1,2.7],[1.4,1.7],[-1.4,1.7],[0,3.6],[2,3.4],[-2,3.4],[0,1.2]])if(!I.blocked(OX+q[0],OZ+q[1],.4)){sp=q;break}place(OX+sp[0],OZ+sp[1],0);G.ui.banner?.(I.name,opt.sub?'':'E près de la porte pour sortir');if(gtaState.stars>0&&!opt.sub)setTimeout(()=>{if(cur===I)toast('La police te suit à l’intérieur !')},1500)})}
+ const go=()=>{let I;const k=!opt.sub&&keyOf(z,b,kind);
+  if(k&&pre?.key===k){I=pre.I;pre=null;I.g.visible=true;for(const e of I.extra)e.visible=true;for(const n of I.people)n.p.group.visible=true}
+  else{I=build(kind,z,b,opt);I.zone=z;I.b=b;I.kind=kind;spawnNpcs(I)}
+  if(opt.sub){I.parentI=cur;stack.push(cur);hide(cur)}else{const d=doorOf(z,b);I.out={x:d.x+d.nx*2.2,z:d.z+d.nz*2.2,yaw:Math.atan2(d.nx,d.nz)};streetView(I,d)}
+  cur=I;G.inside=I;G.indoor=I.people;if(!light){light=new THREE.PointLight(0xfff0d8,0,40,1.4);scene.add(light)}light.position.set(OX,OY+(I.rooms[0].h-.6),OZ+(I.rooms[0].z1)/2);light.intensity=I.rooms[0].h*5;light.distance=Math.max(30,I.rooms[0].z1*2);
+  let sp=opt.sub?[0,1.8]:[0,2.1];if(I.blocked(OX+sp[0],OZ+sp[1],.4))for(const q of [[0,1.6],[1,2.7],[-1,2.7],[1.4,1.7],[-1.4,1.7],[0,3.6],[2,3.4],[-2,3.4],[0,1.2]])if(!I.blocked(OX+q[0],OZ+q[1],.4)){sp=q;break}
+  place(OX+sp[0],OZ+sp[1],0);cool=.4;G.ui.banner?.(I.name,opt.sub?'':'Ressors par la porte d’entrée');if(gtaState.stars>0&&!opt.sub)setTimeout(()=>{if(cur===I)toast('La police te suit à l’intérieur !')},1500)};
+ if(opt.sub)fadeTo(go);else dissolve(go)}
+/* appelée à chaque image : préchargement près des portes, entrée et sortie en marchant */
+function stream(dt){const P=G.player;if(!P)return;cool=Math.max(0,cool-dt);const v=lastP?[(P.pos.x-lastP[0])/Math.max(dt,1e-3),(P.pos.z-lastP[1])/Math.max(dt,1e-3)]:[0,0];lastP=[P.pos.x,P.pos.z];const spd=Math.hypot(v[0],v[1]);
+ if(cur){if(cur.parentI||cur.heist)return;const lx=P.pos.x-OX,lz=P.pos.z-OZ,D=cur.rooms[0].door;if(lz>1.5)cur.away=true;
+  // sortie en marchant : on repasse le seuil (après s'être éloigné de la porte)
+  if(D&&cur.away&&cool<=0&&lz<.85&&lx>D.x0+.15&&lx<D.x1-.15&&v[1]<=.05)leave();return}
+ if(G.mode!=='explore'||drive.on||G.seat||G.riding||G.aim)return;const n=near[0];if(!n)return;n.dd=Math.hypot(P.pos.x-n.d.x,P.pos.z-n.d.z);
+ if(n.dd<16&&(!pre||pre.key!==keyOf(n.z,n.b,n.k))&&!NOENTER.has(n.k)&&(stream.t=(stream.t||0)+dt)>.35){stream.t=0;prebuild(n.z,n.b,n.k)}
+ if(pre&&n.dd>40)dropPre();
+ // entrée en marchant : tout près de la porte et en avançant vers elle
+ if(cool<=0&&n.dd<1.25&&spd>.6&&!NOENTER.has(n.k)&&(v[0]*-n.d.nx+v[1]*-n.d.nz)/spd>.55)enterBuilding(n.z,n.b,n.k)}
 function place(x,z,yaw){const P=G.player;P.pos={x,z};P.group.position.set(x,OY,z);P.group.rotation.y=yaw;P.vy=0;P.onGround=true;const c=G.controls;c.target.set(x,OY+1.5,z);camera.position.set(x-Math.sin(yaw)*2.6,OY+2.1,z-Math.cos(yaw)*2.6+.2)}
 function hide(I){I.g.visible=false;for(const e of I.extra)e.visible=false;for(const n of I.people)n.p.group.visible=false}
 function dispose(I){scene.remove(I.g);for(const e of I.extra)scene.remove(e);for(const n of I.people)n.p.group.parent?.remove(n.p.group);I.g.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
 export function leave(silent){if(!cur)return;const I=cur;const go=()=>{if(I.heist)stopHeist(false);dispose(I);
   if(I.parentI){cur=I.parentI;stack.pop();G.inside=cur;cur.g.visible=true;for(const e of cur.extra)e.visible=true;for(const n of cur.people)n.p.group.visible=true;G.indoor=cur.people;const s=cur.spots.find(s=>/ascenseur|chambre/.test(s.label));place(OX+(s?.x||0),OZ+(s?s.z-1:2),Math.PI);return}
-  cur=null;G.inside=null;G.indoor=[];if(light)light.intensity=0;
+  cur=null;G.inside=null;G.indoor=[];if(light)light.intensity=0;if(G.player)G.player.group.visible=!G.fp;
   for(const p of stack)dispose(p);stack=[];
   if(!silent){const o=I.out;let x=o.x,z=o.z;const nx=Math.sin(o.yaw),nz=Math.cos(o.yaw);for(let k=0;k<12&&G.blocked?.(x,z,.5);k++){x+=nx;z+=nz}teleport(x,z);G.player.group.rotation.y=o.yaw}};
- if(silent)go();else{doorSnd();fadeTo(go)}}
+ if(silent)go();else{doorSnd();if(I.parentI)fadeTo(go);else{cool=1.5;dissolve(go)}}}
 function goFlat(hotel){if(!cur)return;const I=cur;enterBuilding(I.zone,I.b,'flat',{sub:true,hotel})}
 function backDown(){leave()}
 
@@ -280,18 +311,18 @@ export function interiorAction(){const P=G.player;if(!P)return null;
  return null}
 
 /* ======================= Marqueurs de porte (dehors) ======================= */
-const marks=[];let markT=0;
+const marks=[];let markT=0,near=[];
 function markPool(){if(marks.length)return;for(let i=0;i<14;i++){const g=new THREE.Group();const ring=new THREE.Mesh(new THREE.RingGeometry(.55,.8,28).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffd21a,transparent:true,opacity:.75,depthWrite:false,toneMapped:false}));ring.position.y=.06;g.add(ring);
  const ar=new THREE.Mesh(new THREE.ConeGeometry(.22,.4,4).rotateX(Math.PI),new THREE.MeshBasicMaterial({color:0xffd21a,transparent:true,opacity:.85,toneMapped:false}));ar.position.y=1.5;g.add(ar);g.visible=false;scene.add(g);marks.push(g)}}
 function updMarks(dt){markPool();const P=G.player;const show=!cur&&P&&G.mode==='explore'&&!drive.on;if((markT-=dt)<=0){markT=.5;let list=[];
   if(show)for(const z of zones.values()){const cx=z.ox+z.n*TILE/2,cz=z.oz+z.n*TILE/2;if(Math.abs(cx-P.pos.x)>z.n*TILE*.5+40||Math.abs(cz-P.pos.z)>z.n*TILE*.5+40)continue;
-   for(const b of z.b){const k=kindOf(b.t);if(!k)continue;const r=rectOf(z,b);if(P.pos.x<r.x0-40||P.pos.x>r.x1+40||P.pos.z<r.z0-40||P.pos.z>r.z1+40)continue;const d=doorOf(z,b),dd=Math.hypot(P.pos.x-d.x,P.pos.z-d.z),imp=KINDS[k].imp;if(dd>(imp>=2?45:imp>=1?28:14))continue;list.push({d,dd,k})}}
-  list.sort((a,b)=>a.dd-b.dd);list=list.slice(0,marks.length);marks.forEach((m,i)=>{const L=list[i];m.visible=!!L;if(!L)return;const c=new THREE.Color(KINDS[L.k].col);m.children[0].material.color.copy(c);m.children[1].material.color.copy(c);m.position.set(L.d.x+L.d.nx*1.3,G.groundY0?.(L.d.x+L.d.nx*1.3,L.d.z+L.d.nz*1.3)??0,L.d.z+L.d.nz*1.3)})}
+   for(const b of z.b){const k=kindOf(b.t);if(!k)continue;const r=rectOf(z,b);if(P.pos.x<r.x0-40||P.pos.x>r.x1+40||P.pos.z<r.z0-40||P.pos.z>r.z1+40)continue;const d=doorOf(z,b),dd=Math.hypot(P.pos.x-d.x,P.pos.z-d.z),imp=KINDS[k].imp;if(dd>(imp>=2?45:imp>=1?28:14))continue;list.push({d,dd,k,z,b})}}
+  list.sort((a,b)=>a.dd-b.dd);list=list.slice(0,marks.length);near=list;marks.forEach((m,i)=>{const L=list[i];m.visible=!!L;if(!L)return;const c=new THREE.Color(KINDS[L.k].col);m.children[0].material.color.copy(c);m.children[1].material.color.copy(c);m.position.set(L.d.x+L.d.nx*1.3,G.groundY0?.(L.d.x+L.d.nx*1.3,L.d.z+L.d.nz*1.3)??0,L.d.z+L.d.nz*1.3)})}
  const t=G.time;for(const m of marks)if(m.visible){m.children[1].position.y=1.45+Math.sin(t*3)*.12;m.children[1].rotation.y=t*1.5;m.children[0].material.opacity=.55+Math.sin(t*4)*.2}}
 
 /* ======================= Mise à jour ======================= */
 let animT=0;
-export function updInterior(dt){updMarks(dt);if(!cur)return;const I=cur;updHeist(dt);
+export function updInterior(dt){updMarks(dt);stream(dt);if(!cur)return;const I=cur;updHeist(dt);
  // porte du coffre qui s'ouvre pendant le braquage
  if(I.vault){const open=I.heist?.h.vault;const tgt=open?-1.9:0;I.vault.rotation.y+=(tgt-I.vault.rotation.y)*Math.min(1,dt*.8);const c=I.col.find(c=>c.vault);if(c)c.y1=I.vault.rotation.y<-1.2?0:3}
  // habitants
@@ -325,7 +356,7 @@ export function interiorCam(){if(!cur)return;const P=G.player,lx=P.pos.x-OX,lz=P
  // 3e personne : caméra à hauteur d'épaule, 2,2 à 3,4 m derrière (jamais collée au plafond en vue plongeante)
  if(!G.fp&&!G.aim&&!G.seat){const t=G.controls.target;let dx=c.x-t.x,dz=c.z-t.z,h=Math.hypot(dx,dz);if(h<.8){const y=P.group.rotation.y;dx=-Math.sin(y);dz=-Math.cos(y);h=1}
   const hd=clamp(h,2.2,3.4),dy=clamp(c.y-t.y,-.2,.85);c.set(t.x+dx/h*hd,t.y+dy,t.z+dz/h*hd)}
- c.x=clamp(c.x,OX+R.x0+.3,OX+R.x1-.3);c.z=clamp(c.z,OZ+R.z0+.3,OZ+R.z1-.3);if(!G.fp&&!G.aim&&!G.seat){const t=G.controls.target,h2=Math.hypot(c.x-t.x,c.z-t.z);c.y=Math.min(c.y,t.y+Math.max(.15,h2*.3))}c.y=clamp(c.y,OY+.4,OY+R.h-.25)}
+ c.x=clamp(c.x,OX+R.x0+.3,OX+R.x1-.3);c.z=clamp(c.z,OZ+R.z0+.3,OZ+R.z1-.3);if(!G.fp&&!G.aim&&!G.seat){const t=G.controls.target,h2=Math.hypot(c.x-t.x,c.z-t.z);c.y=Math.min(c.y,t.y+Math.max(.15,h2*.3))}c.y=clamp(c.y,OY+.4,OY+R.h-.25);if(!G.fp){const t=G.controls.target,near=Math.hypot(c.x-t.x,c.y-t.y,c.z-t.z)<.85;P.group.visible=!near}}
 /* plan de la pièce pour la mini-carte */
 export function drawInteriorMini(x,V,P){if(!cur)return false;const s=V.s;x.fillStyle='#14161c';x.fillRect(-V.w*1.5,-V.h*1.5,V.w*3,V.h*3);
  for(const R of cur.rooms){const [a,b]=P(OX+R.x0,OZ+R.z0);x.fillStyle='#3a3f4a';x.fillRect(a,b,(R.x1-R.x0)*s,(R.z1-R.z0)*s);x.strokeStyle='#cfd4dc';x.lineWidth=2;x.strokeRect(a,b,(R.x1-R.x0)*s,(R.z1-R.z0)*s)}

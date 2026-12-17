@@ -38,7 +38,7 @@ export const carMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:
 
 /* Version très simple d'un arbre (≈ 40 triangles) pour le lointain */
 const LOD={};
-function lodOf(name){if(name in LOD)return LOD[name];const g=MODELS[name];if(!/Tree|Willow/.test(name)){return LOD[name]=null}
+function lodOf(name,far=0){const key=name+(far?'^':'');if(key in LOD)return LOD[key];const g=MODELS[name];if(!/Tree|Willow/.test(name)){return LOD[key]=null}
  const p=g.attributes.position,c=g.attributes.color,mn=g.userData.min,mx=g.userData.max,H=mx[1]-mn[1],W=Math.max(mx[0]-mn[0],mx[2]-mn[2]);
  const top=[0,0,0],bot=[0,0,0];let nt=0,nb=0;const ix=g.index,nT=(ix?ix.count:p.count)/3,A=new THREE.Vector3(),Bv=new THREE.Vector3(),Cv=new THREE.Vector3();
  for(let t=0;t<nT;t++){const i0=ix?ix.getX(t*3):t*3,i1=ix?ix.getX(t*3+1):t*3+1,i2=ix?ix.getX(t*3+2):t*3+2;A.fromBufferAttribute(p,i0);Bv.fromBufferAttribute(p,i1);Cv.fromBufferAttribute(p,i2);
@@ -47,11 +47,12 @@ function lodOf(name){if(name in LOD)return LOD[name];const g=MODELS[name];if(!/T
  const parts=[];const add=(geo,col,m)=>{geo=geo.index?geo.toNonIndexed():geo;geo.applyMatrix4(m);const n=geo.attributes.position.count,cc=new Float32Array(n*3);for(let i=0;i<n;i++){cc[i*3]=col.r;cc[i*3+1]=col.g;cc[i*3+2]=col.b}geo.setAttribute('color',new THREE.BufferAttribute(cc,3));geo.deleteAttribute('uv');parts.push(geo)};
  const M=(x,y,z,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion(),new THREE.Vector3(sx,sy,sz));
  add(new THREE.CylinderGeometry(.5,.6,1,5,1,true),bc,M(0,mn[1]+H*.2,0,W*.09,H*.4,W*.09));
- if(/Pine/.test(name))add(new THREE.ConeGeometry(.5,1,7),tc,M(0,mn[1]+H*.62,0,W*.95,H*.8,W*.95));
- else add(new THREE.IcosahedronGeometry(.5,0),tc,M(0,mn[1]+H*.64,0,W*.95,H*.62,W*.95));
+ if(far){if(/Pine/.test(name))add(new THREE.ConeGeometry(.5,1,6,1,true),tc,M(0,mn[1]+H*.62,0,W*.95,H*.8,W*.95));else add(new THREE.IcosahedronGeometry(.5,0),tc,M(0,mn[1]+H*.64,0,W*.95,H*.62,W*.95))}
+ else if(/Pine/.test(name)){add(new THREE.ConeGeometry(.5,.62,9),tc,M(0,mn[1]+H*.5,0,W*.95,H*.62,W*.95));add(new THREE.ConeGeometry(.5,.55,9),tc,M(0,mn[1]+H*.78,0,W*.7,H*.5,W*.7))}
+ else{add(new THREE.IcosahedronGeometry(.5,1),tc,M(0,mn[1]+H*.64,0,W*.95,H*.62,W*.95));add(new THREE.IcosahedronGeometry(.5,0),tc.clone().multiplyScalar(.82),M(W*.12,mn[1]+H*.52,W*.1,W*.7,H*.42,W*.7))}
  const out=new THREE.BufferGeometry();let n=0;for(const q of parts)n+=q.attributes.position.count;const pos=new Float32Array(n*3),nrm=new Float32Array(n*3),col=new Float32Array(n*3);let o=0;
  for(const q of parts){pos.set(q.attributes.position.array,o*3);nrm.set(q.attributes.normal.array,o*3);col.set(q.attributes.color.array,o*3);o+=q.attributes.position.count}
- out.setAttribute('position',new THREE.BufferAttribute(pos,3));out.setAttribute('normal',new THREE.BufferAttribute(nrm,3));out.setAttribute('color',new THREE.BufferAttribute(col,3));return LOD[name]=out}
+ out.setAttribute('position',new THREE.BufferAttribute(pos,3));out.setAttribute('normal',new THREE.BufferAttribute(nrm,3));out.setAttribute('color',new THREE.BufferAttribute(col,3));return LOD[key]=out}
 const SMALL=/^(Grass|Flowers|Plant|Bush|Lilypad|Wheat|Corn|TreeStump|WoodLog|TrafficCone)/;
 
 /* Calque d'instances : sources nommées (quartiers, nature…) -> InstancedMesh par modèle.
@@ -63,14 +64,20 @@ export const propCfg={near:400,far:4000};
 export function setProps(key,list){if(list&&list.length)sources.set(key,list);else sources.delete(key);dirty=true}
 export function setFocus(x,z){focus.x=x;focus.z=z;if(Math.hypot(x-focus.fx,z-focus.fz)>propCfg.near*.2)dirty=true}
 function meshFor(key,geo,n){let im=meshes.get(key);if(!im||im.instanceMatrix.count<n){if(im){scene.remove(im);im.dispose()}const cap=Math.ceil(n*1.3)+8;
-  im=new THREE.InstancedMesh(geo,geo.userData.pack==='cars'?carMat:modelMat,cap);im.castShadow=!key.endsWith('~');im.receiveShadow=!/Grass|Flowers|Plant/.test(key);im.frustumCulled=false;meshes.set(key,im);scene.add(im)}return im}
-export function flushProps(){if(!dirty)return;dirty=false;focus.fx=focus.x;focus.fz=focus.z;const N2=propCfg.near**2,F2=propCfg.far**2,S2=(propCfg.near*.55)**2;
+  im=new THREE.InstancedMesh(geo,geo.userData.pack==='cars'?carMat:modelMat,cap);im.castShadow=!/[~^]/.test(key);im.receiveShadow=!/Grass|Flowers|Plant/.test(key);im.frustumCulled=true;meshes.set(key,im);scene.add(im)}return im}
+/* Les instances sont rangées par cellules (petites cellules près de la caméra, grandes au loin) :
+   chaque cellule a sa sphère englobante, donc tout ce qui est hors du champ de la caméra n'est pas dessiné. */
+const CELL_N=240,CELL_F=1100;
+export function flushProps(){if(!dirty)return;dirty=false;focus.fx=focus.x;focus.fz=focus.z;const N2=(propCfg.near*.5)**2,M2=(propCfg.near*1.6)**2,F2=propCfg.far**2,S2=(propCfg.near*.55)**2,B2=(propCfg.near*1.7)**2;
  const by=new Map();const push=(k,p)=>{let a=by.get(k);if(!a)by.set(k,a=[]);a.push(p)};
  for(const list of sources.values())for(const p of list){const geo=MODELS[p.m];if(!geo)continue;const d2=(p.x-focus.x)**2+(p.z-focus.z)**2;
-  if(d2>F2)continue;if(SMALL.test(p.m)&&d2>S2)continue;if(d2>N2&&lodOf(p.m)){push(p.m+'~',p);continue}push(p.m,p)}
- for(const [m,im] of meshes)if(!by.has(m))im.count=0;
- for(const [k,list] of by){const lod=k.endsWith('~'),geo=lod?lodOf(k.slice(0,-1)):MODELS[k];const im=meshFor(k,geo,list.length);
+  if(d2>F2)continue;if(SMALL.test(p.m)&&d2>S2)continue;const lod=lodOf(p.m);
+  if(d2>N2&&lod){push(p.m+(d2>M2?'^':'~')+'@'+Math.floor(p.x/CELL_F)+','+Math.floor(p.z/CELL_F),p);continue}
+  if(!lod&&d2>B2&&(geo.userData.max?.[1]-geo.userData.min?.[1]||0)<6)continue;// petits objets sans version simplifiée : cachés au-delà de la distance proche
+  push(p.m+'@'+Math.floor(p.x/CELL_N)+','+Math.floor(p.z/CELL_N),p)}
+ for(const [m,im] of meshes)if(!by.has(m)){im.count=0;im.visible=false}
+ for(const [k,list] of by){const name=k.slice(0,k.indexOf('@')),lv=name.endsWith('~')?1:name.endsWith('^')?2:0,geo=lv?lodOf(name.slice(0,-1),lv===2):MODELS[name];const im=meshFor(k,geo,list.length);
   for(let i=0;i<list.length;i++){const p=list[i];tmpV.set(p.x,p.y||0,p.z);tmpQ.setFromAxisAngle(UP,p.r||0);const s=p.s||1;tmpS.set(s,s,s);tmpM.compose(tmpV,tmpQ,tmpS);im.setMatrixAt(i,tmpM)}
-  im.count=list.length;im.instanceMatrix.needsUpdate=true}
+  im.count=list.length;im.visible=true;im.instanceMatrix.needsUpdate=true;im.boundingSphere=null;im.computeBoundingSphere()}
 }
 export function propMeshes(){return meshes}

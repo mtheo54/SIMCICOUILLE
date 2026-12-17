@@ -291,7 +291,10 @@ let cullT=0;
 function camGuard(){const p=camera.position,dist=p.distanceTo(controls.target);
  const near=clamp(dist*.012,.15,3);if(Math.abs(near-camera.near)>camera.near*.15){camera.near=near;camera.updateProjectionMatrix()}
  if(!G.camFix&&!G.inside&&!(G.mode==='explore'&&insideAsm?.(p.x,p.z))){const zn=zoneOf(p.x,p.z),g=zn?zn.hAt(p.x,p.z):Math.max(groundAt(p.x,p.z),WATER_Y),min=g+(G.mode==='build'?3:.9);if(p.y<min)p.y=min}
- if(--cullT<0){cullT=15;const fr=Q.P.far*.95+320;for(const zn of zones.values()){const cx=zn.ox+zn.n*TILE/2,cz=zn.oz+zn.n*TILE/2;const d=Math.hypot(cx-p.x,cz-p.z);zn.group.visible=d<fr;if(zn.groundLow){const lo=d>760&&G.mode!=='build';zn.groundLow.visible=lo;zn.groundMesh.visible=!lo}}}}
+ if(--cullT<0){cullT=15;const fr=Q.P.far*.95+320;for(const zn of zones.values()){const cx=zn.ox+zn.n*TILE/2,cz=zn.oz+zn.n*TILE/2;const d=Math.hypot(cx-p.x,cz-p.z);zn.group.visible=d<fr;if(zn.groundLow){const lo=d>760&&G.mode!=='build';zn.groundLow.visible=lo;zn.groundMesh.visible=!lo}
+  // HLOD : distance au bord du quartier (pas à son centre)
+  const L=zn.n*TILE,ex=Math.max(zn.ox-p.x,0,p.x-zn.ox-L),ez=Math.max(zn.oz-p.z,0,p.z-zn.oz-L),de=Math.hypot(ex,ez),D=LODD[Q.tier]||LODD.equilibre,k=G.mode==='build'?1.6:1;zn.setLod?.(de>D[1]*k?2:de>D[0]*k?1:0);zn.updChunks?.(p.x,p.z,D[2]*k)}}}
+const LODD={haute:[650,1500,900],equilibre:[480,1100,650],eco:[340,800,440],mini:[220,520,300]};
 
 /* ===== Prison ===== */
 G.jail=new Map();

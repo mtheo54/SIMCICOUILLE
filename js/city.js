@@ -3,7 +3,7 @@
    décor libre, collisions, villes de départ organiques, capitale, sauvegarde compacte. */
 import * as THREE from '../vendor/three.module.min.js';
 import {scene,Q} from './render.js';
-import {paveTex,grassTex,buildingMaterial,neonMat,CELL} from './textures.js';
+import {paveTex,grassTex,buildingMaterial,neonMat,CELL,lampU} from './textures.js';
 import {generate,typeOf,TILE,PALETTES,autoPalette,STATS} from './buildings.js';
 import {Mesher,V} from './mesher.js';
 import {setProps} from './assets.js';
@@ -116,29 +116,34 @@ export class Zone{
   if(paths.length)add(drape(paths,.05),pathMat);if(paves.length)add(drape(paves,.04),paveMat);
   // routes
   for(const m of buildRoadMeshes(this.roads,hl)){m.position.set(this.ox,0,this.oz);g.add(m)}
-  {const fl=zoneLights(this,(x,z)=>this.roadY(x,z)??hl(x,z));fl.position.set(this.ox,0,this.oz);g.add(fl)}
+  {const fl=zoneLights(this,(x,z)=>this.roadY(x,z)??hl(x,z));fl.position.set(this.ox,0,this.oz);g.add(fl);this.lodDet=[fl]}
   // bâtiments (un seul maillage fusionné + néons)
   const M=new Mesher(),N=new Mesher(),props=[],r=rng(hash(this.id+'dress')),waitMint=new Set(),bv=this._bv=(this._bv||0)+1;
+  this.lodFull=[];this.lodDet=[];const CHS=new Map(),CS=128;const chunkOf=(x,z)=>{const k=Math.floor(x/CS)+','+Math.floor(z/CS);let c=CHS.get(k);if(!c)CHS.set(k,c={x0:Math.floor(x/CS)*CS,z0:Math.floor(z/CS)*CS,M:new Mesher(),hl:[],mint:[],full:null,lo:null,lv:0});return c};const tallCh={x0:0,z0:0,M:new Mesher(),hl:null,mint:[],full:null,lo:null,lv:0,tall:1};
   roadDressing(this.roads,hl,M,N,props,r);for(const p of props){p.x+=this.ox;p.z+=this.oz}
   this.b.forEach((b,i)=>{const pal=b.p>=0&&PALETTES[b.p]?PALETTES[b.p]:autoPalette(th,b.v),key=b.t+'|'+b.v+'|'+(b.p??-1)+'|'+this.theme;
    let gen=cache.get(key);if(!gen){gen=generate(b.t,b.v,{w:pal.w,r:pal.r,a:pal.a},th);cache.set(key,gen);if(cache.size>600)cache.delete(cache.keys().next().value)}
    const [w,d]=this.dims(b),cx=(b.x+w/2)*TILE,cz=(b.z+d/2)*TILE,ry=b.r*Math.PI/2;
    let mn=1e9,mx=-1e9,sum=0,cnt=0;for(let j=b.z;j<=b.z+d;j++)for(let i=b.x;i<=b.x+w;i++){const h=this.h[j*N1+i];mn=Math.min(mn,h);mx=Math.max(mx,h);sum+=h;cnt++}
    const y=Math.max(sum/cnt,mx-1.2);b._y=y;
-   if(y-mn>.1)M.box(cx,mn-.5,cz,w*TILE-.2,y-mn+.56,d*TILE-.2,{c:CELL.STONE,col:0xb8b2a6,top:0xc8c2b6});
+   const CH=(gen.h||0)>45?tallCh:chunkOf(cx,cz);if(y-mn>.1)CH.M.box(cx,mn-.5,cz,w*TILE-.2,y-mn+.56,d*TILE-.2,{c:CELL.STONE,col:0xb8b2a6,top:0xc8c2b6});
    const mat=new THREE.Matrix4().compose(V(cx,y,cz),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),ry),V(1,1,1));
-   M.append(gen.m,mat);N.append(gen.n,mat);
+   CH.M.append(gen.m,mat);N.append(gen.n,mat);
    b._fp=gen.mint?mintNow(gen.mint)?.fp:(gen.fp!==undefined?gen.fp:(gen.fp=gen.m?.p?.length?footprint({attributes:{position:{array:gen.m.p}},index:null}):null));
-   if(gen.mint){const mm=mintNow(gen.mint);if(mm){const o=new THREE.Mesh(mm.geo,mm.mat);o.position.set(this.ox+cx,y,this.oz+cz);o.rotation.y=ry;o.castShadow=true;o.receiveShadow=true;o.userData.shared=true;o.userData.zone=this.id;g.add(o)}
-    else{waitMint.add(gen.mint);M.box(cx,y,cz,w*TILE-3,Math.min(gen.h,30),d*TILE-3,{col:0xd8d4cc,top:0xb0aca4})}}
+   if(gen.mint){const mm=mintNow(gen.mint);if(mm){const o=new THREE.Mesh(mm.geo,mm.mat);o.position.set(this.ox+cx,y,this.oz+cz);o.rotation.y=ry;o.castShadow=true;o.receiveShadow=true;o.userData.shared=true;o.userData.zone=this.id;g.add(o);CH.mint.push(o)}
+    else{waitMint.add(gen.mint);CH.M.box(cx,y,cz,w*TILE-3,Math.min(gen.h,30),d*TILE-3,{col:0xd8d4cc,top:0xb0aca4})}}
    const c=Math.cos(ry),s=Math.sin(ry);
    for(const p of gen.props)props.push({m:p.m,x:this.ox+cx+p.x*c+p.z*s,z:this.oz+cz-p.x*s+p.z*c,y:y+(p.y||0),r:(p.r||0)+ry,s:p.s||1,b:i});
    for(const a of gen.anim.concat(gen.animN)){const geo=a.geo.geometry(),mesh=new THREE.Mesh(geo,gen.animN.includes(a)?neonMat:buildingMaterial());const piv=new THREE.Group();
-    piv.position.set(this.ox+cx+a.x*c+a.z*s,y+a.y,this.oz+cz-a.x*s+a.z*c);piv.rotation.y=ry;const spin=new THREE.Group();piv.add(spin);spin.add(mesh);mesh.castShadow=true;g.add(piv);animated.push({zone:this,o:spin,axis:a.axis,speed:a.speed})}
-   b._h=gen.h});
-  if(M.count){const bm=add(M.geometry(),buildingMaterial(),true,true);bm.userData.zone=this.id}
+    piv.position.set(this.ox+cx+a.x*c+a.z*s,y+a.y,this.oz+cz-a.x*s+a.z*c);piv.rotation.y=ry;const spin=new THREE.Group();piv.add(spin);spin.add(mesh);mesh.castShadow=true;g.add(piv);this.lodDet.push(piv);animated.push({zone:this,o:spin,axis:a.axis,speed:a.speed})}
+   b._h=gen.h;CH.hl?.push([cx,cz,y,w*TILE,d*TILE,gen.h||8,ry,pal.w,pal.r,typeOf(b.t)?.cat])});
+  if(M.count){const bm=add(M.geometry(),buildingMaterial(),true,true);bm.userData.zone=this.id;this.lodFull.push(bm)}
+  // bâtiments par blocs de 128 m : chaque bloc est coupé hors du champ de la caméra et a sa version « blocs » (HLOD) pour le lointain
+  this.chunks=[...CHS.values(),tallCh];for(const c of this.chunks){if(c.M.count){c.full=add(c.M.geometry(),buildingMaterial(),true,true);c.full.userData.zone=this.id}c.M=null;
+   if(c.hl?.length){c.lo=add(hlodGeo(c.hl),hlodMat(),false,false);c.lo.visible=false;c.lo.userData.zone=this.id}c.hl=null}
+  this.hlod=null;this.lodLv=0;
   if(waitMint.size)Promise.all([...waitMint].map(mintModel)).then(()=>{if(this._bv===bv){this.build();import('./assets.js').then(a=>a.flushProps())}});
-  if(N.count)add(N.geometry(),glowMat);
+  if(N.count)this.lodDet.push(add(N.geometry(),glowMat));
   // les arbres des autres quartiers suivent le réglage de qualité (le sien reste complet)
   const keep=this.owner===S.me?1:Math.min(1,(Q.P.trees??1)*1.1);
   this.d.forEach((d,i)=>{if(keep<1&&/Tree|Willow|Bush|Grass|Flowers|Plant/.test(d.m)&&((i*2654435761)>>>0)/4294967296>keep)return;props.push({m:d.m,x:this.ox+d.x,z:this.oz+d.z,y:this.hl(d.x,d.z)-.05,r:d.r,s:d.s})});
@@ -156,6 +161,27 @@ export class Zone{
   return null}
  waterAt(wx,wz){const t=this.toTile(wx,wz);return this.tile(t.x,t.z)===T.WATER}
 }
+/* niveau de détail d'un quartier : 0 complet · 1 sans détails (néons, lumières, éléments animés) · 2 blocs simplifiés */
+Zone.prototype.setLod=function(lv){if(lv===this.lodLv)return;this.lodLv=lv;for(const o of this.lodDet||[])o.visible=lv===0;for(const o of this.lodFull||[])o.visible=lv<2};
+/* blocs de bâtiments : détaillés près de (px,pz), simplifiés au-delà de far */
+Zone.prototype.updChunks=function(px,pz,far){const lx=px-this.ox,lz=pz-this.oz,f2=far*far;for(const c of this.chunks||[]){const ex=Math.max(c.x0-lx,0,lx-c.x0-128),ez=Math.max(c.z0-lz,0,lz-c.z0-128),lo=ex*ex+ez*ez>f2&&!!c.lo;
+ if(lo===!!c.lv)continue;c.lv=lo?1:0;if(c.full)c.full.visible=!lo;for(const o of c.mint)o.visible=!lo;if(c.lo)c.lo.visible=lo}};
+let HM=null;function hlodMat(){if(HM)return HM;HM=new THREE.MeshLambertMaterial({vertexColors:true});
+ // fenêtres allumées la nuit sur les blocs lointains (motif procédural en coordonnées monde)
+ HM.onBeforeCompile=sh=>{sh.uniforms.lamp=lampU;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;varying vec3 vWN;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;vWN=normalize(mat3(modelMatrix)*objectNormal);');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float lamp;varying vec3 vWP;varying vec3 vWN;').replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  if(abs(vWN.y)<.5){float u=dot(vWP.xz,vec2(-vWN.z,vWN.x));vec2 c=vec2(u/3.2,vWP.y/3.1);vec2 f=fract(c);float win=step(.25,f.x)*step(f.x,.75)*step(.3,f.y)*step(f.y,.8);
+   float on=step(.55,fract(sin(dot(floor(c),vec2(12.9898,78.233)))*43758.5453));totalEmissiveRadiance+=vec3(1.,.82,.55)*win*on*lamp*1.3;diffuseColor.rgb*=1.-win*.2;}`)};
+ HM.customProgramCacheKey=()=>'hlod1';return HM}
+const _c=new THREE.Color(),_r=new THREE.Color();
+function hlodGeo(L){const P=[],C=[],I=[];
+ for(const [cx,cz,y,w,d,h,ry,wc,rc,cat] of L){if(cat==='lei'&&h<4)continue;const c=Math.cos(ry),s=Math.sin(ry),hw=w/2-.6,hd=d/2-.6,H=Math.max(3,h*.97);_c.setHex(wc).multiplyScalar(.95);_r.setHex(rc).multiplyScalar(.9);
+  const pt=(lx,lz)=>[cx+lx*c+lz*s,cz-lx*s+lz*c],Q=[pt(-hw,-hd),pt(hw,-hd),pt(hw,hd),pt(-hw,hd)];
+  const quad=(a,b,cc,dd,col)=>{const o=P.length/3;for(const v of [a,b,cc,dd]){P.push(...v);C.push(col.r,col.g,col.b)}const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[cc[0]-a[0],cc[1]-a[1],cc[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],m=[(a[0]+cc[0])/2-cx,(a[1]+cc[1])/2-(y+H/2),(a[2]+cc[2])/2-cz];if(n[0]*m[0]+n[1]*m[1]+n[2]*m[2]>=0)I.push(o,o+1,o+2,o,o+2,o+3);else I.push(o,o+2,o+1,o,o+3,o+2)};
+  for(let k=0;k<4;k++){const A=Q[k],B=Q[(k+1)%4];const sh=k%2?.82:1;const col=_c.clone().multiplyScalar(sh);quad([A[0],y,A[1]],[A[0],y+H,A[1]],[B[0],y+H,B[1]],[B[0],y,B[1]],col)}
+  quad([Q[0][0],y+H,Q[0][1]],[Q[3][0],y+H,Q[3][1]],[Q[2][0],y+H,Q[2][1]],[Q[1][0],y+H,Q[1][1]],_r)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals();
+ return g}
 const cache=new Map();
 export function animate(dt){for(const a of animated){a.o.rotation[a.axis]+=a.speed*dt}}
 

@@ -19,17 +19,14 @@ réelle (par exemple Tour Eiffel 330 m, Big Ben 96 m, Flatiron Building 87 m). C
 et la carte rugosité / métal 256 px intégrées) et `<nom>.col.webp` (couleur, 1024 px).
 La liste complète figure dans `assets/mint/index.json`.
 
-## Véhicules réalistes (`assets/veh/`)
-33 véhicules issus de la même bibliothèque Mint (https://mint.gg/free-3d-models), licence **CC0 1.0** : limousine,
-supercar, hypercar électrique, berlines, coupés, SUV, voitures de police, citadines, kei car, Mini, taxi, bus, fourgon,
-camion, ambulance, camion de pompiers… Même traitement que les bâtiments (environ 11 k triangles, échelle réelle
-d'après la longueur du véhicule), même format : `<nom>.json` (géométrie + relief 512 px + rugosité / métal 256 px)
-et `<nom>.col.webp`. `assets/veh/index.json` indique pour chacun le nom, le rôle du serveur qui y a accès, les dimensions
-et une vignette.
+## Véhicules (`js/carmodel.js`)
+Depuis la v9, les 33 véhicules sont entièrement générés en code (caisse lissée, vitrage, habitacle, phares, feux, jantes,
+pneus, plaques, livrées police / taxi / secours) : aucun modèle 3D tiers. `assets/veh/index.json` ne contient plus que le nom,
+le rôle du serveur qui y a accès, les dimensions et une vignette rendue depuis ces modèles générés.
 
 ## Bibliothèque de décompression (`vendor/meshopt_decoder.mjs`)
 Décodeur de meshoptimizer 1.3 par Arseny Kapoulkine (https://github.com/zeux/meshoptimizer), licence **MIT**
-(Copyright (c) 2016-2025 Arseny Kapoulkine). Il sert à décompresser la géométrie des bâtiments et véhicules Mint.
+(Copyright (c) 2016-2025 Arseny Kapoulkine). Il sert à décompresser la géométrie des bâtiments Mint.
 
 ## Animations des personnages (`assets/anim/ual.json`)
 Mouvements capturés de la « Universal Animation Library » de **Quaternius** (https://quaternius.com/packs/universalanimationlibrary.html,
@@ -37,5 +34,20 @@ aussi sur https://opengameart.org), licence **CC0 1.0** (domaine public). 39 cli
 épée, pistolet, conduite, assis, danse, nage, chute…) ont été transférés sur le squelette des personnages du jeu puis
 compressés (quaternions 16 bits). Aucun fichier d'origine n'est redistribué tel quel.
 
+## Personnages réalistes (`assets/chars/`, `assets/anim/ubc.json`)
+Corps, visages, cheveux, barbes et sourcils des « Universal Base Characters » de **Quaternius**
+(https://quaternius.com/packs/universalbasecharacters.html), licence **CC0 1.0** (domaine public). Les textures de peau
+(1024 px, teinte claire, recolorée en jeu) et de cheveux ont été converties en WebP ; les vêtements sont peints par un shader
+du jeu. Les animations de la « Universal Animation Library » (ci-dessus) ont été transférées sur ce squelette
+(`assets/anim/ubc.json`, 43 clips).
+
+## Police d'écriture (`assets/fonts/`)
+**Barlow Condensed** de Jeremy Tribby (https://github.com/jpt/barlow), licence **SIL Open Font License 1.1** :
+utilisée pour les titres, compteurs et menus. Graisses 500, 600, 700, 700 italique et 800, en WOFF2.
+
+## Image du menu (`assets/ui/menu-bg.webp`)
+Rendu de la capitale du jeu au coucher du soleil, réalisé par le moteur du jeu lui-même.
+
 ## Sons
 Tous les sons (moteurs, armes, portes, alarme, interface…) sont synthétisés en direct par `js/sfx.js` : aucun fichier audio tiers.
+`assets/sfx/index.json` est vide : il accueillera le pack de sons réels (voir `assets/sfx/LISEZMOI.md`).
