@@ -5,11 +5,14 @@ import { camera } from './scene.js';
 import { ELEMENTS, SORTS, TRAITS, GRIM, fusion, niveauFusion, peutFusionner, glyphe, maitrise, sauver, coutEnchant, pointsEnchant, toutDecouvrir } from './magie.js';
 import { ARMES, ORDRE, nomAttribut, effetsEnchant } from './armes.js';
 import { nomTouche } from './entrees.js';
+import { contreparties, puissanceNiveau } from './sorts.js';
 import { sUi, sEcrit, sMagie } from './son.js';
 import { esc } from './util.js';
 
 const $ = s => document.querySelector(s);
 const hex = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
+/* couleur assez claire pour être lisible sur fond sombre */
+const clair = n => { const c = new THREE.Color(n), l = c.r * .3 + c.g * .59 + c.b * .11; return l < .35 ? c.lerp(new THREE.Color(1, 1, 1), .55).getHex() : n; };
 let J = null, ARS = null, jeu = null;
 
 /* ---------- médaillon d'un élément (dessiné sur un canvas) ---------- */
@@ -43,19 +46,24 @@ export function initInterface(joueur, arsenal, etatJeu) {
     <div id="vitaux">
       <div class="barre vie"><i></i><b></b><span>Vie</span></div>
       <div class="barre mana"><i></i><b></b><span>Mana</span></div>
+      <div class="barre surch"><i></i><span>Surcharge</span></div>
       <div class="barre endu"><i></i></div>
       <div id="dashs"></div>
     </div>
     <div id="sortsBar"></div>
     <div id="arme"></div>
     <div id="viseur"><i></i><i></i><i></i><i></i><b></b></div>
-    <div id="aide"><kbd>Tab</kbd> Grimoire · <kbd>V</kbd> Vague d’ennemis · <kbd>H</kbd> Commandes</div>
+    <div id="aide"><kbd>Clic droit</kbd> sort · <kbd>Clic gauche</kbd> arme · <kbd>Tab</kbd> maintenu : roue des sorts · <kbd>G</kbd> grimoire · <kbd>V</kbd> ennemis · <kbd>H</kbd> aide</div>
+    <div id="tuto"></div>
+    <div id="incant"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/></svg><span></span></div>
+    <div id="infoSort"></div>
+    <div id="roue"></div>
     <div id="annonces"></div>
     <div id="chiffres"></div>
     <div id="fil"></div>
     <div id="voile"></div><div id="flash"></div>`;
   addEventListener('keydown', e => { if (e.code === 'KeyH' && jeu.enJeu()) basculerAide(); });
-  renduBarreSorts();
+  renduBarreSorts(); renduTuto();
 }
 let aideOuverte = false;
 function basculerAide() { aideOuverte = !aideOuverte; $('#aidePlus')?.remove(); if (aideOuverte) { const d = document.createElement('div'); d.id = 'aidePlus'; d.className = 'panneau'; d.innerHTML = commandesHtml(); $('#hud').appendChild(d); } }
@@ -73,6 +81,11 @@ export function majHud(dt) {
   $('.vie i').style.width = vie * 100 + '%'; $('.vie b').textContent = Math.ceil(J.vie);
   $('.mana i').style.width = mana * 100 + '%'; $('.mana b').textContent = GRIM.manaInfini ? '∞' : Math.floor(J.mana);
   $('.endu i').style.width = J.endu / J.enduMax * 100 + '%';
+  const sc = jeu.surcharge || 0; $('.surch i').style.width = sc + '%'; $('.surch').classList.toggle('chaud', sc > 70); $('.surch').classList.toggle('vide', sc <= 0 && !(jeu.bloqueSorts > 0));
+  const I = jeu.incant, ic = $('#incant');
+  if (I) { ic.classList.add('on'); ic.style.setProperty('--c', hex(clair(ELEMENTS[I.page.el].col))); ic.querySelector('circle').style.strokeDashoffset = 276.5 * (1 - Math.min(1, I.t / I.duree)); ic.querySelector('span').textContent = 'Incantation'; }
+  else if (jeu.bloqueSorts > 0) { ic.classList.add('on', 'bloque'); ic.querySelector('circle').style.strokeDashoffset = 276.5 * (1 - jeu.bloqueSorts / 3); ic.querySelector('span').textContent = 'Surchauffe'; }
+  else ic.classList.remove('on', 'bloque');
   $('#dashs').innerHTML = Array.from({ length: J.dashMax }, (_, i) => `<i class="${i < J.dashs ? 'ok' : ''}"></i>`).join('');
   // recharges des sorts
   document.querySelectorAll('#sortsBar .slot[data-i]').forEach(s => {
@@ -91,6 +104,42 @@ export function majHud(dt) {
   $('#voile').style.boxShadow = `inset 0 0 ${120 + (1 - vie) * 200}px rgba(${J.flashDegats > 0 ? '200,20,20' : '120,0,0'},${Math.min(.75, J.flashDegats * .6 + Math.max(0, .45 - vie) * 1.2)})`;
   document.body.classList.toggle('ralenti', jeu.ralenti());
 }
+/* fiche courte du sort choisi (au-dessus de la barre) */
+function chipsContre(niv) {
+  const c = contreparties(niv), L = [];
+  if (niv > 1) L.push(`<i class="pw">Puissance ×${puissanceNiveau(niv).toFixed(1).replace('.', ',')}</i>`);
+  if (c.incantation) L.push(`<i>Incantation ${String(c.incantation).replace('.', ',')} s</i>`);
+  if (c.surcharge) L.push(`<i>Surcharge +${c.surcharge}</i>`);
+  if (c.sang) L.push(`<i class="sang">Coûte ${c.sang} % de vie</i>`);
+  if (c.epuisement) L.push(`<i>Épuisement ${c.epuisement} s</i>`);
+  return L.join('');
+}
+let infoT = null;
+export function infoSort(page) {
+  const d = $('#infoSort'); if (!d || !page) return; const S = SORTS[page.sort], E = ELEMENTS[page.el];
+  d.style.setProperty('--c', hex(E.col));
+  d.innerHTML = `<b>${esc(S.nom)}</b><span>${esc(E.nom)} · niveau ${E.niv}</span><p>${esc(S.desc)}</p><div class="chips">${chipsContre(E.niv)}</div>`;
+  d.classList.add('on'); clearTimeout(infoT); infoT = setTimeout(() => d.classList.remove('on'), 2600);
+}
+/* roue des sorts (Tab maintenu) */
+export function roue(ouverte, sel = -1) {
+  const r = $('#roue'); if (!r) return;
+  if (!ouverte) { r.classList.remove('on'); r.innerHTML = ''; return; }
+  const n = GRIM.pages.length;
+  r.classList.add('on');
+  r.innerHTML = GRIM.pages.map((p, i) => { const a = i / n * Math.PI * 2 - Math.PI / 2, x = Math.cos(a) * 150, y = Math.sin(a) * 150; return `<div class="part${i === sel ? ' sel' : ''}" style="--c:${hex(ELEMENTS[p.el].col)};transform:translate(${x}px,${y}px)">${med(p.el, 56)}<b>${esc(SORTS[p.sort].nom)}</b><span>niv. ${ELEMENTS[p.el].niv}</span></div>`; }).join('') + `<div class="centre">${sel >= 0 ? esc(SORTS[GRIM.pages[sel].sort].nom) : 'Bouge la souris'}</div>`;
+  peindre(r);
+}
+/* premiers pas : une liste qui se coche toute seule */
+const ETAPES = [['bouger', 'Se déplacer (ZQSD)'], ['sauter', 'Sauter (Espace)'], ['sort', 'Lancer un sort (clic droit)'], ['roue', 'Changer de sort (molette, 1 à 6, ou Tab maintenu)'], ['arme', 'Frapper avec l’arme (clic gauche)'], ['dash', 'Dash (A)'], ['grimoire', 'Ouvrir le grimoire (G)']];
+const faites = new Set(JSON.parse(localStorage.getItem('arene_tuto') || '[]'));
+function renduTuto() {
+  const d = $('#tuto'); if (!d) return;
+  if (ETAPES.every(([k]) => faites.has(k))) { d.innerHTML = ''; return; }
+  d.innerHTML = `<h4>Premiers pas</h4>${ETAPES.map(([k, n]) => `<div class="${faites.has(k) ? 'ok' : ''}"><i></i>${esc(n)}</div>`).join('')}`;
+}
+export function tuto(k) { if (faites.has(k)) return; faites.add(k); localStorage.setItem('arene_tuto', JSON.stringify([...faites])); sUi(1.6); renduTuto(); if (ETAPES.every(([e]) => faites.has(e))) annonce('Bien joué ! Ouvre le grimoire (G) pour essayer d’autres sorts.', 4); }
+
 export function flash(k = 1) { const v = $('#flash'); if (!v) return; v.style.transition = 'none'; v.style.opacity = Math.min(1, k); requestAnimationFrame(() => { v.style.transition = 'opacity 1.6s ease-out'; v.style.opacity = 0; }); }
 export function annonce(txt, duree = 2.5) {
   const d = document.createElement('div'); d.className = 'annonce'; d.textContent = txt; $('#annonces').appendChild(d);
@@ -124,7 +173,7 @@ export function tue(e) {
 /* ======================================================================
    GRIMOIRE
    ====================================================================== */
-let onglet = 'fusion', selA = null, selB = null, pageCible = 0, armeSel = 'epee', ouvert = false;
+let onglet = 'sorts', filtreNiv = 0, recherche = '', selA = null, selB = null, pageCible = 0, armeSel = 'epee', ouvert = false;
 export const grimoireOuvert = () => ouvert;
 export function ouvrirGrimoire(o = true) {
   ouvert = o; $('#grimoire').classList.toggle('ouvert', o);
@@ -136,14 +185,40 @@ function renduGrimoire() {
   <div class="livre">
     <header>
       <h1>Grimoire</h1>
-      <nav>${[['fusion', 'Fusion'], ['pages', 'Pages'], ['enchant', 'Enchantement'], ['maitrise', 'Maîtrise'], ['commandes', 'Commandes']].map(([k, n]) => `<button data-onglet="${k}" class="${onglet === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
+      <nav>${[['sorts', 'Sorts'], ['fusion', 'Fusion'], ['pages', 'Pages'], ['enchant', 'Enchantement'], ['maitrise', 'Maîtrise'], ['commandes', 'Commandes']].map(([k, n]) => `<button data-onglet="${k}" class="${onglet === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
       <label class="test" title="En mode test, tout est permis : pas besoin de maîtrise ni de tracer les runes."><input type="checkbox" id="modeTest" ${GRIM.test ? 'checked' : ''}> Mode test</label>
       <label class="test" title="Le mana ne baisse jamais."><input type="checkbox" id="manaInfini" ${GRIM.manaInfini ? 'checked' : ''}> Mana illimité</label>
-      <button class="fermer" data-fermer>Fermer <kbd>Tab</kbd></button>
+      <button class="fermer" data-fermer>Fermer <kbd>G</kbd></button>
     </header>
-    <div class="contenu">${onglet === 'fusion' ? ongletFusion() : onglet === 'pages' ? ongletPages() : onglet === 'enchant' ? ongletEnchant() : onglet === 'maitrise' ? ongletMaitrise() : commandesHtml()}</div>
+    <div class="contenu">${onglet === 'sorts' ? ongletSorts() : onglet === 'fusion' ? ongletFusion() : onglet === 'pages' ? ongletPages() : onglet === 'enchant' ? ongletEnchant() : onglet === 'maitrise' ? ongletMaitrise() : commandesHtml()}</div>
   </div>`;
   peindre(g);
+}
+function ongletSorts() {
+  return `<section class="plein bibli">
+    <div class="barreBibli">
+      <div class="cible">Mettre sur la page : ${Array.from({ length: GRIM.pagesMax }, (_, i) => `<button data-page="${i}" class="${i === pageCible ? 'on' : ''}">${i + 1}</button>`).join('')}</div>
+      <div class="niveaux"><span>Niveau :</span>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-niv="${n}" class="${n === filtreNiv ? 'on' : ''}">${n ? n : 'Tous'}</button>`).join('')}</div>
+      <input id="chercheSort" placeholder="Chercher un sort ou un élément…" value="${esc(recherche)}">
+    </div>
+    <p class="note">Clique un sort pour le mettre sur la page ${pageCible + 1}. Plus le niveau est haut, plus le sort est puissant… et plus sa contrepartie est lourde.</p>
+    <div id="listeSorts">${listeSorts()}</div></section>`;
+}
+function listeSorts() {
+  const q = recherche.trim().toLowerCase();
+  const ids = Object.keys(ELEMENTS).filter(id => !ELEMENTS[id].genere && (GRIM.test || GRIM.connus.has(id)) && (!filtreNiv || ELEMENTS[id].niv === filtreNiv))
+    .sort((a, b) => ELEMENTS[a].niv - ELEMENTS[b].niv || ELEMENTS[a].nom.localeCompare(ELEMENTS[b].nom));
+  let html = '', niv = 0;
+  for (const id of ids) {
+    const E = ELEMENTS[id];
+    for (const s of E.sorts) {
+      const S = SORTS[s]; if (q && !(S.nom + ' ' + E.nom).toLowerCase().includes(q)) continue;
+      if (E.niv !== niv) { niv = E.niv; html += `<h5>Niveau ${niv}</h5>`; }
+      const surPage = GRIM.pages.findIndex(p => p.sort === s);
+      html += `<button class="carte" data-equiper="${id}|${s}" style="--c:${hex(E.col)}">${med(id, 44)}<div><b>${esc(S.nom)}</b><span>${esc(E.nom)}${surPage >= 0 ? ` · <em>page ${surPage + 1}</em>` : ''}</span><p>${esc(S.desc)}</p><div class="chips">${chipsContre(E.niv)}</div></div></button>`;
+    }
+  }
+  return `<div class="cartes">${html || '<p class="note">Aucun sort trouvé.</p>'}</div>`;
 }
 function grilleElements(sel = [], attr = 'data-el') {
   const ids = [...GRIM.connus].filter(id => ELEMENTS[id]).sort((a, b) => ELEMENTS[a].niv - ELEMENTS[b].niv || ELEMENTS[a].nom.localeCompare(ELEMENTS[b].nom));
@@ -159,7 +234,7 @@ function traitsHtml(t) {
   return `<div class="traits">${TRAITS.map((n, i) => `<div><span>${n}</span><i style="--v:${Math.abs(t[i]) * 50}%;--d:${t[i] >= 0 ? 'right' : 'left'}"></i></div>`).join('')}</div>`;
 }
 function sortsHtml(id, choix = true) {
-  return ELEMENTS[id].sorts.map(s => { const S = SORTS[s]; return `<button class="sort" ${choix ? `data-ecrire="${id}|${s}"` : ''}><b>${esc(S.nom)}</b><small>${S.cout} mana · ${S.p.canal ? 'continu' : S.recharge ? S.recharge + ' s' : 'immédiat'}</small><p>${esc(S.desc)}</p></button>`; }).join('');
+  return ELEMENTS[id].sorts.map(s => { const S = SORTS[s]; return `<button class="sort" ${choix ? `data-ecrire="${id}|${s}"` : ''}><b>${esc(S.nom)}</b><small>${S.p.canal ? 'continu' : S.recharge ? 'recharge ' + S.recharge + ' s' : 'immédiat'}</small><p>${esc(S.desc)}</p><div class="chips">${chipsContre(ELEMENTS[id].niv)}</div></button>`; }).join('');
 }
 function ongletFusion() {
   let res = '';
@@ -218,7 +293,7 @@ function commandesHtml() {
     [k('ControlLeft'), 'Glissade (en courant) · écrasement au sol (en l’air)'], [k('KeyQ'), 'Dash (3 charges)'], ['Courir le long d’un mur en sautant', 'Course murale'],
     ['Clic gauche', 'Frapper / tirer'], ['Clic droit', 'Lancer le sort choisi (maintenir pour les sorts continus)'], ['Molette · 1 à 6', 'Choisir le sort'],
     ['Clic molette (maintenu)', 'Viser (armes à feu)'], [k('KeyF'), 'Changer d’arme'], [k('KeyR'), 'Recharger'],
-    [k('Tab'), 'Grimoire (fusions, pages, enchantements)'], [k('KeyV'), 'Faire venir une vague d’ennemis'], [k('KeyH'), 'Afficher cette aide en jeu'], [k('Escape'), 'Libérer la souris'],
+    [k('Tab') + ' maintenu', 'Roue des sorts (le temps ralentit)'], [k('KeyG'), 'Grimoire (sorts, fusions, pages, enchantements)'], [k('KeyV'), 'Faire venir une vague d’ennemis'], [k('KeyH'), 'Afficher cette aide en jeu'], [k('Escape'), 'Libérer la souris'],
   ];
   return `<section class="plein"><h3>Commandes</h3><table class="cmd">${L.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>
   <h4>Réactions à essayer</h4><ul class="astuces">
@@ -288,6 +363,16 @@ function ecrire(el, sort) {
 }
 
 /* clics dans le grimoire */
+function equiper(el, sort) {
+  GRIM.connus.add(el);
+  const page = { el, sort, q: 1 };
+  while (GRIM.pages.length < pageCible) GRIM.pages.push({ ...page });
+  GRIM.pages[pageCible] = page; jeu.pageActive = pageCible;
+  sauver(); renduBarreSorts(); sMagie(null, 1.5, .35);
+  annonce(`${SORTS[sort].nom} sur la page ${pageCible + 1}`, 1.6);
+  pageCible = (pageCible + 1) % GRIM.pagesMax;
+  renduGrimoire();
+}
 export function initGrimoire() {
   const g = $('#grimoire');
   g.addEventListener('click', e => {
@@ -295,6 +380,8 @@ export function initGrimoire() {
     if (t.dataset.onglet) { onglet = t.dataset.onglet; selA = selB = null; sUi(1.1); renduGrimoire(); return; }
     if (t.hasAttribute('data-fermer')) { ouvrirGrimoire(false); jeu.reprendre(); return; }
     if (t.hasAttribute('data-vider')) { selA = selB = null; renduGrimoire(); return; }
+    if (t.dataset.niv != null) { filtreNiv = +t.dataset.niv; renduGrimoire(); return; }
+    if (t.dataset.equiper) { const [el, s] = t.dataset.equiper.split('|'); equiper(el, s); return; }
     if (t.hasAttribute('data-tout')) { toutDecouvrir(); sMagie(null, 1.4, .4); renduGrimoire(); return; }
     if (t.dataset.page != null && !t.dataset.effacer) { pageCible = +t.dataset.page; sUi(1.2); renduGrimoire(); return; }
     if (t.dataset.effacer != null) { GRIM.pages.splice(+t.dataset.effacer, 1); pageCible = Math.min(pageCible, GRIM.pages.length); jeu.pageActive = Math.min(jeu.pageActive, GRIM.pages.length - 1); sauver(); renduGrimoire(); return; }
@@ -314,6 +401,7 @@ export function initGrimoire() {
     }
     if (t.dataset.retirer != null) { (GRIM.enchant[armeSel] || []).splice(+t.dataset.retirer, 1); ARS.majLueur(); renduGrimoire(); }
   });
+  g.addEventListener('input', e => { if (e.target.id === 'chercheSort') { recherche = e.target.value; const l = $('#listeSorts'); l.innerHTML = listeSorts(); peindre(l); } });
   g.addEventListener('change', e => { if (e.target.id === 'modeTest') { GRIM.test = e.target.checked; sauver(); renduGrimoire(); }
     if (e.target.id === 'manaInfini') { GRIM.manaInfini = e.target.checked; sauver(); } });
 }

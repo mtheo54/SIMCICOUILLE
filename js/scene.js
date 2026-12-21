@@ -6,11 +6,57 @@ import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.j
 import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from '../vendor/addons/postprocessing/ShaderPass.js';
 import { R, solFixe, boite, objet, MATS, enregistrer } from './physique.js';
 import { carModel } from './carmodel.js';
 import { rng } from './util.js';
 
 export let renderer, scene, camera, composer, soleil, bloom;
+/* ---------- « impact frames » façon anime : sur un coup très fort, 2 images en encre noir et blanc puis rouge et noir,
+   avec des lignes de vitesse qui partent du point d'impact ---------- */
+let passeImpact = null;
+const IMPACT = {
+  uniforms: { tDiffuse: { value: null }, k: { value: 0 }, mode: { value: 0 }, lignes: { value: 0 }, c: { value: new THREE.Vector2(.5, .5) }, px: { value: new THREE.Vector2(1 / 1600, 1 / 900) }, asp: { value: 1 }, graine: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float k, mode, lignes, asp, graine; uniform vec2 c, px; varying vec2 vUv;
+    float h(float x){ return fract(sin(x*127.1+graine*31.7)*43758.5453); }
+    float L(vec2 u){ vec3 q = texture2D(tDiffuse, u).rgb; q = q/(1.+q); return dot(q, vec3(.3,.59,.11)); }
+    void main(){
+      vec3 col = texture2D(tDiffuse, vUv).rgb;
+      float l = L(vUv);
+      // contours (Sobel) : le trait d'encre
+      float gx = L(vUv+vec2(px.x,0.))-L(vUv-vec2(px.x,0.)), gy = L(vUv+vec2(0.,px.y))-L(vUv-vec2(0.,px.y));
+      float gx2 = L(vUv+vec2(px.x*2.,0.))-L(vUv-vec2(px.x*2.,0.)), gy2 = L(vUv+vec2(0.,px.y*2.))-L(vUv-vec2(0.,px.y*2.));
+      float bord = smoothstep(.04, .12, length(vec2(gx,gy)) + .5*length(vec2(gx2,gy2)));
+      float g = clamp((l - .22) * 3.2 + .5, 0., 1.);       // contraste très poussé
+      vec2 d = (vUv - c) * vec2(asp, 1.); float r = length(d), a = atan(d.y, d.x);
+      vec3 cadre;
+      if (mode < .5) cadre = vec3(1.55) * (1. - g) * (1. - bord);                       // négatif noir et blanc, traits noirs
+      else cadre = mix(vec3(.02,0.,0.), vec3(2.4,.12,.05), step(.5, g)) + bord * vec3(1.8); // rouge et noir, traits blancs
+      vec3 o = mix(col, cadre, k);
+      float trait = step(.82, h(floor(a * 140.) + 3.)) * smoothstep(.12, .5, r) * (.6 + .4 * h(floor(a * 140.) + 7.));
+      o = mix(o, (mode < .5 && k > .5) ? vec3(0.) : vec3(1.8), trait * lignes);
+      gl_FragColor = vec4(o, 1.);
+    }` };
+const IMP = { t: 0, force: 0, attente: 0 };
+export function impactFrame(p, force = 1) {
+  if (IMP.attente > 0 && force < 2) return;
+  const v = p.clone().project(camera); if (v.z > 1) return;
+  IMP.t = 0; IMP.force = force; IMP.attente = force >= 2 ? .3 : .55;
+  passeImpact.uniforms.c.value.set(v.x * .5 + .5, v.y * .5 + .5); passeImpact.uniforms.graine.value = Math.random() * 100;
+}
+/* déroulé : image 1 encre, image 2 rouge, puis lignes de vitesse qui s'estompent */
+export function majImpact(dt) {
+  if (!passeImpact) return;
+  IMP.attente -= dt;
+  if (IMP.force <= 0) { passeImpact.enabled = false; return; }
+  IMP.t += dt; const u = passeImpact.uniforms, f = IMP.force, d1 = .045 * Math.min(2, f), d2 = d1 * 2, fin = d2 + .28;
+  passeImpact.enabled = true; u.asp.value = innerWidth / innerHeight; u.px.value.set(1.5 / innerWidth, 1.5 / innerHeight);
+  if (IMP.t < d1) { u.k.value = 1; u.mode.value = 0; u.lignes.value = 1; }
+  else if (IMP.t < d2) { u.k.value = 1; u.mode.value = 1; u.lignes.value = 1; }
+  else if (IMP.t < fin) { u.k.value = 0; u.lignes.value = 1 - (IMP.t - d2) / .28; }
+  else { IMP.force = 0; passeImpact.enabled = false; }
+}
 export const ARENE = { taille: 70, eau: null, prairie: null, cellules: null, statiques: [], spawnJoueur: new THREE.Vector3(0, 1, 8), mannequins: [], spawnsEnnemis: [] };
 
 /* ---------- rendu ---------- */
@@ -42,6 +88,7 @@ export function initRendu(canvas) {
   composer.addPass(new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .75, .5, 1.05);
   composer.addPass(bloom);
+  passeImpact = new ShaderPass(IMPACT); passeImpact.enabled = false; composer.addPass(passeImpact);
   composer.addPass(new OutputPass());
   addEventListener('resize', redim);
   return { renderer, scene, camera };

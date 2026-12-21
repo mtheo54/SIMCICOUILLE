@@ -64,6 +64,40 @@ kbd{display:inline-block;min-width:22px;padding:0 6px;border:1px solid rgba(232,
 body.ralenti #voile{background:radial-gradient(ellipse,rgba(120,160,255,0) 40%,rgba(90,120,220,.28))}
 #aidePlus{position:absolute;left:32px;top:60px;max-width:560px;max-height:75vh;overflow:auto;padding:14px 20px;background:rgba(10,8,14,.88);border:1px solid rgba(232,200,120,.25)}
 
+
+/* ---------- prise en main ---------- */
+.barre.surch{height:6px;border:0;background:rgba(255,255,255,.08);margin-top:5px}.barre.surch i{background:linear-gradient(90deg,#f0a030,#ff4020);transition:width .2s}
+.barre.surch span{display:none}.barre.surch.chaud i{animation:chaud .25s infinite alternate}.barre.surch.vide{opacity:.35}
+@keyframes chaud{to{filter:brightness(1.6)}}
+.slot .niv{position:absolute;right:4px;top:2px;font:800 12px var(--f);font-style:normal;color:var(--or2);opacity:.85}
+#incant{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;opacity:0;transition:opacity .15s;--c:#fff}
+#incant.on{opacity:1}#incant svg{width:100%;height:100%;transform:rotate(-90deg)}
+#incant circle{fill:none;stroke:var(--c);stroke-width:5;stroke-dasharray:276.5;stroke-dashoffset:276.5;filter:drop-shadow(0 0 6px var(--c))}
+#incant.bloque circle{stroke:#ff4020}#incant span{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:6px;font:700 14px var(--f);letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;color:var(--c)}
+#incant.bloque span{color:#ff6040}
+#infoSort{position:absolute;left:50%;bottom:122px;transform:translate(-50%,10px);min-width:320px;max-width:520px;padding:10px 16px;background:rgba(10,8,14,.78);border-left:3px solid var(--c,#e8c878);opacity:0;transition:.2s;text-align:left}
+#infoSort.on{opacity:1;transform:translate(-50%,0)}#infoSort b{font:800 22px var(--f);margin-right:8px}#infoSort span{color:var(--mut);font-size:15px}
+#infoSort p{margin:3px 0 6px;font:14px var(--s);color:#d8d0c0}
+.chips i{display:inline-block;margin:2px 4px 2px 0;padding:1px 8px;border:1px solid rgba(255,255,255,.18);font:600 13px var(--f);font-style:normal;color:#e8e0d0}
+.chips i.pw{border-color:var(--or);color:var(--or2)}.chips i.sang{border-color:#c03030;color:#ff9a8a}
+#roue{position:absolute;left:50%;top:50%;width:0;height:0;display:none}#roue.on{display:block}
+#roue::before{content:"";position:absolute;left:-230px;top:-230px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(10,8,14,.55),rgba(10,8,14,.2) 70%,transparent 72%)}
+#roue .part{position:absolute;left:-60px;top:-50px;width:120px;display:flex;flex-direction:column;align-items:center;text-align:center;transition:filter .1s,scale .1s;opacity:.75}
+#roue .part b{font:700 16px var(--f);text-shadow:0 1px 6px #000}#roue .part span{font:600 12px var(--f);color:var(--or2)}
+#roue .part.sel{opacity:1;scale:1.25;filter:drop-shadow(0 0 14px var(--c))}
+#roue .centre{position:absolute;left:-90px;top:-14px;width:180px;text-align:center;font:800 20px var(--f);letter-spacing:.06em;text-shadow:0 2px 8px #000}
+#tuto{position:absolute;left:32px;top:58px;padding:10px 14px;background:rgba(10,8,14,.6);border-left:2px solid var(--or);font:600 15px var(--f)}
+#tuto:empty{display:none}#tuto h4{margin:0 0 6px;font:700 13px var(--f);letter-spacing:.2em;text-transform:uppercase;color:var(--or2)}
+#tuto div{margin:3px 0;color:#e8e0d0}#tuto div i{display:inline-block;width:12px;height:12px;border:1px solid var(--or);margin-right:8px;vertical-align:-1px}
+#tuto div.ok{color:var(--mut);text-decoration:line-through}#tuto div.ok i{background:var(--or)}
+.bibli .barreBibli{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:4px}.bibli .cible{margin:0}
+.niveaux{display:flex;gap:3px;align-items:center}.niveaux span{font:600 15px var(--f);color:var(--mut);margin-right:4px}.niveaux button{min-width:30px;height:30px;padding:0 6px;border:1px solid rgba(255,255,255,.15);font:700 15px var(--f)}.niveaux button.on{border-color:var(--or);color:var(--or2);background:rgba(232,200,120,.12)}
+#chercheSort{flex:1;min-width:200px;padding:7px 12px;background:rgba(0,0,0,.3);border:1px solid rgba(232,200,120,.25);color:#fff;font:16px var(--s);outline:none}
+.cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px}
+.carte{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid rgba(255,255,255,.08);text-align:left;transition:.12s}
+.carte:hover{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent)}.carte div{flex:1}.carte b{font:700 19px var(--f)}.carte span{display:block;color:var(--mut);font-size:14px}.carte em{color:var(--or2);font-style:normal}
+.carte p{margin:3px 0 4px;font:13.5px/1.4 var(--s);color:#cfc6b6}
+
 /* ---------- grimoire ---------- */
 #grimoire{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:radial-gradient(ellipse at center,rgba(30,18,40,.6),rgba(4,3,6,.88));backdrop-filter:blur(3px)}
 #grimoire.ouvert{display:grid}
@@ -140,7 +174,7 @@ body.ralenti #voile{background:radial-gradient(ellipse,rgba(120,160,255,0) 40%,r
   <p>Bac à sable pour tester la magie et la physique : lance des sorts, fusionne les éléments dans ton grimoire, incruste-les dans tes armes, et regarde le monde réagir.</p>
   <div id="charge"><div><i></i></div><span>Chargement…</span></div>
   <button id="jouer" hidden>Entrer</button>
-  <small><kbd>Tab</kbd> grimoire · <kbd>H</kbd> commandes · clic droit pour lancer un sort</small>
+  <small>Clic droit : lancer un sort · <kbd>Tab</kbd> maintenu : roue des sorts · <kbd>G</kbd> grimoire · <kbd>H</kbd> commandes</small>
 </div></div>
 <script type="module" src="js/main.js"></script>
 </body></html>

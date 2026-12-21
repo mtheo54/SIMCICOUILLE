@@ -3,7 +3,7 @@
    la glace fige et rend glissant, les explosions soufflent les objets et projettent les corps en ragdoll. */
 import * as THREE from '../vendor/three.module.min.js';
 import { R, world, ents, MATS, G, groupes, TOUT, rayon, souffle, pousser, retirer, objet, cibleDe, solFixe, boite, vec, enregistrer, oublier } from './physique.js';
-import { scene, camera, ARENE, MAT, dansBassin, caisse, baril } from './scene.js';
+import { scene, camera, ARENE, MAT, dansBassin, caisse, baril, impactFrame } from './scene.js';
 import { ELEMENTS, SORTS, gagnerMaitrise } from './magie.js';
 import * as V from './vfx.js';
 import * as SON from './son.js';
@@ -73,7 +73,7 @@ function appliquerActeur(a, eff, o, k) {
   const st = a.st || (a.st = {});
   if (eff.soinAllie && (ami || a === o.source)) a.soigner(eff.soinAllie * k);
   if (ami && !eff.toucheAmis) return;
-  let deg = (eff.deg || 0) * k * (o.puissance || 1);
+  let deg = (eff.deg || 0) * k * (o.puissance || 1) * multNiveau(o);
   if (st.mouille > 0 && eff.elec) deg *= 2;
   if (st.corrode > 0) deg *= 1.3;
   if (st.marque > 0) deg *= 1.25;
@@ -104,6 +104,7 @@ function appliquerActeur(a, eff, o, k) {
   if (eff.glisse) st.glisse = .3;
   if (deg > 0) {
     if (deg > 14 && a !== joueur) { st.flash = .09; MONDE.hitstop = Math.max(MONDE.hitstop, Math.min(.07, deg / 900)); }
+    if (deg >= 45 && a !== joueur && o.source === joueur && k >= .5) { impactFrame(a.centre(), deg >= 150 ? 2 : 1); MONDE.hitstop = Math.max(MONDE.hitstop, deg >= 150 ? .16 : .1); joueur.secouer(.35); }
     a.degats(deg, o.source, o.el);
     if (o.source && eff.vol) o.source.soigner?.(deg * eff.vol);
     ui?.chiffre(a.centre ? a.centre().add(new THREE.Vector3(0, .9, 0)) : a.pos, deg, couleur(o.el || 'arcane'));
@@ -120,7 +121,7 @@ function appliquerActeur(a, eff, o, k) {
 function appliquerObjet(e, eff, o, k) {
   if (e.mort) return;
   const M = e.M, b = e.b;
-  let deg = (eff.deg || 0) * k * (o.puissance || 1);
+  let deg = (eff.deg || 0) * k * (o.puissance || 1) * multNiveau(o);
   if (eff.fond && e.M.cond) deg *= 3;
   if (eff.brise && M.fragile) deg += 40 * k;
   if (e.cristal) deg *= 2.5;
@@ -186,6 +187,7 @@ function desintegrer(e) {
 
 /* ---------- explosion ---------- */
 export function explosion(p, r, deg, force, o = {}) {
+  if (r >= 4 && joueur && p.distanceTo(joueur.pos) < 70) { impactFrame(p, r >= 10 ? 2 : 1); MONDE.hitstop = Math.max(MONDE.hitstop, r >= 10 ? .18 : .09); }
   V.explosionVisuelle(p, r * .8, o.col || 0xff7a1a);
   SON.sExplosion(p, Math.min(1.5, r / 4));
   V.marque(new THREE.Vector3(p.x, .01, p.z), r * .7, 'brule', 40);
@@ -1248,7 +1250,7 @@ function majBigBang(s, dt) {
     for (const st of ARENE.statiques) if (st.p.distanceTo(s.p) < r && !st.efface) { st.efface = true; st.obj.visible = false; st.feu = 0; }
     if (joueur) joueur.secouer(dt * 3);
   }
-  if (s.t > 2.6 && !s.flash) { s.flash = true; ui?.flash(1); SON.sExplosion(s.p, 3); }
+  if (s.t > 2.6 && !s.flash) { s.flash = true; ui?.flash(1); impactFrame(s.p, 3); SON.sExplosion(s.p, 3); }
   if (s.t > 3.4 && !s.genese) { s.genese = true; genese(s.p, Math.min(R * .5, 25), s.source, true); }
   if (s.t > 4) { scene.remove(s.m); return true; }
   return false;
@@ -1318,4 +1320,17 @@ function effetLancement(l, el, niv, main) {
   V.lumiere(main, col, 10 + niv * 3, 6, .25);
   if (niv >= 3) V.cercle(l.pos.clone().setY(l.pos.y + .05), col, 1.2 + niv * .25, .9 + niv * .08);
   if (niv >= 6) { V.cercle(main.clone(), col, .8 + niv * .08, .6, false); V.colonne(l.pos, col, niv); }
+}
+
+/* plus un sort est de haut niveau, plus il frappe fort (et plus sa contrepartie est lourde, voir CONTREPARTIES) */
+export const puissanceNiveau = (niv) => 1 + (niv - 1) * .3;
+function multNiveau(o) { const n = o.el && ELEMENTS[o.el] ? ELEMENTS[o.el].niv : 1; return o.source === joueur ? puissanceNiveau(n) : 1; }
+/* contreparties d'un sort selon son niveau : incantation, surcharge, prix du sang, épuisement */
+export function contreparties(niv) {
+  return {
+    incantation: niv >= 3 ? +(.25 * (niv - 2)).toFixed(2) : 0,
+    surcharge: niv >= 4 ? (niv - 3) * 9 : 0,
+    sang: niv >= 6 ? (niv - 5) * 4 : 0,
+    epuisement: niv >= 8 ? 2 + (niv - 8) : 0,
+  };
 }

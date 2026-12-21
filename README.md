@@ -57,7 +57,11 @@ Prototype rapide des systèmes de combat décrits dans `docs/` avant de les port
   la glace fige, les explosions soufflent les objets et projettent les corps en **ragdoll** ;
 - **mouvements** de `docs/MOUVEMENT.md` : sprint, glissade, saut glissé, 3 dashs, écrasement au sol et rebond,
   course murale, saut mural ;
-- mannequins d'entraînement et vagues d'ennemis (touche V).
+- mannequins d'entraînement et vagues d'ennemis (touche V) ;
+- **prise en main** : roue des sorts (Tab maintenu), aperçu au sol de la zone touchée, fiche du sort choisi, premiers pas,
+  onglet « Sorts » du grimoire (touche G) pour équiper n'importe quel sort en un clic ;
+- **impact frames** façon anime sur les gros coups, et **contreparties** des sorts de haut niveau (incantation, surcharge,
+  prix du sang, épuisement). Le portage vers Godot et Jolt est décrit dans `docs/PORTAGE_GODOT.md`.
 
 Lancer : servir le dossier avec un petit serveur (`python3 -m http.server`) puis ouvrir `index.html`.
 Le code est en modules : `js/magie.js` (éléments, recettes, sorts, grimoire), `js/magie10.js` (science et niveaux 5 à 10), `js/sorts.js` (effets et réactions),

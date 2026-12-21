@@ -138,14 +138,14 @@ export class Joueur {
     const veut = new THREE.Vector3().addScaledVector(f, av).addScaledVector(dr, lat); if (veut.lengthSq() > 1) veut.normalize();
     const sprint = enJeu && tient('ShiftLeft') && av > 0 && this.endu > 1 && !this.visee;
     if (sprint && this.vh > 3) this.endu = Math.max(0, this.endu - dt * 16); else this.endu = Math.min(this.enduMax, this.endu + dt * 24);
-    let vmax = (sprint ? 8.6 : 5.4) * (this.bonus.vol ? 1.6 : 1); if (this.visee) vmax = 3.4; if (gueue) vmax *= nage ? .55 : .62; if (this.bonus.vitesse) vmax *= 1.7; if (this.bonus.peau) vmax *= .7;
+    let vmax = (sprint ? 8.6 : 5.4) * (this.bonus.vol ? 1.6 : 1); if (this.visee) vmax = 3.4; if (gueue) vmax *= nage ? .55 : .62; if (this.bonus.vitesse) vmax *= 1.7; if (this.bonus.peau) vmax *= .7; if (this.incante) vmax *= .4; if (this.bonus.epuise) vmax *= .55;
 
     // saut (avec mémoire courte et temps de grâce)
     if (enJeu && appui('Space')) this.sautBuf = .14; else this.sautBuf -= dt;
     this.solT = this.sol ? .12 : this.solT - dt;
 
     // dash
-    if (enJeu && appui('KeyQ') && this.dashs > 0 && this.dashT <= 0) {
+    if (enJeu && appui('KeyQ') && this.dashs > 0 && this.dashT <= 0 && !this.bonus.epuise && !this.incante) {
       this.dashs--; this.dashT = .17;
       this.dashDir.copy(veut.lengthSq() > .01 ? veut : f).normalize();
       this.v.x = this.dashDir.x * 24; this.v.z = this.dashDir.z * 24; this.v.y = Math.max(this.v.y, 1.2);

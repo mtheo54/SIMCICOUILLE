@@ -228,7 +228,7 @@ export function glyphe(id) {
 }
 
 /* ---------- grimoire du joueur ---------- */
-const SAUVE = 'arene_grimoire_v1';
+const SAUVE = 'arene_grimoire_v2';
 export const GRIM = {
   test: true,                                   // mode test : tout est permis tout de suite
   manaInfini: true,                             // mana illimité
@@ -248,8 +248,8 @@ export function charger() {
 }
 function defaut() {
   GRIM.pages = [
-    { el: 'feu', sort: 'boule_feu', q: 1 }, { el: 'glace', sort: 'javelot_glace', q: 1 }, { el: 'foudre', sort: 'eclair', q: 1 },
-    { el: 'air', sort: 'bourrasque', q: 1 }, { el: 'terre', sort: 'pilier', q: 1 }, { el: 'telekinesie', sort: 'main_invisible', q: 1 },
+    { el: 'feu', sort: 'boule_feu', q: 1 }, { el: 'foudre', sort: 'eclair', q: 1 }, { el: 'telekinesie', sort: 'main_invisible', q: 1 },
+    { el: 'singularite', sort: 'trou_noir', q: 1 }, { el: 'pluie_meteores', sort: 's10_pluie_meteores', q: 1 }, { el: 'bombe_atomique', sort: 's10_bombe_atomique', q: 1 },
   ];
   for (const p of GRIM.pages) GRIM.connus.add(p.el);
   GRIM.enchant = { epee: ['feu'], pistolet: [], fusil: ['foudre'], poings: [] };
