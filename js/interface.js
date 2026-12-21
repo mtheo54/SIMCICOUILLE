@@ -71,7 +71,7 @@ export function renduBarreSorts() {
 export function majHud(dt) {
   const vie = J.vie / J.vieMax, mana = J.mana / J.manaMax;
   $('.vie i').style.width = vie * 100 + '%'; $('.vie b').textContent = Math.ceil(J.vie);
-  $('.mana i').style.width = mana * 100 + '%'; $('.mana b').textContent = Math.floor(J.mana);
+  $('.mana i').style.width = mana * 100 + '%'; $('.mana b').textContent = GRIM.manaInfini ? '∞' : Math.floor(J.mana);
   $('.endu i').style.width = J.endu / J.enduMax * 100 + '%';
   $('#dashs').innerHTML = Array.from({ length: J.dashMax }, (_, i) => `<i class="${i < J.dashs ? 'ok' : ''}"></i>`).join('');
   // recharges des sorts
@@ -138,6 +138,7 @@ function renduGrimoire() {
       <h1>Grimoire</h1>
       <nav>${[['fusion', 'Fusion'], ['pages', 'Pages'], ['enchant', 'Enchantement'], ['maitrise', 'Maîtrise'], ['commandes', 'Commandes']].map(([k, n]) => `<button data-onglet="${k}" class="${onglet === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
       <label class="test" title="En mode test, tout est permis : pas besoin de maîtrise ni de tracer les runes."><input type="checkbox" id="modeTest" ${GRIM.test ? 'checked' : ''}> Mode test</label>
+      <label class="test" title="Le mana ne baisse jamais."><input type="checkbox" id="manaInfini" ${GRIM.manaInfini ? 'checked' : ''}> Mana illimité</label>
       <button class="fermer" data-fermer>Fermer <kbd>Tab</kbd></button>
     </header>
     <div class="contenu">${onglet === 'fusion' ? ongletFusion() : onglet === 'pages' ? ongletPages() : onglet === 'enchant' ? ongletEnchant() : onglet === 'maitrise' ? ongletMaitrise() : commandesHtml()}</div>
@@ -313,6 +314,7 @@ export function initGrimoire() {
     }
     if (t.dataset.retirer != null) { (GRIM.enchant[armeSel] || []).splice(+t.dataset.retirer, 1); ARS.majLueur(); renduGrimoire(); }
   });
-  g.addEventListener('change', e => { if (e.target.id === 'modeTest') { GRIM.test = e.target.checked; sauver(); renduGrimoire(); } });
+  g.addEventListener('change', e => { if (e.target.id === 'modeTest') { GRIM.test = e.target.checked; sauver(); renduGrimoire(); }
+    if (e.target.id === 'manaInfini') { GRIM.manaInfini = e.target.checked; sauver(); } });
 }
 export { commandesHtml };

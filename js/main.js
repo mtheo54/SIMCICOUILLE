@@ -103,7 +103,7 @@ function boucle(t) {
     const page = GRIM.pages[etat.pageActive];
     if (page && IN.clics[2] && joueur.vivant() && !joueur.perso.rag) {
       const S = SORTS[page.sort], r = etat.recharges[etat.pageActive] || 0;
-      const cout = joueur.bonus.ascension ? 0 : S.p.canal ? S.cout * .25 : S.cout;
+      const cout = joueur.bonus.ascension || GRIM.manaInfini ? 0 : S.p.canal ? S.cout * .25 : S.cout;
       if (r > 0) { } else if (joueur.mana < cout) UI.annonce('Pas assez de mana', 1);
       else {
         const res = lancer(page, joueur, etat);
@@ -127,6 +127,7 @@ function boucle(t) {
     for (const e of [...ennemis]) e.maj(dt);
     for (let i = leurres.length - 1; i >= 0; i--) if (!leurres[i].maj(dt)) leurres.splice(i, 1);
     majEtats(joueur, dt);
+    if (GRIM.manaInfini) joueur.mana = joueur.manaMax;
     majSorts(dt * (MONDE.echelle < 1 ? .5 : 1), canalActif(), !IN.boutons[2]);
     majVfx(dt);
     UI.majHud(dt); UI.majChiffres(dt);

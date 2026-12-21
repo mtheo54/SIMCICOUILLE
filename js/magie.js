@@ -231,6 +231,7 @@ export function glyphe(id) {
 const SAUVE = 'arene_grimoire_v1';
 export const GRIM = {
   test: true,                                   // mode test : tout est permis tout de suite
+  manaInfini: true,                             // mana illimité
   pages: [], pagesMax: 6,
   maitrise: {}, connus: new Set(['feu', 'eau', 'terre', 'air', 'lumiere', 'ombre']),
   enchant: {},                                  // arme → [élément, …]
@@ -239,7 +240,7 @@ export const GRIM = {
 export function charger() {
   try {
     const d = JSON.parse(localStorage.getItem(SAUVE) || 'null'); if (!d) return defaut();
-    GRIM.test = d.test ?? true; GRIM.maitrise = d.maitrise || {}; GRIM.enchant = d.enchant || {};
+    GRIM.test = d.test ?? true; GRIM.manaInfini = d.manaInfini ?? true; GRIM.maitrise = d.maitrise || {}; GRIM.enchant = d.enchant || {};
     for (const id of d.connus || []) { if (!ELEMENTS[id] && id.startsWith('g_')) { const [, a, b] = id.split('_'); if (ELEMENTS[a] && ELEMENTS[b]) genere(a, b); } if (ELEMENTS[id]) GRIM.connus.add(id); }
     GRIM.pages = (d.pages || []).filter(p => SORTS[p.sort] && ELEMENTS[p.el]);
     if (!GRIM.pages.length) defaut();
@@ -254,7 +255,7 @@ function defaut() {
   GRIM.enchant = { epee: ['feu'], pistolet: [], fusil: ['foudre'], poings: [] };
 }
 export function sauver() {
-  localStorage.setItem(SAUVE, JSON.stringify({ test: GRIM.test, pages: GRIM.pages, maitrise: GRIM.maitrise, connus: [...GRIM.connus], enchant: GRIM.enchant }));
+  localStorage.setItem(SAUVE, JSON.stringify({ test: GRIM.test, manaInfini: GRIM.manaInfini, pages: GRIM.pages, maitrise: GRIM.maitrise, connus: [...GRIM.connus], enchant: GRIM.enchant }));
 }
 export const maitrise = (el) => GRIM.maitrise[el] || 0;
 export function toutDecouvrir() { for (const id in ELEMENTS) if (!ELEMENTS[id].genere) GRIM.connus.add(id); sauver(); }
