@@ -40,3 +40,25 @@ L'Arène (`index.html`, `js/`) sert de maquette jouable. Ce document dit comment
 4. Trois sorts de référence : boule de feu, éclair, trou noir.
 5. Grimoire et roue des sorts.
 6. Le reste des sorts, par familles (projectiles, zones, invocations, nukes…).
+
+## Où on en est (première version jouable)
+Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour la lancer : ouvrir la scène dans l'éditeur et faire F6, ou `godot --path godot res://scenes/arene.tscn`.
+
+| Fichier | Rôle |
+|---|---|
+| `scripts/arene/arene.gd` | Décor (cour pavée, murs crénelés, braseros, rochers, lampadaires), lumière, objets, personnages, impact frames, hitstop, secousse, captures automatiques |
+| `scripts/arene/combattant.gd` | Joueur : déplacements, esquive roulée, caméra par-dessus l'épaule, visée, incantation, contreparties, épée de la Fournaise en main |
+| `scripts/arene/sorts.gd` | Boule de feu, éclair en chaîne, pilier de roche, trou noir (gravité ponctuelle `Area3D`), pluie de météores, bombe atomique ; souffle physique commun |
+| `scripts/arene/ragdoll.gd` | 11 `PhysicalBone3D` (charnières aux coudes et genoux, cônes ailleurs) |
+| `scripts/arene/cible.gd` | Mannequins et ennemis : vie, réaction aux coups, ragdoll, relevé, réapparition |
+| `scripts/arene/objets.gd` | Caisses, tonneaux (dont explosifs en chaîne), tours de briques, vitres qui éclatent en morceaux |
+| `scripts/arene/hud.gd` | Barre des 6 sorts, fiche du sort avec sa répartie, vie, surcharge, viseur avec arc d'incantation |
+| `shaders/impact.gdshader`, `trou_noir.gdshader`, `disque.gdshader`, `champignon.gdshader` | Impact frame façon manga, lentille gravitationnelle, disque d’accrétion, champignon atomique |
+
+Commandes : ZQSD/WASD, Maj courir, Espace sauter, A (Q en AZERTY) esquive, clic droit sort, clic gauche épée, 1 à 6 choisir, + / − niveau.
+
+Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--scenario=vue|feu|eclair|pilier|trou_noir|meteores|bombe|impact]`.
+
+Captures (rendu logiciel, sans carte graphique) : [`docs/captures/godot/`](captures/godot/).
+
+À faire ensuite : roue des sorts et grimoire (fusions, enchantement des armes), le reste des 190 sorts de la version web, sons d'impact.

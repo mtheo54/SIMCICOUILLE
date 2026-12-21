@@ -1,0 +1,142 @@
+class_name Cible
+extends CharacterBody3D
+## Un mannequin ou un ennemi de l'arène : personnage Human avec capsule Jolt, points de vie,
+## ragdoll physique quand il prend un gros coup, puis il se relève (ou meurt, puis revient).
+
+signal touche(cible: Cible, degats: float)
+
+const COUCHE := 4          # couche 3 : ennemis
+const PV_MAX := 120.0
+
+var human: Human
+var ragdoll: Ragdoll
+var pv := PV_MAX
+var hostile := false
+var mort := false
+var joueur: Node3D
+var _forme: CollisionShape3D
+var _t_ragdoll := 0.0
+var _t_coup := 0.0
+var _t_reapparition := 0.0
+var _depart := Vector3.ZERO
+var _etourdi := 0.0
+var _anim_coup := 0.0
+
+
+func setup(look: Dictionary, est_hostile := false) -> void:
+	hostile = est_hostile
+	collision_layer = COUCHE
+	collision_mask = 1 | 2 | 4 | 16
+	_forme = CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.3
+	cap.height = 1.78
+	_forme.shape = cap
+	_forme.position.y = 0.89
+	add_child(_forme)
+	human = Human.new()
+	add_child(human)
+	human.setup(look)
+	ragdoll = Ragdoll.new(human)
+	human.play("Sword_Idle" if hostile else "Idle", 0.0)
+	add_to_group("cibles")
+
+
+func _ready() -> void:
+	_depart = global_position
+
+
+func au_sol() -> bool:
+	return ragdoll.actif
+
+
+## Reçoit un coup : dégâts, et ragdoll si l'impulsion est forte (ou s'il meurt).
+func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
+	if mort and not ragdoll.actif:
+		return
+	pv -= degats
+	touche.emit(self, degats)
+	_anim_coup = 0.18
+	if pv <= 0.0 and not mort:
+		mort = true
+		_t_reapparition = 6.0
+	if ragdoll.actif:
+		ragdoll.pousser(impulsion, point)
+		_t_ragdoll = maxf(_t_ragdoll, 2.5)
+	elif impulsion.length() > 4.0 or mort:
+		_tomber(impulsion, point)
+	else:
+		human.play("Hit_Head" if randf() < 0.5 else "Hit_Chest", 0.05)
+		_etourdi = 0.45
+		velocity += impulsion * 0.4
+
+
+func _tomber(impulsion: Vector3, point: Vector3) -> void:
+	_forme.disabled = true
+	ragdoll.demarrer(impulsion, point, velocity)
+	_t_ragdoll = 3.5
+
+
+func _relever() -> void:
+	var c := ragdoll.centre()
+	ragdoll.arreter()
+	global_position = Vector3(c.x, maxf(c.y - 0.95, global_position.y - 4.0), c.z)
+	velocity = Vector3.ZERO
+	_forme.disabled = false
+	human.play("Jump_Land", 0.0)
+	_etourdi = 0.6
+
+
+func _physics_process(dt: float) -> void:
+	var g := 9.8
+	_anim_coup = maxf(_anim_coup - dt, 0.0)
+	if ragdoll.actif:
+		if mort:
+			_t_reapparition -= dt
+			if _t_reapparition <= 0.0:
+				ragdoll.arreter()
+				global_position = _depart
+				_forme.disabled = false
+				pv = PV_MAX
+				mort = false
+				human.play("Sword_Idle" if hostile else "Idle", 0.0)
+			return
+		_t_ragdoll -= dt
+		if _t_ragdoll <= 0.0 and ragdoll.vitesse() < 0.8:
+			_relever()
+		return
+	if global_position.y < -30.0:
+		global_position = _depart
+		velocity = Vector3.ZERO
+	var cible_v := Vector3.ZERO
+	_etourdi = maxf(_etourdi - dt, 0.0)
+	_t_coup -= dt
+	if hostile and joueur and _etourdi <= 0.0:
+		var d := joueur.global_position - global_position
+		d.y = 0.0
+		var dist := d.length()
+		if dist > 1.3 and dist < 30.0:
+			cible_v = d / dist * 2.6
+			human.play("Jog_Fwd", 0.2)
+		elif dist <= 1.3:
+			human.play("Sword_Idle", 0.2)
+			if _t_coup <= 0.0:
+				_t_coup = 1.3
+				human.play("Punch_Cross", 0.08)
+				_etourdi = 0.5
+				get_tree().create_timer(0.3).timeout.connect(func():
+					if not ragdoll.actif and joueur.global_position.distance_to(global_position) < 1.7 and joueur.has_method("subir"):
+						joueur.subir(9.0, d.normalized() * 3.0))
+		else:
+			human.play("Sword_Idle", 0.3)
+		if dist > 0.1:
+			human.rotation.y = lerp_angle(human.rotation.y, atan2(d.x, d.z), 1.0 - exp(-dt * 8.0))
+	elif _etourdi <= 0.0 and not hostile:
+		human.play("Idle", 0.3)
+	velocity.x = move_toward(velocity.x, cible_v.x, 18.0 * dt)
+	velocity.z = move_toward(velocity.z, cible_v.z, 18.0 * dt)
+	if is_on_floor():
+		velocity.y = maxf(velocity.y, -0.5)
+	else:
+		velocity.y -= g * dt
+	move_and_slide()
