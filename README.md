@@ -16,9 +16,8 @@ de quartiers (un par membre), des forêts, une montagne, un lac, un quartier d'a
 |---|---|
 | [`godot/`](godot/) | **le jeu** (Godot 4.8, Forward+, Jolt, Terrain3D) : code, shaders, modèles, textures, outils Blender |
 | [`docs/`](docs/) | documents de conception : monde, spécialités, magie, équilibrage, mouvements, boss, réputation ([sommaire](docs/LISEZMOI.md)) |
-| `index.html`, `js/`, `assets/`, `vendor/` | ancienne version navigateur (Three.js). Plus jouée, mais pleine d'idées et de systèmes à reprendre (trains, emplois, intérieurs, circulation…) |
-| `old/` | version navigateur encore plus ancienne |
-| [`ASSETS-LICENCE.md`](ASSETS-LICENCE.md) | licences des ressources de la version navigateur (celles de Godot sont dans `godot/README.md`) |
+| `index.html`, `js/`, `assets/`, `vendor/` | **l'Arène** (navigateur, Three.js + Rapier) : bac à sable de combat pour tester les sorts, les fusions du grimoire, les armes enchantées et la physique. Voir plus bas. |
+| [`ASSETS-LICENCE.md`](ASSETS-LICENCE.md) | licences des ressources de l'Arène (celles de Godot sont dans `godot/README.md`) |
 
 Toutes les ressources tierces sont libres (CC0 ou MIT) : on peut les modifier et les redistribuer.
 
@@ -42,6 +41,28 @@ le jeu tourne entre 55 et 85 images/s en 1600 × 900 sur la machine de développ
 
 Outils facultatifs, seulement pour refabriquer des ressources : Blender 5.2 (voitures, vêtements, armes, accessoires),
 Python 3 avec Pillow (textures), Node.js (conversion depuis la version navigateur).
+
+## L'Arène (prototype de combat, navigateur)
+
+Prototype rapide des systèmes de combat décrits dans `docs/` avant de les porter dans Godot :
+- **sorts** : 51 éléments (6 de base, 21 de niveau 2, 20 de niveau 3, 4 de niveau 4) et environ 75 sorts
+  (projectiles, rayons, cônes, zones, murs et dômes, piliers, chaînes d'éclairs, trou noir, tornade, vague, télékinésie…) ;
+- **grimoire** (touche Tab) : fusion de deux éléments dans l'alambic (recettes de `docs/MAGIE.md`, et éléments **générés**
+  à partir des traits pour les fusions inconnues), écriture des pages au **tracé de runes**, enchantement des armes,
+  maîtrise ; un **mode test** permet tout sans s'entraîner ;
+- **armes** : poings, épée, pistolet, fusil, avec éléments incrustés (feu, gel, foudre…) ;
+- **physique réaliste** (Rapier) : le feu se propage (caisses, arbres, prairie), l'eau l'éteint et conduit la foudre,
+  la glace fige, les explosions soufflent les objets et projettent les corps en **ragdoll** ;
+- **mouvements** de `docs/MOUVEMENT.md` : sprint, glissade, saut glissé, 3 dashs, écrasement au sol et rebond,
+  course murale, saut mural ;
+- mannequins d'entraînement et vagues d'ennemis (touche V).
+
+Lancer : servir le dossier avec un petit serveur (`python3 -m http.server`) puis ouvrir `index.html`.
+Le code est en modules : `js/magie.js` (éléments, recettes, sorts, grimoire), `js/sorts.js` (effets et réactions),
+`js/physique.js`, `js/perso.js` (personnages et ragdoll), `js/joueur.js`, `js/armes.js`, `js/ennemis.js`,
+`js/interface.js` (HUD et grimoire), `js/vfx.js`, `js/son.js` (bruitages synthétisés), `js/scene.js`.
+
+L'ancienne version navigateur (city-builder) a été retirée ; elle reste dans l'historique Git.
 
 ## Branches
 
