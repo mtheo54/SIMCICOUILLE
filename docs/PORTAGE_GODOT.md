@@ -101,6 +101,6 @@ Commandes : ZQSD/WASD, Maj courir, Espace sauter, A (Q en AZERTY) esquive, **cli
 
 Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--distorsion=0|1|1.6] [--scenario=chocs,vue,forge,boule,tornade,faille,tempete,lames,orbes,singularite,eclipse,soleil,jugement,pics,bouclier,trou_noir]`.
 
-Captures (rendu logiciel, sans carte graphique) : [`docs/captures/godot/2d5/`](captures/godot/2d5/) pour la vue 2.5D et la Forge, [`docs/captures/godot/`](captures/godot/) pour la première version.
+Captures (rendu logiciel, sans carte graphique) : [`docs/captures/godot/2d5/`](captures/godot/2d5/) pour la vue 2.5D et la Forge, [`docs/captures/godot/distorsion/`](captures/godot/distorsion/) pour les distorsions (à gauche sans, à droite avec), [`docs/captures/godot/`](captures/godot/) pour la première version.
 
 À faire ensuite : enchantement des armes avec une rune, sons d'impact, ennemis qui lancent eux aussi des sorts.
