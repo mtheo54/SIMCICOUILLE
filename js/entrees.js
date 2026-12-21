@@ -1,5 +1,5 @@
 /* entrees.js — clavier et souris (touches physiques : ZQSD sur clavier français = WASD sur clavier anglais). */
-export const IN = { touches: new Set(), appuis: new Set(), relaches: new Set(), boutons: [false, false, false], clics: [false, false, false], finClics: [false, false, false], dx: 0, dy: 0, molette: 0, verrou: false, bloque: false };
+export const IN = { touches: new Set(), appuis: new Set(), relaches: new Set(), boutons: [false, false, false], clics: [false, false, false], finClics: [false, false, false], dx: 0, dy: 0, molette: 0, verrou: false, bloque: false, sansVerrou: false };
 
 let cible = null;
 export function initEntrees(canvas) {
@@ -18,8 +18,10 @@ export function initEntrees(canvas) {
     IN.boutons[e.button] = true; IN.clics[e.button] = true;
   });
   addEventListener('mouseup', e => { if (IN.boutons[e.button]) IN.finClics[e.button] = true; IN.boutons[e.button] = false; });
-  addEventListener('mousemove', e => { if (IN.verrou) { IN.dx += e.movementX; IN.dy += e.movementY; } });
-  addEventListener('wheel', e => { if (IN.verrou) { IN.molette += Math.sign(e.deltaY); e.preventDefault(); } }, { passive: false });
+  addEventListener('mousemove', e => { if (IN.verrou || (IN.sansVerrou && !IN.bloque)) { IN.dx += e.movementX; IN.dy += e.movementY; } });
+  // si la page interdit de verrouiller la souris (cadre protégé), on joue avec le curseur visible
+  document.addEventListener('pointerlockerror', () => { IN.sansVerrou = true; });
+  addEventListener('wheel', e => { if (IN.verrou || IN.sansVerrou) { IN.molette += Math.sign(e.deltaY); e.preventDefault(); } }, { passive: false });
   addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('pointerlockchange', () => { IN.verrou = document.pointerLockElement === canvas; if (!IN.verrou) IN.boutons = [false, false, false]; });
 }

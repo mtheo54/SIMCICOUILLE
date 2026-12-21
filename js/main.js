@@ -62,7 +62,7 @@ $('#jouer').addEventListener('click', () => {
   UI.annonce('Bienvenue dans l’arène. Tab ouvre le grimoire.', 4);
 });
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && etat.demarre && !UI.grimoireOuvert()) { $('#pauseMsg').hidden = false; }
+  if (!document.pointerLockElement && etat.demarre && !UI.grimoireOuvert() && !IN.sansVerrou) { $('#pauseMsg').hidden = false; }
   else $('#pauseMsg').hidden = true;
 });
 $('#pauseMsg').addEventListener('click', () => { $('#c').requestPointerLock?.(); });
@@ -71,7 +71,7 @@ let prec = performance.now(), acc = 0;
 function boucle(t) {
   requestAnimationFrame(boucle);
   let dt = Math.min(.05, (t - prec) / 1000); prec = t;
-  const enJeu = etat.enJeu() && (!!document.pointerLockElement || TEST);
+  const enJeu = etat.enJeu() && (!!document.pointerLockElement || TEST || IN.sansVerrou);
 
   // grimoire
   if (etat.demarre && appui('Tab')) {
