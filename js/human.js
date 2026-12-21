@@ -14,9 +14,25 @@ function tex(u,srgb=true){const t=TL.load(u);if(srgb)t.colorSpace=THREE.SRGBColo
 const BASE='assets/chars/';
 const HAIRS=['hair_buzzed','hair_buzzedfemale','hair_simpleparted','hair_long','hair_buns','hair_beard','eyebrows_regular','eyebrows_female'];
 
+/* Les modèles sont des glTF dont les données binaires sont écrites en base64 dans le JSON (« data: »).
+   Certaines pages interdisent de charger une adresse « data: » : on décode nous-mêmes et on reconstruit
+   un glTF binaire (GLB) en mémoire, que le chargeur lit sans rien télécharger. */
+async function chargerGltf(L,url){
+ const j=await fetch(url).then(r=>{if(!r.ok)throw new Error(url+' : '+r.status);return r.json()});
+ const b=j.buffers[0],uri=b.uri||'';let bin;
+ if(uri.startsWith('data:')){const s=atob(uri.slice(uri.indexOf(',')+1));bin=new Uint8Array(s.length);for(let i=0;i<s.length;i++)bin[i]=s.charCodeAt(i)}
+ else bin=new Uint8Array(await fetch(new URL(uri,new URL(url,location.href))).then(r=>r.arrayBuffer()));
+ delete b.uri;b.byteLength=bin.length;
+ let js=new TextEncoder().encode(JSON.stringify(j));const pj=(4-js.length%4)%4,pb=(4-bin.length%4)%4;
+ if(pj){const x=new Uint8Array(js.length+pj);x.set(js);x.fill(32,js.length);js=x}
+ const tot=12+8+js.length+8+bin.length+pb,out=new ArrayBuffer(tot),dv=new DataView(out),u8=new Uint8Array(out);
+ dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,tot,true);
+ dv.setUint32(12,js.length,true);dv.setUint32(16,0x4E4F534A,true);u8.set(js,20);
+ const o=20+js.length;dv.setUint32(o,bin.length+pb,true);dv.setUint32(o+4,0x004E4942,true);u8.set(bin,o+8);
+ return new Promise((res,rej)=>L.parse(out,'',res,rej))}
 export async function loadHumans(){if(HUM.ready)return true;try{
  const L=new GLTFLoader();
- const [m,f,anim,...hg]=await Promise.all([L.loadAsync(BASE+'male.json'),L.loadAsync(BASE+'female.json'),fetch('assets/anim/ubc.json').then(r=>r.json()),...HAIRS.map(h=>L.loadAsync(BASE+h+'.json'))]);
+ const [m,f,anim,...hg]=await Promise.all([chargerGltf(L,BASE+'male.json'),chargerGltf(L,BASE+'female.json'),fetch('assets/anim/ubc.json').then(r=>r.json()),...HAIRS.map(h=>chargerGltf(L,BASE+h+'.json'))]);
  HUM.tex={skin:{m:tex(BASE+'skin_m.webp'),f:tex(BASE+'skin_f.webp')},nrm:{m:tex(BASE+'nrm_m.webp',false),f:tex(BASE+'nrm_f.webp',false)},eye:tex(BASE+'eye.webp'),
   hair:[tex(BASE+'hair1.webp'),tex(BASE+'hair2.webp')],hairN:[tex(BASE+'hairn1.webp',false),tex(BASE+'hairn2.webp',false)]};
  prep(m,'m');prep(f,'f');

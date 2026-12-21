@@ -28,9 +28,11 @@ export function medaillon(id, taille = 64) {
   x.shadowBlur = 0;
   // niveau
   if (E.niv > 1) { x.fillStyle = 'rgba(10,8,16,.85)'; x.beginPath(); x.arc(S * .8, S * .2, S * .12, 0, 6.28); x.fill(); x.fillStyle = '#ffe08a'; x.font = `800 ${S * .14}px "Barlow Condensed",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(E.niv, S * .8, S * .205); }
-  const url = c.toDataURL(); cacheMed.set(k, url); return url;
+  cacheMed.set(k, c); return c;
 }
-const med = (id, t = 56, cls = '') => `<img class="med ${cls}" src="${medaillon(id, t)}" width="${t}" height="${t}" alt="${esc(ELEMENTS[id].nom)}" draggable="false">`;
+/* les médaillons sont des <canvas> repeints après chaque rendu (pas d'adresse « data: », interdite sur certaines pages) */
+const med = (id, t = 56, cls = '') => `<canvas class="med ${cls}" data-med="${id}" data-t="${t}" width="${t * 2}" height="${t * 2}" style="width:${t}px;height:${t}px" title="${esc(ELEMENTS[id].nom)}"></canvas>`;
+function peindre(racine) { racine?.querySelectorAll('canvas[data-med]').forEach(c => { if (c.dataset.ok) return; const src = medaillon(c.dataset.med, +c.dataset.t); c.getContext('2d').drawImage(src, 0, 0); c.dataset.ok = 1; }); }
 
 /* ======================================================================
    HUD
@@ -64,6 +66,7 @@ export function renduBarreSorts() {
     const s = SORTS[p.sort];
     return `<div class="slot${i === jeu.pageActive ? ' on' : ''}" data-i="${i}" style="--c:${hex(ELEMENTS[p.el].col)}">${med(p.el, 44)}<em>${i + 1}</em><u></u><small>${esc(s.nom)}</small></div>`;
   }).join('') + Array.from({ length: GRIM.pagesMax - GRIM.pages.length }, (_, i) => `<div class="slot vide"><em>${GRIM.pages.length + i + 1}</em></div>`).join('');
+  peindre(el);
 }
 export function majHud(dt) {
   const vie = J.vie / J.vieMax, mana = J.mana / J.manaMax;
@@ -79,7 +82,7 @@ export function majHud(dt) {
   });
   // arme
   const A = ARMES[ARS.actuelle], els = GRIM.enchant[ARS.actuelle] || [];
-  $('#arme').innerHTML = `<b>${A.nom}</b>${A.type === 'tir' ? `<span>${ARS.rechargeT > 0 ? 'Recharge…' : ARS.munitions[ARS.actuelle] + ' / ' + A.chargeur}</span>` : ''}<div>${els.map(e => med(e, 22)).join('')}</div><small><kbd>F</kbd> changer</small>`;
+  $('#arme').innerHTML = `<b>${A.nom}</b>${A.type === 'tir' ? `<span>${ARS.rechargeT > 0 ? 'Recharge…' : ARS.munitions[ARS.actuelle] + ' / ' + A.chargeur}</span>` : ''}<div>${els.map(e => med(e, 22)).join('')}</div><small><kbd>F</kbd> changer</small>`; peindre($('#arme'));
   // viseur coloré selon le sort choisi
   const p = GRIM.pages[jeu.pageActive]; if (p) $('#viseur').style.setProperty('--c', hex(ELEMENTS[p.el].col));
   $('#viseur').classList.toggle('vise', J.visee);
@@ -139,6 +142,7 @@ function renduGrimoire() {
     </header>
     <div class="contenu">${onglet === 'fusion' ? ongletFusion() : onglet === 'pages' ? ongletPages() : onglet === 'enchant' ? ongletEnchant() : onglet === 'maitrise' ? ongletMaitrise() : commandesHtml()}</div>
   </div>`;
+  peindre(g);
 }
 function grilleElements(sel = [], attr = 'data-el') {
   const ids = [...GRIM.connus].filter(id => ELEMENTS[id]).sort((a, b) => ELEMENTS[a].niv - ELEMENTS[b].niv || ELEMENTS[a].nom.localeCompare(ELEMENTS[b].nom));

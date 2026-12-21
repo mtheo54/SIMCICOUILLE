@@ -42,7 +42,7 @@ kbd{display:inline-block;min-width:22px;padding:0 6px;border:1px solid rgba(232,
 .slot em{position:absolute;left:4px;top:1px;font:700 13px var(--f);font-style:normal;opacity:.7}
 .slot small{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 13px var(--f);opacity:0;transition:opacity .2s}
 .slot.on{border-color:var(--c);box-shadow:0 0 18px color-mix(in srgb,var(--c) 60%,transparent),inset 0 0 12px color-mix(in srgb,var(--c) 30%,transparent);transform:translateY(-6px)}
-.slot.on small{opacity:1}.slot.sec img{opacity:.35}
+.slot.on small{opacity:1}.slot.sec .med{opacity:.35}
 .slot u{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);text-decoration:none}
 .slot.vide{opacity:.35}
 #arme{position:absolute;right:32px;bottom:30px;text-align:right}
@@ -122,6 +122,7 @@ body.ralenti #voile{background:radial-gradient(ellipse,rgba(120,160,255,0) 40%,r
 .maitrises i::after{content:"";position:absolute;inset:0;width:var(--v);background:var(--c)}.maitrises b{width:28px;text-align:right}
 .cmd{border-collapse:collapse;font-size:17px}.cmd td{padding:6px 18px 6px 0;border-bottom:1px solid rgba(255,255,255,.06)}.cmd td:first-child{white-space:nowrap;color:var(--or2)}
 .astuces{font:15px/1.7 var(--s);color:#d8d0c0}.astuces b{color:#fff}
+@media (max-width:1150px){.livre header{gap:12px;padding:14px 18px}.livre nav button{padding:6px 8px;font-size:15px;letter-spacing:.06em}.livre h1{font-size:30px}.test,.fermer{white-space:nowrap}}
 /* tracé de runes */
 #runes{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(4,3,8,.85)}
 #runes .cadre{text-align:center}#runes h2{margin:0;font:800 34px var(--f);letter-spacing:.14em;text-transform:uppercase;color:var(--or2)}
