@@ -41,24 +41,57 @@ L'Arène (`index.html`, `js/`) sert de maquette jouable. Ce document dit comment
 5. Grimoire et roue des sorts.
 6. Le reste des sorts, par familles (projectiles, zones, invocations, nukes…).
 
-## Où on en est (première version jouable)
+## Où on en est
 Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour la lancer : ouvrir la scène dans l'éditeur et faire F6, ou `godot --path godot res://scenes/arene.tscn`.
+
+### Vue 2.5D et Forge de sorts
+- **Vue 2.5D par défaut** : caméra haute qui regarde un peu vers la visée, visée à la souris, cercle de runes au sol qui montre la zone du sort choisi. Les grands sorts dans le ciel (éclipse, tempête, jugement) relèvent la caméra un moment. **V** passe en vue par-dessus l'épaule.
+- **Forge de sorts (Tab ou G)** : le jeu se met en pause. Sur une grille hexagonale, la case du haut reçoit le **noyau** (un élément), puis on étend un chemin de runes reliées :
+  - **9 éléments** : feu, glace, foudre, vent, terre, lumière, vide, arcane, sang ;
+  - **9 formes** : projectile, rayon, cercle de runes, nova, pluie, orbes chercheurs, mur, bouclier, faille ;
+  - **9 modificateurs** : multiplication, ampleur, puissance, célérité, écho, chaîne, gravité, durée, éclats.
+- Chaque rune posée = +1 niveau (10 au plus) : plus de puissance, et la répartie qui va avec (incantation, surcharge, prix du sang, épuisement).
+- Deux éléments ensemble font une **fusion** ; certaines combinaisons donnent un **sort signature** :
+
+| Combinaison | Sort |
+|---|---|
+| n'importe quel élément + faille | **Faille** : une déchirure dans l'espace ; on voit l'autre côté à travers (2e caméra, vrai portail) et on ressort à la visée en la traversant (objets et ennemis aussi) |
+| vide + lumière | **Éclipse** : un astre noir à couronne de lumière assombrit le monde, attire tout, puis s'embrase et tombe |
+| sang + vide | **Singularité** : l'écran vire au rouge, des rayons écarlates s'allument un par un puis tirent tous ensemble, vol de vie |
+| feu + lumière | **Soleil ardent** : un soleil bouillonnant grossit au-dessus du lanceur puis s'écrase et laisse un tapis de feu |
+| glace + vent / feu + vent / vent + cercle | **Tornades** (glacée avec cristaux en orbite, de feu, de poussière) : elles errent et aspirent objets et ragdolls (forces Jolt) |
+| foudre + vent / foudre + cercle | **Tempête / Colère du ciel** : éclairs qui tombent du ciel sur les cibles |
+| arcane + cercle | **Cercle de lames** |
+| feu + cercle | **Tapis de feu** |
+| lumière + cercle | **Jugement** (colonne de lumière) |
+| glace + cercle | **Pics de givre** (gèle les cibles) |
+| vide + cercle | **Trou noir** (des plaques du sol s'arrachent et sont aspirées) |
+| glace + foudre | **Cristaux** |
+| feu + terre + pluie | **Pluie de météores** |
+| feu + lumière + cercle + 3 puissance | **Fusion nucléaire** |
+
+22 recettes toutes prêtes se chargent d'un clic dans la Forge.
+
+### Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `scripts/arene/arene.gd` | Décor (cour pavée, murs crénelés, braseros, rochers, lampadaires), lumière, objets, personnages, impact frames, hitstop, secousse, captures automatiques |
-| `scripts/arene/combattant.gd` | Joueur : déplacements, esquive roulée, caméra par-dessus l'épaule, visée, incantation, contreparties, épée de la Fournaise en main |
-| `scripts/arene/sorts.gd` | Boule de feu, éclair en chaîne, pilier de roche, trou noir (gravité ponctuelle `Area3D`), pluie de météores, bombe atomique ; souffle physique commun |
+| `scripts/arene/arene.gd` | Décor au crépuscule, lumière, objets, personnages, impact frames, hitstop, secousse, assombrissement, teinte d'écran, captures automatiques |
+| `scripts/arene/combattant.gd` | Joueur : vue 2.5D ou épaule, visée souris, 6 emplacements de sorts, incantation, répartie, bouclier, épée, esquive |
+| `scripts/arene/runes.gd` | Runes, grille hexagonale, compilation d'une grille en sort, combinaisons, recettes, icônes |
+| `scripts/arene/forge.gd` | L'écran de la Forge de sorts |
+| `scripts/arene/magie.gd` | Exécute un sort fabriqué : formes, impacts par élément, modificateurs, sorts signature |
+| `scripts/arene/sorts.gd` | Souffle physique commun, projectiles, trou noir (gravité ponctuelle `Area3D`), pilier, météores, bombe atomique |
 | `scripts/arene/ragdoll.gd` | 11 `PhysicalBone3D` (charnières aux coudes et genoux, cônes ailleurs) |
-| `scripts/arene/cible.gd` | Mannequins et ennemis : vie, réaction aux coups, ragdoll, relevé, réapparition |
+| `scripts/arene/cible.gd` | Mannequins et ennemis : vie, chiffres de dégâts, gel, ragdoll, relevé, réapparition |
 | `scripts/arene/objets.gd` | Caisses, tonneaux (dont explosifs en chaîne), tours de briques, vitres qui éclatent en morceaux |
-| `scripts/arene/hud.gd` | Barre des 6 sorts, fiche du sort avec sa répartie, vie, surcharge, viseur avec arc d'incantation |
-| `shaders/impact.gdshader`, `trou_noir.gdshader`, `disque.gdshader`, `champignon.gdshader` | Impact frame façon manga, lentille gravitationnelle, disque d’accrétion, champignon atomique |
+| `scripts/arene/hud.gd` | Barre des 6 sorts (runes de chaque sort), fiche du sort avec sa répartie, vie, surcharge, viseur |
+| `shaders/` | `faille`, `runes_cercle`, `couronne`, `tornade`, `bouclier`, `rayon`, `lame`, `etoile`, `impact`, `trou_noir`, `disque`, `champignon` |
 
-Commandes : ZQSD/WASD, Maj courir, Espace sauter, A (Q en AZERTY) esquive, clic droit sort, clic gauche épée, 1 à 6 choisir, + / − niveau.
+Commandes : ZQSD/WASD, Maj courir, Espace sauter, A (Q en AZERTY) esquive, **clic gauche sort**, clic droit épée, 1 à 6 choisir, Tab Forge, V vue, molette zoom, clic molette maintenu pour tourner la caméra.
 
-Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--scenario=vue|feu|eclair|pilier|trou_noir|meteores|bombe|impact]`.
+Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--scenario=vue,forge,boule,tornade,faille,tempete,lames,orbes,singularite,eclipse,soleil,jugement,pics,bouclier,trou_noir]`.
 
-Captures (rendu logiciel, sans carte graphique) : [`docs/captures/godot/`](captures/godot/).
+Captures (rendu logiciel, sans carte graphique) : [`docs/captures/godot/2d5/`](captures/godot/2d5/) pour la vue 2.5D et la Forge, [`docs/captures/godot/`](captures/godot/) pour la première version.
 
-À faire ensuite : roue des sorts et grimoire (fusions, enchantement des armes), le reste des 190 sorts de la version web, sons d'impact.
+À faire ensuite : enchantement des armes avec une rune, sons d'impact, ennemis qui lancent eux aussi des sorts.

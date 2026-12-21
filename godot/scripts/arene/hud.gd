@@ -52,44 +52,54 @@ func _draw() -> void:
 		return
 	var vp := get_viewport_rect().size
 	var c := vp * 0.5
-	# viseur
+	# viseur : au centre (3e personne) ou sous la souris (2.5D)
 	var col_v := Color(1, 1, 1, 0.9)
-	draw_arc(c, 9.0, 0, TAU, 32, Color(0, 0, 0, 0.5), 3.0)
-	draw_arc(c, 9.0, 0, TAU, 32, col_v, 1.5)
-	draw_circle(c, 1.8, col_v)
+	var vc := c
+	if joueur.iso:
+		vc = get_viewport().get_mouse_position()
+		if joueur.vise_force != Vector3.INF and joueur.cam:
+			vc = joueur.cam.unproject_position(joueur.vise_force)
+	draw_arc(vc, 9.0, 0, TAU, 32, Color(0, 0, 0, 0.5), 3.0)
+	draw_arc(vc, 9.0, 0, TAU, 32, col_v, 1.5)
+	draw_circle(vc, 1.8, col_v)
+	var rec: Dictionary = joueur.recette()
 	# incantation : arc qui se remplit autour du viseur
 	if joueur.incante > 0.0:
 		var t := 1.0 - joueur.incante / maxf(joueur.incante_total, 0.01)
-		var sc: Color = joueur.sort_actuel().couleur
-		draw_arc(c, 22.0, -PI / 2, -PI / 2 + TAU * t, 48, sc.lightened(0.3), 4.0)
-		_texte(c + Vector2(-100, 48), "Incantation…", 16, sc.lightened(0.4), HORIZONTAL_ALIGNMENT_CENTER, 200)
-	# barre de sorts
-	var n := Sorts.LISTE.size()
-	var w := 92.0
+		var sc: Color = rec.couleur
+		draw_arc(vc, 22.0, -PI / 2, -PI / 2 + TAU * t, 48, sc.lightened(0.3), 4.0)
+		_texte(vc + Vector2(-100, 48), "Incantation…", 16, sc.lightened(0.4), HORIZONTAL_ALIGNMENT_CENTER, 200)
+	# barre de sorts (les 6 sorts fabriqués dans la Forge)
+	var n := joueur.recettes.size()
+	var w := 118.0
 	var gap := 8.0
 	var x0 := c.x - (n * w + (n - 1) * gap) * 0.5
 	var y0 := vp.y - 112.0
 	for i in n:
-		var s: Dictionary = Sorts.LISTE[i]
+		var s: Dictionary = joueur.recettes[i]
 		var r := Rect2(x0 + i * (w + gap), y0, w, 92)
 		var choisi := i == joueur.choix
-		_panneau(r, 0.75 if choisi else 0.5)
+		_panneau(r, 0.78 if choisi else 0.5)
 		var sc: Color = s.couleur
 		if choisi:
 			draw_rect(r.grow(2), sc, false, 2.5)
-		draw_circle(r.position + Vector2(w * 0.5, 36), 20, sc.darkened(0.55))
-		draw_circle(r.position + Vector2(w * 0.5, 36), 14, sc)
-		draw_circle(r.position + Vector2(w * 0.5 - 4, 31), 5, sc.lightened(0.6))
+		# les runes du sort, en petit, en arc
+		var runes: Array = s.runes
+		draw_circle(r.position + Vector2(w * 0.5, 38), 22, Color(0.06, 0.07, 0.14, 0.95))
+		draw_arc(r.position + Vector2(w * 0.5, 38), 22, 0, TAU, 32, Color(sc, 0.8), 2.0)
+		Runes.icone(self, String(runes[0]) if runes.size() > 0 else "arcane", r.position + Vector2(w * 0.5, 38), 15.0)
+		for j in mini(runes.size() - 1, 9):
+			var ang := -PI * 0.95 + j * (PI * 0.21)
+			var pp := r.position + Vector2(w * 0.5, 38) + Vector2(cos(ang), sin(ang)) * 31.0
+			draw_circle(pp, 3.2, Runes.couleur_de(String(runes[j + 1])))
 		_texte(r.position + Vector2(8, 18), str(i + 1), 14, Color(1, 1, 1, 0.7))
-		var niv: int = joueur.niveaux[i]
+		var niv: int = s.niveau
 		_texte(r.position + Vector2(0, 18), "niv %d" % niv, 13, _couleur_niveau(niv), HORIZONTAL_ALIGNMENT_RIGHT, w - 8)
-		_texte(r.position + Vector2(0, 80), s.nom, 12, Color(1, 1, 1, 0.95 if choisi else 0.7), HORIZONTAL_ALIGNMENT_CENTER, w)
+		_texte(r.position + Vector2(0, 84), s.nom, 12, Color(1, 1, 1, 0.95 if choisi else 0.7), HORIZONTAL_ALIGNMENT_CENTER, w)
 		if joueur.bloque > 0.0:
 			draw_rect(r, Color(0.6, 0.05, 0.02, 0.45))
-	# carte du sort choisi (au-dessus de la barre)
-	var s2: Dictionary = joueur.sort_actuel()
-	var niv2 := joueur.niveau()
-	var cp := Sorts.contreparties(niv2)
+	# fiche du sort choisi (au-dessus de la barre)
+	var cp: Dictionary = rec.contreparties
 	var lignes: Array = []
 	if cp.incantation > 0.0:
 		lignes.append("Incantation %.2f s" % cp.incantation)
@@ -99,11 +109,17 @@ func _draw() -> void:
 		lignes.append("Prix du sang %d %% PV" % int(cp.sang * 100.0))
 	if cp.epuisement > 0.0:
 		lignes.append("Épuisement %.0f s" % cp.epuisement)
-	var carte := Rect2(c.x - 230, y0 - 86, 460, 76)
+	var carte := Rect2(vp.x - 414, vp.y - 98, 390, 74)
 	_panneau(carte, 0.6)
-	_texte(carte.position + Vector2(14, 26), "%s  ·  niveau %d  ·  puissance ×%.1f" % [s2.nom, niv2, Sorts.mult(niv2)], 17, s2.couleur.lightened(0.35))
-	_texte(carte.position + Vector2(14, 48), s2.desc, 13, Color(1, 1, 1, 0.75))
-	_texte(carte.position + Vector2(14, 68), "Répartie : " + (" · ".join(lignes) if lignes.size() > 0 else "aucune"), 13, Color(1, 0.55, 0.45) if lignes.size() > 0 else Color(0.6, 1, 0.6))
+	var titre := "%s  ·  niveau %d  ·  puissance ×%.1f" % [rec.nom, rec.niveau, rec.puissance]
+	if rec.combo != "":
+		titre = "✦ " + titre
+	_texte(carte.position + Vector2(14, 24), titre, 16, Color(rec.couleur).lightened(0.35), HORIZONTAL_ALIGNMENT_LEFT, carte.size.x - 24)
+	var compo: Array[String] = []
+	for id in rec.runes:
+		compo.append(Runes.nom_de(String(id)))
+	_texte(carte.position + Vector2(14, 45), " → ".join(compo), 12, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_LEFT, carte.size.x - 28)
+	_texte(carte.position + Vector2(14, 64), "Répartie : " + (" · ".join(lignes) if lignes.size() > 0 else "aucune"), 12, Color(1, 0.55, 0.45) if lignes.size() > 0 else Color(0.6, 1, 0.6))
 	# vie et surcharge (en bas à gauche)
 	var bx := Rect2(24, vp.y - 98, 300, 74)
 	_panneau(bx, 0.55)
@@ -114,9 +130,9 @@ func _draw() -> void:
 	if joueur.epuise > 0.0:
 		_texte(bx.position + Vector2(14, 70), "Épuisé %.1f s" % joueur.epuise, 12, Color(1, 0.7, 0.4))
 	# aide (en haut à gauche)
-	var aide := Rect2(24, 24, 330, 128)
+	var aide := Rect2(24, 24, 340, 150)
 	_panneau(aide, 0.45)
-	var l := ["ARÈNE — Godot 4.8 · Jolt", "Clic droit : lancer le sort   Clic gauche : épée", "1 à 6 : choisir   + / − : niveau du sort", "ZQSD / WASD · Maj courir · Espace sauter", "A (Q en AZERTY) : esquive roulée"]
+	var l := ["ARÈNE — Godot 4.8 · Jolt · vue " + ("2.5D" if joueur.iso else "épaule"), "Clic gauche : lancer le sort   Clic droit : épée", "1 à 6 : choisir   Tab : Forge de sorts", "ZQSD / WASD · Maj courir · Espace sauter", "A (Q en AZERTY) : esquive   V : changer de vue", "Molette : zoom   Clic molette : tourner"]
 	for i in l.size():
 		_texte(aide.position + Vector2(14, 26 + i * 22), l[i], 15 if i == 0 else 13, Color(1, 0.85, 0.5) if i == 0 else Color(1, 1, 1, 0.8))
 	# message

@@ -62,37 +62,47 @@ func explosion(pos: Vector3, rayon: float, force: float, degats: float, couleur:
 	Vfx.gerbe(self, pos, "etincelles", 60, rayon * 0.4)
 	Vfx.flash(self, pos + Vector3.UP, couleur, 12.0, rayon * 4.0, 0.6)
 	Vfx.onde(self, pos + Vector3.UP * 0.15, couleur, rayon * 1.3, 0.45)
+	souffle(pos, rayon, force, degats, gros)
+
+
+## La partie physique d'une explosion, sans visuel : projette, blesse, casse. Rend le total des dégâts infligés.
+## leve : part du souffle vers le haut (0,55 par défaut) ; ami_epargne : le lanceur n'est pas touché.
+func souffle(pos: Vector3, rayon: float, force: float, degats: float, gros := false, leve := 0.55, ami_epargne := false) -> float:
 	var touches := 0
+	var total := 0.0
 	for c in dans_sphere(pos, rayon):
 		var d: Vector3 = c.global_position - pos
 		var dist := d.length()
 		var chute := clampf(1.0 - dist / rayon, 0.15, 1.0)
-		var dirn := (d.normalized() + Vector3.UP * 0.55).normalized()
+		var dirn := (d.normalized() + Vector3.UP * leve).normalized() if force >= 0.0 else (-d.normalized() + Vector3.UP * leve).normalized()
+		var f := absf(force)
 		if c is Cible:
-			(c as Cible).subir(degats * chute, dirn * force * chute, pos)
+			(c as Cible).subir(degats * chute, dirn * f * chute, pos)
 			touches += 1
+			total += degats * chute
 		elif c is RigidBody3D:
 			var rb := c as RigidBody3D
 			if rb.has_method("casser"):
-				rb.casser(pos, force * chute)
+				rb.casser(pos, f * chute)
 			elif rb.has_meta("explosif") and not rb.has_meta("parti"):
 				# tonneau explosif : il saute à son tour, juste après (réaction en chaîne)
 				rb.set_meta("parti", true)
-				rb.apply_central_impulse(dirn * force * chute * rb.mass * 0.5)
+				rb.apply_central_impulse(dirn * f * chute * rb.mass * 0.5)
 				get_tree().create_timer(0.15 + randf() * 0.1).timeout.connect(func():
 					if is_instance_valid(rb):
 						var p := rb.global_position
 						rb.queue_free()
 						explosion(p, 4.5, 11.0, 30.0, Color(1.0, 0.5, 0.1)))
 			else:
-				rb.apply_impulse(dirn * force * chute * rb.mass, (pos - rb.global_position) * 0.15)
-				rb.apply_torque_impulse(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * rb.mass * force * 0.06)
-		elif c == lanceur and lanceur.has_method("subir") and dist < rayon * 0.6:
-			lanceur.subir(degats * chute * 0.25, dirn * force * chute * 0.5)
+				rb.apply_impulse(dirn * f * chute * rb.mass, (pos - rb.global_position) * 0.15)
+				rb.apply_torque_impulse(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * rb.mass * f * 0.06)
+		elif c == lanceur and not ami_epargne and lanceur.has_method("subir") and dist < rayon * 0.6:
+			lanceur.subir(degats * chute * 0.25, dirn * f * chute * 0.5)
 	if arene:
-		arene.secousse(clampf(force * 0.02, 0.05, 1.0), pos)
-		if touches > 0 and (force > 14.0 or gros):
+		arene.secousse(clampf(absf(force) * 0.02, 0.05, 1.0), pos)
+		if touches > 0 and (absf(force) > 14.0 or gros):
 			arene.impact(pos, 2 if gros else 1)
+	return total
 
 
 ## Tout ce qui touche une sphère (les os de ragdoll sont ramenés à leur personnage, sans doublons).

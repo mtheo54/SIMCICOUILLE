@@ -270,3 +270,30 @@ static func eclair(parent: Node, a: Vector3, b: Vector3, couleur: Color, epaisse
 	var tw := racine.create_tween()
 	tw.tween_property(mat, "albedo_color:a", 0.0, duree)
 	tw.tween_callback(racine.queue_free)
+
+
+## Chiffre de dégâts qui monte et s'efface au-dessus d'une cible
+static func nombre(parent: Node, pos: Vector3, valeur: float, couleur := Color(1.0, 0.92, 0.6)) -> void:
+	if valeur < 1.0:
+		return
+	var l := Label3D.new()
+	l.text = str(int(round(valeur)))
+	l.font_size = 72 if valeur < 40.0 else 104
+	l.outline_size = 18
+	l.outline_modulate = Color(0.1, 0.02, 0.02, 0.9)
+	l.modulate = couleur if valeur < 40.0 else Color(1.0, 0.45, 0.25)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.fixed_size = false
+	l.pixel_size = 0.0085
+	l.render_priority = 30
+	l.outline_render_priority = 29
+	parent.add_child(l)
+	l.global_position = pos + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+	l.scale = Vector3.ONE * 0.4
+	var tw := l.create_tween().set_parallel(true)
+	tw.tween_property(l, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "global_position", l.global_position + Vector3.UP * 1.3, 0.9).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.35).set_delay(0.6)
+	tw.tween_property(l, "outline_modulate:a", 0.0, 0.35).set_delay(0.6)
+	tw.chain().tween_callback(l.queue_free)

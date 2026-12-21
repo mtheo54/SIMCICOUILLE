@@ -5,6 +5,7 @@ render_mode cull_back, shadows_disabled;
 
 uniform float chaleur = 1.0;
 uniform float bosses = 0.1;
+uniform float eclat = 1.0;
 uniform sampler2D bruit : filter_linear_mipmap, repeat_enable;
 varying float n;
 
@@ -20,7 +21,7 @@ void fragment() {
 	vec3 feu = mix(vec3(1.0, 0.3, 0.04), vec3(1.0, 0.85, 0.45), k);
 	float c = clamp(chaleur * (0.7 + k * 0.6), 0.0, 1.0);
 	ALBEDO = mix(fumee, feu * 0.4, c);
-	EMISSION = feu * c * c * 5.0 * (0.3 + k);
+	EMISSION = feu * c * c * 5.0 * (0.3 + k) * eclat;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
 }

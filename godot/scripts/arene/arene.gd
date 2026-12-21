@@ -12,7 +12,11 @@ signal bombe_explosee
 
 var joueur: Combattant
 var sorts: Sorts
+var magie: Magie
 var hud: HudArene
+var forge: Forge
+var _teinte: ColorRect
+var _lumiere_base := {}
 var env: Environment
 var soleil: DirectionalLight3D
 var _impact: ColorRect
@@ -45,14 +49,22 @@ func _ready() -> void:
 	joueur.arene = self
 	joueur.cam.current = true
 	sorts.lanceur = joueur
+	magie = Magie.new()
+	magie.name = "Magie"
+	magie.sorts = sorts
+	magie.arene = self
+	magie.lanceur = joueur
+	add_child(magie)
+	joueur.magie = magie
 	_personnages()
 	_interface()
 	var args := _args()
+	_lumiere_base = {"soleil": soleil.light_energy, "ambiance": env.ambient_light_energy, "ciel": env.background_energy_multiplier}
 	if args.has("captures"):
 		joueur.actif = false
 		_captures(args.captures, args.get("scenario", "tout"))
 	else:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		joueur.regler_vue(true)
 
 
 func _args() -> Dictionary:
@@ -70,8 +82,8 @@ func _environnement() -> void:
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/sky.gdshader")
 	sky_mat.set_shader_parameter("cloud_cover", 0.5)
-	sky_mat.set_shader_parameter("turbidity", 6.0)
-	sky_mat.set_shader_parameter("exposure", 0.45)
+	sky_mat.set_shader_parameter("turbidity", 9.0)
+	sky_mat.set_shader_parameter("exposure", 0.32)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
@@ -79,7 +91,7 @@ func _environnement() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.6
+	env.ambient_light_energy = 0.42
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.9
@@ -99,7 +111,7 @@ func _environnement() -> void:
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 60.0
 	env.fog_depth_end = 400.0
-	env.fog_light_color = Color(0.62, 0.6, 0.66)
+	env.fog_light_color = Color(0.42, 0.42, 0.6)
 	env.fog_density = 0.25
 	env.fog_sky_affect = 0.1
 	env.adjustment_enabled = true
@@ -109,12 +121,13 @@ func _environnement() -> void:
 	we.environment = env
 	add_child(we)
 	soleil = DirectionalLight3D.new()
-	soleil.light_color = Color(1.0, 0.8, 0.6)
-	soleil.light_energy = 1.6
+	# crépuscule : soleil bas et orangé, ombres longues ; les braseros, lampadaires et sorts ressortent
+	soleil.light_color = Color(1.0, 0.62, 0.42)
+	soleil.light_energy = 1.0
 	soleil.shadow_enabled = true
 	soleil.directional_shadow_max_distance = 90.0
 	soleil.shadow_blur = 1.2
-	soleil.rotation_degrees = Vector3(-30, -140, 0)
+	soleil.rotation_degrees = Vector3(-17, -145, 0)
 	add_child(soleil)
 
 
@@ -318,6 +331,16 @@ func _interface() -> void:
 	_blanc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_blanc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_blanc.color = Color(1, 0.97, 0.9, 0.0)
+	# teinte (rouge de la singularité…) : multiplie les couleurs de l'écran
+	_teinte = ColorRect.new()
+	_teinte.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_teinte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_teinte.color = Color(1, 1, 1, 1)
+	var cim := CanvasItemMaterial.new()
+	cim.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	_teinte.material = cim
+	_teinte.visible = false
+	cl.add_child(_teinte)
 	cl.add_child(_blanc)
 	cl.add_child(_impact)     # au-dessus du flash blanc : l'impact frame relit tout l'écran
 	var cl2 := CanvasLayer.new()
@@ -326,6 +349,13 @@ func _interface() -> void:
 	hud = HudArene.new()
 	hud.joueur = joueur
 	cl2.add_child(hud)
+	var cl3 := CanvasLayer.new()
+	cl3.layer = 8
+	cl3.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(cl3)
+	forge = Forge.new()
+	forge.joueur = joueur
+	cl3.add_child(forge)
 
 
 # ---------------------------------------------------------------- effets d'écran
@@ -359,6 +389,35 @@ func secousse(a: float, pos := Vector3.INF) -> void:
 	if pos != Vector3.INF and joueur:
 		a *= clampf(1.4 - joueur.global_position.distance_to(pos) / 40.0, 0.1, 1.0)
 	_secousse = maxf(_secousse, a)
+
+
+func ouvrir_forge() -> void:
+	if forge and not forge.visible:
+		forge.ouvrir()
+
+
+## Le monde s'assombrit (éclipse, tempête) : niveau = part de lumière gardée, puis retour après « duree »
+func assombrir(niveau: float, transition: float, duree: float) -> void:
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(soleil, "light_energy", _lumiere_base.soleil * niveau, transition)
+	tw.tween_property(env, "ambient_light_energy", _lumiere_base.ambiance * niveau, transition)
+	tw.tween_property(env, "background_energy_multiplier", _lumiere_base.ciel * maxf(niveau, 0.08), transition)
+	tw.chain().tween_interval(duree)
+	tw.chain().set_parallel(true)
+	tw.tween_property(soleil, "light_energy", _lumiere_base.soleil, 1.5)
+	tw.tween_property(env, "ambient_light_energy", _lumiere_base.ambiance, 1.5)
+	tw.tween_property(env, "background_energy_multiplier", _lumiere_base.ciel, 1.5)
+
+
+## Teinte tout l'écran (multiplication) pendant « duree » secondes
+func teinte(c: Color, duree: float) -> void:
+	_teinte.visible = true
+	_teinte.color = Color(1, 1, 1, 1)
+	var tw := create_tween()
+	tw.tween_property(_teinte, "color", c, 0.35)
+	tw.tween_interval(duree)
+	tw.tween_property(_teinte, "color", Color(1, 1, 1, 1), 0.6)
+	tw.tween_callback(func(): _teinte.visible = false)
 
 
 func flash_ecran(a: float) -> void:
@@ -413,111 +472,168 @@ func _photo(dossier: String, nom: String) -> void:
 	print("capture : ", nom)
 
 
-func _cadrer(pos: Vector3, yaw: float, pitch: float, dist := 4.0) -> void:
+func _cadrer(pos: Vector3, yaw: float, dist := 17.0) -> void:
 	joueur.global_position = pos
 	joueur.velocity = Vector3.ZERO
 	joueur.yaw = yaw
-	joueur.pitch = pitch
-	joueur.bras.spring_length = dist
+	joueur.distance_iso = dist
+	joueur.regler_vue(true)
 	joueur.human.rotation.y = yaw + PI
 
 
-func _viser(cible: Vector3) -> void:
-	# oriente la caméra pour que le viseur tombe sur la cible
-	# la caméra est sur l'épaule droite : on corrige deux fois pour que le centre de l'écran tombe juste
-	for i in 3:
-		var droite := Vector3(cos(joueur.yaw), 0, -sin(joueur.yaw))
-		var o := joueur.global_position + Vector3.UP * 1.6 + droite * 0.55
-		var d := cible - o
-		joueur.yaw = atan2(-d.x, -d.z)
-		joueur.pitch = atan2(d.y, Vector2(d.x, d.z).length())
-	joueur.pivot.rotation = Vector3(joueur.pitch, joueur.yaw, 0)
-	joueur.human.rotation.y = joueur.yaw + PI
-
-
-func _sort(i: int, niv: int, cible: Vector3) -> void:
-	joueur.choisir(i)
-	joueur.niveaux[i] = niv
-	_viser(cible)
+## Charge une recette dans l'emplacement 1, vise et lance. Rend la durée d'incantation.
+func _sort(nom: String, cible: Vector3) -> float:
+	joueur.grilles[0] = Runes.grille_de(nom)
+	joueur.recompiler()
+	joueur.choisir(0)
+	joueur.vise_force = cible
 	await get_tree().physics_frame
 	joueur.surcharge = 0.0
 	joueur.bloque = 0.0
+	joueur.epuise = 0.0
+	joueur._etourdi = 0.0
+	joueur.pv = Combattant.PV_MAX
 	joueur.lancer()
+	return float(joueur.recette().contreparties.incantation)
+
+
+## Efface les effets en cours (entre deux scénarios de capture)
+func _nettoyer() -> void:
+	for n in magie.get_children():
+		n.queue_free()
+	for n in sorts.get_children():
+		n.queue_free()
 
 
 func _captures(dossier: String, scenario: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dossier)
 	for e in get_tree().get_nodes_in_group("cibles"):
 		(e as Cible).hostile = false
-	await _attendre(1.5)
+	var liste := scenario.split(",")
 	var tout := scenario == "tout"
-	if tout or "vue" in scenario.split(","):
-		_cadrer(Vector3(0, 0.1, 14), 0.0, -0.2, 4.2)
+	var veut := func(n: String) -> bool: return tout or n in liste
+	joueur.vise_force = Vector3(0, 0, -8)
+	await _attendre(1.5)
+	if veut.call("vue"):
+		_cadrer(Vector3(0, 0.1, 9), 0.0, 20.0)
 		await _attendre(0.6)
-		await _photo(dossier, "01_arene")
-	if tout or "feu" in scenario.split(","):
-		_cadrer(Vector3(1.5, 0.1, 5.0), 0.2, -0.12, 3.6)
-		await _attendre(0.3)
-		await _sort(0, 7, Vector3(4, 1.2, -4))
-		await _attendre(1.1)
-		await _photo(dossier, "02_incantation_boule_de_feu")
-		await _attendre(0.32)
-		await _photo(dossier, "03_explosion")
-		await _attendre(0.5)
-		await _photo(dossier, "04_caisses_projetees")
-	if tout or "eclair" in scenario.split(","):
-		_cadrer(Vector3(0, 0.1, 0.0), 0.0, -0.1, 3.8)
-		await _attendre(0.3)
-		await _sort(1, 8, Vector3(0, 1.0, -8))
-		await _attendre(1.75)
-		await _photo(dossier, "05_eclair_en_chaine")
+		await _photo(dossier, "01_vue_2d5")
+	if veut.call("forge"):
+		joueur.grilles[0] = Runes.grille_de("Tempête")
+		joueur.recompiler()
+		joueur.choisir(0)
+		forge.rune_choisie = "eclats"
+		forge.ouvrir()
+		await _attendre(0.4)
+		await _photo(dossier, "02_forge")
+		forge.fermer()
+		await _attendre(0.2)
+	if veut.call("boule"):
+		_cadrer(Vector3(1.0, 0.1, 3.5), 0.15)
+		var inc: float = await _sort("Boule de feu", Vector3(4, 1.0, -4))
+		await _attendre(inc + 0.55)
+		await _photo(dossier, "03_boule_de_feu")
+	if veut.call("tornade"):
+		_nettoyer()
 		await _attendre(1.2)
-		await _photo(dossier, "06_ragdolls")
-	if tout or "pilier" in scenario.split(","):
-		_cadrer(Vector3(-2.5, 0.1, 5.0), 0.25, -0.05, 4.5)
-		await _attendre(0.3)
-		await _sort(2, 6, Vector3(-5.2, 0.0, -3.5))
+		_cadrer(Vector3(0, 0.1, -1.0), 0.0, 16.0)
+		var inc: float = await _sort("Tornade glacée", Vector3(0, 0, -6))
+		await _attendre(inc + 1.3)
+		await _photo(dossier, "04_tornade_glacee")
 		await _attendre(1.4)
-		await _photo(dossier, "07_pilier")
-	if tout or "trou_noir" in scenario.split(","):
-		_cadrer(Vector3(0, 0.1, 6.0), 0.0, 0.02, 4.5)
-		await _attendre(0.3)
-		await _sort(3, 9, Vector3(-1, 0.0, -9))
-		await _attendre(3.6)
-		await _photo(dossier, "08_trou_noir")
-		await _attendre(2.0)
-		await _photo(dossier, "09_trou_noir_aspiration")
-	if tout or "meteores" in scenario.split(","):
-		_cadrer(Vector3(0, 0.1, 18.0), 0.0, 0.15, 5.0)
-		await _attendre(0.3)
-		await _sort(4, 8, Vector3(2, 0.0, -10))
-		await _attendre(3.0)
-		await _photo(dossier, "10_meteores")
-	if tout or "impact" in scenario.split(","):
-		# coup d'épée sur un mannequin : impact frame (négatif à l'encre, puis rouge et noir)
-		_cadrer(Vector3(-2.6, 0.1, -6.3), 0.0, -0.05, 3.0)
-		_viser(Vector3(-3, 1.0, -8))
-		joueur.human.rotation.y = atan2(-0.4, -1.7)
-		await _attendre(0.3)
-		joueur.frapper()
-		await _attendre(0.23)
-		impact(Vector3(-3, 1.2, -8), 2)
-		await _attendre(0.02)
-		await _photo(dossier, "13_impact_negatif")
-		await _attendre(0.1)
-		await _photo(dossier, "14_impact_rouge")
-		await _attendre(1.5)
-	if tout or "bombe" in scenario.split(","):
-		_cadrer(Vector3(0, 0.1, 20.0), 0.0, 0.25, 6.0)
-		await _attendre(0.3)
-		await _sort(5, 10, Vector3(0, 0.0, -16))
-		await bombe_explosee
-		await _attendre(0.03)
-		await _photo(dossier, "11_bombe_impact_frame")
-		await _attendre(0.25)
-		await _photo(dossier, "11b_bombe_boule_de_feu")
-		_cadrer(Vector3(-9, 0.1, 22.0), 0.0, 0.25, 4.5)
-		_viser(Vector3(0, 17, -16))
-		await _attendre(3.4)
-		await _photo(dossier, "12_champignon")
+		await _photo(dossier, "05_tornade_aspire")
+	if veut.call("faille"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(-12, 0.1, 6.0), 0.6, 13.0)
+		var inc: float = await _sort("Faille", Vector3(-24, 0, -18))
+		await _attendre(inc + 1.0)
+		await _photo(dossier, "06_faille")
+		# on marche dedans
+		var d := (Vector3(-24, 0, -18) - joueur.global_position)
+		d.y = 0.0
+		d = d.normalized()
+		for i in 40:
+			if joueur.global_position.distance_to(Vector3(-24, 0, -18)) < 3.0:
+				break
+			joueur.global_position += d * 0.12
+			await get_tree().physics_frame
+		await _attendre(0.5)
+		await _photo(dossier, "07_faille_traversee")
+	if veut.call("tempete"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(0, 0.1, 3.0), 0.0, 19.0)
+		var inc: float = await _sort("Tempête", Vector3(0, 0, -8))
+		await _attendre(inc + 1.5)
+		await _photo(dossier, "08_tempete")
+	if veut.call("lames"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(-3, 0.1, -1.0), 0.0, 14.0)
+		var inc: float = await _sort("Cercle de lames", Vector3(-1.5, 0, -8))
+		await _attendre(inc + 0.62)
+		await _photo(dossier, "09_cercle_de_lames")
+	if veut.call("orbes"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(0, 0.1, 2.0), 0.0, 15.0)
+		var inc: float = await _sort("Orbes chercheurs", Vector3(0, 1, -8))
+		await _attendre(inc + 0.45)
+		await _photo(dossier, "10_orbes_chercheurs")
+	if veut.call("singularite"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(0, 0.1, 4.0), 0.0, 18.0)
+		var inc: float = await _sort("Singularité", Vector3(0, 0, -7))
+		await _attendre(inc + 0.9)
+		await _photo(dossier, "11_singularite")
+		await _attendre(0.68)
+		await _photo(dossier, "12_singularite_tir")
+	if veut.call("eclipse"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(0, 0.1, 4.0), 0.0, 20.0)
+		var inc: float = await _sort("Éclipse", Vector3(0, 0, -5))
+		await _attendre(inc + 2.3)
+		await _photo(dossier, "13_eclipse")
+		await _attendre(1.25)
+		await _photo(dossier, "14_eclipse_chute")
+	if veut.call("soleil"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(3, 0.1, 6.0), 0.0, 20.0)
+		var inc: float = await _sort("Soleil ardent", Vector3(4, 0, -6))
+		await _attendre(inc + 1.15)
+		await _photo(dossier, "15_soleil_ardent")
+		await _attendre(1.3)
+		await _photo(dossier, "16_tapis_de_feu")
+	if veut.call("jugement"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(0, 0.1, 2.0), 0.0, 20.0)
+		var inc: float = await _sort("Jugement", Vector3(-3, 0, -8))
+		await _attendre(inc + 1.2)
+		await _photo(dossier, "17_jugement")
+	if veut.call("pics"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(0, 0.1, 0.0), 0.0, 15.0)
+		var inc: float = await _sort("Pics de givre", Vector3(3, 0, -8))
+		await _attendre(inc + 0.8)
+		await _photo(dossier, "18_pics_de_givre")
+	if veut.call("bouclier"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(0, 0.1, 6.0), 0.6, 9.0)
+		var inc: float = await _sort("Bouclier de givre", Vector3(0, 0, 0))
+		await _attendre(inc + 0.6)
+		await _photo(dossier, "19_bouclier")
+	if veut.call("trou_noir"):
+		_nettoyer()
+		await _attendre(1.2)
+		_cadrer(Vector3(0, 0.1, 6.0), 0.0, 20.0)
+		var inc: float = await _sort("Trou noir", Vector3(-2, 0, -7))
+		await _attendre(inc + 3.0)
+		await _photo(dossier, "20_trou_noir")
 	get_tree().quit()

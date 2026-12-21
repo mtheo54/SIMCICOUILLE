@@ -21,6 +21,10 @@ var _t_reapparition := 0.0
 var _depart := Vector3.ZERO
 var _etourdi := 0.0
 var _anim_coup := 0.0
+var _cumul := 0.0
+var _t_chiffre := 0.0
+var _gel := 0.0
+var _glacon: MeshInstance3D
 
 
 func setup(look: Dictionary, est_hostile := false) -> void:
@@ -56,6 +60,12 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		return
 	pv -= degats
 	touche.emit(self, degats)
+	_cumul += degats
+	if _t_chiffre <= 0.0 or degats >= 10.0:
+		var ou := ragdoll.centre() + Vector3.UP * 0.6 if ragdoll.actif else global_position + Vector3.UP * 2.1
+		Vfx.nombre(get_parent(), ou, _cumul)
+		_cumul = 0.0
+		_t_chiffre = 0.25
 	_anim_coup = 0.18
 	if pv <= 0.0 and not mort:
 		mort = true
@@ -71,8 +81,37 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		velocity += impulsion * 0.4
 
 
+## Gelé : ne bouge plus pendant t secondes, pris dans un bloc de glace
+func geler(t: float) -> void:
+	_gel = maxf(_gel, t)
+	_etourdi = maxf(_etourdi, t)
+	if _glacon == null:
+		_glacon = MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.42
+		c.bottom_radius = 0.5
+		c.height = 2.0
+		c.radial_segments = 7
+		_glacon.mesh = c
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.7, 0.9, 1.0, 0.45)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 0.05
+		m.emission_enabled = true
+		m.emission = Color(0.3, 0.6, 1.0)
+		m.emission_energy_multiplier = 0.4
+		_glacon.material_override = m
+		_glacon.position.y = 0.95
+		add_child(_glacon)
+	_glacon.visible = not ragdoll.actif
+	if human.anim:
+		human.anim.speed_scale = 0.0
+
+
 func _tomber(impulsion: Vector3, point: Vector3) -> void:
 	_forme.disabled = true
+	if _glacon:
+		_glacon.visible = false
 	ragdoll.demarrer(impulsion, point, velocity)
 	_t_ragdoll = 3.5
 
@@ -90,6 +129,15 @@ func _relever() -> void:
 func _physics_process(dt: float) -> void:
 	var g := 9.8
 	_anim_coup = maxf(_anim_coup - dt, 0.0)
+	_t_chiffre -= dt
+	if _gel > 0.0:
+		_gel -= dt
+		if _gel <= 0.0 or ragdoll.actif:
+			_gel = 0.0
+			if _glacon:
+				_glacon.visible = false
+			if human.anim:
+				human.anim.speed_scale = 1.0
 	if ragdoll.actif:
 		if mort:
 			_t_reapparition -= dt

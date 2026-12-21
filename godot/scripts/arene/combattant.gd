@@ -1,35 +1,47 @@
 class_name Combattant
 extends CharacterBody3D
-## Le joueur de l'arène (physique Jolt), vue à la 3e personne par-dessus l'épaule.
-## ZQSD / WASD bouger, Maj courir, Espace sauter, A (Q en AZERTY) esquive, clic droit lancer le sort,
-## 1 à 6 choisir le sort, + / − changer son niveau, clic gauche coup d'épée, molette zoom.
+## Le joueur de l'arène (physique Jolt).
+## Vue 2.5D par défaut (caméra haute, visée à la souris, cercle d'aperçu au sol) ; V pour passer en vue
+## à la 3e personne par-dessus l'épaule. Les 6 emplacements de sorts (touches 1 à 6) contiennent des sorts
+## fabriqués dans la Forge (Tab).
+## ZQSD / WASD bouger, Maj courir, Espace sauter, A (Q en AZERTY) esquive, clic gauche lancer le sort,
+## clic droit coup d'épée, molette zoom, clic molette maintenu pour tourner la caméra (2.5D).
 
 signal change
 
-const MARCHE := 2.2
+const MARCHE := 2.4
 const COURSE := 6.4
 const SAUT := 5.2
 const COUCHE := 2
 const PV_MAX := 100.0
+const PENTE_ISO := -0.82            # inclinaison de la caméra en 2.5D (environ 47°)
 
 var human: Human
 var cam: Camera3D
 var sorts: Sorts
+var magie: Magie
 var arene: Node3D
 var pivot: Node3D
 var bras: SpringArm3D
 var yaw := 0.0
 var pitch := -0.18
 var actif := true
+var iso := true
+var distance_iso := 14.0
+var vise_force := Vector3.INF      # pour les captures : point visé imposé
 
 var pv := PV_MAX
 var choix := 0
-var niveaux: Array[int] = []
+var grilles: Array[Dictionary] = []    # les 6 sorts, sous forme de grilles de runes (voir runes.gd)
+var recettes: Array[Dictionary] = []   # les mêmes, compilés
 var surcharge := 0.0          # 0 à 100 : à 100, surchauffe
 var bloque := 0.0             # sorts bloqués (surchauffe)
 var epuise := 0.0             # après un sort de niveau 8+ : lent et sans esquive
 var incante := 0.0            # temps d'incantation restant
 var incante_total := 0.0
+var bouclier_pv := 0.0
+var _bouclier_t := 0.0
+var _bouclier_mat: ShaderMaterial
 var _sort_en_cours := {}
 var _etourdi := 0.0
 var _esquive := 0.0
@@ -38,7 +50,13 @@ var _coup := 0.0
 var _air := 0.0
 var _poussee := Vector3.ZERO
 var _anneau: MeshInstance3D
+var _apercu: MeshInstance3D
+var _apercu_mat: ShaderMaterial
 var _epee: Node3D
+var _tourne := false
+var _pente := PENTE_ISO
+var _cine_t := 0.0
+var _cine_pente := PENTE_ISO
 
 
 func setup(look: Dictionary) -> void:
@@ -59,39 +77,80 @@ func setup(look: Dictionary) -> void:
 	pivot.position.y = 1.6
 	add_child(pivot)
 	bras = SpringArm3D.new()
-	bras.spring_length = 4.0
 	bras.margin = 0.2
-	bras.position.x = 0.55          # par-dessus l'épaule droite
 	var sonde := SphereShape3D.new()
 	sonde.radius = 0.2
 	bras.shape = sonde
-	bras.collision_mask = 1
 	bras.add_excluded_object(get_rid())
 	pivot.add_child(bras)
 	cam = Camera3D.new()
-	cam.fov = 64.0
 	cam.near = 0.08
 	cam.far = 800.0
 	bras.add_child(cam)
-	for s in Sorts.LISTE:
-		niveaux.append(int(s.niveau))
+	for nom in Runes.DEPART:
+		grilles.append(Runes.grille_de(nom))
+	recompiler()
 	_anneau = _faire_anneau()
+	_apercu = _faire_apercu()
 	_epee = _attacher_epee()
+	regler_vue(iso)
+
+
+func recompiler() -> void:
+	recettes.clear()
+	for g in grilles:
+		recettes.append(Runes.compiler(g))
+	change.emit()
+
+
+func regler_vue(en_iso: bool) -> void:
+	iso = en_iso
+	if iso:
+		bras.spring_length = distance_iso
+		bras.position = Vector3.ZERO
+		bras.collision_mask = 0
+		cam.fov = 40.0
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		bras.spring_length = 4.0
+		bras.position = Vector3(0.55, 0, 0)       # par-dessus l'épaule droite
+		bras.collision_mask = 1
+		cam.fov = 64.0
+		pitch = -0.18
+		if actif:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _faire_anneau() -> MeshInstance3D:
-	# cercle d'incantation au sol (se remplit pendant l'incantation)
+	# cercle d'incantation sous les pieds (se remplit pendant l'incantation)
 	var m := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.85
-	t.outer_radius = 1.0
-	t.rings = 48
-	m.mesh = t
-	m.material_override = Vfx.mat_lumiere(Color(2, 1.2, 0.4))
-	m.scale = Vector3(1, 0.02, 1)
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2, 2)
+	m.mesh = pm
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/runes_cercle.gdshader")
+	mat.set_shader_parameter("vitesse", 1.2)
+	m.material_override = mat
 	m.position.y = 0.05
 	m.visible = false
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	return m
+
+
+func _faire_apercu() -> MeshInstance3D:
+	# aperçu au sol de la zone touchée par le sort choisi (2.5D)
+	var m := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2, 2)
+	m.mesh = pm
+	_apercu_mat = ShaderMaterial.new()
+	_apercu_mat.shader = load("res://shaders/runes_cercle.gdshader")
+	_apercu_mat.set_shader_parameter("intensite", 0.38)
+	_apercu_mat.set_shader_parameter("vitesse", 0.25)
+	m.material_override = _apercu_mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.top_level = true
 	add_child(m)
 	return m
 
@@ -119,70 +178,126 @@ func _attacher_epee() -> Node3D:
 	return e
 
 
-func sort_actuel() -> Dictionary:
-	return Sorts.LISTE[choix]
+func recette() -> Dictionary:
+	return recettes[choix]
 
 
 func niveau() -> int:
-	return niveaux[choix]
+	return int(recette().niveau)
 
 
-## Ce que voit le viseur : rayon depuis la caméra (objets, personnages, sol).
+## Position de la main droite (d'où partent les sorts)
+func main() -> Vector3:
+	if human.skeleton and human.skeleton.find_bone("hand_r") >= 0:
+		return human.skeleton.global_transform * human.skeleton.get_bone_global_pose(human.skeleton.find_bone("hand_r")).origin
+	return global_position + Vector3.UP * 1.4
+
+
+## Ce qui est visé : en 2.5D, sous la souris ; à la 3e personne, au centre de l'écran.
 func visee() -> Dictionary:
-	var vp := get_viewport().get_visible_rect().size
-	var o := cam.project_ray_origin(vp * 0.5)
-	var d := cam.project_ray_normal(vp * 0.5)
-	var q := PhysicsRayQueryParameters3D.create(o, o + d * 120.0, 1 | 4 | 8 | 16, [get_rid()])
+	if vise_force != Vector3.INF:
+		var col: Object = null
+		var c := sorts._plus_proche(vise_force, 1.0, {}) if sorts else null
+		if c:
+			col = c
+		return {"point": vise_force, "normale": Vector3.UP, "collider": col, "dir": (vise_force - cam.global_position).normalized()}
+	var vp := get_viewport()
+	var ecran := vp.get_mouse_position() if iso else vp.get_visible_rect().size * 0.5
+	var o := cam.project_ray_origin(ecran)
+	var d := cam.project_ray_normal(ecran)
+	var q := PhysicsRayQueryParameters3D.create(o, o + d * 200.0, 1 | 4 | 8 | 16, [get_rid()])
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	if h.is_empty():
-		return {"point": o + d * 60.0, "normale": Vector3.UP, "collider": null, "dir": d}
+		var sol: Variant = Plane(Vector3.UP, 0.0).intersects_ray(o, d)
+		var p: Vector3 = sol if sol != null else o + d * 60.0
+		return {"point": p, "normale": Vector3.UP, "collider": null, "dir": d}
 	return {"point": h.position, "normale": h.normal, "collider": h.collider, "dir": d}
+
+
+## Rayon de l'aperçu au sol selon le sort
+func rayon_apercu(r: Dictionary) -> float:
+	var z: float = r.zone
+	match String(r.combo):
+		"Éclipse":
+			return 8.0 * z
+		"Tornade glacée", "Tornade de feu", "Tornade":
+			return 5.0 * z
+		"Tempête", "Colère du ciel":
+			return 5.5 * z
+		"Trou noir":
+			return 7.0 * z
+		"Fusion nucléaire":
+			return 30.0
+		"Faille":
+			return 1.4
+		"Singularité":
+			return 6.0 * z
+	match String(r.forme):
+		"cercle":
+			return 4.0 * z
+		"pluie":
+			return 5.0 * z
+		"nova", "bouclier":
+			return 0.0
+	return 2.8 * z
 
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not actif:
 		return
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * 0.0032
-		pitch = clampf(pitch - e.relative.y * 0.0032, -1.2, 0.7)
-	elif e is InputEventMouseButton and e.pressed:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if e is InputEventMouseMotion:
+		if not iso and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			yaw -= e.relative.x * 0.0032
+			pitch = clampf(pitch - e.relative.y * 0.0032, -1.2, 0.7)
+		elif iso and _tourne:
+			yaw -= e.relative.x * 0.006
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_MIDDLE:
+			_tourne = e.pressed
+			return
+		if not e.pressed:
+			return
+		if not iso and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			return
 		match e.button_index:
-			MOUSE_BUTTON_RIGHT:
-				lancer()
 			MOUSE_BUTTON_LEFT:
+				lancer()
+			MOUSE_BUTTON_RIGHT:
 				frapper()
 			MOUSE_BUTTON_WHEEL_UP:
-				bras.spring_length = clampf(bras.spring_length - 0.4, 1.6, 9.0)
+				if iso:
+					distance_iso = clampf(distance_iso - 1.2, 8.0, 32.0)
+					bras.spring_length = distance_iso
+				else:
+					bras.spring_length = clampf(bras.spring_length - 0.4, 1.6, 9.0)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				bras.spring_length = clampf(bras.spring_length + 0.4, 1.6, 9.0)
+				if iso:
+					distance_iso = clampf(distance_iso + 1.2, 8.0, 32.0)
+					bras.spring_length = distance_iso
+				else:
+					bras.spring_length = clampf(bras.spring_length + 0.4, 1.6, 9.0)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		var k: int = e.physical_keycode
 		if k >= KEY_1 and k <= KEY_6:
 			choisir(k - KEY_1)
-		elif k == KEY_EQUAL or k == KEY_KP_ADD:
-			regler_niveau(1)
-		elif k == KEY_MINUS or k == KEY_KP_SUBTRACT:
-			regler_niveau(-1)
 		elif k == KEY_Q:
 			esquiver()
+		elif k == KEY_V:
+			regler_vue(not iso)
+		elif k == KEY_TAB or k == KEY_G:
+			if arene:
+				arene.ouvrir_forge()
 		elif k == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func choisir(i: int) -> void:
-	choix = clampi(i, 0, Sorts.LISTE.size() - 1)
+	choix = clampi(i, 0, recettes.size() - 1)
 	change.emit()
 
 
-func regler_niveau(d: int) -> void:
-	niveaux[choix] = clampi(niveaux[choix] + d, 1, 10)
-	change.emit()
-
-
-## Lancer le sort choisi : incantation d'abord (sorts de niveau 3+), puis effets et contreparties.
+## Lancer le sort choisi : incantation d'abord (sorts de niveau 3+), puis effets et répartie.
 func lancer() -> void:
 	if incante > 0.0 or _etourdi > 0.0:
 		return
@@ -190,9 +305,9 @@ func lancer() -> void:
 		if arene:
 			arene.message("Surchauffe : sorts bloqués", Color(1, 0.3, 0.2))
 		return
-	var niv := niveau()
-	var c := Sorts.contreparties(niv)
-	_sort_en_cours = {"id": sort_actuel().id, "niv": niv, "c": c}
+	var r := recette()
+	var c: Dictionary = r.contreparties
+	_sort_en_cours = {"r": r, "c": c}
 	incante_total = c.incantation
 	incante = c.incantation
 	human.play("Spell_Simple_Enter" if incante > 0.0 else "Spell_Simple_Shoot", 0.1)
@@ -200,19 +315,27 @@ func lancer() -> void:
 		_declencher()
 	else:
 		_anneau.visible = true
-		_anneau.material_override.albedo_color = Color(sort_actuel().couleur * 1.3, 0.8)
+		var am: ShaderMaterial = _anneau.material_override
+		am.set_shader_parameter("couleur", r.couleur)
+		am.set_shader_parameter("intensite", 2.2)
 
 
 func _declencher() -> void:
 	var s := _sort_en_cours
+	var r: Dictionary = s.r
 	var c: Dictionary = s.c
 	var v := visee()
-	var main := human.skeleton.get_bone_global_pose(human.skeleton.find_bone("hand_r")) if human.skeleton else Transform3D()
-	var depart := human.skeleton.global_transform * main.origin if human.skeleton else global_position + Vector3.UP * 1.4
+	var depart := main()
 	var dir: Vector3 = (v.point - depart).normalized()
 	human.rotation.y = atan2(dir.x, dir.z)
 	human.play("Spell_Simple_Shoot", 0.05, 1.3)
-	sorts.lancer(s.id, s.niv, depart + dir * 0.4, dir, v.point, v.collider)
+	if r.forme == "projectile" or r.forme == "rayon":
+		# en 2.5D on tire à hauteur de poitrine vers le point visé
+		var but: Vector3 = v.point
+		if iso and v.collider == null:
+			but.y = depart.y * 0.6
+		dir = (but - depart).normalized()
+	magie.lancer(r, depart + dir * 0.4, v.point, v.collider)
 	_anneau.visible = false
 	# la répartie
 	surcharge += c.surcharge
@@ -235,6 +358,10 @@ func frapper() -> void:
 	if _coup > 0.0 or _etourdi > 0.0 or incante > 0.0:
 		return
 	_coup = 0.6
+	if iso:
+		var v := visee()
+		var d: Vector3 = v.point - global_position
+		human.rotation.y = atan2(d.x, d.z)
 	human.play("Sword_Attack", 0.05, 1.4)
 	get_tree().create_timer(0.22).timeout.connect(func():
 		var avant := Vector3(sin(human.rotation.y), 0, cos(human.rotation.y))
@@ -248,6 +375,7 @@ func frapper() -> void:
 				(c as RigidBody3D).apply_impulse(avant * 6.0 * (c as RigidBody3D).mass)
 		if touche:
 			Vfx.gerbe(sorts, centre, "etincelles", 30, 0.8)
+			magie.etoile(centre, Color(1, 0.8, 0.4), 1.6, 0.25)
 			if arene:
 				arene.hitstop(0.07))
 
@@ -268,6 +396,14 @@ func esquiver() -> void:
 func subir(degats: float, impulsion: Vector3, propre := false) -> void:
 	if _esquive > 0.0 and not propre:
 		return
+	if bouclier_pv > 0.0 and not propre:
+		var absorbe := minf(bouclier_pv, degats)
+		bouclier_pv -= absorbe
+		degats -= absorbe
+		impulsion *= 0.2
+		if _bouclier_mat:
+			_bouclier_mat.set_shader_parameter("coup", 1.0)
+			_bouclier_mat.set_shader_parameter("point_coup", impulsion if impulsion != Vector3.ZERO else Vector3.FORWARD)
 	pv = maxf(pv - degats, 1.0 if propre else 0.0)
 	_poussee += impulsion
 	if not propre and degats > 0.0:
@@ -279,6 +415,27 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> void:
 		if arene:
 			arene.message("K.O. — retour au départ", Color(1, 0.4, 0.3))
 	change.emit()
+
+
+func soigner(v: float) -> void:
+	if v <= 0.5:
+		return
+	pv = minf(pv + v, PV_MAX)
+	Vfx.nombre(get_parent(), global_position + Vector3.UP * 2.2, v, Color(0.5, 1.0, 0.55))
+	change.emit()
+
+
+func proteger(montant: float, duree: float, mat: ShaderMaterial) -> void:
+	bouclier_pv = montant
+	_bouclier_t = duree
+	_bouclier_mat = mat
+	mat.set_shader_parameter("coup", 0.0)
+
+
+## Plan « cinéma » pour les grands sorts dans le ciel : la caméra se relève un moment (2.5D)
+func cinematique(pente: float, duree: float) -> void:
+	_cine_pente = pente
+	_cine_t = duree
 
 
 func attirer(v: Vector3) -> void:
@@ -295,11 +452,22 @@ func _physics_process(dt: float) -> void:
 	_coup = maxf(_coup - dt, 0.0)
 	surcharge = maxf(surcharge - dt * 6.0, 0.0)
 	pv = minf(pv + dt * 2.0, PV_MAX)
+	if _bouclier_t > 0.0:
+		_bouclier_t -= dt
+		if _bouclier_t <= 0.0:
+			bouclier_pv = 0.0
+	if _bouclier_mat:
+		var cp: Variant = _bouclier_mat.get_shader_parameter("coup")
+		_bouclier_mat.set_shader_parameter("coup", maxf((float(cp) if cp != null else 0.0) - dt * 3.0, 0.0))
+		if _bouclier_t <= 0.0:
+			_bouclier_mat = null
+	var v := visee() if actif or vise_force != Vector3.INF else {}
 	if incante > 0.0:
 		incante -= dt
 		var t := 1.0 - incante / maxf(incante_total, 0.01)
-		_anneau.scale = Vector3(0.4 + t * 1.2, 0.02, 0.4 + t * 1.2)
-		_anneau.rotation.y += dt * 4.0
+		_anneau.scale = Vector3.ONE * (0.5 + t * 1.3)
+		var am: ShaderMaterial = _anneau.material_override
+		am.set_shader_parameter("apparition", t)
 		human.play("Spell_Simple_Idle", 0.15)
 		if incante <= 0.0:
 			_declencher()
@@ -339,9 +507,11 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	var plat := Vector2(velocity.x, velocity.z)
 	var vit := plat.length()
-	# en incantation ou en visée, le personnage regarde où vise la caméra ; sinon là où il va
-	if incante > 0.0:
-		human.rotation.y = lerp_angle(human.rotation.y, yaw + PI, 1.0 - exp(-dt * 14.0))
+	# en incantation, le personnage regarde ce qu'il vise ; sinon là où il va
+	if incante > 0.0 and not v.is_empty():
+		var d: Vector3 = v.point - global_position
+		var vise_yaw := atan2(d.x, d.z) if iso else yaw + PI
+		human.rotation.y = lerp_angle(human.rotation.y, vise_yaw, 1.0 - exp(-dt * 14.0))
 	elif vit > 0.3 and _esquive <= 0.0:
 		human.rotation.y = lerp_angle(human.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-dt * 12.0))
 	if _esquive > 0.0 or _coup > 0.0 or incante > 0.0 or _etourdi > 0.0:
@@ -354,8 +524,26 @@ func _physics_process(dt: float) -> void:
 		human.play("Jog_Fwd" if vit > 2.0 else "Walk", 0.2, clampf(vit / MARCHE, 0.6, 1.5))
 	elif _coup <= 0.0:
 		human.play("Sword_Idle", 0.3)
-	pivot.rotation = Vector3(pitch, yaw, 0)
-	human.visible = bras.get_hit_length() > 0.9
+	_cine_t -= dt
+	_pente = lerpf(_pente, _cine_pente if _cine_t > 0.0 else PENTE_ISO, 1.0 - exp(-dt * 3.0))
+	pivot.rotation = Vector3(_pente if iso else pitch, yaw, 0)
+	# en 2.5D la caméra regarde un peu en avant, vers ce qu'on vise
+	var cible_pivot := Vector3(0, 1.6, 0)
+	if iso and not v.is_empty():
+		var ecart: Vector3 = v.point - global_position
+		ecart.y = 0.0
+		cible_pivot += ecart.limit_length(10.0) * 0.15
+	pivot.position = pivot.position.lerp(cible_pivot, 1.0 - exp(-dt * 6.0))
+	human.visible = iso or bras.get_hit_length() > 0.9
+	# aperçu au sol de la zone du sort
+	var r := recette()
+	var ra := rayon_apercu(r)
+	_apercu.visible = iso and ra > 0.0 and not v.is_empty()
+	if _apercu.visible:
+		var p: Vector3 = v.point
+		_apercu.global_position = Vector3(p.x, maxf(p.y, 0.0) + 0.07, p.z)
+		_apercu.scale = Vector3.ONE * ra
+		_apercu_mat.set_shader_parameter("couleur", r.couleur)
 	if global_position.y < -30.0:
 		global_position = Vector3(0, 2, 10)
 		velocity = Vector3.ZERO
