@@ -53,6 +53,12 @@ var _anneau: MeshInstance3D
 var _apercu: MeshInstance3D
 var _apercu_mat: ShaderMaterial
 var _epee: Node3D
+var _main_att: BoneAttachment3D
+var _puits: Node3D                 # la gravité qui naît dans la main pendant l'incantation
+var _puits_part: GPUParticles3D
+var _puits_ppm: ParticleProcessMaterial
+var _puits_k := 0.0
+var _lentille_main := {}
 var _tourne := false
 var _pente := PENTE_ISO
 var _cine_t := 0.0
@@ -161,6 +167,8 @@ func _attacher_epee() -> Node3D:
 	var att := BoneAttachment3D.new()
 	att.bone_name = "hand_r"
 	human.skeleton.add_child(att)
+	_main_att = att
+	_faire_puits()
 	var ps := load("res://assets/weapons/epee_fournaise.glb") as PackedScene
 	if ps == null:
 		return null
@@ -176,6 +184,96 @@ func _attacher_epee() -> Node3D:
 	if longueur > 0.01:
 		e.scale = Vector3.ONE * (1.05 / longueur)
 	return e
+
+
+## Le puits de gravité de la main : un minuscule astre noir avec son disque, et des particules aspirées
+func _faire_puits() -> void:
+	_puits = Node3D.new()
+	_puits.position = Vector3(0.0, 0.1, 0.06)
+	_main_att.add_child(_puits)
+	var noir := StandardMaterial3D.new()
+	noir.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	noir.albedo_color = Color(0, 0, 0)
+	var coeur := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = 0.07
+	s.height = 0.14
+	coeur.mesh = s
+	coeur.material_override = noir
+	_puits.add_child(coeur)
+	var disque := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(0.55, 0.55)
+	disque.mesh = pm
+	var dm := ShaderMaterial.new()
+	dm.shader = load("res://shaders/disque.gdshader")
+	disque.material_override = dm
+	disque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disque.name = "Disque"
+	_puits.add_child(disque)
+	_puits_part = GPUParticles3D.new()
+	_puits_ppm = ParticleProcessMaterial.new()
+	_puits_ppm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE
+	_puits_ppm.emission_sphere_radius = 1.0
+	_puits_ppm.radial_accel_min = -22.0
+	_puits_ppm.radial_accel_max = -14.0
+	_puits_ppm.tangential_accel_min = 6.0
+	_puits_ppm.tangential_accel_max = 10.0
+	_puits_ppm.gravity = Vector3.ZERO
+	_puits_ppm.spread = 180.0
+	_puits_ppm.initial_velocity_max = 0.3
+	_puits_part.process_material = _puits_ppm
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.06
+	q.material = Vfx.mat_particule(true)
+	_puits_part.draw_pass_1 = q
+	_puits_part.amount = 60
+	_puits_part.lifetime = 0.55
+	_puits_part.local_coords = true
+	_puits_part.emitting = false
+	_puits.add_child(_puits_part)
+	_puits.visible = false
+
+
+## La main se charge : plus le sort est haut niveau, plus la masse est forte (astre, lentille, aspiration)
+func _charger_main(r: Dictionary, duree: float) -> void:
+	if _puits == null:
+		return
+	var niv: int = r.niveau
+	_puits_k = clampf((niv - 2) / 8.0, 0.12, 1.0)
+	var col: Color = r.couleur
+	var g := Gradient.new()
+	g.set_color(0, Color(col.r * 3.0, col.g * 3.0, col.b * 3.0, 0.0))
+	g.add_point(0.3, Color(col.r * 3.0, col.g * 3.0, col.b * 3.0, 1.0))
+	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	_puits_ppm.color_ramp = gt
+	_puits_ppm.emission_sphere_radius = 0.6 + 1.0 * _puits_k
+	_puits_part.amount = 30 + int(70 * _puits_k)
+	var dm: ShaderMaterial = (_puits.get_node("Disque") as MeshInstance3D).material_override
+	dm.set_shader_parameter("chaud", Color(col.r * 2.5, col.g * 2.0, col.b * 1.6))
+	dm.set_shader_parameter("froid", Color(col.r * 0.8, col.g * 0.4, col.b * 1.5))
+	_puits.visible = true
+	_puits.scale = Vector3.ONE * 0.3
+	_puits_part.emitting = true
+	_lentille_main = Distorsion.lentille(_main_att.global_position, 1.4 + 2.4 * _puits_k, 0.12 + 0.42 * _puits_k, duree + 0.4, _main_att, maxf(duree, 0.1))
+
+
+func _relacher_main() -> void:
+	if _puits == null:
+		return
+	if not _lentille_main.is_empty():
+		Distorsion.relacher(_lentille_main, 0.12)
+		_lentille_main = {}
+	if _puits.visible:
+		# la masse se libère d'un coup : onde dans l'espace autour de la main
+		var p := main()
+		Distorsion.onde(p, 2.5 + 4.0 * _puits_k, 0.5 + 0.7 * _puits_k, 0.4)
+		if _puits_k > 0.6:
+			Distorsion.aberration(_puits_k * 0.6)
+	_puits.visible = false
+	_puits_part.emitting = false
 
 
 func recette() -> Dictionary:
@@ -285,6 +383,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			esquiver()
 		elif k == KEY_V:
 			regler_vue(not iso)
+		elif k == KEY_F:
+			var nom := Distorsion.changer_reglage()
+			if arene:
+				arene.message("Distorsion : " + nom, Color(0.8, 0.85, 1.0))
 		elif k == KEY_TAB or k == KEY_G:
 			if arene:
 				arene.ouvrir_forge()
@@ -312,8 +414,11 @@ func lancer() -> void:
 	incante = c.incantation
 	human.play("Spell_Simple_Enter" if incante > 0.0 else "Spell_Simple_Shoot", 0.1)
 	if incante <= 0.0:
+		if _main_att and int(r.niveau) >= 2:
+			Distorsion.lentille(_main_att.global_position, 1.2, 0.12, 0.3, _main_att, 0.05)
 		_declencher()
 	else:
+		_charger_main(r, incante)
 		_anneau.visible = true
 		var am: ShaderMaterial = _anneau.material_override
 		am.set_shader_parameter("couleur", r.couleur)
@@ -335,6 +440,7 @@ func _declencher() -> void:
 		if iso and v.collider == null:
 			but.y = depart.y * 0.6
 		dir = (but - depart).normalized()
+	_relacher_main()
 	magie.lancer(r, depart + dir * 0.4, v.point, v.collider)
 	_anneau.visible = false
 	# la répartie
@@ -469,6 +575,20 @@ func _physics_process(dt: float) -> void:
 		var am: ShaderMaterial = _anneau.material_override
 		am.set_shader_parameter("apparition", t)
 		human.play("Spell_Simple_Idle", 0.15)
+		if _puits and _puits.visible:
+			_puits.scale = Vector3.ONE * (0.3 + t * (0.5 + 1.1 * _puits_k))
+			_puits.rotation.y += dt * 6.0
+			if _puits_k > 0.45 and sorts:
+				var mp := main()
+				for c in sorts.dans_sphere(mp, 2.5 + 3.0 * _puits_k):
+					if c is RigidBody3D:
+						# les objets glissent vers la main (sans décoller), de plus en plus fort, sans s'y écraser
+						var rb := c as RigidBody3D
+						var vers := mp - rb.global_position
+						vers.y = 0.0
+						var d := vers.length()
+						if d > 1.2 and rb.linear_velocity.length() < 3.0:
+							rb.apply_central_force(vers / d * rb.mass * 5.0 * _puits_k * t)
 		if incante <= 0.0:
 			_declencher()
 	var entree := Vector2.ZERO

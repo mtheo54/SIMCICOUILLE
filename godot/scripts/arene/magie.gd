@@ -111,6 +111,8 @@ func impact(pos: Vector3, r: Dictionary, k: float, petit := false, ami := true, 
 	for i in els.size():
 		var w := 1.0 if i == 0 else 0.6
 		total += _element(String(els[i]), pos, R, f * w, deg * w, ami)
+	# intensité progressive : ~0,35 au niveau 4, ~0,5 au niveau 6, ~0,9 avec des runes de puissance
+	Distorsion.choc(self, pos, R, clampf(log(maxf(p, 1.0)) / log(6.0), 0.0, 0.9) * (0.45 if petit else 1.0))
 	var m: Dictionary = r.m
 	if m.gravite > 0:
 		var g: int = m.gravite
@@ -194,6 +196,7 @@ func _element(e: String, pos: Vector3, R: float, f: float, deg: float, ami: bool
 			t.tween_property(s, "scale", Vector3.ONE * 0.05, 0.35).set_ease(Tween.EASE_IN)
 			t.tween_callback(s.queue_free)
 			Vfx.onde(self, pos + Vector3.UP * 0.2, col, R * 1.5, 0.35)
+			Distorsion.pince(pos + Vector3.UP * 0.8, R * 1.2, 0.25, 0.5)
 			var tot := sorts.souffle(pos, R * 1.4, -f * 0.9, deg * 0.5, false, 0.2, ami)
 			get_tree().create_timer(0.36).timeout.connect(func():
 				Vfx.gerbe(self, pos + Vector3.UP * 0.8, "magie", 50, R * 0.5, col)
@@ -467,6 +470,7 @@ func mur(point: Vector3, dir: Vector3, r: Dictionary, k: float) -> void:
 		n.global_position = centre
 		n.look_at(centre + d, Vector3.UP)
 		var g := _flammes(n, Vector3(L * 0.5, 0.05, 0.35), int(120 * L / 6.0), 2.2)
+		Distorsion.chaleur(n, Vector3(0, 1.4, 0), L, 3.2, 0.0, 0.012)
 		var lum := OmniLight3D.new()
 		lum.light_color = col
 		lum.light_energy = 5.0
@@ -553,6 +557,7 @@ func bouclier(r: Dictionary, k: float) -> void:
 	if lanceur.has_method("proteger"):
 		lanceur.proteger(45.0 * float(r.puissance) * k, duree, mat)
 	Vfx.onde(self, lanceur.global_position + Vector3.UP * 0.2, col, 5.0, 0.4)
+	Distorsion.anneau_sol(self, lanceur.global_position, 4.0, 0.5, 0.04)
 	sorts.souffle(lanceur.global_position, 3.5, 8.0, 5.0, false, 0.4, true)
 	get_tree().create_timer(duree).timeout.connect(func():
 		if is_instance_valid(m):
@@ -665,6 +670,7 @@ func faille(r: Dictionary, point: Vector3) -> void:
 	racine.add_child(proc)
 	proc.timeout.connect(suivi)
 	suivi.call()
+	Distorsion.pince(entree.origin + Vector3.UP * 2.4, 2.6, -0.22, 0.9)
 	# ouverture : une ligne d'éclair, puis la déchirure s'écarte
 	Vfx.eclair(self, entree.origin + Vector3.UP * 4.4, entree.origin, col, 0.05, 0.35)
 	var tw := racine.create_tween()
@@ -697,8 +703,11 @@ func faille(r: Dictionary, point: Vector3) -> void:
 		Vfx.gerbe(self, b.global_position + Vector3.UP, "magie", 60, 1.2, col)
 		Vfx.flash(self, b.global_position + Vector3.UP, col, 8.0, 8.0, 0.4)
 		cercle_runes(b.global_position, 1.6, col, 0.9)
-		if b == lanceur and arene:
-			arene.secousse(0.2))
+		if b == lanceur:
+			Distorsion.onde(b.global_position + Vector3.UP, 4.0, 0.7, 0.45)
+			Distorsion.anneau_sol(self, b.global_position, 3.0, 0.5, 0.05)
+			if arene:
+				arene.secousse(0.2))
 	get_tree().create_timer(duree).timeout.connect(func():
 		if not is_instance_valid(racine):
 			return
@@ -735,6 +744,7 @@ func eclipse(point: Vector3, r: Dictionary, k: float) -> void:
 	couronne.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	racine.add_child(couronne)
 	racine.scale = Vector3.ONE * 0.05
+	Distorsion.lentille(centre, R * 3.2, R * 0.95, 3.4, racine, 1.2, true)
 	var tw := racine.create_tween().set_parallel(true)
 	tw.tween_property(racine, "scale", Vector3.ONE * R, 1.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_method(func(v: float): cm.set_shader_parameter("intensite", v), 0.0, 1.5, 1.2)
@@ -764,6 +774,8 @@ func eclipse(point: Vector3, r: Dictionary, k: float) -> void:
 			Vfx.gerbe(self, point, "etincelles", 120, R)
 			eclats_visuels(point + Vector3.UP, Color(1, 0.8, 0.5), 30, R * 6.0)
 			sorts.souffle(point, R * 4.0, 22.0 * sqrt(p), 80.0 * p, true, 0.6, true)
+			Distorsion.choc(self, point, R * 2.2, 1.0)
+			Distorsion.onde(point + Vector3.UP * 2.0, R * 9.0, 1.0, 0.9)
 			if arene:
 				arene.flash_ecran(0.35)
 				arene.secousse(1.0, point)
@@ -786,6 +798,7 @@ func singularite(point: Vector3, r: Dictionary, k: float) -> void:
 	var coeur := _sphere(c, 0.05, coeur_mat)
 	var tw := coeur.create_tween()
 	tw.tween_property(coeur, "scale", Vector3.ONE * 0.6, 1.4)
+	Distorsion.lentille(c, R * 2.0, 1.0, 2.4, coeur, 1.2)
 	etoile(c, col, 3.0, 1.5)
 	cercle_runes(point, R * 2.0, col, 2.4)
 	var n: int = 10 + 4 * int(r.m.multi)
@@ -808,6 +821,8 @@ func singularite(point: Vector3, r: Dictionary, k: float) -> void:
 					(cible as Cible).subir(10.0 * p, Vector3.UP * 4.0 + (cible.global_position - c).normalized() * 3.0, cible.global_position)
 				elif cible is RigidBody3D:
 					(cible as RigidBody3D).apply_central_impulse(((cible as Node3D).global_position - c).normalized() * 6.0 * (cible as RigidBody3D).mass)
+		Distorsion.onde(c, R * 3.5, 0.9, 0.5)
+		Distorsion.aberration(0.7)
 		if arene:
 			arene.impact(c, 2)
 			arene.secousse(0.6, c))
@@ -822,6 +837,7 @@ func singularite(point: Vector3, r: Dictionary, k: float) -> void:
 			Vfx.onde(self, point + Vector3.UP * 0.2, col, R * 4.0, 0.6)
 			Vfx.gerbe(self, c, "magie", 80, R * 0.8, col)
 			var tot := sorts.souffle(c, R * 1.6, 16.0 * sqrt(p), 30.0 * p, true, 0.5, true)
+			Distorsion.choc(self, point, R, 0.9)
 			if lanceur and lanceur.has_method("soigner"):
 				lanceur.soigner(tot * 0.2)
 			coeur.queue_free()))
@@ -861,6 +877,7 @@ func soleil(point: Vector3, r: Dictionary, k: float) -> void:
 	racine.add_child(lum)
 	var feu := Vfx.feu_continu(racine, 1.6)
 	feu.amount = 40
+	Distorsion.chaleur(racine, Vector3(0, 0.4, 0), 2.4, 2.6, 0.0, 0.014)
 	racine.scale = Vector3.ONE * 0.05
 	var tw := racine.create_tween()
 	tw.tween_property(racine, "scale", Vector3.ONE * R, 1.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
@@ -873,6 +890,7 @@ func soleil(point: Vector3, r: Dictionary, k: float) -> void:
 		Vfx.gerbe(self, point, "fumee", 40, R)
 		Vfx.flash(self, point + Vector3.UP * 2.0, Color(1, 0.55, 0.25), 10.0, 30.0, 0.8)
 		sorts.souffle(point, R * 4.0, 20.0 * sqrt(p), 60.0 * p, true, 0.6, true)
+		Distorsion.choc(self, point, R * 2.0, 0.95)
 		tapis_feu(point, r, k * 0.5, 0.0)
 		if arene:
 			arene.secousse(0.9, point)
@@ -1049,6 +1067,9 @@ func tornade(point: Vector3, r: Dictionary, k: float) -> void:
 		_flammes(t, Vector3(2.0, 0.05, 2.0), 90, 1.6)
 	else:
 		Vfx.gerbe(self, dep, "poussiere", 60, 2.0)
+	Distorsion.tourbillon(t, 4.5 * float(r.zone), 0.6, t.vie)
+	if genre == "feu":
+		Distorsion.chaleur(t, Vector3(0, 2.0, 0), 5.0, 9.0, 0.0, 0.014)
 	t.scale = Vector3(0.1, 0.3, 0.1)
 	var tw := t.create_tween()
 	tw.tween_property(t, "scale", Vector3.ONE, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
@@ -1088,6 +1109,8 @@ func tempete(point: Vector3, r: Dictionary, k: float) -> void:
 			Vfx.onde(self, cible + Vector3.UP * 0.1, col, 3.0, 0.3)
 			_decal(self, 1.6, Color(0.02, 0.02, 0.03, 0.75), cible, 6.0)
 			sorts.souffle(cible, 2.6, 8.0 * sqrt(p), 20.0 * p, false, 0.8, true)
+			Distorsion.anneau_sol(self, cible, 3.5, 0.4, 0.045)
+			Distorsion.onde(cible + Vector3.UP, 4.0, 0.4, 0.3)
 			if arene:
 				arene.secousse(0.25, cible))
 	if vent:
@@ -1167,6 +1190,7 @@ func cercle_lames(point: Vector3, r: Dictionary, k: float) -> void:
 	get_tree().create_timer(0.45 + n * 0.11).timeout.connect(func():
 		eclats_visuels(point + Vector3.UP, col, 24, R * 1.6)
 		Vfx.onde(self, point + Vector3.UP * 0.3, col, R * 1.5, 0.35)
+		Distorsion.choc(self, point, R, 0.6)
 		if arene:
 			arene.impact(point, 1))
 
@@ -1192,6 +1216,7 @@ func tapis_feu(point: Vector3, r: Dictionary, k: float, delai := 0.4) -> void:
 		lum.position.y = 1.2
 		n.add_child(lum)
 		_decal(self, R * 1.1, Color(0.05, 0.03, 0.02, 0.85), point, duree + 8.0)
+		Distorsion.chaleur(n, Vector3(0, 1.0, 0), R * 2.0, 3.6, 0.0, 0.012)
 		Vfx.onde(self, point + Vector3.UP * 0.1, col, R * 1.2, 0.4)
 		_brulure(n, point, duree, R, 0.9, p, Vector3.ZERO, Basis())
 		var vacille := n.create_tween().set_loops(int(duree / 0.2))
@@ -1249,6 +1274,8 @@ func jugement(point: Vector3, r: Dictionary, k: float) -> void:
 		faisceau(point, point + Vector3.UP * ciel, R * 0.75, col, duree, 1.4)
 		faisceau(point, point + Vector3.UP * ciel, R * 0.16, Color(1, 0.97, 0.9), duree, 1.3)
 		Vfx.flash(self, point + Vector3.UP * 2.0, col, 9.0, R * 6.0, duree)
+		Distorsion.choc(self, point, R, 0.7)
+		Distorsion.chaleur(self, point + Vector3.UP * 0.5, R * 1.8, ciel * 0.8, duree, 0.012)
 		if arene:
 			arene.impact(point, 1)
 		var ticks := int(duree / 0.2)
@@ -1289,6 +1316,7 @@ func pics_givre(point: Vector3, r: Dictionary, k: float) -> void:
 				(c as RigidBody3D).apply_central_impulse(Vector3.UP * 6.0 * (c as RigidBody3D).mass)
 		Vfx.gerbe(self, point, "glace", 80, R * 0.6, col)
 		Vfx.flash(self, point + Vector3.UP, col, 8.0, R * 4.0, 0.5)
+		Distorsion.choc(self, point, R, 0.55)
 		if arene:
 			arene.secousse(0.35, point))
 

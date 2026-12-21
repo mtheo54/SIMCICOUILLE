@@ -62,6 +62,7 @@ func explosion(pos: Vector3, rayon: float, force: float, degats: float, couleur:
 	Vfx.gerbe(self, pos, "etincelles", 60, rayon * 0.4)
 	Vfx.flash(self, pos + Vector3.UP, couleur, 12.0, rayon * 4.0, 0.6)
 	Vfx.onde(self, pos + Vector3.UP * 0.15, couleur, rayon * 1.3, 0.45)
+	Distorsion.choc(self, pos, rayon, 1.0 if gros else clampf((force - 10.0) / 30.0, 0.0, 0.8))
 	souffle(pos, rayon, force, degats, gros)
 
 
@@ -319,6 +320,7 @@ func _pilier(point: Vector3, niv: int, k: float) -> void:
 	tw.tween_callback(corps.queue_free)
 	if arene:
 		arene.secousse(0.25, point)
+	Distorsion.choc(self, point, 2.5, 0.5)
 
 
 # ---------------------------------------------------------------- trou noir
@@ -329,6 +331,8 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 	var racine := Node3D.new()
 	add_child(racine)
 	racine.global_position = centre
+	# vraie lentille gravitationnelle : l'arène se courbe autour du trou noir comme autour d'un astre
+	Distorsion.lentille(centre, portee * 0.9, (1.3 + 0.08 * niv) * 1.15, duree + 0.3, racine, 0.6, true)
 	# vraie gravité ponctuelle Jolt : les objets et les os de ragdoll tombent vers le centre
 	var zone := Area3D.new()
 	zone.collision_layer = 0
@@ -484,6 +488,9 @@ func _bombe(point: Vector3, k: float) -> void:
 		Vfx.onde(self, p + Vector3.UP * 0.3, Color(1.0, 0.8, 0.5), 70.0, 1.4)
 		Vfx.onde(self, p + Vector3.UP * 0.3, Color(1.0, 0.4, 0.1), 45.0, 2.0)
 		_champignon(p)
+		Distorsion.anneau_sol(self, p, 40.0, 1.4, 0.08)
+		Distorsion.lentille(p + Vector3.UP * 4.0, 30.0, 3.2, 0.7, null, 0.05)
+		Distorsion.onde(p + Vector3.UP * 3.0, 45.0, 1.3, 1.1)
 		explosion(p, 34.0, 26.0 * sqrt(k), 300.0, Color(1.0, 0.7, 0.3), true)
 		if arene:
 			arene.bombe_explosee.emit()

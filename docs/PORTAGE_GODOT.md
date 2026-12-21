@@ -72,6 +72,14 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 
 22 recettes toutes prêtes se chargent d'un clic dans la Forge.
 
+### Distorsions (la puissance se voit, sans en abuser)
+- **Vision** (filtre plein écran sous l'interface, `distorsion_ecran.gdshader`) : ondes de choc qui tordent l'image en anneau, pincements gravitationnels qui aspirent l'image vers le trou noir, l'éclipse ou la singularité, tourbillon autour des tornades, légère séparation des couleurs sur les très gros coups seulement.
+- **Gravité « planète »** (lentille gravitationnelle) : autour d'une très grosse masse, l'image se courbe comme près d'un astre : elle s'étire en anneau (anneau d'Einstein) et, au centre, le fond se replie et s'inverse. Sur le trou noir, l'éclipse, la singularité, la bombe atomique, et un instant à l'impact des plus grosses explosions (l'énergie s'effondre sur elle-même avant le souffle).
+- **Puits de gravité dans la main** : pendant l'incantation, un minuscule astre noir avec son disque grossit dans la paume du joueur, des particules y sont aspirées, l'espace se courbe autour de la main (plus fort à haut niveau) et, à partir du niveau 6, les objets proches sont attirés vers elle. Au lâcher, la masse se libère en une onde.
+- **Carte** (`refraction.gdshader`, dans le monde) : anneau qui fait onduler le sol, dôme de choc qui gonfle, brume de chaleur au-dessus du tapis de feu, du mur de flammes, du soleil ardent, de la tornade de feu et de la colonne du Jugement.
+- **Dosage** : l'intensité suit la puissance du sort (rien sous un certain seuil, d'abord le sol, puis la vision, puis dôme et couleurs pour les plus forts), les effets durent moins d'une seconde, 6 ondes au plus à la fois. Pendant le hitstop, les ondes se figent avec l'image.
+- **Réglage** : touche **F**, coupée / douce (par défaut) / forte. Pour les captures : `--distorsion=0`, `1` ou `1.6`.
+
 ### Fichiers
 
 | Fichier | Rôle |
@@ -85,12 +93,13 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 | `scripts/arene/ragdoll.gd` | 11 `PhysicalBone3D` (charnières aux coudes et genoux, cônes ailleurs) |
 | `scripts/arene/cible.gd` | Mannequins et ennemis : vie, chiffres de dégâts, gel, ragdoll, relevé, réapparition |
 | `scripts/arene/objets.gd` | Caisses, tonneaux (dont explosifs en chaîne), tours de briques, vitres qui éclatent en morceaux |
+| `scripts/arene/distorsion.gd` | Distorsions de la vision et de la carte, lentilles gravitationnelles, réglage global |
 | `scripts/arene/hud.gd` | Barre des 6 sorts (runes de chaque sort), fiche du sort avec sa répartie, vie, surcharge, viseur |
-| `shaders/` | `faille`, `runes_cercle`, `couronne`, `tornade`, `bouclier`, `rayon`, `lame`, `etoile`, `impact`, `trou_noir`, `disque`, `champignon` |
+| `shaders/` | `distorsion_ecran`, `refraction`, `faille`, `runes_cercle`, `couronne`, `tornade`, `bouclier`, `rayon`, `lame`, `etoile`, `impact`, `trou_noir`, `disque`, `champignon` |
 
-Commandes : ZQSD/WASD, Maj courir, Espace sauter, A (Q en AZERTY) esquive, **clic gauche sort**, clic droit épée, 1 à 6 choisir, Tab Forge, V vue, molette zoom, clic molette maintenu pour tourner la caméra.
+Commandes : ZQSD/WASD, Maj courir, Espace sauter, A (Q en AZERTY) esquive, **clic gauche sort**, clic droit épée, 1 à 6 choisir, Tab Forge, V vue, F distorsion, molette zoom, clic molette maintenu pour tourner la caméra.
 
-Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--scenario=vue,forge,boule,tornade,faille,tempete,lames,orbes,singularite,eclipse,soleil,jugement,pics,bouclier,trou_noir]`.
+Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--distorsion=0|1|1.6] [--scenario=chocs,vue,forge,boule,tornade,faille,tempete,lames,orbes,singularite,eclipse,soleil,jugement,pics,bouclier,trou_noir]`.
 
 Captures (rendu logiciel, sans carte graphique) : [`docs/captures/godot/2d5/`](captures/godot/2d5/) pour la vue 2.5D et la Forge, [`docs/captures/godot/`](captures/godot/) pour la première version.
 

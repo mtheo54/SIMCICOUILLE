@@ -60,6 +60,8 @@ func _ready() -> void:
 	_interface()
 	var args := _args()
 	_lumiere_base = {"soleil": soleil.light_energy, "ambiance": env.ambient_light_energy, "ciel": env.background_energy_multiplier}
+	if args.has("distorsion"):
+		Distorsion.reglage = float(args.distorsion)
 	if args.has("captures"):
 		joueur.actif = false
 		_captures(args.captures, args.get("scenario", "tout"))
@@ -331,6 +333,9 @@ func _interface() -> void:
 	_blanc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_blanc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_blanc.color = Color(1, 0.97, 0.9, 0.0)
+	# distorsion de la vision (ondes de choc, gravité, tourbillons) : en premier, elle relit l'image 3D brute
+	var dist := Distorsion.new()
+	cl.add_child(dist)
 	# teinte (rouge de la singularité…) : multiplie les couleurs de l'écran
 	_teinte = ColorRect.new()
 	_teinte.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -342,6 +347,9 @@ func _interface() -> void:
 	_teinte.visible = false
 	cl.add_child(_teinte)
 	cl.add_child(_blanc)
+	var copie := BackBufferCopy.new()
+	copie.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	cl.add_child(copie)       # l'impact frame relit l'image déjà déformée et teintée
 	cl.add_child(_impact)     # au-dessus du flash blanc : l'impact frame relit tout l'écran
 	var cl2 := CanvasLayer.new()
 	cl2.layer = 6
@@ -636,4 +644,72 @@ func _captures(dossier: String, scenario: String) -> void:
 		var inc: float = await _sort("Trou noir", Vector3(-2, 0, -7))
 		await _attendre(inc + 3.0)
 		await _photo(dossier, "20_trou_noir")
+	if liste.has("main"):
+		# gros plan sur la main qui se charge (niveau 10) : astre noir, lentille, aspiration
+		_nettoyer()
+		await _attendre(0.5)
+		# le joueur vise vers la caméra : on voit sa main de face
+		_cadrer(Vector3(0.0, 0.1, -6.0), 0.0, 7.5)
+		var inc_m: float = await _sort("Fusion nucléaire", Vector3(1.5, 0, 14))
+		await _attendre(inc_m * 0.55)
+		await _photo(dossier, "m1_main_charge")
+		await _attendre(inc_m * 0.38)
+		await _photo(dossier, "m2_main_pleine")
+	if liste.has("tn"):
+		_nettoyer()
+		await _attendre(1.0)
+		_cadrer(Vector3(0, 0.1, 5.0), 0.0, 18.0)
+		var inc_t: float = await _sort("Trou noir", Vector3(-1, 0, -6))
+		await _attendre(inc_t + 2.6)
+		await _photo(dossier, "d8_trou_noir")
+	if veut.call("chocs") or liste.has("chocs"):
+		# les moments où la distorsion se voit le mieux (scénario à lancer avec et sans --distorsion=0)
+		_nettoyer()
+		await _attendre(1.0)
+		# la main qui se charge : un sort de niveau 10 crée un puits de gravité dans la paume
+		_cadrer(Vector3(12.0, 0.1, 12.0), 0.6, 7.5)
+		var inc: float = await _sort("Fusion nucléaire", Vector3(2, 0, -2))
+		await _attendre(inc * 0.9)
+		await _photo(dossier, "d0_main_gravite")
+		await _attendre(inc * 0.1 + 3.0)
+		_nettoyer()
+		await _attendre(2.0)
+		_cadrer(Vector3(1.0, 0.1, 3.5), 0.15)
+		inc = await _sort("Boule de feu", Vector3(4, 1.0, -4))
+		await _attendre(inc + 0.5)
+		await _photo(dossier, "d1_explosion")
+		_nettoyer()
+		await _attendre(1.5)
+		_cadrer(Vector3(0, 0.1, -1.0), 0.0, 16.0)
+		inc = await _sort("Tornade glacée", Vector3(0, 0, -6))
+		await _attendre(inc + 1.3)
+		await _photo(dossier, "d2_tornade")
+		_nettoyer()
+		await _attendre(1.5)
+		_cadrer(Vector3(0, 0.1, 4.0), 0.0, 18.0)
+		inc = await _sort("Singularité", Vector3(0, 0, -7))
+		await _attendre(inc + 1.0)
+		await _photo(dossier, "d3_singularite_aspire")
+		await _attendre(0.58)
+		await _photo(dossier, "d4_singularite_tir")
+		_nettoyer()
+		await _attendre(2.5)
+		_cadrer(Vector3(0, 0.1, 4.0), 0.0, 20.0)
+		inc = await _sort("Éclipse", Vector3(0, 0, -5))
+		await _attendre(inc + 2.3)
+		await _photo(dossier, "d5_eclipse_gravite")
+		await _attendre(1.72)
+		await _photo(dossier, "d6_eclipse_onde")
+		_nettoyer()
+		await _attendre(2.0)
+		_cadrer(Vector3(3, 0.1, 6.0), 0.0, 16.0)
+		inc = await _sort("Tapis de feu", Vector3(3, 0, -1))
+		await _attendre(inc + 2.0)
+		await _photo(dossier, "d7_chaleur")
+		_nettoyer()
+		await _attendre(2.0)
+		_cadrer(Vector3(0, 0.1, 5.0), 0.0, 18.0)
+		inc = await _sort("Trou noir", Vector3(-1, 0, -6))
+		await _attendre(inc + 2.6)
+		await _photo(dossier, "d8_trou_noir")
 	get_tree().quit()

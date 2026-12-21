@@ -130,9 +130,9 @@ func _draw() -> void:
 	if joueur.epuise > 0.0:
 		_texte(bx.position + Vector2(14, 70), "Épuisé %.1f s" % joueur.epuise, 12, Color(1, 0.7, 0.4))
 	# aide (en haut à gauche)
-	var aide := Rect2(24, 24, 340, 150)
+	var aide := Rect2(24, 24, 340, 172)
 	_panneau(aide, 0.45)
-	var l := ["ARÈNE — Godot 4.8 · Jolt · vue " + ("2.5D" if joueur.iso else "épaule"), "Clic gauche : lancer le sort   Clic droit : épée", "1 à 6 : choisir   Tab : Forge de sorts", "ZQSD / WASD · Maj courir · Espace sauter", "A (Q en AZERTY) : esquive   V : changer de vue", "Molette : zoom   Clic molette : tourner"]
+	var l := ["ARÈNE — Godot 4.8 · Jolt · vue " + ("2.5D" if joueur.iso else "épaule"), "Clic gauche : lancer le sort   Clic droit : épée", "1 à 6 : choisir   Tab : Forge de sorts", "ZQSD / WASD · Maj courir · Espace sauter", "A (Q en AZERTY) : esquive   V : changer de vue", "Molette : zoom   Clic molette : tourner", "F : distorsion (" + Distorsion.nom_reglage() + ")"]
 	for i in l.size():
 		_texte(aide.position + Vector2(14, 26 + i * 22), l[i], 15 if i == 0 else 13, Color(1, 0.85, 0.5) if i == 0 else Color(1, 1, 1, 0.8))
 	# message
