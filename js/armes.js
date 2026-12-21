@@ -88,7 +88,8 @@ export class Arsenal {
     this.j = joueur; this.actuelle = 'epee'; this.attente = 0; this.munitions = {}; this.rechargeT = 0;
     for (const id of ORDRE) this.munitions[id] = ARMES[id].chargeur || 0;
     this.modeles = {}; for (const id of ORDRE) if (id !== 'poings') this.modeles[id] = modeleArme(id);
-    this.lueur = null;
+    this.lueur = null; this.coupT = 0;
+    this.trainee = new V.Trainee(0xd8e8ff, 14);
     this.equiper('epee');
   }
   equiper(id) {
@@ -110,6 +111,11 @@ export class Arsenal {
   }
   maj(dt, tir, tirMaintenu) {
     if (this.attente > 0) this.attente -= dt;
+    if (this.coupT > 0) this.coupT -= dt;
+    // traînée de la lame pendant les coups d'épée
+    const me = this.modeles.epee;
+    if (this.actuelle === 'epee' && me.parent) { const b = new THREE.Vector3(0, .15, 0), pt = new THREE.Vector3(0, .9, 0); me.localToWorld(b); me.localToWorld(pt); const els = enchantsDe('epee'); this.trainee.couleur(els.length ? couleur(els[0]) : 0xbfd8ff); this.trainee.maj(b, pt, this.coupT > 0); }
+    else this.trainee.maj(new THREE.Vector3(), new THREE.Vector3(), false);
     if (this.rechargeT > 0) { this.rechargeT -= dt; if (this.rechargeT <= 0) this.munitions[this.actuelle] = ARMES[this.actuelle].chargeur; }
     const A = ARMES[this.actuelle];
     // particules d'enchantement sur la lame
@@ -125,9 +131,10 @@ export class Arsenal {
     const A = ARMES[this.actuelle], j = this.j, id = this.actuelle;
     this.attente = A.cadence * (j.bonus.frenesie ? .65 : 1); j.attaqueT = .5;
     const eff = fusionEffets(id), els = enchantsDe(id), col = els.length ? couleur(els[0]) : 0xffffff;
-    const mult = j.bonus.frenesie ? 1.6 : 1;
+    const mult = (j.bonus.frenesie ? 1.6 : 1) * (j.bonus.mutant ? 1.4 : 1) * (j.bonus.exo && A.type === 'melee' ? 2 : 1);
     if (A.type === 'melee') {
       j.perso.jouer(id === 'epee' ? 'epee' : (this._jab = !this._jab) ? 'jab' : 'cross', id === 'epee' ? 1.6 : 1.5);
+      if (id === 'epee') this.coupT = .45;
       SON.sLame(j.pos);
       setTimeout(() => this.coupMelee(A, eff, els, col, mult), id === 'epee' ? 170 : 110);
       return;

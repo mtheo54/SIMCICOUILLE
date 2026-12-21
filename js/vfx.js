@@ -106,7 +106,7 @@ function majLot(L, dt) {
 }
 
 /* ---------- lumières dynamiques : un petit lot de PointLight attribué aux sources les plus fortes ---------- */
-const NL = 10;
+const NL = 8;
 let feux = [];
 const sources = [];
 export function lumiere(p, couleur, intensite, portee, duree = 0) {
@@ -158,6 +158,56 @@ export function onde(p, couleur, rayonFin, duree = .45, horizontal = true) {
   m.position.copy(p); if (horizontal) m.rotation.x = -Math.PI / 2; else m.lookAt(camera.position);
   m.renderOrder = 12;
   ephemere(m, duree, (o, k) => { const s = .2 + rayonFin * (1 - Math.pow(1 - k, 3)); o.scale.setScalar(s); o.material.opacity = (1 - k) * 1.2; });
+}
+
+/* cercle runique (sous les pieds au lancement d'un sort puissant, ou devant la main) */
+let texCercle = null;
+function cercleTex() {
+  if (texCercle) return texCercle;
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  x.translate(S / 2, S / 2); x.strokeStyle = '#fff'; x.lineCap = 'round';
+  x.lineWidth = 6; x.beginPath(); x.arc(0, 0, S * .47, 0, 6.28); x.stroke();
+  x.lineWidth = 3; x.beginPath(); x.arc(0, 0, S * .4, 0, 6.28); x.stroke(); x.beginPath(); x.arc(0, 0, S * .22, 0, 6.28); x.stroke();
+  for (let i = 0; i < 32; i++) { x.save(); x.rotate(i / 32 * 6.28); x.translate(0, -S * .435); x.lineWidth = 3; x.beginPath(); const k = i % 4; x.moveTo(-6, -8); x.lineTo(k * 3 - 4, 8); x.lineTo(6, -8); if (k % 2) { x.moveTo(0, -10); x.lineTo(0, 10); } x.stroke(); x.restore(); }
+  x.lineWidth = 3; x.beginPath(); for (let i = 0; i <= 5; i++) { const a = i / 5 * 6.28 * 2 - Math.PI / 2; const px = Math.cos(a) * S * .4, py = Math.sin(a) * S * .4; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke();
+  texCercle = new THREE.CanvasTexture(c); return texCercle;
+}
+export function cercle(p, couleur, r, duree = 1, sol = true) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * r, 2 * r), new THREE.MeshBasicMaterial({ map: cercleTex(), color: new THREE.Color(couleur).multiplyScalar(2.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  m.position.copy(p); if (sol) m.rotation.x = -Math.PI / 2; else m.lookAt(camera.position);
+  m.renderOrder = 12;
+  ephemere(m, duree, (o, k) => { o.material.opacity = Math.min(1, k * 6) * (1 - k) * 1.4; o.scale.setScalar(.6 + Math.min(1, k * 3) * .4); if (sol) o.rotation.z += .03; else o.rotateZ(.05); });
+}
+/* colonne de lumière qui monte (sorts de très haut niveau) */
+export function colonne(p, couleur, niv) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(.6, 1.2, 30, 24, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(couleur).multiplyScalar(3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  m.position.copy(p).setY(p.y + 15);
+  ephemere(m, .9, (o, k) => { o.material.opacity = (1 - k) * .7; o.scale.set(1 + k * niv * .2, 1, 1 + k * niv * .2); });
+  lumiere(p.clone().setY(p.y + 2), couleur, 40 + niv * 10, 16, .6);
+}
+/* traînée de lame : ruban entre la base et la pointe de l'arme sur les dernières images */
+export class Trainee {
+  constructor(couleur, n = 14) {
+    this.n = n; this.pts = []; this.g = new THREE.BufferGeometry();
+    this.pos = new Float32Array(n * 2 * 3); this.al = new Float32Array(n * 2);
+    this.g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.g.setAttribute('a', new THREE.BufferAttribute(this.al, 1));
+    const idx = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } this.g.setIndex(idx);
+    this.m = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(couleur) } },
+      vertexShader: 'attribute float a; varying float v; void main(){ v = a; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: 'uniform vec3 c; varying float v; void main(){ gl_FragColor = vec4(c*2.*v, v); }' }));
+    this.m.frustumCulled = false; this.m.renderOrder = 13; scene.add(this.m);
+  }
+  couleur(c) { this.m.material.uniforms.c.value.set(c); }
+  maj(base, pointe, actif) {
+    if (actif) this.pts.unshift([base.clone(), pointe.clone()]); else this.pts.unshift(this.pts[0] || [base.clone(), pointe.clone()]);
+    if (this.pts.length > this.n) this.pts.length = this.n;
+    for (let i = 0; i < this.n; i++) {
+      const q = this.pts[Math.min(i, this.pts.length - 1)];
+      q[0].toArray(this.pos, i * 6); q[1].toArray(this.pos, i * 6 + 3);
+      const a = actif ? (1 - i / this.n) * .9 : 0; this.al[i * 2] = a * .2; this.al[i * 2 + 1] = a;
+    }
+    this.g.attributes.position.needsUpdate = true; this.g.attributes.a.needsUpdate = true;
+  }
 }
 
 /* marque au sol (brûlure, gel, flaque) qui s'estompe lentement */
@@ -239,6 +289,8 @@ export function explosionVisuelle(p, r, couleur = 0xff7a1a, fumeeOk = true) {
       c0: C(0x2b2724), c1: C(0x5a5550), a0: .65, a1: 0, cell: 1, add: false, frein: 1.4, mont: .5, vrot: rnd(.6) });
   }
   etincelles(p, Math.min(60, 10 + r * 8), 0xffb84a, r * 3);
+  const fb = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc070).multiplyScalar(4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  fb.position.copy(p); ephemere(fb, .45, (o, k) => { o.scale.setScalar(r * (.3 + .9 * Math.sqrt(k))); o.material.opacity = (1 - k) * (1 - k); o.material.color.setRGB(4, 2.4 - k * 1.8, 1.2 - k * 1.1); });
   onde(new THREE.Vector3(p.x, Math.max(.05, p.y - r * .3), p.z), couleur, r * 2.2, .5);
   lumiere(p, couleur, r * 30, r * 9, .6);
 }

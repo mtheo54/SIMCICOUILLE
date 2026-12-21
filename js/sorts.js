@@ -3,16 +3,17 @@
    la glace fige et rend glissant, les explosions soufflent les objets et projettent les corps en ragdoll. */
 import * as THREE from '../vendor/three.module.min.js';
 import { R, world, ents, MATS, G, groupes, TOUT, rayon, souffle, pousser, retirer, objet, cibleDe, solFixe, boite, vec, enregistrer, oublier } from './physique.js';
-import { scene, camera, ARENE, MAT, dansBassin } from './scene.js';
+import { scene, camera, ARENE, MAT, dansBassin, caisse, baril } from './scene.js';
 import { ELEMENTS, SORTS, gagnerMaitrise } from './magie.js';
 import * as V from './vfx.js';
 import * as SON from './son.js';
 import { clamp, lerp } from './util.js';
 
 export const acteurs = [];                 // joueur, ennemis, leurres
-export const MONDE = { echelle: 1, ralentiT: 0 };
+export const MONDE = { echelle: 1, ralentiT: 0, echelleR: .3, hitstop: 0 };
 let joueur = null, ui = null;
-export function lierSorts(j, interfaceJeu) { joueur = j; ui = interfaceJeu; }
+let etat_ = {};
+export function lierSorts(j, interfaceJeu, etat) { joueur = j; ui = interfaceJeu; etat_ = etat || {}; }
 
 const C = h => new THREE.Color(h);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -75,6 +76,9 @@ function appliquerActeur(a, eff, o, k) {
   let deg = (eff.deg || 0) * k * (o.puissance || 1);
   if (st.mouille > 0 && eff.elec) deg *= 2;
   if (st.corrode > 0) deg *= 1.3;
+  if (st.marque > 0) deg *= 1.25;
+  if (o.source && o.source.bonus?.mutant) deg *= 1.4;
+  if (o.epargne && a === o.epargne) deg *= .2;
   if (st.gel >= 1 && (eff.pousse || 0) * k > 10) { deg += 30; st.gel = 0; V.flocons(a.centre(), 40, .6); SON.sGlace(a.pos, .7); }   // le bloc de glace éclate
   if (eff.brule) { st.feu = Math.max(st.feu || 0, eff.brule * 4 * Math.min(1, k * 4)); if (st.mouille > 0) { st.feu = 0; V.fumee(a.centre(), 1, 0xcfd6dc); } }
   if (eff.eteint) { if (st.feu > 0) { st.feu = 0; V.fumee(a.centre(), 1.2, 0xd8e0e6); SON.sFeu(a.pos, .2); } }
@@ -91,12 +95,15 @@ function appliquerActeur(a, eff, o, k) {
   if (eff.confusion) st.confusion = Math.max(st.confusion || 0, 1.5);
   if (eff.possession && a !== joueur) { st.possession = eff.possession; a.equipe = 'joueur'; ui?.annonce(`${a.nom || 'L’ennemi'} se bat pour toi`); }
   if (eff.corrode) st.corrode = 6;
+  if (eff.marque) st.marque = Math.max(st.marque || 0, eff.marque);
+  if (eff.efface && a !== joueur && a !== o.source) { a.vie = 0; for (let i = 0; i < 40; i++) V.particule({ p: a.centre().add(V.R3(.6)), v: V.R3(2), vie: .8, t0: .2, t1: 0, c0: C(0xffffff).multiplyScalar(2), cell: 0 }); a.mourir?.(); if (a.perso) { a.perso.group.visible = false; } if (a.mortT) a.mortT = .2; return; }
   if (eff.saigne) st.saigne = 4;
   if (eff.bulle) { st.bulle = eff.bulle; }
   if (eff.apesanteur) st.apesanteur = .3;
   if (eff.enlise) st.enlise = .3;
   if (eff.glisse) st.glisse = .3;
   if (deg > 0) {
+    if (deg > 14 && a !== joueur) { st.flash = .09; MONDE.hitstop = Math.max(MONDE.hitstop, Math.min(.07, deg / 900)); }
     a.degats(deg, o.source, o.el);
     if (o.source && eff.vol) o.source.soigner?.(deg * eff.vol);
     ui?.chiffre(a.centre ? a.centre().add(new THREE.Vector3(0, .9, 0)) : a.pos, deg, couleur(o.el || 'arcane'));
@@ -126,7 +133,7 @@ function appliquerObjet(e, eff, o, k) {
   if (eff.gele) { e.gel = Math.min(1, e.gel + eff.gele * k); if (e.gel > .5) { teinter(e, C(0xbfeaff), .7); e.c.setFriction(.03); e.feu = 0; } }
   if (eff.elec && M.cond) { V.etincelles(vec(b.translation()), 6, 0x9fd8ff, 4); }
   if (eff.cristal && !e.cristal) { e.cristal = true; e.M = { ...M, fragile: true }; e.pv = Math.min(e.pv, 15); teinter(e, C(0xc8b8ff), .8, 0x6040c0); }
-  if (eff.desintegre && b.mass() < 300) { desintegrer(e); return; }
+  if ((eff.desintegre && b.mass() < 300) || eff.efface) { desintegrer(e); return; }
   if (eff.apesanteur) { b.setGravityScale(-.08, true); e.flotte = 1; b.setAngularDamping(.4); }
   if (deg > 0) { e.pv -= deg; if (e.pv <= 0) { casser(e, o.point); return; } }
   if (!b.isDynamic()) return;
@@ -186,7 +193,7 @@ export function explosion(p, r, deg, force, o = {}) {
   for (const a of acteurs) {
     const c = a.centre(); const d = c.distanceTo(p); if (d > r * 1.4) continue;
     const kk = Math.pow(1 - d / (r * 1.4), 1.2);
-    appliquer(a, { deg: deg * kk, pousse: force * kk * 2.5, leve: force * kk * 1.2, brule: o.brule ? o.brule * kk : 0 }, { point: p, source: o.source, el: o.el, k: 1 });
+    appliquer(a, { deg: deg * kk, pousse: force * kk * 2.5, leve: force * kk * 1.2, brule: o.brule ? o.brule * kk : 0 }, { point: p, source: o.source, el: o.el, k: 1, epargne: o.epargne });
   }
   for (const e of [...ents]) { const t = vec(e.b.translation()); const d = t.distanceTo(p); if (d < r) appliquerObjet(e, { deg: deg * (1 - d / r), brule: o.brule ? .8 : 0 }, { point: p, k: 1 }); }
   if (o.brule) allumerZone(p, r * .8);
@@ -373,7 +380,8 @@ function impact(q, hit) {
     r.b.setLinvel({ x: q.v.x * .4, y: q.v.y * .4, z: q.v.z * .4 }, true); debris.push({ e: r, t: 25 });
     V.etincelles(p, 12, 0xd0c0a0, 5); for (let i = 0; i < 8; i++) V.fumee(p, .5, 0x8a7a68);
   }
-  if (I.flaque) zones.push(creerZone({ rayon: I.rayon || 2, duree: I.duree || 8, eff: { deg: 22, brule: 1 }, visuel: 'lave' }, el, new THREE.Vector3(p.x, .02, p.z), q.source));
+  if (I.flaque) zones.push(creerZone({ rayon: I.rayon || 2, duree: I.duree || 8, eff: { deg: I.flaque === 'feu' ? 12 : 22, brule: 1 }, visuel: I.flaque === 'feu' ? 'feuSol' : 'lave' }, el, new THREE.Vector3(p.x, .02, p.z), q.source));
+  if (I.chaine) for (let i = 1; i <= I.chaine; i++) setTimeout(() => explosion(p.clone().add(new THREE.Vector3((Math.random() - .5) * 8, 0, (Math.random() - .5) * 8)).setY(.8), 3, 30, 12, { brule: 1, source: q.source, el }), i * 220);
   if (I.bulle && hit.cible) { /* géré par l'état "bulle" */ }
   if (famille(el) === 'feu') { allumerZone(p, (I.rayon || 1) * .6); V.marque(new THREE.Vector3(p.x, .01, p.z), (I.rayon || 1) * .6, 'brule'); }
   if (famille(el) === 'glace') { V.flocons(p, 20, .5); V.marque(new THREE.Vector3(p.x, .01, p.z), 1.2, 'gel'); }
@@ -407,7 +415,9 @@ export function plusProche(p, max, source, dir = null) {
    ====================================================================== */
 const zones = [];
 function creerZone(p, el, centre, source) {
-  const z = { p: centre.clone(), r: p.rayon, duree: p.duree, t: 0, eff: p.eff || {}, el, source, visuel: p.visuel || famille(el), sol: p.sol, nuage: p.nuage, frappeT: 0 };
+  const z = { p: centre.clone(), r: p.rayon, r0: p.rayon, croit: p.croit, suit: p.suit, duree: p.duree, t: 0, eff: p.eff || {}, el, source, visuel: p.visuel || famille(el), sol: p.sol, nuage: p.nuage, frappeT: 0 };
+  if (p.soleilFixe) { const s = new THREE.Mesh(new THREE.SphereGeometry(2.4, 32, 16), new THREE.MeshBasicMaterial({ color: C(0xffe0a0).multiplyScalar(5), toneMapped: false })); s.position.copy(centre).setY(16); scene.add(s); z.soleilMesh = s; z.lum = V.lumiere(centre.clone().setY(15), 0xffd890, 220, 60); }
+  if (p.gelBassin && ARENE.eau) gelerBassin(p.duree);
   // anneau lumineux au sol
   const anneau = new THREE.Mesh(new THREE.RingGeometry(z.r * .96, z.r, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: C(couleur(el)).multiplyScalar(1.5), transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   anneau.position.set(centre.x, .05, centre.z); scene.add(anneau); z.anneau = anneau;
@@ -429,6 +439,11 @@ function majZones(dt) {
   for (let i = zones.length - 1; i >= 0; i--) {
     const z = zones[i]; z.t += dt;
     const fin = z.t >= z.duree, k = Math.min(1, z.t / .3) * (z.duree - z.t < .6 ? Math.max(0, (z.duree - z.t) / .6) : 1);
+    if (z.suit && z.source) { z.p.set(z.source.pos.x, z.p.y, z.source.pos.z); z.anneau.position.set(z.p.x, .05, z.p.z); }
+    if (z.croit) { z.r = z.r0 + (z.croit - z.r0) * Math.min(1, z.t / (z.duree * .7)); const sc = z.r / z.r0; z.anneau.scale.set(sc, 1, sc); if (z.solMesh) z.solMesh.scale.set(sc, 1, sc); }
+    if (z.eff.gaz) { let boum = false; for (const e of ents) if (e.feu > 0 && vec(e.b.translation()).distanceTo(z.p) < z.r + 1) boum = true; for (const a of acteurs) if (a.st?.feu > 0 && a.pos.distanceTo(z.p) < z.r + 1) boum = true; for (const q of projectiles) if (famille(q.el) === 'feu' && q.p.distanceTo(z.p) < z.r) boum = true; for (const y of zones) if (y !== z && y.eff.brule && y.p.distanceTo(z.p) < z.r + y.r) boum = true;
+      if (boum) { z.t = z.duree; explosion(z.p.clone().setY(1.2), z.r + 1.5, 70, 32, { brule: 1, source: z.source, el: 'explosion' }); } }
+    if (z.soleilMesh) { z.soleilMesh.material.color.setScalar(5 * k).multiply(C(0xffe0a0)); z.lum.i = 220 * k; }
     z.anneau.material.opacity = .5 * k;
     if (z.solMesh) z.solMesh.material.opacity = (z.visuel === 'lave' ? 1 : .55) * k, z.solMesh.material.transparent = true;
     // effets continus
@@ -438,7 +453,7 @@ function majZones(dt) {
       appliquer(a, eff, { k: dt, point: z.p, source: z.source, el: z.el });
       if (eff.cache && a.equipe === 'joueur') a.cache = .2;
     }
-    if (eff.apesanteur || eff.gele || eff.brule || eff.poison) for (const e of ents) { const t = vec(e.b.translation()); if (Math.hypot(t.x - z.p.x, t.z - z.p.z) < z.r) appliquer(e, eff, { k: dt, point: z.p, el: z.el }); }
+    if (eff.apesanteur || eff.gele || eff.brule || eff.poison || eff.desintegre || eff.corrode || eff.attireMetal) for (const e of [...ents]) { const t = vec(e.b.translation()); if (Math.hypot(t.x - z.p.x, t.z - z.p.z) < z.r) appliquer(e, eff, { k: dt, point: z.p, el: z.el }); }
     if (eff.apesanteur) for (const e of ents) { const t = vec(e.b.translation()); if (Math.hypot(t.x - z.p.x, t.z - z.p.z) < z.r && t.y < 5) { e.b.applyImpulse({ x: 0, y: e.b.mass() * 12 * dt, z: 0 }, true); } }
     if (eff.brule && Math.random() < dt * 2) allumerZone(z.p, z.r * .7);
     // éclairs du nuage
@@ -459,13 +474,17 @@ function majZones(dt) {
       const a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * z.r, p = new THREE.Vector3(z.p.x + Math.cos(a) * rr, z.p.y + .1, z.p.z + Math.sin(a) * rr);
       visuelZone(z, p, k);
     }
-    if (fin) { scene.remove(z.anneau); if (z.solMesh) scene.remove(z.solMesh); if (z.nuageMesh) scene.remove(z.nuageMesh); if (z.lum) V.eteindre(z.lum); zones.splice(i, 1); }
+    if (fin) { scene.remove(z.anneau); if (z.solMesh) scene.remove(z.solMesh); if (z.nuageMesh) scene.remove(z.nuageMesh); if (z.soleilMesh) scene.remove(z.soleilMesh); if (z.lum) V.eteindre(z.lum); zones.splice(i, 1); }
     else if (z.nuageMesh) { z.nuageMesh.rotation.y += dt * .1; z.nuageMesh.children.forEach(s => s.material.opacity = .85 * k); }
   }
 }
 function visuelZone(z, p, k) {
   const col = couleur(z.el), f = z.visuel;
   if (Math.random() > .35) return;
+  if (f === 'feuSol') { V.flamme(p, .8); return; }
+  if (f === 'radiation') { V.particule({ p: p.clone().setY(.2 + Math.random() * 2), v: new THREE.Vector3(0, .6, 0), vie: 1.5, t0: .25, t1: .05, c0: C(0x7aff40).multiplyScalar(2), a0: .7 * k, cell: 0 }); return; }
+  if (f === 'hiver') { V.particule({ p: p.clone().setY(3 + Math.random() * 8), v: new THREE.Vector3(.5, -1.5, 0), vie: 3, t0: .12, t1: .08, c0: C(0x8a8a90), a0: .8, cell: 3, add: false }); return; }
+  if (f === 'gelee') { V.particule({ p: p.clone().setY(.1 + Math.random() * .4), v: V.R3(.6), vie: .8, t0: .3, t1: .1, c0: C(0x707078), a0: .9, cell: 0, add: false }); return; }
   if (f === 'lave') { if (Math.random() < .3) V.flamme(p, .6); V.particule({ p, v: new THREE.Vector3(0, .5, 0), vie: .6, t0: .3, t1: 0, c0: C(0xff8a2a).multiplyScalar(3), cell: 0 }); return; }
   if (z.eff.cache || z.el === 'brume' || z.el === 'vapeur' || z.el === 'sable' || z.el === 'cendre') { V.particule({ p: p.clone().setY(.4 + Math.random() * 2.2), v: V.R3(.5), vie: 2.5, t0: 1.4, t1: 2.6, c0: C(col).multiplyScalar(.7), a0: .4 * k, cell: 1, add: false, vrot: .3 }); if (z.el === 'cendre') V.particule({ p: p.clone().setY(4), v: new THREE.Vector3(0, -2, 0), vie: 2, t0: .06, t1: .03, c0: C(0xff8a2a).multiplyScalar(4), cell: 2 }); return; }
   if (z.el === 'poison' || z.el === 'spores') { V.particule({ p: p.clone().setY(.3 + Math.random() * 1.5), v: V.R3(.4), vie: 2, t0: .9, t1: 1.8, c0: C(col).multiplyScalar(.6), a0: .35 * k, cell: 1, add: false }); return; }
@@ -484,6 +503,10 @@ function frappeCiel(type, p, r, eff, source, el) {
   }
   else if (type === 'acier') { for (let i = 0; i < 14; i++) { const a = p.clone().add(new THREE.Vector3((Math.random() - .5) * r * 2, 0, (Math.random() - .5) * r * 2)); V.rayonVisuel(a.clone().setY(12), a, 0xd8e0ea, .04, .2); V.etincelles(a, 4, 0xe0e8f0, 4); } SON.sTir(p, 1.2); }
   else if (type === 'roche') { explosion(p, r, eff.deg || 40, eff.pousse || 20, { source, el, col: 0xa08060 }); return; }
+  else if (type === 'meteore') { tomber(p, source, el, eff); return; }
+  else if (type === 'barre') { V.rayonVisuel(p.clone().setY(80), p, 0xffffff, .3, .3); V.rayonVisuel(p.clone().setY(80), p, 0xa0c0ff, .8, .2); explosion(p.clone().setY(.5), r * 1.4, eff.deg, eff.pousse, { source, el, col: 0xd0e0ff }); V.marque(p, r, 'brule', 60); return; }
+  else if (type === 'comete') { tomber(p, source, el, { deg: eff.deg, pousse: eff.pousse }); setTimeout(() => { explosion(p.clone().setY(1), r, eff.deg, eff.pousse, { source, el, col: 0xa0e0ff }); V.flocons(p.clone().setY(3), 120, r * .5); ui?.flash(.6); for (let i = 0; i < 12; i++) zoneInstant(p.clone().add(V.R3(r * .5)).setY(1), 3, { gele: .5 }, { source, el, point: p }); }, 1450); return; }
+  else if (type === 'glace') { V.flocons(p.clone().setY(1.5), 200, r * .4); V.onde(p.clone().setY(.1), 0xd0f8ff, r * 2, .6); V.marque(p, r * .7, 'gel', 40); SON.sGlace(p, 1); V.lumiere(p.clone().setY(2), 0xbfeaff, 80, r * 3, .4); }
   zoneInstant(p.clone().setY(.9), r, eff, { point: p, source, el, k: 1 });
   if (eff.brule) allumerZone(p, r);
 }
@@ -606,6 +629,7 @@ export function lancer(page, lanceur, etat) {
   const main = lanceur.main(), cible = lanceur.cible.clone(), dir = cible.clone().sub(main).normalize();
   const col = couleur(el);
   gagnerMaitrise(el, .6 / ELEMENTS[el].niv);
+  effetLancement(lanceur, el, ELEMENTS[el].niv, main);
   switch (sort.forme) {
     case 'projectile': lancerProjectile(sort, el, main, dir, lanceur, puissance); SON.sMagie(main, famille(el) === 'feu' ? .6 : 1.1, .3); SON.sSouffle(main, 1, .3, .35); break;
     case 'zone': {
@@ -644,6 +668,21 @@ export function lancer(page, lanceur, etat) {
     case 'vague': speciaux.push({ type: 'vague', t: 0, P, el, source: lanceur, p: lanceur.pos.clone(), dir: new THREE.Vector3(dir.x, 0, dir.z).normalize(), touches: new Set() }); SON.sEau(lanceur.pos, 1, 2); break;
     case 'tornade': { const pt = (lanceur.cibleHit ? lanceur.cibleHit.p.clone() : lanceur.pos.clone().addScaledVector(dir, 8)); pt.y = 0; speciaux.push({ type: 'tornade', t: 0, P, el, source: lanceur, p: pt, dir: new THREE.Vector3(dir.x, 0, dir.z).normalize() }); SON.sSouffle(pt, .5, 2, .8); break; }
     case 'invocation': etat.invoquerLeurres?.(P.nb, P.duree); SON.sMagie(lanceur.pos, 1.3, .5); break;
+    case 'tourelle': {
+      const pt = lanceur.cibleHit && lanceur.cibleHit.p.distanceTo(lanceur.pos) < 30 ? lanceur.cibleHit.p.clone() : lanceur.pos.clone().addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), 5);
+      for (let i = 0; i < P.nb; i++) poserAllie(P, el, P.modele === 'drone' ? lanceur.pos.clone().add(new THREE.Vector3(0, 2.5, 0)) : pt.clone().setY(0).add(new THREE.Vector3(i * 1.5, 0, 0)), lanceur);
+      break;
+    }
+    case 'invoque': { const pt = lanceur.cibleHit && lanceur.cibleHit.p.distanceTo(lanceur.pos) < 30 ? lanceur.cibleHit.p.clone() : lanceur.pos.clone().addScaledVector(dir, 4); pt.y = 0; etat.invoquer?.(P, pt); SON.sMagie(pt, .6, .5); V.onde(pt.clone().setY(.1), col, 5, .6); break; }
+    case 'nuke': { const pt = lanceur.cibleHit ? lanceur.cibleHit.p.clone() : cible.clone(); lancerNuke(P, el, pt, lanceur); break; }
+    case 'pluie': speciaux.push({ type: 'pluie', t: 0, P, el, source: lanceur, n: 0, nukeT: 1, p: (lanceur.cibleHit && P.rayon < 40 ? lanceur.cibleHit.p.clone() : lanceur.pos.clone()).setY(0) }); if (P.peste) zones.push(creerZone({ rayon: Math.min(P.rayon, 40), duree: P.duree + 6, eff: { poison: 1.5 } }, 'poison', lanceur.pos.clone().setY(.02), lanceur)); ui?.annonce(sort.nom, 2); break;
+    case 'orbital': speciaux.push({ type: 'orbital', t: 0, P, el, source: lanceur }); break;
+    case 'portail': { const a = creerPortail(lanceur.pos.clone().addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), 3), col), pt = lanceur.cibleHit ? lanceur.cibleHit.p.clone() : cible.clone(); const b = creerPortail(pt.setY(0).addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), -1.5), col); speciaux.push({ type: 'portail', t: 0, duree: P.duree, a, b, el }); SON.sMagie(pt, .9, .5); break; }
+    case 'poche': creerPoche(lanceur, P); break;
+    case 'construit': { const pt = lanceur.cibleHit ? lanceur.cibleHit.p.clone() : lanceur.pos.clone().addScaledVector(dir, 8); nanoforge(pt.setY(0), P); break; }
+    case 'melange': { const s = { source: lanceur }; melangerMonde(s); ui?.flash(.5); ui?.annonce('Les mondes se mélangent', 2.5); SON.sMagie(lanceur.pos, .4, .7); break; }
+    case 'bigbang': { const pt = lanceur.cibleHit ? lanceur.cibleHit.p.clone() : cible.clone(); pt.y = 1.5; speciaux.push({ type: 'bigbang', t: 0, R: P.rayon, p: pt, source: lanceur }); break; }
+    case 'genese': { const pt = lanceur.cibleHit && lanceur.cibleHit.p.distanceTo(lanceur.pos) < 50 ? lanceur.cibleHit.p.clone() : lanceur.pos.clone().addScaledVector(dir, 14); pt.y = 0; genese(pt, P.rayon, lanceur); break; }
     case 'animation': {
       const h = lanceur.cibleHit; const e = h?.cible && h.cible.b ? h.cible : ents.filter(x => !x.debris).sort((a, b) => vec(a.b.translation()).distanceTo(cible) - vec(b.b.translation()).distanceTo(cible))[0];
       if (!e) return false; speciaux.push({ type: 'anime', t: 0, duree: P.duree, e, source: lanceur, sautT: .5, el }); poussiereMagique(vec(e.b.translation()), 0xffd060); SON.sMagie(vec(e.b.translation()), .8, .5);
@@ -764,7 +803,9 @@ function soi(sort, el, l) {
   const P = sort.p, col = couleur(el);
   if (P.soin) { l.soigner(P.soin); for (let i = 0; i < 40; i++) V.particule({ p: l.pos.clone().add(new THREE.Vector3((Math.random() - .5) * 1.2, Math.random() * .3, (Math.random() - .5) * 1.2)), v: new THREE.Vector3(0, 1.5 + Math.random() * 1.5, 0), vie: 1.2, t0: .18, t1: 0, c0: C(col).multiplyScalar(2.5), cell: 0 }); SON.sMagie(l.pos, 1.5, .4); }
   if (P.saut) { l.v.y = P.saut; l.sol = false; for (let i = 0; i < 40; i++) V.particule({ p: l.pos.clone(), v: new THREE.Vector3((Math.random() - .5) * 4, -2 - Math.random() * 3, (Math.random() - .5) * 4), vie: 1.2, t0: .5, t1: 1.6, c0: C(0xe8eef2), a0: .5, cell: 1 }); SON.sSouffle(l.pos, .6, .6, .8); }
-  if (P.ralenti) { MONDE.ralentiT = P.ralenti; SON.sMagie(l.pos, .5, .6); }
+  if (P.ralenti) { MONDE.ralentiT = P.ralenti; MONDE.echelleR = .3; SON.sMagie(l.pos, .5, .6); }
+  if (P.stase) { MONDE.ralentiT = P.stase; MONDE.echelleR = .02; SON.sMagie(l.pos, .3, .8); ui?.annonce('Le temps s’arrête', 2); }
+  if (P.retour) etat_.retour?.(P.retour);
   if (P.bonus) for (const k in P.bonus) { l.bonus[k] = P.bonus[k]; }
   if (P.bonus?.etoile) speciaux.push({ type: 'etoile', t: 0, duree: P.bonus.etoile, source: l, el, a: 0 });
   V.onde(l.pos.clone().setY(l.pos.y + .1), col, 3, .5); poussiereMagique(l.pos.clone().setY(l.pos.y + 1), col);
@@ -882,6 +923,14 @@ function majSpeciaux(dt) {
       for (const e of ents) if (e.M.inflam && vec(e.b.translation()).distanceTo(p) < 1.5) e.feu = Math.max(e.feu, 2);
       if (s.t > s.duree) { fini = true; scene.remove(s.mesh); V.eteindre(s.lum); }
     }
+    else if (s.type === 'allie') fini = majAllie(s, dt);
+    else if (s.type === 'nuke') fini = majNuke(s, dt);
+    else if (s.type === 'pluie') fini = majPluie(s, dt);
+    else if (s.type === 'chute') fini = majChute(s, dt);
+    else if (s.type === 'orbital') fini = majOrbital(s, dt);
+    else if (s.type === 'portail') fini = majPortail(s, dt);
+    else if (s.type === 'bigbang') fini = majBigBang(s, dt);
+    else if (s.type === 'poche') { if (s.t > s.duree) { scene.remove(s.g); world.removeRigidBody(s.corps); fini = true; } }
     if (fini) speciaux.splice(i, 1);
   }
 }
@@ -919,7 +968,7 @@ export function contactsViolents(queue) {
 /* ---------- état des acteurs (feu, poison, gel…) ---------- */
 export function majEtats(a, dt) {
   const st = a.st || (a.st = {});
-  for (const k of ['mouille', 'immobilise', 'aveugle', 'ralenti', 'etourdi', 'peur', 'confusion', 'corrode', 'saigne', 'bulle', 'apesanteur', 'enlise', 'glisse', 'elec']) if (st[k] > 0) st[k] = Math.max(0, st[k] - dt);
+  for (const k of ['marque', 'mouille', 'immobilise', 'aveugle', 'ralenti', 'etourdi', 'peur', 'confusion', 'corrode', 'saigne', 'bulle', 'apesanteur', 'enlise', 'glisse', 'elec']) if (st[k] > 0) st[k] = Math.max(0, st[k] - dt);
   if (st.feu > 0) {
     st.feu -= dt; a.degats(7 * dt, null, 'feu');
     if (Math.random() < dt * 25) V.flamme(a.centre().add(V.R3(.3)), .6);
@@ -936,11 +985,13 @@ export function majEtats(a, dt) {
   if (st.mouille > 0 && Math.random() < dt * 4) V.gouttes(a.centre().add(V.R3(.2)), 1, new THREE.Vector3(0, -1, 0));
   // teinte du corps
   const p = a.perso; if (!p) return;
+  if (st.flash > 0) { st.flash -= dt; p.teindre(C(0xffffff), .9); return; }
   if (st.petrifie > 0) p.teindre(C(0x8a8a80), 1);
   else if (st.geleT > 0) p.teindre(C(0x9fe0ff), .9);
   else if (st.feu > 0) p.teindre(C(0xff6a20), .35);
   else if (st.poison > 0) p.teindre(C(0x8be03a), .4);
   else if (st.elec > 0) p.teindre(C(0x9fd8ff), .5);
+  else if (st.marque > 0) p.teindre(C(0xffd040), .25);
   else p.teindre(null, 0);
 }
 
@@ -959,7 +1010,312 @@ export function majSorts(dt, enCanal, relache) {
     }
   }
   if (!canal && rayonMesh) rayonMesh.visible = false;
-  if (MONDE.ralentiT > 0) { MONDE.ralentiT -= dt; MONDE.echelle = .3; if (MONDE.ralentiT <= 0) MONDE.echelle = 1; }
+  if (MONDE.ralentiT > 0) { MONDE.ralentiT -= dt; MONDE.echelle = MONDE.echelleR; if (MONDE.ralentiT <= 0) MONDE.echelle = 1; }
   majProjectiles(dt); majZones(dt); majMurs(dt); majPiliers(); majSpeciaux(dt); majFeu(dt); majDebris(dt); majObjetsLances(dt);
 }
 export { zones, murs };
+
+/* ======================================================================
+   HAUTS NIVEAUX : alliés mécaniques, nukes, pluies, laser orbital, portails,
+   dimension de poche, nanoforge, fusion des mondes, Big Bang, Genèse
+   ====================================================================== */
+const MATM = {
+  metal: new THREE.MeshStandardMaterial({ color: 0x8a929c, metalness: .85, roughness: .35 }),
+  sombre: new THREE.MeshStandardMaterial({ color: 0x2a2d33, metalness: .6, roughness: .45 }),
+  oeil: (c) => new THREE.MeshBasicMaterial({ color: C(c).multiplyScalar(3), toneMapped: false }),
+};
+function modeleAllie(type, col) {
+  const g = new THREE.Group(), M = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+  if (type === 'tourelle') {
+    M(new THREE.CylinderGeometry(.45, .6, .5, 12), MATM.sombre, 0, .25); M(new THREE.CylinderGeometry(.12, .12, .7, 8), MATM.metal, 0, .8);
+    const t = new THREE.Group(); t.position.y = 1.2; g.add(t); g.userData.tete = t;
+    const h = new THREE.Mesh(new THREE.SphereGeometry(.32, 16, 12), MATM.metal); h.castShadow = true; t.add(h);
+    const c = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .7), MATM.sombre); c.position.z = .4; t.add(c);
+    const o = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), MATM.oeil(col)); o.position.set(0, .1, .27); t.add(o);
+    g.userData.bouche = new THREE.Vector3(0, 0, .8); g.userData.hauteur = 1.2;
+  } else if (type === 'drone') {
+    M(new THREE.BoxGeometry(.5, .16, .5), MATM.sombre); const rot = [];
+    for (const [x, z] of [[.35, .35], [-.35, .35], [.35, -.35], [-.35, -.35]]) { const r = M(new THREE.TorusGeometry(.16, .02, 4, 16), MATM.metal, x, .05, z); r.rotation.x = Math.PI / 2; const p = M(new THREE.BoxGeometry(.3, .01, .04), MATM.metal, x, .06, z); rot.push(p); }
+    const o = M(new THREE.SphereGeometry(.08, 8, 6), MATM.oeil(col), 0, -.05, .25); g.scale.setScalar(.7); g.userData.rotors = rot; g.userData.tete = g; g.userData.bouche = new THREE.Vector3(0, -.05, .3); g.userData.hauteur = 0;
+  } else if (type === 'titan' || type === 'colosse') {
+    const s = type === 'colosse' ? 2.6 : 1;
+    for (const x of [-.45, .45]) { M(new THREE.BoxGeometry(.4, 1.6, .5), MATM.sombre, x, .8); M(new THREE.BoxGeometry(.5, .2, .8), MATM.metal, x, .1, .1); }
+    M(new THREE.BoxGeometry(1.5, 1.3, 1), MATM.metal, 0, 2.3); M(new THREE.BoxGeometry(.6, .45, .55), MATM.sombre, 0, 3.15);
+    M(new THREE.BoxGeometry(.4, .08, .05), MATM.oeil(col), 0, 3.2, .29);
+    for (const x of [-1, 1]) { M(new THREE.BoxGeometry(.35, 1.3, .35), MATM.sombre, x * .95, 2.1); M(new THREE.CylinderGeometry(.12, .12, .8, 8), MATM.metal, x * .95, 1.4, .3).rotation.x = Math.PI / 2; }
+    g.scale.setScalar(s * 1.6); g.userData.tete = g; g.userData.bouche = new THREE.Vector3(.95, 1.4, .8); g.userData.hauteur = 0; g.userData.geant = s;
+  } else if (type === 'usine') {
+    M(new THREE.BoxGeometry(4, 3, 4), MATM.sombre, 0, 1.5); M(new THREE.CylinderGeometry(.4, .5, 3, 10), MATM.metal, 1.2, 4, 1.2);
+    M(new THREE.BoxGeometry(1.6, 1.8, .1), MATM.oeil(col), 0, .9, 2.01); g.userData.tete = g; g.userData.bouche = new THREE.Vector3(0, 1, 2.2); g.userData.hauteur = 0;
+  }
+  return g;
+}
+function poserAllie(P, el, p, source) {
+  const col = couleur(el), m = modeleAllie(P.modele, col); m.position.copy(p); scene.add(m);
+  const a = { type: 'allie', modele: P.modele, mesh: m, p: p.clone(), t: 0, duree: P.duree, cadence: P.cadence, deg: P.deg, tir: .5, el, source, col, a: Math.random() * 6.28 };
+  V.gerbe(p.clone().setY(p.y + 1), col, 40, 4); SON.sMagie(p, .8, .4); if (P.modele === 'titan' || P.modele === 'colosse') { SON.sTerre(p, 1); V.onde(p.clone().setY(.1), col, 8, .6); }
+  speciaux.push(a); return a;
+}
+function majAllie(s, dt) {
+  const m = s.mesh, u = m.userData;
+  if (s.modele === 'drone') {
+    s.a += dt * .8; const l = s.source, i = speciaux.filter(x => x.modele === 'drone').indexOf(s);
+    const but = l.pos.clone().add(new THREE.Vector3(Math.cos(s.a + i * 2.1) * 3.2, 3.6 + Math.sin(s.t * 2 + i) * .3, Math.sin(s.a + i * 2.1) * 3.2));
+    s.p.lerp(but, Math.min(1, dt * 3)); m.position.copy(s.p); u.rotors.forEach(r => r.rotation.y += dt * 40);
+  }
+  if (s.modele === 'titan') {
+    const c = plusProche(s.p, 60, s.source);
+    if (c) { const d = c.pos.clone().sub(s.p).setY(0); const L = d.length(); if (L > 6) { s.p.addScaledVector(d.normalize(), dt * 3); s.pas = (s.pas || 0) + dt; if (s.pas > .7) { s.pas = 0; SON.sTerre(s.p, .5); V.onde(s.p.clone().setY(.05), 0xa09080, 3, .4); if (joueur) joueur.secouer(.08); } } }
+    m.position.copy(s.p); m.position.y = Math.abs(Math.sin(s.t * 4.5)) * .15;
+  }
+  s.tir -= dt;
+  const cible = plusProche(m.localToWorld(new THREE.Vector3(0, u.hauteur || 0, 0)), s.modele === 'colosse' ? 90 : 45, s.source);
+  if (cible) { const look = cible.centre(); if (u.tete === m) { if (s.modele !== 'drone') m.rotation.y = Math.atan2(look.x - s.p.x, look.z - s.p.z); else m.lookAt(look); } else { const lp = u.tete.parent.worldToLocal(look.clone()); u.tete.rotation.y = Math.atan2(lp.x, lp.z); } }
+  if (s.tir <= 0 && cible) {
+    s.tir = s.cadence;
+    if (s.modele === 'usine') { const d = poserAllie({ modele: 'drone', duree: 20, cadence: .5, deg: 6 }, s.el, s.p.clone().add(new THREE.Vector3(0, 3, 2.5)), s.source); d.source = s.source; }
+    else {
+      const o = m.localToWorld(u.bouche.clone()), c = cible.centre(), gros = s.modele === 'titan' || s.modele === 'colosse';
+      V.rayonVisuel(o, c, gros ? s.col : 0xffd080, gros ? .12 * (u.geant || 1) : .015, gros ? .25 : .06);
+      V.lumiere(o, gros ? s.col : 0xffc070, gros ? 30 : 6, gros ? 14 : 5, .08);
+      gros ? SON.sElec(o, .6) : SON.sTir(o, .5);
+      appliquer(cible, { deg: s.deg, pousse: gros ? 14 : 3 }, { source: s.source, point: o, el: s.el });
+      if (gros) explosion(c, s.modele === 'colosse' ? 5 : 2.5, s.deg * .4, 14, { source: s.source, el: s.el, col: s.col });
+    }
+  }
+  if (s.t > s.duree) { V.gerbe(s.p.clone().setY(s.p.y + 1), s.col, 40, 5); scene.remove(m); return true; }
+  return false;
+}
+
+/* ---------- nukes ---------- */
+function lancerNuke(P, el, pt, source) {
+  const n = { type: 'nuke', t: 0, P, el, p: pt.clone().setY(0), source, phase: 0, col: couleur(el) };
+  if (P.pose) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .9, 16), new THREE.MeshStandardMaterial({ color: 0x3a4a2a, metalness: .6, roughness: .4, emissive: 0x40ff40, emissiveIntensity: .2 })); b.position.copy(n.p).setY(.45); b.castShadow = true; scene.add(b); n.engin = b; }
+  if (P.ciel) { const m = new THREE.Mesh(new THREE.ConeGeometry(.6, 4, 12), new THREE.MeshStandardMaterial({ color: 0xd8d8d0, metalness: .5, roughness: .4 })); m.rotation.x = Math.PI; scene.add(m); n.missile = m; }
+  marqueurVisee(n.p, P.rayon * .5, 0xff3030, P.delai);
+  ui?.annonce(`☢ ${P.annihile ? 'Annihilation' : 'Impact'} dans ${P.delai} s`, Math.min(3, P.delai));
+  speciaux.push(n);
+}
+function majNuke(n, dt) {
+  const P = n.P, k = P.echelle || 1;
+  if (n.phase === 0) {
+    n.bip = (n.bip || 0) - dt; if (n.bip <= 0) { n.bip = Math.max(.15, (P.delai - n.t) * .25); SON.sCharge(n.p, .12); }
+    if (n.missile) { const r = n.t / P.delai, h = 120 * (1 - r) ** 1.5; n.missile.position.set(n.p.x, h + 1, n.p.z); V.flamme(n.missile.position.clone().setY(h + 3), 1.5); V.fumee(n.missile.position.clone().setY(h + 4), 1.2, 0x9a9290); }
+    if (n.engin) n.engin.material.emissiveIntensity = .2 + (Math.sin(n.t * (6 + n.t * 4)) * .5 + .5) * 1.5;
+    if (n.t >= P.delai) {
+      n.phase = 1; n.t0 = n.t; if (n.engin) scene.remove(n.engin); if (n.missile) scene.remove(n.missile);
+      const R = P.rayon;
+      ui?.flash(1); V.lumiere(n.p.clone().setY(R * .3), 0xfff0d0, 400 * k, R * 4, 2.5);
+      SON.sExplosion(n.p, 3); setTimeout(() => SON.sExplosion(n.p, 2.5), 250); setTimeout(() => SON.sTerre(n.p, 1.5), 500);
+      // boule de feu (ou sphère blanche d'annihilation)
+      const boule = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.MeshBasicMaterial({ color: P.annihile ? C(0xffffff).multiplyScalar(4) : C(0xffb060).multiplyScalar(4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      boule.position.copy(n.p); V.ephemere(boule, P.annihile ? 2.5 : 3.5, (o, kk) => { o.scale.setScalar(R * (P.annihile ? 1 : .35) * Math.min(1, kk * 4)); o.material.opacity = (1 - kk) * 1.2; if (!P.annihile) o.material.color.copy(C(0xffd090).lerp(C(0xff3a10), kk).multiplyScalar(4 * (1 - kk) + .5)); });
+      V.onde(n.p.clone().setY(.2), 0xffe0c0, R * 2.4, 1.6); V.onde(n.p.clone().setY(R * .2), 0xffffff, R * 1.5, .8, false);
+      // dégâts : tout dans le rayon, le lanceur moins touché
+      const epargne = source => source === n.source ? .2 : 1;
+      if (P.annihile) {
+        for (const e of [...ents]) if (vec(e.b.translation()).distanceTo(n.p) < R) desintegrer(e);
+        for (const a of [...acteurs]) if (a !== n.source && a.vivant() && a.pos.distanceTo(n.p) < R) appliquer(a, { efface: 1 }, { source: n.source });
+      } else {
+        explosion(n.p.clone().setY(1), R * .5, P.deg, 60 * k, { brule: 1, source: n.source, el: n.el, col: 0xff8a30, epargne: n.source });
+        for (const e of [...ents]) { const d = vec(e.b.translation()).distanceTo(n.p); if (d < R) appliquerObjet(e, { deg: P.deg * (1 - d / R), brule: 1, pousse: 30 * (1 - d / R), leve: 12 * (1 - d / R) }, { point: n.p, k: 1 }); }
+        for (const a of acteurs) { if (!a.vivant()) continue; const d = a.pos.distanceTo(n.p); if (d < R && d > R * .5) appliquer(a, { deg: P.deg * .4 * (1 - d / R) * epargne(a), pousse: 40 * (1 - d / R), leve: 20 * (1 - d / R), brule: .6 }, { point: n.p, source: n.source, el: n.el }); }
+        for (const s of ARENE.statiques) if (s.p.distanceTo(n.p) < R) s.feu = Math.max(s.feu, 6);
+        enflammerHerbe(n.p, Math.min(R, 40));
+        V.marque(n.p.clone().setY(.01), R * .45, 'brule', 120);
+        if (P.radiation) zones.push(creerZone({ rayon: R * .45, duree: P.radiation, eff: { poison: 1.2 }, visuel: 'radiation' }, 'radiation', n.p.clone().setY(.02), n.source));
+      }
+      if (joueur) joueur.secouer(Math.max(.4, 2.2 - joueur.pos.distanceTo(n.p) / (R * 2)));
+    }
+  } else {
+    const t = n.t - n.t0, R = P.rayon;
+    if (!P.annihile && t < 6) {
+      // champignon : colonne puis chapeau
+      const H = Math.min(R * 1.3, 18 + R * .8), hT = Math.min(1, t / 3);
+      for (let i = 0; i < 6 * k; i++) {
+        const y = Math.random() * H * hT, r = R * .06 * (1 + y / H);
+        V.particule({ p: n.p.clone().add(new THREE.Vector3((Math.random() - .5) * r, y, (Math.random() - .5) * r)), v: new THREE.Vector3(0, 4 + R * .1, 0), vie: 3 + Math.random() * 2, t0: R * .12, t1: R * .2, c0: C(t < 1.5 ? 0x8a4a2a : 0x4a3a34), c1: C(0x6a605a), a0: .7, a1: 0, cell: 1, add: false, frein: .5, vrot: .3 });
+        const a = Math.random() * 6.28, rr = R * (.15 + Math.random() * .35) * hT;
+        V.particule({ p: n.p.clone().add(new THREE.Vector3(Math.cos(a) * rr * .4, H * hT, Math.sin(a) * rr * .4)), v: new THREE.Vector3(Math.cos(a) * rr * .3, 1.5, Math.sin(a) * rr * .3), vie: 5 + Math.random() * 3, t0: R * .2, t1: R * .45, c0: C(t < 2 ? 0xa05a2a : 0x5a4a42), c1: C(0x7a706a), a0: .75, a1: 0, cell: 1, add: false, frein: .4, vrot: .2 });
+        if (t < 2.5) V.particule({ p: n.p.clone().add(new THREE.Vector3((Math.random() - .5) * R * .1, Math.random() * H * hT * .9, (Math.random() - .5) * R * .1)), v: new THREE.Vector3(0, 6, 0), vie: .8, t0: R * .1, t1: R * .05, c0: C(0xffa040).multiplyScalar(3), c1: C(0xff3a10), cell: 0 });
+      }
+      // poussière qui file au ras du sol
+      if (t < 2) for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28; const r0 = R * t * .7; V.particule({ p: n.p.clone().add(new THREE.Vector3(Math.cos(a) * r0, .4, Math.sin(a) * r0)), v: new THREE.Vector3(Math.cos(a) * R * .4, .5, Math.sin(a) * R * .4), vie: 1.5, t0: 1.5, t1: 3, c0: C(0x8a7a68), a0: .5, cell: 1, add: false, frein: 1 }); }
+    }
+    if (t > 8) return true;
+  }
+  return false;
+}
+
+/* ---------- pluies (météores, barres divines, apocalypse) ---------- */
+function majPluie(s, dt) {
+  const P = s.P; s.prochain = (s.prochain ?? 0) - dt;
+  if (s.prochain <= 0 && s.n < P.nb) {
+    s.prochain = P.duree / P.nb; s.n++;
+    let pt;
+    const cibles = P.cibles ? acteurs.filter(a => a.vivant() && a !== s.source && a.equipe !== s.source.equipe) : [];
+    if (cibles.length) pt = cibles[Math.floor(Math.random() * cibles.length)].pos.clone();
+    else { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * P.rayon; pt = s.p.clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)); }
+    pt.y = 0;
+    if (P.ciel === 'meteore') tomber(pt, s.source, s.el, P.eff);
+    else frappeCiel(P.ciel, pt, 3, P.eff, s.source, s.el);
+  }
+  if (P.nukes && s.t > s.nukeT) { s.nukeT = s.t + P.duree / (P.nukes + 1); const a = Math.random() * 6.28, r = Math.random() * P.rayon * .8; lancerNuke({ rayon: 16, deg: 160, delai: 2.5, radiation: 12, ciel: true, echelle: .7 }, 'ogive', s.p.clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)), s.source); }
+  return s.t > P.duree + 1;
+}
+/* météore : un rocher en feu qui tombe en biais puis explose */
+function tomber(pt, source, el, eff) {
+  const dep = pt.clone().add(new THREE.Vector3((Math.random() - .5) * 30, 60, (Math.random() - .5) * 30));
+  const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0), new THREE.MeshStandardMaterial({ color: 0x3a2a22, emissive: 0xff4a10, emissiveIntensity: 1.2, roughness: .9 }));
+  m.position.copy(dep); scene.add(m);
+  const lum = V.lumiere(dep, 0xff6a20, 30, 20);
+  speciaux.push({ type: 'chute', t: 0, m, lum, dep, pt, duree: 1.4, source, el, eff });
+}
+function majChute(s) {
+  const k = Math.min(1, s.t / s.duree); s.m.position.copy(s.dep).lerp(s.pt, k * k); s.m.rotation.x += .2; s.lum.p.copy(s.m.position);
+  V.flamme(s.m.position, 1.8); V.fumee(s.m.position, 1, 0x3a3230);
+  if (k >= 1) { scene.remove(s.m); V.eteindre(s.lum); explosion(s.pt.clone().setY(.6), 5, s.eff.deg || 70, s.eff.pousse || 30, { brule: 1, source: s.source, el: s.el, col: 0xff6a20 }); for (let i = 0; i < 4; i++) { const r = objet(new THREE.Mesh(new THREE.DodecahedronGeometry(.45, 0), MAT.pierre), { t: 'boule', r: .4 }, 'pierre', s.pt.clone().add(V.R3(1)).setY(1.5), { pv: 300 }); scene.add(r.mesh); r.b.setLinvel({ x: (Math.random() - .5) * 12, y: 6 + Math.random() * 6, z: (Math.random() - .5) * 12 }, true); debris.push({ e: r, t: 20 }); } return true; }
+  return false;
+}
+
+/* ---------- laser orbital : rayon venu du ciel que l'on dirige ---------- */
+function majOrbital(s, dt) {
+  const l = s.source, but = (l.cibleHit ? l.cibleHit.p : l.cible).clone().setY(0);
+  if (!s.p) s.p = but.clone();
+  const d = but.clone().sub(s.p); const L = d.length(); if (L > .1) s.p.addScaledVector(d.normalize(), Math.min(L, dt * 16));
+  if (!s.mesh) {
+    s.mesh = new THREE.Mesh(new THREE.CylinderGeometry(s.P.rayon * .5, s.P.rayon * .5, 200, 16, 1, true), new THREE.MeshBasicMaterial({ color: C(couleur(s.el)).multiplyScalar(3), transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    scene.add(s.mesh); s.lum = V.lumiere(s.p, couleur(s.el), 80, 20); SON.sElec(s.p, 1);
+  }
+  s.mesh.position.copy(s.p).setY(100); s.mesh.scale.x = s.mesh.scale.z = .8 + Math.sin(s.t * 40) * .2; s.lum.p.copy(s.p).setY(2);
+  for (let i = 0; i < 4; i++) V.particule({ p: s.p.clone().add(V.R3(s.P.rayon * .5)).setY(.2), v: V.R3(4).setY(3 + Math.random() * 4), vie: .5, t0: .3, t1: 0, c0: C(couleur(s.el)).multiplyScalar(3), cell: 0 });
+  if (Math.random() < dt * 8) V.marque(s.p.clone().setY(.01), 1.5, 'brule', 40);
+  zoneInstant(s.p.clone().setY(.9), s.P.rayon, s.P.eff, { point: s.p, source: l, el: s.el, k: dt });
+  enflammerHerbe(s.p, 2);
+  if (joueur) joueur.secouer(dt * 2);
+  if (s.t > s.P.duree) { scene.remove(s.mesh); V.eteindre(s.lum); return true; }
+  return false;
+}
+
+/* ---------- portails ---------- */
+function creerPortail(p, col) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(1.2, .08, 8, 48), new THREE.MeshBasicMaterial({ color: C(col).multiplyScalar(3), toneMapped: false })));
+  const d = new THREE.Mesh(new THREE.CircleGeometry(1.15, 48), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { t: { value: 0 }, c: { value: C(col) } },
+    vertexShader: 'varying vec2 u; void main(){ u = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 u; void main(){ float r = length(u), a = atan(u.y,u.x); float s = .5+.5*sin(a*5.+r*8.-t*6.); gl_FragColor = vec4(mix(c*.4, c*2.5+vec3(.4), s*(1.-r)), .85); }' }));
+  g.add(d); g.userData.disque = d; g.position.copy(p).setY(1.3); scene.add(g); return g;
+}
+function majPortail(s, dt) {
+  for (const m of [s.a, s.b]) { m.userData.disque.material.uniforms.t.value = s.t; m.rotation.y += dt * .3; }
+  s.cd = (s.cd || 0) - dt;
+  if (s.cd <= 0) for (const [de, vers] of [[s.a, s.b], [s.b, s.a]]) {
+    for (const ac of acteurs) if (ac.vivant() && ac.pos.distanceTo(de.position.clone().setY(ac.pos.y)) < 1.1 && Math.abs(ac.pos.y + 1 - de.position.y) < 1.5) { ac.teleporter?.(vers.position.clone().setY(0).add(new THREE.Vector3(1.6, 0, 0))); s.cd = 1; V.gerbe(vers.position, couleur(s.el), 30, 4); SON.sMagie(vers.position, 1.6, .4); }
+    for (const e of ents) { const t = vec(e.b.translation()); if (t.distanceTo(de.position) < 1.2) { const v = vers.position.clone().add(new THREE.Vector3(1.8, 0, 0)); e.b.setTranslation(v, true); s.cd = .3; } }
+  }
+  if (s.t > s.duree) { scene.remove(s.a); scene.remove(s.b); return true; }
+  return false;
+}
+
+/* ---------- dimension de poche ---------- */
+function creerPoche(l, P) {
+  const p = l.pos.clone().add(new THREE.Vector3(0, 45, 0)), g = new THREE.Group();
+  const sol = new THREE.Mesh(new THREE.CylinderGeometry(8, 7, 1, 32), new THREE.MeshStandardMaterial({ color: 0x2a2040, roughness: .5, metalness: .3, emissive: 0x3a1a7a, emissiveIntensity: .4 })); sol.receiveShadow = true; g.add(sol);
+  const bord = new THREE.Mesh(new THREE.TorusGeometry(8, .1, 8, 64), new THREE.MeshBasicMaterial({ color: C(0x9a70ff).multiplyScalar(3), toneMapped: false })); bord.rotation.x = Math.PI / 2; bord.position.y = .5; g.add(bord);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28, c = new THREE.Mesh(new THREE.CylinderGeometry(.3, .35, 4, 10), MAT.pierre); c.position.set(Math.cos(a) * 6.5, 2.5, Math.sin(a) * 6.5); c.castShadow = true; g.add(c); }
+  g.position.copy(p); scene.add(g);
+  const corps = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(p.x, p.y, p.z));
+  world.createCollider(R.ColliderDesc.cylinder(.5, 7.6).setCollisionGroups(groupes(G.DECOR, TOUT)), corps);
+  poussiereMagique(l.pos.clone().setY(l.pos.y + 1), 0x9a70ff); l.teleporter(p.clone().setY(p.y + .6)); poussiereMagique(p.clone().setY(p.y + 1.5), 0x9a70ff);
+  SON.sMagie(p, .6, .6); ui?.annonce('Dimension de poche : saute dans le vide pour redescendre en planant.', 4);
+  l.bonus.planer = Math.max(l.bonus.planer || 0, P.duree + 20);
+  speciaux.push({ type: 'poche', t: 0, duree: P.duree, g, corps });
+}
+
+/* ---------- Big Bang, Genèse, Nanoforge, Fusion des mondes ---------- */
+function majBigBang(s, dt) {
+  const R = s.R;
+  if (!s.m) {
+    s.m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshBasicMaterial({ color: C(0xffffff).multiplyScalar(5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    s.m.position.copy(s.p); scene.add(s.m); SON.sMagie(s.p, .2, .9); ui?.annonce('Big Bang', 3);
+  }
+  const k = Math.min(1, s.t / 2.2);
+  s.m.scale.setScalar(.2 + R * k * k); s.m.material.opacity = s.t < 2.6 ? 1 : Math.max(0, 1 - (s.t - 2.6) / 1.2);
+  if (s.t < 2.6) {
+    const r = .2 + R * k * k;
+    for (const e of [...ents]) if (vec(e.b.translation()).distanceTo(s.p) < r) desintegrer(e);
+    for (const a of [...acteurs]) if (a !== s.source && a.vivant() && a.pos.distanceTo(s.p) < r) appliquer(a, { efface: 1 }, { source: s.source });
+    for (const st of ARENE.statiques) if (st.p.distanceTo(s.p) < r && !st.efface) { st.efface = true; st.obj.visible = false; st.feu = 0; }
+    if (joueur) joueur.secouer(dt * 3);
+  }
+  if (s.t > 2.6 && !s.flash) { s.flash = true; ui?.flash(1); SON.sExplosion(s.p, 3); }
+  if (s.t > 3.4 && !s.genese) { s.genese = true; genese(s.p, Math.min(R * .5, 25), s.source, true); }
+  if (s.t > 4) { scene.remove(s.m); return true; }
+  return false;
+}
+function genese(p, Ray, source, apres = false) {
+  // colline herbeuse
+  const h = Math.min(4, Ray * .25), r = Ray * .6;
+  const geo = new THREE.SphereGeometry(r, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2); geo.scale(1, h / r, 1);
+  const colline = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x4a7a2a, roughness: .95 })); colline.position.copy(p).setY(-.05); colline.receiveShadow = colline.castShadow = true; scene.add(colline);
+  const corps = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(p.x, -r * (1 - h / r) * 0 - (r * r - h * h) / (2 * h) + h, p.z));
+  // une grande boule à moitié enterrée fait un relief doux et praticable
+  const Rb = (r * r + h * h) / (2 * h); corps.setTranslation({ x: p.x, y: h - Rb, z: p.z }, false);
+  world.createCollider(R.ColliderDesc.ball(Rb).setCollisionGroups(groupes(G.DECOR, TOUT)), corps);
+  const rr = Math.random;
+  for (let i = 0; i < 6; i++) { const a = rr() * 6.28, d = r * (.3 + rr() * .55); const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; arbreSur(x, z, h * (1 - (d / r) ** 2)); }
+  for (let i = 0; i < 6; i++) { const a = rr() * 6.28, d = r + 2 + rr() * 4; if (i % 2) caisse(p.x + Math.cos(a) * d, 3 + i, p.z + Math.sin(a) * d); else baril(p.x + Math.cos(a) * d, 3 + i, p.z + Math.sin(a) * d, i % 3 === 0); }
+  for (let i = 0; i < 160; i++) { const a = rr() * 6.28, d = rr() * r; V.particule({ p: p.clone().add(new THREE.Vector3(Math.cos(a) * d, rr() * h + .3, Math.sin(a) * d)), v: new THREE.Vector3(0, 1 + rr() * 2, 0), vie: 2 + rr(), t0: .15, t1: 0, c0: C([0x9aff9a, 0xffe080, 0xff9ad8][i % 3]).multiplyScalar(2), cell: 0 }); }
+  for (const a of acteurs) if (a.equipe === 'joueur') a.soigner(100);
+  if (!apres) { ui?.annonce('Genèse', 2.5); SON.sMagie(p, 1.2, .7); }
+  V.onde(p.clone().setY(.2), 0x9aff9a, Ray * 1.5, 1);
+}
+function arbreSur(x, z, y) {
+  const g = new THREE.Group(), hh = 3 + Math.random() * 2;
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(.14, .24, hh, 8), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: .95 })); t.position.y = hh / 2; t.castShadow = true; g.add(t);
+  const fm = new THREE.MeshStandardMaterial({ color: 0x4a7a2a, roughness: .9 });
+  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(.9 + Math.random() * .6, 1), fm); f.position.set((Math.random() - .5) * 1.4, hh - .2 + Math.random(), (Math.random() - .5) * 1.4); f.castShadow = true; g.add(f); }
+  g.position.set(x, y - .2, z); g.scale.setScalar(.01); scene.add(g);
+  V.ephemere(new THREE.Object3D(), 1.2, (o, k) => g.scale.setScalar(Math.max(.01, k)));
+  ARENE.statiques.push({ p: new THREE.Vector3(x, y + hh * .8, z), r: 1.6, feu: 0, carburant: 40, inflam: 1, mat: fm, brule: 0, obj: g, nom: 'Arbre' });
+}
+function nanoforge(p, P) {
+  const rr = Math.random;
+  for (let i = 0; i < P.nb; i++) {
+    const a = i / P.nb * 6.28 + rr() * .3, d = 3 + rr() * 5, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+    setTimeout(() => {
+      const q = new THREE.Vector3(x, 1, z);
+      for (let j = 0; j < 20; j++) V.particule({ p: q.clone().add(V.R3(1.5)), v: q.clone().sub(q.clone().add(V.R3(1.5))).multiplyScalar(2), vie: .4, t0: .12, t1: 0, c0: C(0xffd080).multiplyScalar(2.5), cell: 2 });
+      if (i % 4 === 0) caisse(x, 3, z, 1.2); else if (i % 4 === 1) baril(x, 2, z, rr() < .5); else if (i % 4 === 2) caisse(x, 2, z, .8);
+      else { const f = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); creerMur({ p: { type: 'pierre', longueur: 3, hauteur: 2, duree: 30, couleur: 0xc0a070 } }, 'nanoforge', q.setY(0), f, null); }
+      SON.sImpact(q, 1, .3);
+    }, i * 120);
+  }
+}
+function melangerMonde(s) {
+  const A = ARENE.taille - 6, rnd = () => (Math.random() * 2 - 1) * A;
+  for (const a of acteurs) if (a !== s.source && a.teleporter && a.vivant()) { const p = new THREE.Vector3(rnd(), 0, rnd()); V.gerbe(a.centre(), 0xb080ff, 20, 4); a.teleporter(p); V.gerbe(p.clone().setY(1), 0xb080ff, 20, 4); }
+  for (const e of ents) if (!e.debris && Math.random() < .6) { e.b.setTranslation({ x: rnd(), y: 4 + Math.random() * 10, z: rnd() }, true); e.b.setAngvel({ x: Math.random() * 6, y: Math.random() * 6, z: Math.random() * 6 }, true); }
+  for (let i = 0; i < 6; i++) frappeCiel('foudre', new THREE.Vector3(rnd(), 0, rnd()), 2, {}, s.source, 'foudre');
+}
+
+/* bassin gelé : une plaque de glace solide sur l'eau */
+function gelerBassin(duree) {
+  const E = ARENE.eau; if (E.gele) return; E.gele = true;
+  const w = E.x1 - E.x0, d = E.z1 - E.z0, cx = (E.x0 + E.x1) / 2, cz = (E.z0 + E.z1) / 2;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, .3, d), new THREE.MeshPhysicalMaterial({ color: 0xd8f4ff, roughness: .05, transparent: true, opacity: .8, clearcoat: 1 }));
+  m.position.set(cx, E.y - .1, cz); m.receiveShadow = true; scene.add(m);
+  const corps = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(cx, E.y - .1, cz));
+  world.createCollider(R.ColliderDesc.cuboid(w / 2, .15, d / 2).setFriction(.02).setCollisionGroups(groupes(G.DECOR, TOUT)), corps);
+  SON.sGlace(m.position, 1);
+  setTimeout(() => { scene.remove(m); world.removeRigidBody(corps); E.gele = false; }, duree * 1000);
+}
+
+/* effet de lancement : étincelles à la main, cercle runique au sol (niveau 3+), colonne de lumière (niveau 6+) */
+function effetLancement(l, el, niv, main) {
+  const col = couleur(el);
+  for (let i = 0; i < 14; i++) V.particule({ p: main, v: V.R3(1).normalize().multiplyScalar(2 + Math.random() * 2), vie: .3, t0: .12, t1: 0, c0: C(col).multiplyScalar(3), cell: 2, frein: 4 });
+  V.lumiere(main, col, 10 + niv * 3, 6, .25);
+  if (niv >= 3) V.cercle(l.pos.clone().setY(l.pos.y + .05), col, 1.2 + niv * .25, .9 + niv * .08);
+  if (niv >= 6) { V.cercle(main.clone(), col, .8 + niv * .08, .6, false); V.colonne(l.pos, col, niv); }
+}

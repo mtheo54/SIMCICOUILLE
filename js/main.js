@@ -6,9 +6,10 @@ import { loadHumans } from './human.js';
 import { initVfx, majVfx, lumiere } from './vfx.js';
 import { Joueur } from './joueur.js';
 import { Arsenal } from './armes.js';
-import { ennemis, placerMannequins, vague, lierEnnemis, Leurre } from './ennemis.js';
+import { ennemis, placerMannequins, vague, lierEnnemis, Leurre, invoquer } from './ennemis.js';
 import { acteurs, lancer, arreterCanal, canalActif, majSorts, majEtats, lierSorts, MONDE, contactsViolents } from './sorts.js';
 import { SORTS, GRIM, charger } from './magie.js';
+import './magie10.js';
 import { initEntrees, IN, finImage, appui, liberer } from './entrees.js';
 import * as UI from './interface.js';
 import { debloquerSon, placerAuditeur } from './son.js';
@@ -21,8 +22,17 @@ const etat = {
   reprendre: () => { etat.pause = false; IN.bloque = false; $('#c').requestPointerLock?.(); },
   ralenti: () => MONDE.echelle < 1,
   invoquerLeurres: (n, d) => { for (let i = 0; i < n; i++) leurres.push(new Leurre(joueur, i, d)); },
+  invoquer: (P, p) => invoquer(P, p),
+  historique: [],
+  /* retour dans le temps : position et vie d'il y a s secondes */
+  retour: (s) => {
+    const h = etat.historique, i = Math.max(0, h.length - 1 - Math.round(s * 10)), e = h[i]; if (!e) return;
+    for (let k = h.length - 1; k > i; k -= 2) { const q = h[k]; for (let j = 0; j < 3; j++) particuleRetour(q.p); }
+    joueur.teleporter(e.p.clone()); joueur.vie = Math.max(joueur.vie, e.vie); h.length = i + 1; UI.flash(.35); UI.annonce('Retour dans le temps', 1.5);
+  },
 };
 const leurres = [];
+let particuleRetour = () => {};
 let joueur, arsenal, file;
 
 function progression(k, txt) { $('#charge i').style.width = Math.round(k * 100) + '%'; $('#charge span').textContent = txt; }
@@ -42,7 +52,8 @@ async function demarrer() {
   charger();
   joueur = new Joueur(scene); acteurs.push(joueur);
   arsenal = new Arsenal(joueur);
-  lierSorts(joueur, UI); lierEnnemis(joueur, UI);
+  lierSorts(joueur, UI, etat); lierEnnemis(joueur, UI);
+  const V = await import('./vfx.js'); particuleRetour = p => V.particule({ p: p.clone().add(new THREE.Vector3(0, 1 + Math.random(), 0)), v: new THREE.Vector3(), vie: .8, t0: .3, t1: 0, c0: new THREE.Color(0xa0c8ff).multiplyScalar(2), cell: 0 });
   placerMannequins();
   initEntrees($('#c'));
   UI.initInterface(joueur, arsenal, etat); UI.initGrimoire();
@@ -92,11 +103,11 @@ function boucle(t) {
     const page = GRIM.pages[etat.pageActive];
     if (page && IN.clics[2] && joueur.vivant() && !joueur.perso.rag) {
       const S = SORTS[page.sort], r = etat.recharges[etat.pageActive] || 0;
-      const cout = S.p.canal ? S.cout * .25 : S.cout;
+      const cout = joueur.bonus.ascension ? 0 : S.p.canal ? S.cout * .25 : S.cout;
       if (r > 0) { } else if (joueur.mana < cout) UI.annonce('Pas assez de mana', 1);
       else {
         const res = lancer(page, joueur, etat);
-        if (res) { joueur.mana -= cout; etat.recharges[etat.pageActive] = S.recharge; joueur.attaqueT = .6; }
+        if (res) { joueur.mana -= cout; etat.recharges[etat.pageActive] = joueur.bonus.ascension ? Math.min(S.recharge, .5) : S.recharge; joueur.attaqueT = .6; }
       }
     }
     arsenal.maj(dt, IN.clics[0] && !joueur.perso.rag, IN.boutons[0] && !joueur.perso.rag);
@@ -104,7 +115,10 @@ function boucle(t) {
   for (let i = 0; i < etat.recharges.length; i++) if (etat.recharges[i] > 0) etat.recharges[i] -= dt;
 
   if (!etat.pause) {
+    // micro-arrêt à l'impact (sensation de coup)
+    if (MONDE.hitstop > 0) { MONDE.hitstop -= dt; dt *= .15; }
     joueur.maj(dt, enJeu);
+    etat.histT = (etat.histT || 0) + dt; if (etat.histT > .1) { etat.histT = 0; etat.historique.push({ p: joueur.pos.clone(), vie: joueur.vie }); if (etat.historique.length > 300) etat.historique.shift(); }
     // physique à pas fixe (ralentie pendant le sort Ralenti)
     acc += dt * MONDE.echelle;
     let n = 0;

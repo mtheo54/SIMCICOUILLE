@@ -51,7 +51,7 @@ export function initInterface(joueur, arsenal, etatJeu) {
     <div id="annonces"></div>
     <div id="chiffres"></div>
     <div id="fil"></div>
-    <div id="voile"></div>`;
+    <div id="voile"></div><div id="flash"></div>`;
   addEventListener('keydown', e => { if (e.code === 'KeyH' && jeu.enJeu()) basculerAide(); });
   renduBarreSorts();
 }
@@ -88,6 +88,7 @@ export function majHud(dt) {
   $('#voile').style.boxShadow = `inset 0 0 ${120 + (1 - vie) * 200}px rgba(${J.flashDegats > 0 ? '200,20,20' : '120,0,0'},${Math.min(.75, J.flashDegats * .6 + Math.max(0, .45 - vie) * 1.2)})`;
   document.body.classList.toggle('ralenti', jeu.ralenti());
 }
+export function flash(k = 1) { const v = $('#flash'); if (!v) return; v.style.transition = 'none'; v.style.opacity = Math.min(1, k); requestAnimationFrame(() => { v.style.transition = 'opacity 1.6s ease-out'; v.style.opacity = 0; }); }
 export function annonce(txt, duree = 2.5) {
   const d = document.createElement('div'); d.className = 'annonce'; d.textContent = txt; $('#annonces').appendChild(d);
   setTimeout(() => d.classList.add('fin'), duree * 1000); setTimeout(() => d.remove(), duree * 1000 + 600);

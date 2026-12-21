@@ -45,8 +45,10 @@ Python 3 avec Pillow (textures), Node.js (conversion depuis la version navigateu
 ## L'Arène (prototype de combat, navigateur)
 
 Prototype rapide des systèmes de combat décrits dans `docs/` avant de les porter dans Godot :
-- **sorts** : 51 éléments (6 de base, 21 de niveau 2, 20 de niveau 3, 4 de niveau 4) et environ 75 sorts
-  (projectiles, rayons, cônes, zones, murs et dômes, piliers, chaînes d'éclairs, trou noir, tornade, vague, télékinésie…) ;
+- **sorts** : 169 éléments du niveau 1 au niveau 10 (magie et science, recettes de `docs/MAGIE.md`) et environ 190 sorts :
+  projectiles, rayons, cônes, zones, murs et dômes, piliers, chaînes d'éclairs, trou noir, tornade, vague, télékinésie,
+  tourelles, drones et robots alliés, invocations, nukes avec champignon, pluies de météores, laser orbital, portails,
+  retour dans le temps, arrêt du temps, et les ultimes (Big Bang, Genèse, Ascension, Apocalypse, Fin des temps) ;
 - **grimoire** (touche Tab) : fusion de deux éléments dans l'alambic (recettes de `docs/MAGIE.md`, et éléments **générés**
   à partir des traits pour les fusions inconnues), écriture des pages au **tracé de runes**, enchantement des armes,
   maîtrise ; un **mode test** permet tout sans s'entraîner ;
@@ -58,7 +60,7 @@ Prototype rapide des systèmes de combat décrits dans `docs/` avant de les port
 - mannequins d'entraînement et vagues d'ennemis (touche V).
 
 Lancer : servir le dossier avec un petit serveur (`python3 -m http.server`) puis ouvrir `index.html`.
-Le code est en modules : `js/magie.js` (éléments, recettes, sorts, grimoire), `js/sorts.js` (effets et réactions),
+Le code est en modules : `js/magie.js` (éléments, recettes, sorts, grimoire), `js/magie10.js` (science et niveaux 5 à 10), `js/sorts.js` (effets et réactions),
 `js/physique.js`, `js/perso.js` (personnages et ragdoll), `js/joueur.js`, `js/armes.js`, `js/ennemis.js`,
 `js/interface.js` (HUD et grimoire), `js/vfx.js`, `js/son.js` (bruitages synthétisés), `js/scene.js`.
 

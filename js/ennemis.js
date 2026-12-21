@@ -93,6 +93,7 @@ export class Ennemi {
   maj(dt) {
     const st = this.st;
     majEtats(this, dt);
+    if (this.invoqueT > 0 && this.vivant()) { this.invoqueT -= dt; if (this.invoqueT <= 0) { V.gerbe(this.centre(), this.equipe === 'joueur' ? 0x80ffa0 : 0x9060ff, 30, 4); this.vie = 0; this.perso.group.visible = false; this.mortT = .1; this.col.setEnabled(false); return; } }
     if (this.mortT > 0) {
       this.mortT -= dt; this.perso.maj(dt);
       if (this.mortT <= 0) { if (this.type === 'mannequin') this.renaitre(); else this.retirer(); }
@@ -238,3 +239,15 @@ export function vague(n = 5) {
   SON.sMagie(joueur.pos, .5, .4);
 }
 export const ennemisVivants = () => ennemis.filter(e => e.type !== 'mannequin' && e.vivant()).length;
+
+/* invocations des sorts : doubles, clones, zombies (alliés) ou monstres d'une autre dimension (hostiles à tous) */
+export function invoquer(P, centre) {
+  for (let i = 0; i < P.nb; i++) {
+    const a = i / P.nb * 6.28, p = centre.clone().add(new THREE.Vector3(Math.cos(a) * (1 + P.nb * .25), 0, Math.sin(a) * (1 + P.nb * .25)));
+    const e = new Ennemi('brute', p);
+    e.invoqueT = P.duree; e.T = { ...e.T, vitesse: 5.2, deg: 18 };
+    if (P.hostiles) { e.equipe = 'monstre'; e.nom = 'Créature'; e.vie = e.vieMax = 160; e.perso.group.scale.multiplyScalar(1.35); e.perso.couleurBase = new THREE.Color(.5, .3, .8); e.perso.emisBase = new THREE.Color(0x30104a); }
+    else { e.equipe = 'joueur'; e.nom = P.zombie ? 'Zombie' : 'Clone'; if (P.zombie) { e.perso.couleurBase = new THREE.Color(.55, .85, .5); } else { e.perso.emisBase = new THREE.Color(0x103020); } }
+    for (let k = 0; k < 20; k++) V.particule({ p: p.clone().add(new THREE.Vector3((Math.random() - .5), Math.random() * 2, (Math.random() - .5))), v: new THREE.Vector3(0, 2, 0), vie: .8, t0: .25, t1: 0, c0: new THREE.Color(P.hostiles ? 0x9060ff : P.zombie ? 0x80c060 : 0x80ffa0).multiplyScalar(2), cell: 0 });
+  }
+}

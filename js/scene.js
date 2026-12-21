@@ -204,7 +204,7 @@ export function voiture(slug, x, z, rotY, couleur) {
 }
 
 /* arbre inflammable (fixe) */
-function arbre(x, z, r) {
+export function arbre(x, z, r) {
   const g = new THREE.Group();
   const h = 3.5 + r() * 2;
   const t = new THREE.Mesh(new THREE.CylinderGeometry(.16, .28, h, 8), M.tronc); t.position.y = h / 2; t.castShadow = true; g.add(t);

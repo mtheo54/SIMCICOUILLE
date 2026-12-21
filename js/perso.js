@@ -236,7 +236,7 @@ export class Perso {
   teindre(c, k) {
     const u = this.h.mat.userData; if (!this._em) { this._em = new THREE.Color(); }
     this.h.mat.emissive = this.h.mat.emissive || new THREE.Color();
-    if (!c || k <= 0) { this.h.mat.emissive.setRGB(0, 0, 0); this.h.mat.color.setRGB(1, 1, 1); return; }
+    if (!c || k <= 0) { this.h.mat.emissive.copy(this.emisBase || new THREE.Color(0)); this.h.mat.color.copy(this.couleurBase || new THREE.Color(1, 1, 1)); return; }
     this.h.mat.emissive.copy(c).multiplyScalar(k * .5); this.h.mat.color.setRGB(1, 1, 1).lerp(c, k * .6);
   }
 }

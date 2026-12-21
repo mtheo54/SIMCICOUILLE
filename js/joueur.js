@@ -17,7 +17,7 @@ export class Joueur {
   constructor(scene) {
     this.perso = new Perso({ ...lookAleatoire(Math.random, { sil: 'm', top: 'veste', topC: 0x26232e, bottom: 'jogging', botC: 0x1a1a20 }), hairC: 0x2a1a10, hair: 'court', skin: 0xd09a74 }, { joueur: true });
     scene.add(this.perso.group);
-    this.perso.onPas = () => { if (this.sol) sPas(this.pos, this.vh > 6 ? .18 : .1); };
+    this.perso.onPas = () => { if (!this.sol) return; sPas(this.pos, this.vh > 6 ? .18 : .1); if (this.vh > 6) for (let i = 0; i < 3; i++) V.particule({ p: this.pos.clone().add(new THREE.Vector3((Math.random() - .5) * .4, .05, (Math.random() - .5) * .4)), v: new THREE.Vector3((Math.random() - .5), .6, (Math.random() - .5)), vie: .7, t0: .2, t1: .6, c0: new THREE.Color(0x8a7a68), a0: .35, cell: 1, add: false }); };
     const p = ARENE.spawnJoueur;
     this.corps = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y + DEMI + RAYON, p.z));
     this.col = world.createCollider(R.ColliderDesc.capsule(DEMI, RAYON).setCollisionGroups(groupes(G.JOUEUR, TOUT & ~(1 << G.RAGDOLL))), this.corps);
@@ -62,7 +62,7 @@ export class Joueur {
   soigner(n) { if (this.vivant()) this.vie = Math.min(this.vieMax, this.vie + n); }
   /* impulsion (souffle, coup) : au-delà d'un seuil, on part en ragdoll */
   choc(imp, point = null) {
-    if (this.bonus.peau || this.bonus.intangible) imp = imp.clone().multiplyScalar(.25);
+    if (this.bonus.peau || this.bonus.intangible || this.bonus.exo) imp = imp.clone().multiplyScalar(.25);
     const f = imp.length() / 80;
     if (f > 7 && this.vivant()) {
       this.perso.ragdoll(this.v.clone(), imp, point); this.ragT = 1.6; this.col.setEnabled(false);
@@ -123,7 +123,9 @@ export class Joueur {
       return;
     }
     // régénération
-    this.mana = Math.min(this.manaMax, this.mana + dt * 7);
+    this.mana = Math.min(this.manaMax, this.mana + dt * 7 * (this.bonus.reacteur ? 4 : 1));
+    if (this.bonus.ascension) { this.mana = this.manaMax; this.vie = Math.min(this.vieMax, this.vie + dt * 20); if (Math.random() < dt * 30) V.particule({ p: this.pos.clone().add(new THREE.Vector3((Math.random() - .5) * 1.5, Math.random() * 2, (Math.random() - .5) * 1.5)), v: new THREE.Vector3(0, 2, 0), vie: .8, t0: .15, t1: 0, c0: new THREE.Color(0xfff0b0).multiplyScalar(3), cell: 0 }); }
+    if (this.bonus.invisible) this.cache = .2;
     if (this.bonus.regen) this.soigner(dt * 5);
     if (this.bonus.frenesie) this.vie = Math.max(1, this.vie - dt * 2.5);
     if (this.st.immobilise > 0 || this.st.etourdi > 0) enJeu = false;
@@ -136,7 +138,7 @@ export class Joueur {
     const veut = new THREE.Vector3().addScaledVector(f, av).addScaledVector(dr, lat); if (veut.lengthSq() > 1) veut.normalize();
     const sprint = enJeu && tient('ShiftLeft') && av > 0 && this.endu > 1 && !this.visee;
     if (sprint && this.vh > 3) this.endu = Math.max(0, this.endu - dt * 16); else this.endu = Math.min(this.enduMax, this.endu + dt * 24);
-    let vmax = sprint ? 8.6 : 5.4; if (this.visee) vmax = 3.4; if (gueue) vmax *= nage ? .55 : .62; if (this.bonus.vitesse) vmax *= 1.7; if (this.bonus.peau) vmax *= .7;
+    let vmax = (sprint ? 8.6 : 5.4) * (this.bonus.vol ? 1.6 : 1); if (this.visee) vmax = 3.4; if (gueue) vmax *= nage ? .55 : .62; if (this.bonus.vitesse) vmax *= 1.7; if (this.bonus.peau) vmax *= .7;
 
     // saut (avec mémoire courte et temps de grâce)
     if (enJeu && appui('Space')) this.sautBuf = .14; else this.sautBuf -= dt;
@@ -154,7 +156,7 @@ export class Joueur {
     // glissade / écrasement
     const ctrl = enJeu && appui('ControlLeft');
     if (ctrl && this.sol && this.vh > 5.5 && this.glisseT <= 0) { this.glisseT = .9; const b = new THREE.Vector3(this.v.x, 0, this.v.z).normalize(); this.v.x += b.x * 3; this.v.z += b.z * 3; sSouffle(this.pos, .6, .5, .25); }
-    if (ctrl && !this.sol && !this.ecrase && !nage) { this.ecrase = true; this.v.set(this.v.x * .2, -32, this.v.z * .2); this.hauteurDebut = this.pos.y; }
+    if (ctrl && !this.sol && !this.ecrase && !nage && !this.bonus.vol) { this.ecrase = true; this.v.set(this.v.x * .2, -32, this.v.z * .2); this.hauteurDebut = this.pos.y; }
     if (this.glisseT > 0) { this.glisseT -= dt; if (!tient('ControlLeft') && this.glisseT < .6) this.glisseT = Math.min(this.glisseT, .1); }
 
     // accélération
@@ -175,6 +177,7 @@ export class Joueur {
     if (this.dashT > 0) this.v.y = Math.max(this.v.y - GRAV * .2 * dt, 0);
     else if (this.mur) this.v.y = Math.max(this.v.y - GRAV * .25 * dt, -1.5);
     else if (nage) { this.v.y += (tient('Space') ? 6 : -1.5) * dt * 3; this.v.y *= 1 - dt * 3; }
+    else if (this.bonus.vol) { const voulu = (enJeu && tient('Space') ? 9 : 0) - (enJeu && tient('ControlLeft') ? 9 : 0); this.v.y += (voulu - this.v.y) * Math.min(1, dt * 4); if (Math.random() < dt * 20) V.particule({ p: this.pos.clone(), v: new THREE.Vector3(0, -2, 0), vie: .5, t0: .3, t1: 0, c0: new THREE.Color(0xc0b0ff).multiplyScalar(2), cell: 0 }); }
     else if (this.bonus.planer && this.v.y < 0 && tient('Space')) this.v.y = Math.max(this.v.y - GRAV * .15 * dt, -2);
     else this.v.y -= GRAV * dt;
 
@@ -182,7 +185,7 @@ export class Joueur {
     if (this.sautBuf > 0) {
       if (glisse) { this.v.y = SAUT * .95; const h = new THREE.Vector3(this.v.x, 0, this.v.z).multiplyScalar(1.12); this.v.x = h.x; this.v.z = h.z; this.glisseT = 0; this.sautBuf = 0; this.sol = false; this.solT = 0; }
       else if (this.rebondT > 0) { this.v.y = SAUT * (1 + clamp(this.hauteurChute / 6, 0, 1)); this.rebondT = 0; this.sautBuf = 0; this.sol = false; this.solT = 0; V.onde(this.pos.clone().add(new THREE.Vector3(0, .05, 0)), 0x9fd8ff, 3, .35); }
-      else if (this.solT > 0 && !nage) { this.v.y = SAUT; this.sautBuf = 0; this.sol = false; this.solT = 0; this.sautsMuraux = 0; }
+      else if (this.solT > 0 && !nage) { this.v.y = SAUT * (this.bonus.exo ? 1.5 : 1); this.sautBuf = 0; this.sol = false; this.solT = 0; this.sautsMuraux = 0; }
       else if (this.mur) { const n = this.mur.n; this.v.set(n.x * 8 + f.x * 4, SAUT * .95, n.z * 8 + f.z * 4); this.mur = null; this.murT = 0; this.sautBuf = 0; this.sautsMuraux++; this.murInterdit = .25; sSouffle(this.pos, 1, .2, .3); }
       else if (!this.sol && this.sautsMuraux < 3) {
         const n = this.murProche();
@@ -210,7 +213,8 @@ export class Joueur {
         souffle(c, 4.5, 9, { leve: 1 }); this.onEcrase?.(c, 4.5);
         V.onde(c.clone().add(new THREE.Vector3(0, .05, 0)), 0xbfe0ff, 6, .5); V.etincelles(c, 16, 0xd8d0c0, 6); sTerre(c, .8); this.secouer(.6);
         for (let i = 0; i < 20; i++) V.fumee(c.clone().add(V.R3(1.5)).setY(c.y + .2), .6, 0x8a7a68);
-      } else if (vy < -16) { const deg = (-vy - 16) * 3; this.degats(deg); sImpact(this.pos, 1, .5); }
+      } else if (vy < -16) { const deg = (-vy - 16) * 3; if (!this.bonus.vol) this.degats(deg); sImpact(this.pos, 1, .5); }
+      if (vy < -9) { const c = new THREE.Vector3(n.x, n.y - DEMI - RAYON + .05, n.z); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; V.particule({ p: c, v: new THREE.Vector3(Math.cos(a) * 3, .4, Math.sin(a) * 3), vie: .7, t0: .25, t1: .7, c0: new THREE.Color(0x8a7a68), a0: .4, cell: 1, add: false, frein: 3 }); } }
       this.sautsAir = 0; this.sautsMuraux = 0;
     }
     if (this.rebondT > 0) this.rebondT -= dt;
@@ -229,6 +233,9 @@ export class Joueur {
     if (this.attaqueT > 0) this.attaqueT -= dt;
     this.perso.group.position.copy(this.pos); this.perso.group.rotation.y = this.yaw;
     this.perso.group.visible = !(this._camD < .5);
+    const echelleVoulue = (this.perso.look.height || 1) * this.perso.h.scale * (this.bonus.mutant ? 1.35 : 1);
+    this.perso.group.scale.setScalar(lerp(this.perso.group.scale.x, echelleVoulue, Math.min(1, dt * 4)));
+    const mj = this.perso.h.mat, transp = !!this.bonus.invisible; if (mj.transparent !== transp) { mj.transparent = transp; mj.opacity = transp ? .2 : 1; mj.needsUpdate = true; }
     this.perso.maj(dt, { vitesse: this.sol ? this.vh : 0, air: !this.sol && !nage && !this.mur, glisse, nage, visee: this.visee, tangage: this.camPitch });
     if (this.mur) this.perso.piv.rotation.z = this.mur.cote * .35;
     // traînée en courant vite

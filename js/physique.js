@@ -115,23 +115,21 @@ export function dansSphere(centre, r, cb) {
 /* ---------- forces ---------- */
 /* impulsion radiale (explosion, souffle) : décroît avec la distance, plafonnée selon la masse */
 export function souffle(centre, rayonM, force, opts = {}) {
-  const vus = new Set();
-  dansSphere(centre, rayonM, (c, cible) => {
-    const b = c.parent();
-    if (!b || vus.has(b.handle)) return;
-    vus.add(b.handle);
-    if (!b.isDynamic()) return;
+  // on collecte d'abord les corps (Rapier n'accepte pas de modifier le monde pendant une requête), puis on pousse
+  const corps = new Map();
+  dansSphere(centre, rayonM, (c) => { const b = c.parent(); if (b && b.isDynamic()) corps.set(b.handle, b); });
+  for (const b of corps.values()) {
     const t = b.translation();
     const d = new THREE.Vector3(t.x - centre.x, t.y - centre.y + (opts.leve ?? .6), t.z - centre.z);
     const dist = Math.max(.3, d.length());
     const k = Math.pow(Math.max(0, 1 - dist / rayonM), 1.3);
-    if (k <= 0) return;
+    if (k <= 0) continue;
     d.normalize();
     const m = b.mass();
     const imp = Math.min(force * k * m, force * 40 * k);   // les objets très lourds bougent moins
     b.applyImpulse({ x: d.x * imp, y: d.y * imp, z: d.z * imp }, true);
     b.applyTorqueImpulse({ x: (Math.random() - .5) * imp * .3, y: (Math.random() - .5) * imp * .3, z: (Math.random() - .5) * imp * .3 }, true);
-  });
+  }
 }
 
 /* impulsion dirigée sur un corps */
