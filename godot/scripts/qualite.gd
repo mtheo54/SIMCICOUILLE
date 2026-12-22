@@ -95,6 +95,7 @@ static func appliquer(vp: Viewport, env: Environment, soleil: DirectionalLight3D
 	_globale("details_portee", v("details_sol"))
 	if vp:
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][v("msaa")]
+		vp.msaa_2d = Viewport.MSAA_4X if niveau >= 1 else Viewport.MSAA_2X   # interface aux bords nets
 		vp.scaling_3d_scale = v("echelle_rendu")
 		vp.mesh_lod_threshold = v("lod_maillages")
 		vp.use_taa = niveau >= 2

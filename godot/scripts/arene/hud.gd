@@ -98,7 +98,7 @@ func _draw() -> void:
 		var runes: Array = s.runes
 		draw_circle(r.position + Vector2(w * 0.5, 38), 22, Color(0.06, 0.07, 0.14, 0.95))
 		draw_arc(r.position + Vector2(w * 0.5, 38), 22, 0, TAU, 32, Color(sc, 0.8), 2.0)
-		Runes.icone(self, String(runes[0]) if runes.size() > 0 else "arcane", r.position + Vector2(w * 0.5, 38), 15.0)
+		Logos.sort(self, s, r.position + Vector2(w * 0.5, 38), 21.0)
 		for j in mini(runes.size() - 1, 9):
 			var ang := -PI * 0.95 + j * (PI * 0.21)
 			var pp := r.position + Vector2(w * 0.5, 38) + Vector2(cos(ang), sin(ang)) * 31.0

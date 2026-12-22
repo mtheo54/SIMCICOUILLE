@@ -1,10 +1,16 @@
 class_name HudMonde
 extends Control
-## Interface de combat du monde : vie et mana, six sorts, viseur, boussole, barres des monstres, épreuve en cours,
-## messages, grande carte (M). Tout est dessiné par code, dans le style des menus (or, nuit, Barlow Condensed).
+## Interface de combat du monde : portrait, vie et mana, six cartes de sorts, viseur, boussole, barres des monstres,
+## épreuve en cours, messages, grande carte (M). Tout est en papier découpé (voir decoupe.gd) : noir, blanc et
+## la couleur du sort choisi, formes penchées qui frémissent.
 
 const OR := ThemeOnirique.OR
 const NUIT := ThemeOnirique.NUIT
+const NOIR := Decoupe.NOIR
+const BLANC := Decoupe.BLANC
+const VIE := Color(1.0, 0.16, 0.3)
+const MANA := Color(0.24, 0.47, 1.0)
+const COULEURS_BIOME := [Color(0.3, 0.85, 0.35), Color(1.0, 0.45, 0.65), Color(0.6, 0.35, 1.0), Color(1.0, 0.6, 0.15), Color(0.35, 0.75, 1.0), Color(0.2, 0.8, 0.7)]
 
 var monde: Node
 var combat: Combat
@@ -13,12 +19,19 @@ var carte_ouverte := false
 var _gras: Font
 var _fin: Font
 var _t := 0.0
+var _pv_avant := 1.0
 var _pv := 1.0                          # vie affichée en retard (on voit ce qu'on vient de perdre)
 var _touche := 0.0                      # croix du viseur quand un coup porte
 var _choix_t := 0.0
 var _choix := -1
 var _biome := -1
 var _biome_t := 0.0
+var _pas := 0                           # frémissement du papier (huit découpes par seconde)
+var _mal := 0.0                         # secousse quand on est blessé
+var _gonfle: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # agrandissement de chaque carte de sort
+var _elan: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _portrait: SubViewport
+var _portrait_de := ""
 
 
 func _ready() -> void:
@@ -26,6 +39,40 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gras = ThemeOnirique.gras()
 	_fin = ThemeOnirique.normal()
+
+
+## Le portrait : la tête du vrai héros, photographiée une seule fois à chaque changement de classe
+func _photographier(c: String) -> void:
+	_portrait_de = c
+	if _portrait:
+		_portrait.queue_free()
+	_portrait = SubViewport.new()
+	_portrait.size = Vector2i(464, 464)
+	_portrait.own_world_3d = true
+	_portrait.transparent_bg = true
+	_portrait.msaa_3d = Viewport.MSAA_4X
+	_portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_portrait)
+	var corps: Node3D = (load("res://assets/heros/heros_%s.glb" % c) as PackedScene).instantiate()
+	_portrait.add_child(corps)
+	Toon.appliquer(corps, 0.012, false)
+	corps.rotation.y = 0.35
+	var soleil := DirectionalLight3D.new()
+	soleil.rotation = Vector3(-0.6, 0.7, 0)
+	soleil.light_energy = 1.1
+	_portrait.add_child(soleil)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_CLEAR_COLOR
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.75, 0.72, 0.9)
+	we.environment.ambient_light_energy = 0.7
+	_portrait.add_child(we)
+	var cam := Camera3D.new()
+	cam.fov = 26.0
+	_portrait.add_child(cam)
+	cam.position = Vector3(0, 1.62, 2.3)
+	cam.look_at(Vector3(0, 1.5, 0))
 
 
 func touche() -> void:
@@ -41,8 +88,19 @@ func _process(dt: float) -> void:
 	_touche = maxf(_touche - dt, 0.0)
 	_choix_t = maxf(_choix_t - dt, 0.0)
 	_biome_t = maxf(_biome_t - dt, 0.0)
+	_mal = maxf(_mal - dt * 3.5, 0.0)
+	_pas = int(_t * 8.0)
 	if combat:
+		if heros.classe != _portrait_de:
+			_photographier(heros.classe)
+		for i in 6:                     # ressort : la carte choisie dépasse puis revient
+			var voulu := 1.0 if i == combat.choix else 0.0
+			_elan[i] += ((voulu - _gonfle[i]) * 520.0 - _elan[i] * 26.0) * minf(dt, 0.03)
+			_gonfle[i] = clampf(_gonfle[i] + _elan[i] * minf(dt, 0.03), 0.0, 1.25)
 		var p := combat.pv / combat.pv_max
+		if p < _pv_avant - 0.005:
+			_mal = clampf(0.35 + (_pv_avant - p) * 3.0, _mal, 1.0)
+		_pv_avant = p
 		_pv = maxf(p, move_toward(_pv, p, dt * 0.4))
 		if combat.choix != _choix:
 			_choix = combat.choix
@@ -100,99 +158,164 @@ func _draw() -> void:
 
 # ---------------------------------------------------------------- héros
 
+## Repère penché : tout ce qui suit est dessiné tourné autour de p
+func _repere(p: Vector2, angle := 0.0, ech := 1.0) -> void:
+	draw_set_transform(p + _secousse(), angle, Vector2(ech, ech))
+
+
+func _droit() -> void:
+	draw_set_transform(Vector2.ZERO)
+
+
+func _secousse() -> Vector2:
+	return Vector2(Decoupe.hasard(int(_t * 40.0)), Decoupe.hasard(int(_t * 40.0) + 9)) * _mal * 9.0
+
+
+## Jauge découpée : papier noir, liseré blanc, remplissage penché, perte récente en blanc
+func _jauge(l: float, h: float, k: float, c: Color, graine: int, retard := -1.0) -> void:
+	var b := h * 0.42
+	Decoupe.piece(self, Decoupe.froisser(Decoupe.biais(Vector2(-8, -6), l + 16, h + 12, b * 1.2), graine, 3.0, _pas), NOIR, BLANC, 3.0)
+	if retard > k + 0.002:
+		draw_colored_polygon(Decoupe.biais(Vector2.ZERO, maxf(l * retard, 2.0), h, b), BLANC)
+	if k > 0.004:
+		draw_colored_polygon(Decoupe.biais(Vector2.ZERO, l * clampf(k, 0.0, 1.0), h, b), c)
+		draw_colored_polygon(Decoupe.biais(Vector2(b * 0.62, 0), l * clampf(k, 0.0, 1.0), h * 0.34, b * 0.34), c.lightened(0.35))
+
+
 func _etat_heros(vp: Vector2) -> void:
-	var o := Vector2(44, vp.y - 118)
-	_texte(o + Vector2(0, -14), "NIVEAU %d" % combat.niveau_heros(), 26, OR, HORIZONTAL_ALIGNMENT_LEFT, -1, true)
-	_texte(o + Vector2(118, -14), Specialites.titre(combat.duo[0], combat.duo[1]), 21, ThemeOnirique.DOUX)
+	var o := Vector2(34, vp.y - 34)
+	var cl: Color = Specialites.LISTE[combat.duo[0]].couleur
+	# portrait : la tête du héros sort du cadre
+	_repere(o)
+	var cadre := Decoupe.froisser(PackedVector2Array([Vector2(26, -172), Vector2(172, -196), Vector2(190, -22), Vector2(2, 0)]), 3, 3.0, _pas)
+	Decoupe.piece(self, cadre, cl, BLANC, 5.0, NOIR, Vector2(9, 9))
+	Decoupe.trame(self, cadre, cl.darkened(0.45))
+	if _portrait:
+		var q := PackedVector2Array([Vector2(8, -232), Vector2(200, -232), cadre[2], cadre[3]])
+		var uv := PackedVector2Array()
+		for p in q:
+			uv.append((p - Vector2(-16, -232)) / 232.0)
+		draw_polygon(q, [Color.WHITE], uv, _portrait.get_texture())
+	# niveau
+	_repere(o + Vector2(2, 2), -0.09)
+	Decoupe.etiquette(self, Vector2(-14, -2), "NIV", 24, BLANC, NOIR, 0.0, 5, _pas)
+	Decoupe.gros(self, Vector2(40, 2), str(combat.niveau_heros()), 66, BLANC, NOIR, 18)
+	# vie
 	var k := combat.pv / combat.pv_max
-	var rouge := Color(0.93, 0.27, 0.3)
+	var rouge := VIE
 	if k < 0.3:
-		rouge = rouge.lerp(Color(1, 0.75, 0.6), 0.5 + 0.5 * sin(_t * 9.0))
-	_barre(o, 330, 24, k, rouge, _pv)
-	_texte(o + Vector2(20, 20), "%d / %d" % [ceili(combat.pv), int(combat.pv_max)], 19, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, true)
+		rouge = BLANC if fmod(_t * 5.0, 1.0) < 0.35 else VIE
+	_repere(Vector2(236, vp.y - 128), -0.05)
+	_jauge(300, 32, k, rouge, 7, _pv)
 	if combat.bouclier_pv > 0.0:
-		_barre(o + Vector2(0, -8), 330, 6, minf(combat.bouclier_pv / combat.pv_max, 1.0), Color(0.6, 0.9, 1.0))
-	_barre(o + Vector2(-13, 30), 290, 18, combat.mana / combat.mana_max, Color(0.36, 0.52, 1.0))
-	_texte(o + Vector2(6, 45), "%d" % int(combat.mana), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, true)
-	# expérience des deux classes
-	for i in 2:
-		var s: Dictionary = Specialites.LISTE[combat.duo[i]]
-		var req := Specialites.xp_requise(int(combat.niveaux_spe[i]))
-		_barre(o + Vector2(-20 + i * 134, 54), 126, 6, float(combat.xp[i]) / req, Color(s.couleur).lightened(0.15))
-	# dash, réacteur
-	var x := o.x + 2
+		draw_colored_polygon(Decoupe.biais(Vector2(0, -15), 300.0 * minf(combat.bouclier_pv / combat.pv_max, 1.0), 6, 3), Color(0.6, 0.92, 1.0))
+	Decoupe.gros(self, Vector2(8, 34), str(ceili(combat.pv)), 54 + int(_mal * 26.0), BLANC, NOIR, 16)
+	Decoupe.gros(self, Vector2(200, 27), "/ %d" % int(combat.pv_max), 24, BLANC, NOIR, 9, HORIZONTAL_ALIGNMENT_RIGHT, 96)
+	# mana
+	_repere(Vector2(228, vp.y - 72), -0.05)
+	_jauge(236, 17, combat.mana / combat.mana_max, MANA, 11)
+	Decoupe.gros(self, Vector2(8, 20), str(int(combat.mana)), 30, BLANC, NOIR, 10)
+	# dash : trois coups de ciseaux
 	for i in heros.charges_max:
 		var plein := heros.dash_charges >= i + 1
-		_losange(Vector2(x + i * 24, o.y + 82), 8.0, Color(1, 0.93, 0.8) if plein else Color(1, 1, 1, 0.35), plein)
+		var p := Decoupe.biais(Vector2(266 + i * 19, -4), 11, 24, 9)
+		Decoupe.piece(self, p, OR if plein else Color(NOIR, 0.55), NOIR if plein else Color(NOIR, 0.0), 3.0)
+	# les deux classes et leur expérience
+	_repere(Vector2(224, vp.y - 24), -0.05)
+	var x := 0.0
+	for i in 2:
+		var s: Dictionary = Specialites.LISTE[combat.duo[i]]
+		var part := float(combat.xp[i]) / Specialites.xp_requise(int(combat.niveaux_spe[i]))
+		var l := Decoupe.etiquette(self, Vector2(x, 0), "%s %d" % [String(s.nom).to_upper(), int(combat.niveaux_spe[i])], 19, BLANC if i == 0 else Color(BLANC, 0.75), NOIR, 0.0, 13 + i, 0)
+		draw_colored_polygon(Decoupe.biais(Vector2(x + 2, 3), maxf((l - 4) * part, 1.0), 4, 1), Color(s.couleur).lightened(0.15))
+		x += l + 8
+	# réacteur du scientifique
 	if heros.classe == "scientifique":
-		_barre(Vector2(x + heros.charges_max * 24 + 10, o.y + 77), 120, 9, heros.carburant / (Heros.CARBURANT * heros.mult_saut), Color(0.45, 0.95, 1.0))
+		_repere(Vector2(236, vp.y - 176), -0.05)
+		_jauge(150, 10, heros.carburant / (Heros.CARBURANT * heros.mult_saut), Color(0.45, 0.95, 1.0), 17)
+	_droit()
 	# surcharge : elle monte avec les grands sorts ; pleine, elle bloque tout
 	if combat.surcharge > 1.0 or combat.bloque > 0.0:
 		var u := combat.bloque / 3.0 if combat.bloque > 0.0 else combat.surcharge / 100.0
 		var c := Color(1.0, 0.75, 0.25).lerp(Color(1.0, 0.2, 0.12), 1.0 if combat.bloque > 0.0 else u)
-		_barre(Vector2(vp.x * 0.5 - 130, vp.y - 146), 260, 7, u, c)
-		_texte(Vector2(vp.x * 0.5 - 130, vp.y - 152), "Surchauffe" if combat.bloque > 0.0 else "Surcharge", 17, c.lightened(0.3), HORIZONTAL_ALIGNMENT_CENTER, 260)
-	# arme, à droite
-	var n := combat.maitrise.niveau(combat.nom_arme())
-	var d := Vector2(vp.x - 344, vp.y - 58)
-	_texte(d, String(combat.arme()[0]), 25, ThemeOnirique.TEXTE, HORIZONTAL_ALIGNMENT_RIGHT, 300, true)
-	_texte(d + Vector2(0, 24), "Clic droit     maîtrise %d" % n, 18, ThemeOnirique.DOUX, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+		draw_set_transform(Vector2(vp.x * 0.5 - 110, vp.y - 74) + (Vector2(Decoupe.hasard(_pas), 0) * 5.0 if combat.bloque > 0.0 else Vector2.ZERO), 0.03)
+		_jauge(220, 12, u, c, 19)
+		Decoupe.etiquette(self, Vector2(0, -8), "SURCHAUFFE !" if combat.bloque > 0.0 else "SURCHARGE", 21, NOIR, c, 0.0, 21, _pas)
+		_droit()
 	if Qualite.afficher_ips:
-		_texte(Vector2(vp.x - 344, 40), "%d img/s" % Engine.get_frames_per_second(), 18, ThemeOnirique.DOUX, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+		_texte(Vector2(vp.x - 344, 36), "%d img/s" % Engine.get_frames_per_second(), 18, ThemeOnirique.DOUX, HORIZONTAL_ALIGNMENT_RIGHT, 310)
 
 
 # ---------------------------------------------------------------- sorts
 
-func _hex(c: Vector2, r: float) -> PackedVector2Array:
-	var p := PackedVector2Array()
-	for i in 6:
-		p.append(c + Vector2.from_angle(PI / 6.0 + i * PI / 3.0) * r)
-	return p
-
-
+## Six cartes découpées en bas à droite. La carte choisie saute, prend la couleur du sort et éclate.
 func _sorts(vp: Vector2) -> void:
-	var y := vp.y - 78.0
-	var pas := 92.0
-	var x0 := vp.x * 0.5 - pas * 2.5
-	for i in combat.recettes.size():
-		var r: Dictionary = combat.recettes[i]
-		var vide: bool = (combat.grilles[i] as Dictionary).is_empty()
-		var choisi := i == combat.choix
-		var c := Vector2(x0 + i * pas, y - (8.0 if choisi else 0.0))
-		var ray := 42.0 if choisi else 34.0
-		var libre := not vide and combat.maitrise.debloque(r)
-		var cout := combat.cout_sort(r)
-		var paye := combat.mana_illimitee or combat.mana >= cout
-		var col: Color = r.couleur if libre else Color(0.5, 0.5, 0.58)
-		draw_colored_polygon(_hex(c, ray), Color(NUIT, 0.82))
-		if choisi:
-			draw_colored_polygon(_hex(c, ray - 3.0), Color(col, 0.28))
-		var bord := _hex(c, ray)
-		bord.append(bord[0])
-		draw_polyline(bord, OR if choisi else Color(1, 1, 1, 0.28), 3.0 if choisi else 1.5, true)
-		if not vide:
-			Runes.icone(self, String(r.runes[0]), c, ray * 0.5, 1.0 if libre and paye else 0.35)
-			# une perle par rang, dans la couleur du rang
-			var rang := int(r.niveau)
-			for k in rang:
-				draw_circle(c + Vector2((k - (rang - 1) * 0.5) * 6.5, ray * 0.66), 2.2, Maitrise.couleur_rang(rang))
-			if not libre:
-				_cadenas(c + Vector2(ray * 0.55, -ray * 0.45))
-		_texte(c + Vector2(-ray, -ray * 0.62), str(i + 1), 17, OR if choisi else ThemeOnirique.DOUX, HORIZONTAL_ALIGNMENT_LEFT, -1, true)
+	var base := Vector2(vp.x - 74, vp.y - 118)
 	var rec := combat.recette()
+	var x := 0.0
+	var ordre := []
+	for i in range(5, -1, -1):          # de droite à gauche ; la carte choisie prend plus de place
+		var g := _gonfle[i]
+		x -= 38.0 * g
+		ordre.append([i, base + Vector2(x, x * -0.035 - 16.0 * g)])
+		x -= 84.0 + 38.0 * g
+	ordre.sort_custom(func(a, b): return _gonfle[a[0]] < _gonfle[b[0]])
+	for e in ordre:
+		_carte_sort(e[0], e[1])
+	# le nom, sur une grande bande de papier
 	if not (combat.grilles[combat.choix] as Dictionary).is_empty():
-		var a := 0.75 + 0.25 * minf(_choix_t, 1.0)
-		_texte(Vector2(vp.x * 0.5 - 300, vp.y - 14), String(rec.nom), 25, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, 600, true)
-		if _choix_t > 0.0:
-			var q := minf(_choix_t, 1.0)
-			_texte(Vector2(vp.x * 0.5 - 300, vp.y - 168), "Rang %d, %s     maîtrise %d     %d mana" % [rec.niveau, Maitrise.nom_rang(int(rec.niveau)), combat.maitrise.niveau(String(rec.nom)), int(combat.cout_sort(rec))],
-				19, Color(Maitrise.couleur_rang(int(rec.niveau)).lightened(0.25), q), HORIZONTAL_ALIGNMENT_CENTER, 600)
+		var rang := int(rec.niveau)
+		var cr := Maitrise.couleur_rang(rang)
+		var saut := pow(maxf(_choix_t - 2.2, 0.0) / 0.3, 2.0)
+		draw_set_transform(Vector2(vp.x - 30 + saut * 60.0, vp.y - 214), 0.035)
+		Decoupe.etiquette(self, Vector2.ZERO, String(rec.nom).to_upper(), 42, NOIR, BLANC, 1.0, 23 + combat.choix, _pas, Color(rec.couleur).darkened(0.05))
+		var a := 0.0
+		for t in [["%d MANA" % int(combat.cout_sort(rec)), BLANC, MANA.darkened(0.25)], ["MAÎTRISE %d" % combat.maitrise.niveau(String(rec.nom)), BLANC, NOIR], ["RANG %d  %s" % [rang, Maitrise.nom_rang(rang).to_upper()], NOIR if cr.get_luminance() > 0.35 else BLANC, cr]]:
+			a -= Decoupe.etiquette(self, Vector2(a - 6, 22), t[0], 19, t[1], t[2], 1.0, 29 + int(a), 0) + 4.0
+		_droit()
+	# l'arme
+	draw_set_transform(Vector2(vp.x - 30, vp.y - 20), -0.035)
+	var l := Decoupe.etiquette(self, Vector2.ZERO, "%s  %d" % [String(combat.arme()[0]).to_upper(), combat.maitrise.niveau(combat.nom_arme())], 25, BLANC, NOIR, 1.0, 37, 0)
+	Decoupe.etiquette(self, Vector2(-l - 4, 0), "CLIC DROIT", 17, NOIR, OR, 1.0, 39, 0)
+	_droit()
+
+
+func _carte_sort(i: int, c: Vector2) -> void:
+	var r: Dictionary = combat.recettes[i]
+	var vide: bool = (combat.grilles[i] as Dictionary).is_empty()
+	var g := _gonfle[i]
+	var libre := not vide and combat.maitrise.debloque(r)
+	var paye := combat.mana_illimitee or combat.mana >= combat.cout_sort(r)
+	var col: Color = r.couleur if libre else Color(0.45, 0.43, 0.52)
+	var angle := Decoupe.hasard(i * 13 + 4) * 0.09 * (1.0 - g) + 0.06 * g
+	draw_set_transform(c, angle, Vector2.ONE * (1.0 + 0.42 * g))
+	if g > 0.05:
+		var ec := Decoupe.eclat(Vector2.ZERO, 11, 78.0 * g, 50.0 * g, 3 + i, _pas)
+		Decoupe.piece(self, ec, NOIR, BLANC, 3.0)
+	var pts := Decoupe.froisser(PackedVector2Array([Vector2(-35, -42), Vector2(39, -46), Vector2(35, 43), Vector2(-39, 40)]), i + 41, 4.0, _pas if g > 0.5 else 0)
+	Decoupe.piece(self, pts, NOIR.lerp(col, g), BLANC, 2.0 + 2.0 * g, Color(NOIR, 0.8 * (1.0 - g)), Vector2(5, 6))
+	if g > 0.5:
+		Decoupe.trame(self, pts, col.darkened(0.35))
+	if not vide:
+		var teinte := Color.WHITE if libre and paye else Color(0.42, 0.42, 0.55, 0.8)
+		Logos.sort(self, r, Vector2(0, -1), 37.0 + 9.0 * g, teinte)
+		if not libre:
+			_cadenas(Vector2(20, -24))
+		elif not paye:
+			Decoupe.etiquette(self, Vector2(2, 14), "MANA", 17, BLANC, MANA.darkened(0.2), 0.5, 43, 0)
+		# rang : petits coups de ciseaux dans la couleur du rang
+		var rang := int(r.niveau)
+		for k in rang:
+			draw_colored_polygon(Decoupe.biais(Vector2(-rang * 3.2 + k * 6.4, 37), 4.0, 9, 2.5), Maitrise.couleur_rang(rang) if g < 0.5 else BLANC)
+	Decoupe.etiquette(self, Vector2(-44, -28), str(i + 1), 22, NOIR if g < 0.5 else BLANC, BLANC if g < 0.5 else NOIR, 0.0, 47 + i, 0)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _cadenas(p: Vector2) -> void:
-	draw_circle(p, 11, Color(NUIT, 0.95))
-	draw_arc(p + Vector2(0, -2), 4.0, PI, TAU, 10, Color(1, 0.8, 0.6), 2.0)
-	draw_rect(Rect2(p + Vector2(-5, -2), Vector2(10, 7)), Color(1, 0.8, 0.6))
+	draw_circle(p, 13, BLANC)
+	draw_circle(p, 11, NOIR)
+	draw_arc(p + Vector2(0, -2), 4.0, PI, TAU, 10, OR, 2.5)
+	draw_rect(Rect2(p + Vector2(-5.5, -2), Vector2(11, 7.5)), OR)
 
 
 # ---------------------------------------------------------------- viseur
@@ -201,11 +324,14 @@ func _viseur(c: Vector2) -> void:
 	var col := Color(1, 1, 1, 0.92)
 	draw_circle(c, 3.6, Color(0, 0, 0, 0.4))
 	draw_circle(c, 2.2, col)
+	var rec := combat.recette()
 	for i in 4:
 		var d := Vector2.from_angle(PI * 0.25 + i * PI * 0.5)
-		if _touche > 0.0:
-			draw_line(c + d * 8.0, c + d * 16.0, Color(1, 0.75, 0.4), 3.0, true)
-	var rec := combat.recette()
+		if _touche > 0.0:                # touché : quatre éclats effilés qui s'écartent
+			var e := 9.0 + (0.18 - _touche) * 50.0
+			var n := d.orthogonal() * 3.6
+			var pts := PackedVector2Array([c + d * e - n, c + d * (e + 17.0), c + d * e + n])
+			Decoupe.piece(self, pts, BLANC, NOIR, 2.5)
 	if combat.incante > 0.0:
 		var t := 1.0 - combat.incante / maxf(combat.incante_total, 0.01)
 		draw_arc(c, 24.0, -PI / 2, -PI / 2 + TAU * t, 48, Color(rec.couleur).lightened(0.3), 4.0, true)
@@ -232,10 +358,11 @@ func _monstres(vp: Vector2) -> void:
 		if m.espece == "gardien":
 			if heros.global_position.distance_to(m.global_position) > 60.0:
 				continue
-			var w := 620.0
-			var o := Vector2(vp.x * 0.5 - w * 0.5, 126)
-			_texte(o + Vector2(0, -10), "GARDIEN DU SANCTUAIRE", 26, Color(1, 0.75, 0.65), HORIZONTAL_ALIGNMENT_CENTER, w, true)
-			_barre(o, w, 16, m.pv / m.pv_max, Color(0.85, 0.2, 0.32))
+			var w := 640.0
+			draw_set_transform(Vector2(vp.x * 0.5 - w * 0.5, 134), -0.012)
+			_jauge(w, 22, m.pv / m.pv_max, VIE, 53)
+			Decoupe.etiquette(self, Vector2(-6, 0), "GARDIEN DU SANCTUAIRE", 34, NOIR, BLANC, 0.0, 55, _pas, VIE)
+			_droit()
 			_biome_t = 0.0             # la barre prend la place du nom du biome
 			continue
 		var d := cam.global_position.distance_to(m.global_position)
@@ -244,75 +371,76 @@ func _monstres(vp: Vector2) -> void:
 			continue
 		var p := cam.unproject_position(tete)
 		var a := clampf((32.0 - d) / 8.0, 0.0, 1.0)
-		_barre(p + Vector2(-34, 0), 68, 7, m.pv / m.pv_max, Color(0.93, 0.27, 0.3, a))
+		draw_colored_polygon(Decoupe.biais(p + Vector2(-40, -3), 80, 15, 5), Color(BLANC, a))
+		draw_colored_polygon(Decoupe.biais(p + Vector2(-37, -1), 75, 11, 4), Color(NOIR, a))
+		draw_colored_polygon(Decoupe.biais(p + Vector2(-36, 0), 73.0 * clampf(m.pv / m.pv_max, 0.02, 1.0), 9, 3), Color(VIE, a))
 		if d < 18.0:
-			_texte(p + Vector2(-110, -6), "%s  %d" % [Monstre.NOMS[m.espece], m.niveau], 16, Color(1, 1, 1, 0.9 * a), HORIZONTAL_ALIGNMENT_CENTER, 220)
+			Decoupe.etiquette(self, p + Vector2(0, -7), "%s  %d" % [String(Monstre.NOMS[m.espece]).to_upper(), m.niveau], 17, BLANC, NOIR, 0.5, int(m.get_instance_id() % 97), 0, Color.TRANSPARENT, a)
 
 
 # ---------------------------------------------------------------- boussole, épreuve, carte
 
 func _boussole(vp: Vector2) -> void:
-	var c := Vector2(vp.x * 0.5, 44)
-	var demi := 270.0
-	draw_line(c + Vector2(-demi, 12), c + Vector2(demi, 12), Color(1, 1, 1, 0.25), 1.5)
-	_losange(c + Vector2(0, 12), 5.0, OR)
+	var c := Vector2(vp.x * 0.5, 36)
+	var demi := 210.0
+	Decoupe.piece(self, Decoupe.froisser(PackedVector2Array([c + Vector2(-demi - 34, -16), c + Vector2(demi + 22, -21), c + Vector2(demi + 36, 13), c + Vector2(-demi - 18, 17)]), 61, 3.0, 0), Color(NOIR, 0.86))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 24), c + Vector2(0, 12), c + Vector2(9, 24)]), OR)
 	var marque := func(ang: float, t: String, taille: int, col: Color, bas := 2.0) -> void:
 		var e := angle_difference(0.0, ang + heros.yaw_cam)
 		if absf(e) < 1.15:
 			var a := clampf((1.15 - absf(e)) * 3.0, 0.0, 1.0)
 			_texte(c + Vector2(e / 1.15 * demi - 60, bas), t, taille, Color(col, col.a * a), HORIZONTAL_ALIGNMENT_CENTER, 120, true)
 	for d in [[0.0, "N"], [PI * 0.5, "E"], [PI, "S"], [-PI * 0.5, "O"]]:
-		marque.call(d[0], d[1], 22, ThemeOnirique.DOUX)
+		marque.call(d[0], d[1], 27 if d[1] == "N" else 23, OR if d[1] == "N" else BLANC, 8.0)
 	var h := heros.global_position
 	if Vector2(h.x, h.z).length() > GenMonde.R_VILLE + 30.0:
-		marque.call(atan2(-h.x, h.z), "VILLE", 17, OR, 32.0)
-	for s in monde.sanctuaires:
-		var v: Vector3 = s.global_position - h
-		var dist := Vector2(v.x, v.z).length()
-		if s.etat != "fini" and dist < 260.0:
-			marque.call(atan2(v.x, -v.z), "?", 30, Color(0.85, 0.6, 1.0), 40.0)
+		var e := angle_difference(0.0, atan2(-h.x, h.z) + heros.yaw_cam)
+		if absf(e) < 1.15:
+			Decoupe.etiquette(self, c + Vector2(e / 1.15 * demi, 48), "VILLE", 18, BLANC, NOIR, 0.5, 79, 0)
+	# nouveau lieu : une grande bande traverse l'écran
 	if _biome_t > 0.0 and _biome >= 0:
-		var a := minf(_biome_t, 1.0) * minf((3.5 - _biome_t) * 3.0, 1.0)
-		_texte(Vector2(c.x - 300, 124), String(GenMonde.NOMS[_biome]), 34, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, 600, true)
+		var e := 1.0 - minf((3.5 - _biome_t) / 0.28, 1.0)
+		var z := pow(maxf(1.0 - _biome_t / 0.3, 0.0), 2.0)
+		draw_set_transform(Vector2(vp.x * 0.5 - e * e * 900.0 + z * 1200.0, 190), -0.045)
+		Decoupe.etiquette(self, Vector2.ZERO, String(GenMonde.NOMS[_biome]).to_upper(), 62, NOIR, BLANC, 0.5, 67 + _biome, _pas, COULEURS_BIOME[_biome % COULEURS_BIOME.size()])
+		_droit()
 
 
 func _epreuve(vp: Vector2) -> void:
 	for s in monde.sanctuaires:
 		var t: String = s.texte()
 		if t != "" and s.gardien == null:
-			_texte(Vector2(vp.x * 0.5 - 300, 130), t, 26, OR, HORIZONTAL_ALIGNMENT_CENTER, 600, true)
+			draw_set_transform(Vector2(vp.x * 0.5, 122), -0.02)
+			Decoupe.etiquette(self, Vector2.ZERO, t.to_upper(), 32, NOIR, OR, 0.5, 71, _pas, NOIR)
+			_droit()
 
 
 func _carte(vp: Vector2) -> void:
 	var c := 740.0
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(NUIT, 0.55))
 	var r := Rect2(vp.x * 0.5 - c * 0.5, vp.y * 0.5 - c * 0.5 - 10, c, c)
-	draw_rect(r.grow(14), Color(NUIT, 0.92))
+	var g := r.grow(16)
+	Decoupe.piece(self, Decoupe.froisser(PackedVector2Array([g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)]), 73, 9.0, _pas), NOIR, BLANC, 6.0, OR, Vector2(14, 14))
 	draw_texture_rect(monde.carte.texture, r, false)
-	draw_rect(r.grow(4), OR, false, 2.0)
+	draw_set_transform(r.position + Vector2(-34, 44), -0.09)
+	Decoupe.etiquette(self, Vector2.ZERO, "CARTE", 64, NOIR, BLANC, 0.0, 75, _pas, OR)
+	_droit()
 	var sur := func(p: Vector3) -> Vector2:
 		return r.position + (Vector2(p.x, p.z) / GenMonde.TAILLE + Vector2(0.5, 0.5)) * c
-	_texte(sur.call(Vector3.ZERO) + Vector2(-60, 6), "VILLE", 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 120, true)
-	for s in monde.sanctuaires:
-		var p: Vector2 = sur.call(s.global_position)
-		if s.etat == "fini":
-			_losange(p, 8.0, Color(0.7, 1.0, 0.75))
-		else:
-			# l'endroit exact reste flou : un disque, et le « ? » décalé
-			draw_circle(p + s.flou, 26.0, Color(0.75, 0.45, 1.0, 0.35))
-			_texte(p + s.flou + Vector2(-30, 13), "?", 38, Color(1, 0.92, 1), HORIZONTAL_ALIGNMENT_CENTER, 60, true)
+	Decoupe.etiquette(self, sur.call(Vector3.ZERO) + Vector2(0, 12), "VILLE", 22, BLANC, NOIR, 0.5, 77, 0)
 	var h: Vector2 = sur.call(heros.global_position)
 	var av := Vector2(-sin(heros.yaw_cam), -cos(heros.yaw_cam))
 	var dr := Vector2(-av.y, av.x)
 	draw_colored_polygon(PackedVector2Array([h + av * 17, h - av * 10 + dr * 11, h - av * 4, h - av * 10 - dr * 11]), Color(1, 0.3, 0.2))
 	draw_polyline(PackedVector2Array([h + av * 17, h - av * 10 + dr * 11, h - av * 4, h - av * 10 - dr * 11, h + av * 17]), Color.WHITE, 2.0, true)
-	_texte(Vector2(r.position.x, r.end.y + 44), "Monde n° %d     M : fermer" % monde.gen.graine, 20, ThemeOnirique.DOUX, HORIZONTAL_ALIGNMENT_CENTER, c)
+	Decoupe.etiquette(self, Vector2(r.end.x, r.end.y + 62), "MONDE N° %d" % monde.gen.graine, 21, BLANC, NOIR, 1.0, 81, 0)
+	Decoupe.etiquette(self, Vector2(r.position.x, r.end.y + 62), "M : FERMER", 21, NOIR, OR, 0.0, 83, 0)
 
 
 # ---------------------------------------------------------------- messages (aussi par-dessus la Forge)
 
 class Messages extends Control:
-	var _file: Array = []              # [texte, couleur, temps restant]
+	var _file: Array = []              # [texte, couleur, temps restant, âge]
 
 	func _init() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
@@ -322,7 +450,7 @@ class Messages extends Control:
 		if not _file.is_empty() and _file[-1][0] == t:
 			_file[-1][2] = 2.6
 			return
-		_file.append([t, c, 3.0 if t.length() < 45 else 4.5])
+		_file.append([t, c, 3.0 if t.length() < 45 else 4.5, 0.0])
 		if _file.size() > 3:
 			_file.pop_front()
 
@@ -330,6 +458,7 @@ class Messages extends Control:
 		size = get_viewport_rect().size
 		for m in _file:
 			m[2] -= dt / maxf(Engine.time_scale, 0.01)
+			m[3] += dt / maxf(Engine.time_scale, 0.01)
 		_file = _file.filter(func(m): return m[2] > 0.0)
 		queue_redraw()
 
@@ -338,7 +467,7 @@ class Messages extends Control:
 		for i in _file.size():
 			var m: Array = _file[_file.size() - 1 - i]
 			var a := minf(float(m[2]) * 2.0, 1.0) * (1.0 - 0.3 * i)
-			var y := vp.y * 0.71 - i * 34.0
-			var c: Color = m[1]
-			draw_string_outline(ThemeOnirique.gras(), Vector2(0, y), m[0], HORIZONTAL_ALIGNMENT_CENTER, vp.x, 27, 8, Color(ThemeOnirique.NUIT, 0.65 * a))
-			draw_string(ThemeOnirique.gras(), Vector2(0, y), m[0], HORIZONTAL_ALIGNMENT_CENTER, vp.x, 27, Color(c, a))
+			var e := maxf(0.18 - float(m[3]), 0.0) / 0.18
+			draw_set_transform(Vector2(vp.x * 0.5 - e * e * 500.0, vp.y * 0.72 - i * 42.0), -0.022 if i % 2 == 0 else 0.016)
+			Decoupe.etiquette(self, Vector2.ZERO, m[0], 27, Decoupe.BLANC, Decoupe.NOIR, 0.5, String(m[0]).length(), 0, m[1], a)
+		draw_set_transform(Vector2.ZERO)

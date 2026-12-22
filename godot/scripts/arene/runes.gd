@@ -389,43 +389,14 @@ static func _description(r: Dictionary) -> String:
 # ---------------------------------------------------------------- icônes (dessin vectoriel)
 
 static func icone(ci: CanvasItem, id: String, c: Vector2, r: float, alpha := 1.0) -> void:
+	if ELEMENTS.has(id):
+		Logos.element(ci, id, c, r * 1.25, Color(1, 1, 1, alpha))
+		return
 	var col := couleur_de(id)
 	col.a = alpha
 	var b := Color(1, 1, 1, 0.95 * alpha)
 	var w := maxf(r * 0.12, 1.5)
 	match id:
-		"feu":
-			var p := PackedVector2Array([c + Vector2(0, -r * 0.8), c + Vector2(r * 0.45, -r * 0.05), c + Vector2(r * 0.4, r * 0.4), c + Vector2(0, r * 0.65), c + Vector2(-r * 0.4, r * 0.4), c + Vector2(-r * 0.45, -r * 0.05)])
-			ci.draw_colored_polygon(p, col)
-			ci.draw_circle(c + Vector2(0, r * 0.25), r * 0.22, Color(1, 0.9, 0.5, alpha))
-		"glace":
-			for i in 3:
-				var a := i * PI / 3.0
-				var d := Vector2(cos(a), sin(a)) * r * 0.75
-				ci.draw_line(c - d, c + d, col, w)
-			ci.draw_circle(c, r * 0.15, b)
-		"foudre":
-			ci.draw_polyline(PackedVector2Array([c + Vector2(r * 0.2, -r * 0.8), c + Vector2(-r * 0.25, 0), c + Vector2(r * 0.25, 0), c + Vector2(-r * 0.2, r * 0.8)]), col, w * 1.4)
-		"vent":
-			for i in 3:
-				ci.draw_arc(c + Vector2(0, (i - 1) * r * 0.35), r * (0.6 - i * 0.1), PI * 1.1, PI * 1.9, 12, col, w)
-		"terre":
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.7, r * 0.5), c + Vector2(-r * 0.2, -r * 0.6), c + Vector2(r * 0.15, -r * 0.1), c + Vector2(r * 0.35, -r * 0.4), c + Vector2(r * 0.75, r * 0.5)]), col)
-		"lumiere":
-			ci.draw_circle(c, r * 0.35, col)
-			for i in 8:
-				var a := i * TAU / 8.0
-				ci.draw_line(c + Vector2(cos(a), sin(a)) * r * 0.48, c + Vector2(cos(a), sin(a)) * r * 0.82, col, w)
-		"vide":
-			ci.draw_circle(c, r * 0.7, col)
-			ci.draw_circle(c, r * 0.45, Color(0.02, 0.0, 0.05, alpha))
-			ci.draw_arc(c, r * 0.58, 0, TAU, 24, Color(1, 0.8, 1, alpha * 0.8), w * 0.6)
-		"arcane":
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.8), c + Vector2(r * 0.45, 0), c + Vector2(0, r * 0.8), c + Vector2(-r * 0.45, 0)]), col)
-			ci.draw_line(c + Vector2(0, -r * 0.8), c + Vector2(0, r * 0.8), b, w * 0.6)
-		"sang":
-			ci.draw_circle(c + Vector2(0, r * 0.2), r * 0.45, col)
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.75), c + Vector2(r * 0.4, r * 0.05), c + Vector2(-r * 0.4, r * 0.05)]), col)
 		"projectile":
 			ci.draw_circle(c + Vector2(r * 0.3, 0), r * 0.3, b)
 			ci.draw_line(c + Vector2(-r * 0.7, 0), c + Vector2(r * 0.1, 0), b, w)

@@ -228,8 +228,6 @@ func _combat() -> void:
 		cl2.add_child(p)
 	messages = HudMonde.Messages.new()
 	cl2.add_child(messages)
-	if Partie.reprise.is_empty():
-		combat.arene.message("Les « ? » de la carte (M) cachent des sorts interdits", ThemeOnirique.OR)
 	Partie.reprise = {}
 
 

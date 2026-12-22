@@ -96,7 +96,7 @@ func _gui_input(e: InputEvent) -> void:
 			for z in _zones_recettes:
 				if (z[0] as Rect2).has_point(p):
 					if monde and _cache(z[1]):
-						joueur.arene.message("Ce sort dort dans un sanctuaire. Cherche les « ? » sur la carte.", Color(1, 0.8, 0.5))
+						joueur.arene.message("Ce sort dort dans un sanctuaire. Une quête t'y mènera.", Color(1, 0.8, 0.5))
 						return
 					joueur.grilles[emplacement] = Runes.grille_de(z[1])
 					joueur.recompiler()
@@ -220,8 +220,8 @@ func _emplacements(vp: Vector2) -> void:
 		var rec: Dictionary = joueur.recettes[i]
 		var actif := i == emplacement
 		_boite(r, 0.85 if actif else 0.55, rec.couleur if actif else Color(1, 1, 1, 0.08))
-		draw_circle(r.position + Vector2(18, 20), 7, rec.couleur)
-		_texte(r.position + Vector2(32, 26), "%d  %s" % [i + 1, rec.nom], 14, Color(1, 1, 1, 1.0 if actif else 0.7), HORIZONTAL_ALIGNMENT_LEFT, w - 36)
+		Logos.sort(self, rec, r.position + Vector2(20, 20), 18.0)
+		_texte(r.position + Vector2(40, 26), "%d  %s" % [i + 1, rec.nom], 14, Color(1, 1, 1, 1.0 if actif else 0.7), HORIZONTAL_ALIGNMENT_LEFT, w - 44)
 		_zones_emplacements.append([r, i])
 
 
@@ -309,6 +309,7 @@ func _fiche(vp: Vector2) -> void:
 	_boite(r, 0.75, Color(rec.couleur, 0.4))
 	var x := r.position.x + 18
 	var y := r.position.y + 36
+	Logos.sort(self, rec, Vector2(r.end.x - 48, r.position.y + 46), 40.0)
 	_texte(Vector2(x, y), rec.nom, 26, rec.couleur.lightened(0.3))
 	y += 24
 	if rec.combo != "":
@@ -366,11 +367,13 @@ func _fiche(vp: Vector2) -> void:
 			break
 		if i == _survol_recette:
 			draw_rect(cell, Color(1, 1, 1, 0.1))
-		var el: String = rr.chemin[0][1]
 		var rg: int = rr.chemin.size()
 		var rc := Runes.compiler(Runes.grille_de(rr.nom))
 		var libre: bool = joueur.maitrise.debloque(rc)
-		draw_circle(cell.position + Vector2(8, 11), 5, Runes.couleur_de(el) if libre else Color(0.35, 0.35, 0.4))
-		_texte(cell.position + Vector2(18, 16), "? ? ?" if _cache(rr.nom) else String(rr.nom), 13, Color(1, 1, 1, 0.85 if libre else 0.4), HORIZONTAL_ALIGNMENT_LEFT, col_w - 50)
+		if _cache(rr.nom):
+			draw_circle(cell.position + Vector2(8, 11), 5, Color(0.35, 0.35, 0.4))
+		else:
+			Logos.sort(self, rc, cell.position + Vector2(7, 11), 10.0, Color.WHITE if libre else Color(0.5, 0.5, 0.55, 0.6))
+		_texte(cell.position + Vector2(21, 16), "? ? ?" if _cache(rr.nom) else String(rr.nom), 13, Color(1, 1, 1, 0.85 if libre else 0.4), HORIZONTAL_ALIGNMENT_LEFT, col_w - 50)
 		_texte(cell.position + Vector2(0, 16), "R%d" % rg, 11, Maitrise.couleur_rang(rg) if libre else Color(1, 1, 1, 0.3), HORIZONTAL_ALIGNMENT_RIGHT, col_w - 10)
 		_zones_recettes.append([cell, rr.nom])
