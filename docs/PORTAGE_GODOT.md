@@ -83,6 +83,10 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
   caisse, charrette, lanterne ; arbres (rond, haut, automne, sombre, mort), sapins (et enneigés), cactus,
   palmier, buisson, rochers (4), roseaux, fleurs, herbe, champignons géants, cristaux, île flottante.
   Primitives communes avec le bestiaire dans `lowpoly_base.py`.
+- **Sol en relief** (`shaders/terrain_toon.gdshader`) : pavés arrondis et joints dans les rues, grandes dalles
+  à joints décalés (avec fissures) sur la place, terre battue et graviers sur les routes, sillons dans les champs,
+  strates dans la roche, scintillement de la neige ; dans l'herbe : touffes sombres, trèfles, petites fleurs,
+  cailloux, terre. Le relief est calculé exactement (pente des détails), les détails s'estompent au loin.
 - **Densité** : végétation en deux étages par case de 4 m (arbres et gros rochers, puis sous-bois : fougères,
   souches, troncs couchés, champignons, cailloux, herbes hautes, fleurs), forêts serrées (~50 % des cases),
   roseaux et nénuphars au bord de l'eau ; chaque plante a sa teinte (instances colorées) ; ~48 000 objets en

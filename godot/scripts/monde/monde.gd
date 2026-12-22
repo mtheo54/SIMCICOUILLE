@@ -175,8 +175,12 @@ func _terrain() -> void:
 					var cd: Color = gen.couleur[k + N + 1]
 					var var1 := 1.0 + ((hash(k) % 100) / 100.0 - 0.5) * 0.08
 					var var2 := 1.0 + ((hash(k * 7 + 3) % 100) / 100.0 - 0.5) * 0.08
-					_tri(st, a, b, d, ((ca + cb + cd) / 3.0) * var1)
-					_tri(st, a, d, c, ((ca + cd + cc) / 3.0) * var2)
+					var wa := _poids_sol(k)
+					var wb := _poids_sol(k + 1)
+					var wc := _poids_sol(k + N)
+					var wd := _poids_sol(k + N + 1)
+					_tri(st, a, b, d, ((ca + cb + cd) / 3.0) * var1, wa, wb, wd)
+					_tri(st, a, d, c, ((ca + cd + cc) / 3.0) * var2, wa, wd, wc)
 			var mi := MeshInstance3D.new()
 			mi.mesh = st.commit()
 			mi.material_override = mat
@@ -194,22 +198,37 @@ func _terrain() -> void:
 	_decor.add_child(corps)
 
 
-func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+## Matière du sol à un sommet : (pavés, dalles, route, champ)
+func _poids_sol(k: int) -> Vector4:
+	match gen.marque[k]:
+		1:
+			return Vector4(0, 0, 1, 0)
+		2:
+			return Vector4(1, 0, 0, 0)
+		3:
+			return Vector4(0, 1, 0, 0)
+		4:
+			return Vector4(0, 0, 0, 1)
+	return Vector4.ZERO
+
+
+func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color, wa := Vector4.ZERO, wb := Vector4.ZERO, wc := Vector4.ZERO) -> void:
 	var n := (c - a).cross(b - a).normalized()
 	if n.y < 0.0:
 		var t := b
 		b = c
 		c = t
+		var tw := wb
+		wb = wc
+		wc = tw
 		n = -n
-	st.set_normal(n)
-	st.set_color(col)
-	st.add_vertex(a)
-	st.set_normal(n)
-	st.set_color(col)
-	st.add_vertex(b)
-	st.set_normal(n)
-	st.set_color(col)
-	st.add_vertex(c)
+	for v in [[a, wa], [b, wb], [c, wc]]:
+		var w: Vector4 = v[1]
+		st.set_normal(n)
+		st.set_color(col)
+		st.set_uv(Vector2(w.x, w.y))
+		st.set_uv2(Vector2(w.z, w.w))
+		st.add_vertex(v[0])
 
 
 func _eau() -> void:
@@ -1036,6 +1055,10 @@ func _captures(dossier: String) -> void:
 		await _captures_heros(dossier)
 		get_tree().quit()
 		return
+	if "--sol" in OS.get_cmdline_user_args():
+		await _captures_sol(dossier)
+		get_tree().quit()
+		return
 	if "--animaux" in OS.get_cmdline_user_args():
 		await _capture_animaux(dossier)
 		get_tree().quit()
@@ -1311,3 +1334,40 @@ func _captures_heros(dossier: String) -> void:
 	_cote(7.0, 1.0)
 	await _photo_vite(dossier, "h15_saut_mural")
 	print("sauts muraux : %d" % heros._sauts_mur)
+
+
+
+func _captures_sol(dossier: String) -> void:
+	if not libre:
+		basculer_libre()
+	var hv := gen.h_ville
+	await _attendre(0.5)
+	# rue pavée (vers une porte), place dallée, route de terre, herbe, champ, roche
+	var porte: Vector2 = gen.portes[0][0]
+	var milieu := porte * 0.55
+	_placer_camera(Vector3(milieu.x, gen.hauteur(milieu.x, milieu.y) + 1.7, milieu.y), Vector3(porte.x * 0.8, hv, porte.y * 0.8))
+	await _photo(dossier, "sol1_rue_pavee")
+	_placer_camera(Vector3(6, hv + 2.2, 34), Vector3(0, hv, 18))
+	await _photo(dossier, "sol2_place")
+	var route: Array = gen.routes[0]
+	var p: Vector2 = route[mini(12, route.size() - 2)]
+	var q: Vector2 = route[mini(14, route.size() - 1)]
+	_placer_camera(Vector3(p.x, gen.hauteur(p.x, p.y) + 1.7, p.y), Vector3(q.x, gen.hauteur(q.x, q.y), q.y))
+	await _photo(dossier, "sol3_route")
+	var pp := _trouver(GenMonde.B.PRAIRIE)
+	if pp != Vector2.INF:
+		var c := pp + Vector2(4, 4)
+		_placer_camera(Vector3(pp.x, gen.hauteur(pp.x, pp.y) + 1.6, pp.y), Vector3(c.x, gen.hauteur(c.x, c.y), c.y))
+		await _photo(dossier, "sol4_herbe")
+	for k in gen.N * gen.N:
+		if gen.marque[k] == 4 and k % 37 == 0:
+			var x := -GenMonde.TAILLE * 0.5 + (k % gen.N) * GenMonde.PAS
+			var z := -GenMonde.TAILLE * 0.5 + (k / gen.N) * GenMonde.PAS
+			if Vector2(x, z).length() > 200.0:
+				_placer_camera(Vector3(x, gen.hauteur(x, z) + 3.0, z), Vector3(x + 8, gen.hauteur(x + 8, z), z + 4))
+				break
+	await _photo(dossier, "sol5_champ")
+	var pm := _trouver(GenMonde.B.MONTAGNE)
+	if pm != Vector2.INF:
+		_placer_camera(Vector3(pm.x - 25, gen.hauteur(pm.x - 25, pm.y) + 6, pm.y), Vector3(pm.x, gen.hauteur(pm.x, pm.y) + 4, pm.y))
+		await _photo(dossier, "sol6_roche")

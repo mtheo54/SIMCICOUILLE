@@ -80,7 +80,7 @@ var _cap := 0.0                            # direction du corps
 var carburant := CARBURANT
 var reacteur := false
 var _t := 0.0
-var _anim := "repos"
+var _anim := ""
 var _anim_t := 0.0
 var _salto_t := -1.0
 var _salto_duree := 0.45
@@ -660,7 +660,7 @@ func _animer(dt: float, souhait: Vector3) -> void:
 		return
 	var vit := _vitesse_plate
 	var k := clampf(vit / MARCHE, 0.0, 1.4)
-	var phase := _t * (7.0 + vit * 0.55)
+	var phase := _t * (6.0 + vit * 0.5)
 	var s := sin(phase)
 	var c := cos(phase)
 	_bassin_cible = 0.0
@@ -711,21 +711,25 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("echarpe", Vector3(-0.2 + r * 0.05, 0, sin(_t * 1.3) * 0.15))
 			_bassin_cible = r * 0.01
 		"course":
-			_p("cuisse_g", Vector3(-s * 0.95 * k, 0, 0))
-			_p("cuisse_d", Vector3(s * 0.95 * k, 0, 0))
-			_p("jambe_g", Vector3((0.15 + maxf(0.0, c) * 1.5) * k, 0, 0))
-			_p("jambe_d", Vector3((0.15 + maxf(0.0, -c) * 1.5) * k, 0, 0))
-			_p("pied_g", Vector3(-maxf(0.0, c) * 0.4 * k, 0, 0))
-			_p("pied_d", Vector3(-maxf(0.0, -c) * 0.4 * k, 0, 0))
-			_p("bras_g", Vector3(s * 0.9 * k, 0, -0.35))
-			_p("bras_d", Vector3(-s * 0.9 * k, 0, 0.35))
-			_p("avbras_g", Vector3(-1.2, 0, 0))
-			_p("avbras_d", Vector3(-1.2, 0, 0))
-			_p("torse", Vector3(0.28 * k, s * 0.25 * k, 0))
-			_p("hanches", Vector3(0, -s * 0.2 * k, 0))
-			_p("tete", Vector3(-0.2 * k, -s * 0.1, 0))
+			# course de dessin animé : buste presque droit, coudes pliés à 90°, les bras vont plus loin devant
+			# que derrière (jamais tendus en arrière), genoux hauts au retour de la jambe, tête stable
+			var av_g := s if s > 0.0 else s * 0.5
+			var av_d := -s if -s > 0.0 else -s * 0.5
+			_p("cuisse_g", Vector3(-(s if s > 0.0 else s * 0.6) * k, 0, 0))
+			_p("cuisse_d", Vector3((s if s < 0.0 else s * 0.6) * k, 0, 0))
+			_p("jambe_g", Vector3((0.2 + maxf(0.0, c) * 1.7) * k, 0, 0))
+			_p("jambe_d", Vector3((0.2 + maxf(0.0, -c) * 1.7) * k, 0, 0))
+			_p("pied_g", Vector3((-0.25 + maxf(0.0, c) * 0.3) * k, 0, 0))
+			_p("pied_d", Vector3((-0.25 + maxf(0.0, -c) * 0.3) * k, 0, 0))
+			_p("bras_g", Vector3((-av_d * 0.85 + 0.1) * k, 0, -0.55))
+			_p("bras_d", Vector3((-av_g * 0.85 + 0.1) * k, 0, 0.55))
+			_p("avbras_g", Vector3(-1.45, 0.2, 0))
+			_p("avbras_d", Vector3(-1.45, -0.2, 0))
+			_p("torse", Vector3(0.12 * k + absf(c) * 0.04, s * 0.16 * k, 0))
+			_p("hanches", Vector3(0, -s * 0.14 * k, 0))
+			_p("tete", Vector3(-0.1 * k, -s * 0.12 * k, 0))
 			_p("echarpe", Vector3(-0.9 * k + sin(_t * 14.0) * 0.18, 0, sin(_t * 9.0) * 0.2))
-			_bassin_cible = absf(c) * 0.07 * k - 0.03 * k
+			_bassin_cible = absf(c) * 0.06 * k - 0.04 * k
 		"glissade":
 			_p("hanches", Vector3(-0.45, 0, 0))
 			_p("torse", Vector3(-0.15, 0.2, 0))
@@ -763,14 +767,17 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("tete", Vector3(0.25, 0, 0))
 			_p("echarpe", Vector3(1.2 + f, 0, f))
 		"dash":
-			_p("torse", Vector3(0.75, 0, 0))
-			_p("tete", Vector3(-0.5, 0, 0))
-			_p("bras_g", Vector3(1.1, 0, -0.2))
-			_p("bras_d", Vector3(1.1, 0, 0.2))
-			_p("cuisse_g", Vector3(-0.7, 0, 0))
-			_p("jambe_g", Vector3(1.0, 0, 0))
-			_p("cuisse_d", Vector3(0.6, 0, 0))
-			_p("jambe_d", Vector3(0.8, 0, 0))
+			# élan de super-héros : un poing en avant, l'autre bras replié, jambe arrière tendue
+			_p("torse", Vector3(0.45, 0.25, 0))
+			_p("tete", Vector3(-0.25, -0.2, 0))
+			_p("bras_d", Vector3(-1.5, 0, 0.25))
+			_p("avbras_d", Vector3(-0.1, 0, 0))
+			_p("bras_g", Vector3(0.2, 0, -0.7))
+			_p("avbras_g", Vector3(-1.6, 0, 0))
+			_p("cuisse_g", Vector3(-0.9, 0, 0))
+			_p("jambe_g", Vector3(1.3, 0, 0))
+			_p("cuisse_d", Vector3(0.7, 0, 0))
+			_p("jambe_d", Vector3(0.3, 0, 0))
 			_p("echarpe", Vector3(-1.5, 0, 0))
 		"ecrasement":
 			# boulet de canon, poing tendu vers le sol
