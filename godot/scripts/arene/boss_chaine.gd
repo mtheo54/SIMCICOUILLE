@@ -3,12 +3,16 @@ extends Boss
 ## Boss en forme de serpent : la tête vole ou rampe, les anneaux suivent exactement son chemin.
 ##   ryū noir          il vole en ondulant : charge en piqué, souffle, foudre noire, étau de ses anneaux ;
 ##                     puis il se pose, essoufflé : c'est le moment de frapper
+##   dragon d'acier    même vol, mais des ailes, un rayon de plasma continu et des salves de missiles ;
 ##   ver des sables    il nage sous le sable, jaillit sous tes pieds, crache, aspire le sol
 
 ## [taille, écart entre anneaux, nombre d'anneaux, allongement d'un anneau], avant agrandissement.
 ## Toutes les distances de ce fichier sont à cette échelle ; _g les agrandit et _l ralentit le temps.
-const FORMES := {"ryu": [1.75, 1.5, 28, 1.3], "ver": [2.5, 2.3, 13, 2.0]}
+const FORMES := {"ryu": [1.75, 1.5, 28, 1.3], "ver": [2.5, 2.3, 13, 2.0], "dragon": [1.7, 1.5, 26, 1.3]}
 
+var _vole := true                        # ryū et dragon d'acier ; le ver, lui, nage dans le sable
+var _ailes: Array = []                   # [nœud, côté]
+var _faisceau: MeshInstance3D
 var _fo: Array = []                      # la forme, agrandie
 var tete: Node3D
 var _mach: Node3D
@@ -39,34 +43,44 @@ var _derniere_attaque := ""
 
 
 func _monter() -> void:
+	_vole = espece != "ver"
 	var f0: Array = FORMES[espece]
 	_fo = [f0[0] * _g, f0[1] * _g, f0[2], f0[3] * _g]
 	var f := _fo
-	var sc: PackedScene = load("res://assets/arsenal/lowpoly/boss/%s.glb" % espece)
+	var sc: PackedScene = load("res://assets/arsenal/lowpoly/boss/%s.glb" % espece if espece != "dragon" else Matieres.ROBOT % espece)
 	var src := sc.instantiate()
+	if espece == "dragon":
+		Matieres.habiller(src)
 	var n: int = f[2]
 	tete = _piece(src, "tete")
 	_mach = _piece(src, "machoire", tete)
 	_m0 = _mach.transform
-	tete.scale = Vector3.ONE * f[0] * (1.15 if espece == "ryu" else 1.0)
+	tete.scale = Vector3.ONE * f[0] * (1.15 if _vole else 1.0)
 	_ajouter_corps(tete, 0.85)
 	for i in n:
 		var u := i / float(n - 1)
 		# ryū : fin au cou, puissant au milieu, effilé vers la queue ; ver : presque droit
-		var k := lerpf(0.72, 1.0, smoothstep(0.0, 0.25, u)) * lerpf(1.0, 0.42, smoothstep(0.45, 1.0, u)) if espece == "ryu" else lerpf(1.0, 0.6, smoothstep(0.4, 1.0, u))
+		var k := lerpf(0.72, 1.0, smoothstep(0.0, 0.25, u)) * lerpf(1.0, 0.42, smoothstep(0.45, 1.0, u)) if _vole else lerpf(1.0, 0.6, smoothstep(0.4, 1.0, u))
 		_profil.append(k)
 		var a := _piece(src, "queue" if i == n - 1 else "seg")
 		_anneaux.append(a)
 		if i % 2 == 0:
 			_ajouter_corps(a, 0.68)
-	if espece == "ryu":
+	if _vole:
 		for x in [[4, 0.0], [17, 2.0]]:
 			for c in ["g", "d"]:
 				var p := _piece(src, "patte_" + c)
 				_pattes.append([p, x[0], x[1] + (PI if c == "d" else 0.0), 1.0 if c == "d" else -1.0])
-		_perle = _piece(src, "perle")
+		if espece == "ryu":
+			_perle = _piece(src, "perle")
+		else:
+			for c in [-1.0, 1.0]:
+				_ailes.append([_piece(src, "aile_g" if c < 0 else "aile_d"), c])
 	src.free()
 	_maillages.assign(find_children("*", "MeshInstance3D", true, false))
+	if espece == "dragon":
+		_allumer()
+		return
 	Toon.appliquer(self, 0.02, false, true, 0.0 if espece == "ryu" else 0.05 / (_g * 0.6))
 	if espece == "ryu":
 		# noir total : un mince liseré froid et un éclat de laque dessinent les formes
@@ -122,7 +136,7 @@ func _replier() -> void:
 	var L: float = f[1] * f[2] + 4.0 * _g
 	var s := 0.0
 	while s < L:
-		if espece == "ryu":
+		if _vole:
 			var a := s / (6.5 * _g)
 			_piste.append(Danger.au_sol(maison + Vector3(cos(a), 0, sin(a)) * (6.5 * _g - s * 0.05)) + Vector3.UP * (1.1 + maxf(1.0 - s / (6.0 * _g), 0.0) * 0.8) * _g)
 		else:
@@ -200,6 +214,10 @@ func _degager_vue() -> void:
 # ---------------------------------------------------------------- la chaîne
 
 func _avancer_tete(dt: float, but: Vector3, vitesse: float, virage: float) -> void:
+	if espece == "dragon":
+		# il évite les tours qui bordent le belvédère
+		but.x = clampf(but.x, maison.x - 84.0, maison.x + 84.0)
+		but.z = minf(but.z, maison.z + 44.0)
 	_allure = move_toward(_allure, vitesse, dt * 26.0)
 	var d := but - global_position
 	if d.length() > 0.5:
@@ -238,10 +256,10 @@ func _enfiler() -> void:
 	if av.length() < 0.5:
 		_cap = tete.global_basis.z.normalized()
 		av = _cap
-	var ondule := Vector3(sin(_t * 1.9) * 0.12, sin(_t * 1.3) * 0.1, 0) if espece == "ryu" else Vector3.ZERO
+	var ondule := Vector3(sin(_t * 1.9) * 0.12, sin(_t * 1.3) * 0.1, 0) if _vole else Vector3.ZERO
 	var bt := _base(av, -_roulis) * Basis.from_euler(ondule)
-	tete.global_transform = Transform3D(tete.global_basis.orthonormalized().slerp(bt.orthonormalized(), 0.25).scaled(Vector3.ONE * ech * (1.15 if espece == "ryu" else 1.0)), global_position)
-	if espece == "ryu":
+	tete.global_transform = Transform3D(tete.global_basis.orthonormalized().slerp(bt.orthonormalized(), 0.25).scaled(Vector3.ONE * ech * (1.15 if _vole else 1.0)), global_position)
+	if _vole:
 		_mach.transform = _m0 * Transform3D(Basis(Vector3.RIGHT, 0.12 + _gueule * 0.55 + sin(_t * 2.0) * 0.04), Vector3.ZERO)
 	else:
 		_mach.transform = _m0 * Transform3D(Basis(Vector3.BACK, _t * 0.6).scaled(Vector3(1.0 + _gueule * 0.5, 1.0 + _gueule * 0.5, 1.0)), Vector3.ZERO)
@@ -251,13 +269,13 @@ func _enfiler() -> void:
 	var a := global_position
 	var k := 0
 	var devant := global_position
-	var cible := ecart * (0.95 if espece == "ryu" else 0.75)
+	var cible := ecart * (0.95 if _vole else 0.75)
 	while i < _anneaux.size():
 		var b: Vector3 = _piste[k] if k < _piste.size() else a - _cap * 0.35 * _g
 		var d := a.distance_to(b)
 		if s + d >= cible and d > 0.0001:
 			var p := a.lerp(b, (cible - s) / d)
-			if espece == "ryu" and etat != "dort":
+			if _vole and etat != "dort":
 				# l'onde parcourt le corps même quand la tête s'arrête
 				var u := i / float(_anneaux.size())
 				var cote := (devant - p).cross(Vector3.UP).normalized()
@@ -281,6 +299,13 @@ func _enfiler() -> void:
 		var bat := sin(_t * 3.0 + x[2]) * 0.35 + (0.7 if action == "charge" else 0.0)
 		var g2 := ech * 1.0
 		(x[0] as Node3D).global_transform = Transform3D((o.global_basis.orthonormalized() * Basis(Vector3.RIGHT, bat) * Basis(Vector3.BACK, x[3] * -0.25)).scaled(Vector3.ONE * g2), o.global_position + o.global_basis.x.normalized() * x[3] * 0.75 * ech + o.global_basis.y.normalized() * -0.25 * ech)
+	for x in _ailes:
+		# les ailes battent lentement ; repliées quand il dort, tendues en charge
+		var o3: Node3D = _anneaux[3]
+		var c: float = x[1]
+		var plie := 1.15 if etat == "dort" else (0.55 if action == "charge" else 0.0) + 0.5 * _calme
+		var bat2 := (sin(_t * 2.4) * 0.42 + 0.22) * (1.0 - 0.85 * _calme) if etat != "dort" else -0.25
+		(x[0] as Node3D).global_transform = Transform3D((o3.global_basis.orthonormalized() * Basis(Vector3.BACK, c * bat2) * Basis(Vector3.UP, c * plie)).scaled(Vector3.ONE * ech * 1.2), o3.global_position + o3.global_basis.x.normalized() * c * 0.7 * ech + o3.global_basis.y.normalized() * 0.3 * ech)
 	if _perle:
 		var o2: Node3D = _pattes[0][0]
 		_perle.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * _g * (1.7 + sin(_t * 5.0) * 0.12)), o2.global_transform * Vector3(-0.95, -1.75, 0.6))
@@ -314,7 +339,7 @@ func _frotter(k: float, force: float, jusqua := 99) -> void:
 # ---------------------------------------------------------------- vie
 
 func _sommeil(dt: float) -> void:
-	if espece == "ryu" and not _piste.is_empty():
+	if _vole and not _piste.is_empty():
 		_gueule = 0.1 + 0.1 * sin(_t * 1.2)
 		_enfiler()
 	elif not _piste.is_empty() and fmod(_t, 1.5) < dt:
@@ -343,7 +368,7 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 		_nouvelle("ronde")
 	_poussee = Vector3.ZERO
 	_calme = move_toward(_calme, 1.0 if action == "repos" else 0.0, dt * 0.8)
-	if espece == "ryu":
+	if _vole:
 		_ryu(dt)
 	else:
 		_ver(dt)
@@ -351,6 +376,8 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 
 
 func _nouvelle(a: String) -> void:
+	if _faisceau:
+		_faisceau.visible = false
 	_commencer(a, 99.0)
 	_regard = Vector3.INF
 	_gueule = 0.0
@@ -377,7 +404,7 @@ func _ryu(dt: float) -> void:
 	_bas = 2.4
 	# une fumée noire s'échappe de ses naseaux et de son corps
 	if fmod(_t, 0.2) < dt:
-		Vfx.gerbe(get_parent(), _anneaux[randi() % 12].global_position, "fumee", 2, 0.7 * _g, Color(0.02, 0.02, 0.03))
+		Vfx.gerbe(get_parent(), _anneaux[randi() % 12].global_position, "fumee" if espece == "ryu" or fureur else "etincelles", 2, 0.7 * _g if espece == "ryu" else 0.9, Color(0.02, 0.02, 0.03))
 	match action:
 		"eveil":
 			# il se déroule et monte en spirale en rugissant
@@ -391,11 +418,15 @@ func _ryu(dt: float) -> void:
 			var r := 21.0
 			_avancer_tete(dt, h + Vector3(cos(_angle) * r, 8.0 + sin(_t * 1.1) * 3.0, sin(_angle) * r) * _g, _vitesse * rap, 1.9)
 			if _at > (1.6 if fureur else 2.6):
-				_attaquer(["charge", "souffle", "foudre", "etau"])
+				_attaquer(["charge", "souffle", "foudre", "etau"] if espece == "ryu" else ["charge", "rayon", "foudre", "etau", "salve"])
 		"charge":
 			_charge(dt, h, rap)
 		"souffle":
 			_souffle_noir(dt, h)
+		"rayon":
+			_rayon_plasma(dt, h)
+		"salve":
+			_salve(dt, h, rap)
 		"foudre":
 			# il s'enroule haut dans le ciel, et la foudre noire tombe
 			_angle += dt * 1.7 * _sens
@@ -518,6 +549,99 @@ func _souffle_noir(dt: float, h: Vector3) -> void:
 		_zone(_balai, 2.4, 0.3, 0.55, func(q: Vector3): Vfx.gerbe(get_parent(), q, "boule", 16, 1.1 * _z, Color(1.0, 0.1, 0.12)))
 	if _at > (4.6 if fureur else 3.9):
 		_nouvelle("ronde")
+
+
+## Dragon d'acier : lueurs du corps et rayon de la gueule
+func _allumer() -> void:
+	for i in [0, 6, 13, 20]:
+		var o := OmniLight3D.new()
+		# au-dessus et au-dessous du corps en alternance : l'acier se découpe sur la nuit
+		o.light_color = Color(0.7, 0.75, 1.0) if i % 2 == 0 else fiche.couleur
+		o.light_energy = 45.0
+		o.omni_range = 10.0 * _g
+		o.light_volumetric_fog_energy = 0.1
+		o.position = Vector3(0.6, 1.9 if i % 2 == 0 else -1.9, 1.6 if i == 0 else 0.0)
+		o.shadow_enabled = false
+		(tete if i == 0 else _anneaux[i]).add_child(o)
+	_faisceau = MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.5
+	c.bottom_radius = 0.5
+	c.height = 1.0
+	c.radial_segments = 12
+	c.rings = 1
+	_faisceau.mesh = c
+	_faisceau.material_override = Vfx.mat_lumiere(Color(0.75, 0.6, 1.0), 1.0)
+	var c2 := MeshInstance3D.new()
+	c2.mesh = c
+	c2.scale = Vector3(2.4, 1.0, 2.4)
+	c2.material_override = Vfx.mat_lumiere(fiche.couleur, 0.35)
+	_faisceau.add_child(c2)
+	for x in [_faisceau, c2]:
+		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_faisceau.top_level = true
+	_faisceau.visible = false
+	add_child(_faisceau)
+
+
+## Il plane et laboure la place d'un rayon continu qui poursuit le héros
+func _rayon_plasma(dt: float, h: Vector3) -> void:
+	if _passe(0.0):
+		_sens = -_sens
+	_angle = atan2(global_position.z - h.z, global_position.x - h.x) + 0.25 * _sens
+	_avancer_tete(dt, h + Vector3(cos(_angle) * 14.0, 6.5, sin(_angle) * 14.0) * _g, _vitesse * 0.9 if _at < 1.1 else 4.0, 2.4)
+	_regard = h + Vector3.UP
+	_gueule = smoothstep(0.4, 1.1, _at)
+	var bouche := tete.global_position + tete.global_basis.z.normalized() * 2.2 * _g
+	if _at < 1.4:
+		if _passe(0.4):
+			Bruits.jouer(self, "charge", bouche, 0.45, 10.0)
+		_balai = Danger.au_sol(h + (global_position - h).slide(Vector3.UP).normalized() * 7.0 * _z)
+		if _at > 0.4 and fmod(_at, 0.08) < dt:
+			Vfx.gerbe(get_parent(), bouche, "magie", 4, 1.0 + _at, fiche.couleur)
+		return
+	if _passe(1.4) or _passe(2.7):
+		Bruits.jouer(self, "souffle_feu", bouche, 1.5, 6.0)
+		Bruits.jouer(self, "laser", bouche, 0.3, 8.0)
+	_regard = _balai
+	_balai = Danger.au_sol(_balai.move_toward(h, dt * _l * (9.0 if fureur else 7.2)))
+	var d := _balai - bouche
+	var gros := (0.9 + sin(_t * 50.0) * 0.12) * clampf((_at - 1.4) * 6.0, 0.05, 1.0)
+	_faisceau.visible = _at < (4.7 if fureur else 4.0)
+	_faisceau.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(gros, d.length(), gros)), bouche + d * 0.5)
+	_tir_t -= dt
+	if _tir_t <= 0.0 and _faisceau.visible:
+		_tir_t = 0.22
+		Vfx.gerbe(get_parent(), _balai + Vector3.UP * 0.2, "etincelles", 22, 1.8)
+		Vfx.flash(get_parent(), _balai + Vector3.UP * 1.5, fiche.couleur, 5.0, 14.0, 0.25)
+		var c := joueur.global_position + Vector3.UP * 0.9
+		if Geometry3D.get_closest_point_to_segment(c, bouche, _balai).distance_to(c) < 1.9:
+			joueur.subir(_degats * 0.35, (c - _balai).slide(Vector3.UP).normalized() * 3.0 + Vector3.UP * 2.0)
+		_zone(_balai, 1.3, 0.4, 0.45, func(q: Vector3): Vfx.gerbe(get_parent(), q, "feu", 10, 1.4))
+	if _at > (5.0 if fureur else 4.3):
+		_faisceau.visible = false
+		_nouvelle("ronde")
+
+
+## Des missiles jaillissent de ses flancs et cherchent le héros
+func _salve(dt: float, h: Vector3, rap: float) -> void:
+	_angle = atan2(global_position.z - h.z, global_position.x - h.x) + 0.7 * _sens
+	_avancer_tete(dt, h + Vector3(cos(_angle) * 17.0, 9.0, sin(_angle) * 17.0) * _g, _vitesse * rap, 2.0)
+	_gueule = 0.3
+	var n := 14 if fureur else 10
+	for k in n:
+		if _passe(0.5 + k * 0.16):
+			var a := _anneaux[4 + (k * 3) % 16]
+			var c := a.global_basis.x.normalized() * (1.0 if k % 2 else -1.0)
+			Danger.tir(get_parent(), a.global_position + c * 1.6 * _g, (c + Vector3.UP * 0.7).normalized() * 21.0, _degats * 0.4, joueur, Color(1.0, 0.45, 0.15) if k % 2 else fiche.couleur, {"guide": 1.7, "vie": 5.0, "taille": 0.32, "rayon": 0.9, "force": 5.0, "fin": _eclate})
+			Bruits.jouer(self, "dash", a.global_position, 0.8, 6.0)
+	if _at > 3.4:
+		_nouvelle("ronde")
+
+
+func _eclate(p: Vector3) -> void:
+	Vfx.boule(get_parent(), p, Color(1.0, 0.5, 0.2), 1.8, 0.3)
+	Bruits.jouer(self, "impact", p, 1.1, -2.0)
 
 
 func _eclair_noir(p: Vector3) -> void:
@@ -684,6 +808,8 @@ func _ver(dt: float) -> void:
 ## Il tombe, puis explose de la queue à la tête
 func _agonie(dt: float) -> void:
 	_fin_t += dt
+	if _faisceau:
+		_faisceau.visible = false
 	_regard = Vector3.INF
 	_gueule = 0.8
 	var sol := Danger.sol(global_position.x, global_position.z) + 1.6 * _g
@@ -697,6 +823,9 @@ func _agonie(dt: float) -> void:
 		var reste := int(_anneaux.size() * (1.0 - (_fin_t - 0.9) / 2.2))
 		for i in range(maxi(reste, 0), _anneaux.size()):
 			if _anneaux[i].visible:
+				if espece == "dragon":
+					for m in _anneaux[i].find_children("*", "MeshInstance3D", true, false):
+						Automate.debris(get_parent(), m, _anneaux[i].global_position + Vector3.DOWN, Vector3.UP * 6.0, 4.0, 4.0)
 				_anneaux[i].visible = false
 				Vfx.boule(get_parent(), _anneaux[i].global_position, fiche.couleur, 1.9 * _g, 0.35)
 				Vfx.gerbe(get_parent(), _anneaux[i].global_position, "fumee", 8, 1.2 * _g)
@@ -705,6 +834,9 @@ func _agonie(dt: float) -> void:
 		for x in _pattes:
 			if not _anneaux[x[1]].visible:
 				(x[0] as Node3D).visible = false
+				for q in _ailes:
+					if x[1] < 6:
+						(q[0] as Node3D).visible = false
 				if _perle and x[1] < 6:
 					_perle.visible = false
 	if _fin_t > 3.2:

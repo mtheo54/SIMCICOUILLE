@@ -583,12 +583,15 @@ func _envers(vp: Vector2) -> void:
 		var y := lerpf(haut, bas, float(l[0]) * Cite.PAS / fin)
 		_losange(Vector2(x, y), 8, NOIR)
 		_losange(Vector2(x, y), 5, l[3] if e.visites.has(q) else BLANC)
+	for id in e.rondes.repaires:
+		var yb := lerpf(haut, bas, clampf(-(e.rondes.repaires[id] as Vector3).z / fin, 0.0, 1.0))
+		_crane(Vector2(x + 22, yb), 8.0, Boss.fiche_de(id).couleur if e.rondes.present(id) else Color(0.55, 0.55, 0.6))
 	var ici := Vector2(x, lerpf(haut, bas, u))
 	draw_colored_polygon(PackedVector2Array([ici + Vector2(-32, -15), ici + Vector2(-4, 0), ici + Vector2(-32, 15)]), NOIR)
 	draw_colored_polygon(PackedVector2Array([ici + Vector2(-28, -9), ici + Vector2(-11, 0), ici + Vector2(-28, 9)]), BLANC)
 	Decoupe.etiquette(self, ici + Vector2(-38, 8), "-%d M" % int(1500.0 + e.profondeur), 23, BLANC, NOIR, 1.0, 144, 0)
-	Decoupe.etiquette(self, Vector2(vp.x - 40, bas + 40), Cite.QUARTIERS[e.quartier][1], 19, NOIR, BLANC, 1.0, 150, 0)
-	Decoupe.etiquette(self, Vector2(vp.x - 40, bas + 70), "ÉCLATS %d/%d" % [e.pris.size(), e.total_eclats()], 19, BLANC, NOIR, 1.0, 146, 0)
+	Decoupe.etiquette(self, Vector2(vp.x - 40, haut - 58), Cite.QUARTIERS[e.quartier][1], 19, NOIR, BLANC, 1.0, 150, 0)
+	Decoupe.etiquette(self, Vector2(vp.x - 40, haut - 28), "ÉCLATS %d/%d" % [e.pris.size(), e.total_eclats()], 19, BLANC, NOIR, 1.0, 146, 0)
 	if e.phase == "course" and heros.skate.sur:
 		draw_set_transform(Vector2(vp.x * 0.5, 80), -0.03)
 		Decoupe.etiquette(self, Vector2.ZERO, Envers.temps(e.chrono), 50, NOIR, BLANC, 0.5, 145, _pas, BLEU_SK)

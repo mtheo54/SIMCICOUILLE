@@ -26,6 +26,13 @@ const FICHES := {
 	"ryu": {"geant": 3.0, "lourd": 1.45, "nom": "Kokuryū", "titre": "Le dragon noir", "biome": B.MONTAGNE, "niveau": 18, "pv": 2400.0, "vitesse": 15.0, "degats": 26.0, "taille": [1.4, 3.0], "xp": 3000.0,
 		"couleur": Color(1.0, 0.1, 0.14), "decor": "torii_noir", "attaques": {}},
 }
+## les deux boss robots de la ville du dessous (scripts/robots) : hors des biomes, Rondes les place
+const FICHES_BAS := {
+	"colosse": {"geant": 3.2, "lourd": 1.25, "nom": "Kaitaï-09", "titre": "Le démolisseur", "niveau": 13, "pv": 1900.0, "vitesse": 2.7, "degats": 24.0, "taille": [1.25, 5.2], "xp": 1700.0,
+		"couleur": Color(1.0, 0.55, 0.12), "attaques": {"poing": 2.6, "foreuse": 3.2, "fournaise": 4.4, "missiles": 3.2, "pietine": 2.0}},
+	"dragon": {"geant": 3.2, "lourd": 1.35, "nom": "Tetsuryū", "titre": "Le dragon d'acier", "niveau": 20, "pv": 2700.0, "vitesse": 16.0, "degats": 27.0, "taille": [1.4, 3.0], "xp": 3600.0,
+		"couleur": Color(0.5, 0.35, 1.0), "attaques": {}},
+}
 const COUCHE_CAMERA := 1 << 14            # la caméra bute contre le corps des géants au lieu d'y entrer
 const VUE := 62.0                        # distance à laquelle il se réveille
 const LAISSE := 150.0                    # au-delà il renonce, rentre et récupère
@@ -50,9 +57,15 @@ var _t_phase := 0.0
 var _cote := 0.0
 
 
+static func fiche_de(esp: String) -> Dictionary:
+	return FICHES[esp] if FICHES.has(esp) else FICHES_BAS[esp]
+
+
 static func creer(esp: String) -> Boss:
 	match esp:
-		"ryu", "ver":
+		"colosse":
+			return BossColosse.new()
+		"ryu", "ver", "dragon":
 			return BossChaine.new()
 		"hydre":
 			return BossHydre.new()
@@ -61,7 +74,7 @@ static func creer(esp: String) -> Boss:
 
 func preparer(esp: String, niv: int, j: Node3D) -> void:
 	espece = esp
-	fiche = FICHES[esp].duplicate()
+	fiche = fiche_de(esp).duplicate()
 	_g = fiche.geant
 	_l = fiche.lourd
 	_z = 1.0 + (_g - 1.0) * 0.4
@@ -195,7 +208,7 @@ func _reveil() -> void:
 func _cri_boss(h: float) -> void:
 	if not is_inside_tree():
 		return
-	Bruits.jouer(self, "rugit", milieu(), 0.72 * h * float({"roi_gobelin": 1.5, "chene": 0.8, "yeti": 1.2, "kitsune": 2.2, "ryu": 0.75, "ver": 0.65, "hydre": 1.1}[espece]))
+	Bruits.jouer(self, "rugit", milieu(), 0.72 * h * float({"roi_gobelin": 1.5, "chene": 0.8, "yeti": 1.2, "kitsune": 2.2, "ryu": 0.75, "ver": 0.65, "hydre": 1.1, "dragon": 0.62}[espece]))
 	_trembler(1.0, joueur.global_position if joueur else global_position)
 
 

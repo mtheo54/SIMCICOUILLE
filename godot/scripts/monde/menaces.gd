@@ -163,7 +163,7 @@ func _maj_gemmes(dt: float) -> void:
 				_gemmes.erase(e)
 				continue
 		else:
-			var sol := gen.hauteur(g.global_position.x, g.global_position.z) + 0.45
+			var sol := Danger.sol(g.global_position.x, g.global_position.z) + 0.45
 			e[1].y -= 16.0 * dt
 			if g.global_position.y < sol and e[1].y < 0.0:
 				g.global_position.y = sol

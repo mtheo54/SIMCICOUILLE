@@ -26,6 +26,7 @@ const QUARTIERS := [
 const TAILLES := {"brique": [21, 21, 20], "carrele": [21, 21, 23], "beton_a": [21, 21, 17], "beton_b": [21, 21, 30], "enduit_a": [21, 21, 14], "plaque": [21, 21, 20], "barre": [45, 21, 30], "bureaux": [45, 21, 23],
 	"crayons": [21, 18, 18], "parking": [45, 21, 14], "halle": [45, 21, 10], "usine": [45, 21, 13], "silo": [21, 21, 12], "maison_a": [11.4, 9.5, 6], "maison_b": [7.6, 7.6, 9], "maison_c": [15.2, 7.6, 3],
 	"tour_a": [33, 18, 128], "tour_b": [21, 18, 96], "tour_c": [23, 14, 168], "tour_d": [36, 15, 84], "tour_e": [15, 15, 140], "tour_f": [30, 18, 110]}
+const CHANTIER := Vector3(38.0, -115.0 + 0.16, -648.0)   # cour plate du colosse, à cheval sur la 11e rue
 const PORTEES := {"lampadaire": 260.0, "feu": 200.0, "poteau": 260.0, "garde": 220.0, "arbre_a": 320.0, "arbre_b": 300.0, "arbre_c": 300.0, "sapin": 300.0, "lierre": 260.0, "conteneur": 320.0}
 
 static var niv := PackedFloat32Array()
@@ -86,6 +87,18 @@ static func sol(x: float, z: float) -> float:
 		return niv[RANGS]
 	var t := -z - r * PAS - RUE
 	return niv[r] if t < ILOT * 0.5 else niv[r + 1]
+
+
+## Le même, trottoirs et terrasses compris (zones d'attaque, débris, gemmes)
+static func sol_net(x: float, z: float) -> float:
+	for a in AVENUES:
+		var d := absf(x - float(a[0]))
+		if d < float(a[1]) * 0.5:
+			return pente(z) + (BORD if d > float(a[1]) * 0.5 - float(a[2]) and (z > 0.0 or z < -(RANGS * PAS + RUE) or fposmod(-z, PAS) > RUE) else 0.0)
+	if z > 0.0 or z < -(RANGS * PAS + RUE):
+		return sol(x, z) + BORD
+	var t := fposmod(-z, PAS)
+	return sol(x, z) + (0.0 if t > 3.4 and t < RUE - 3.4 else BORD)
 
 
 # ================================================================ construction
@@ -484,6 +497,8 @@ func _traverse(r: int, i: int) -> void:
 	var zl := z0 - RUE * 0.5 + c * (RUE * 0.5 - t + 0.5)
 	pose(r, "lampadaire", Vector3((x0 + x1) * 0.5, y + BORD, zl), PI if c > 0.0 else 0.0)
 	lampe(Vector3((x0 + x1) * 0.5, y + 6.9, zl - c * 2.5), QUARTIERS[q][4])
+	if r == 10 and i == 3:
+		return                                   # la cour du colosse reste dégagée
 	# étals, abris, distributeurs, poteaux électriques
 	var p := Vector3(rng.randf_range(x0 + 8.0, x1 - 8.0), y + BORD, 0)
 	if r > 0:
@@ -586,6 +601,9 @@ func _ilot(r: int, i: int) -> void:
 		var zc := z0 - 12.0 if h == 0 else z1 + 12.0
 		var rot := 0.0 if h == 0 else PI
 		var av := 1.0 if h == 0 else -1.0      # vers la rue
+		if i == 3 and (r == 9 and h == 1 or r == 10 and h == 0):
+			_chantier(r, xc, zc, y, av)
+			continue
 		var choix: Array = LOTS[q]
 		var l: Array = choix[(r * 7 + i * 5 + h * 3 + rng.randi() % 3) % choix.size()]
 		if r == 0 and h == 0 and (i == 2 or i == 3):
@@ -699,6 +717,20 @@ func _depot(r: int, xc: float, zc: float, y: float, _av: float) -> void:
 	lampe(Vector3(xc - 9.0, y + 7.0, zc), Color(1.0, 0.6, 0.25), 20.0, 3.6)
 	lampe(Vector3(xc + 11.0, y + 7.0, zc), Color(1.0, 0.6, 0.25), 20.0, 3.6)
 	places.append([Vector3(xc + 12.0, y, zc + 2.0), 7.0, r])
+
+
+## Chantier de démolition : la moitié de la cour du colosse, bordée de conteneurs et de gravats
+func _chantier(r: int, xc: float, zc: float, y: float, av: float) -> void:
+	for k in 5:
+		for e in (3 if k % 2 == 0 else 2):
+			pose(r, "conteneur", Vector3(xc - 19.0 + k * 9.4, y + e * 2.62, zc - av * 10.4), rng.randf_range(-0.04, 0.04))
+	for c in [-1.0, 1.0]:
+		for k in 3:
+			pose(r, "barriere", Vector3(xc + c * 23.0, y, zc + av * (8.0 - k * 7.0)), PI * 0.5 + rng.randf_range(-0.2, 0.2))
+		lampe(Vector3(xc + c * 19.0, y + 9.0, zc - av * 6.0), Color(1.0, 0.62, 0.28), 30.0, 5.0)
+		pose(r, "lampadaire", Vector3(xc + c * 22.5, y, zc - av * 3.0), 0.0 if c < 0.0 else PI)
+	for k in 7:
+		pose(r, "@roche_mousse_%d" % (1 + rng.randi() % 13), Vector3(xc + rng.randf_range(-21.0, 21.0), y - 0.15, zc - av * rng.randf_range(5.5, 8.0)), rng.randf() * TAU, 0.0, false)
 
 
 # ---------------------------------------------------------------- extrémités

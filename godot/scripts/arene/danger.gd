@@ -10,7 +10,12 @@ static var _shader: Shader
 static var _pic: Mesh
 
 
+static var ville := false                # vrai dans la ville du dessous : le sol est celui des rues
+
+
 static func sol(x: float, z: float) -> float:
+	if ville:
+		return Envers.FOND + Cite.sol_net(x, z)
 	return relief.hauteur(x, z) if relief else 0.0
 
 
@@ -86,6 +91,26 @@ static func piques(parent: Node, p: Vector3, rayon: float, couleur: Color, n := 
 		tw.tween_interval(duree + randf() * 0.15)
 		tw.tween_property(mi, "global_position", q + Vector3.DOWN * h * 0.7, 0.25)
 		tw.tween_callback(mi.queue_free)
+
+
+static var _halos := {}
+
+
+static func halo(c: Color) -> StandardMaterial3D:
+	c.a = 1.0
+	if not _halos.has(c):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.albedo_texture = Vfx.tex_doux()
+		m.albedo_color = c
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		m.distance_fade_min_distance = 1.5
+		m.distance_fade_max_distance = 5.0
+		_halos[c] = m
+	return _halos[c]
 
 
 class Zone extends Node3D:
@@ -182,6 +207,18 @@ class Tir extends Node3D:
 	func _ready() -> void:
 		if modele:
 			add_child(modele)
+			return
+		if Danger.ville:
+			# en bas, pas de bille dessinée : un halo de lumière brûlant
+			for k in 2:
+				var mi := MeshInstance3D.new()
+				var q := QuadMesh.new()
+				q.size = Vector2.ONE * taille * (3.0 if k == 0 else 8.0)
+				mi.mesh = q
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var mat := Danger.halo(couleur.lerp(coeur, 0.6 if coeur.a > 0.0 else 0.0).lightened(0.35) * 3.0 if k == 0 else couleur * 0.9)
+				mi.material_override = mat
+				add_child(mi)
 			return
 		for k in 2:
 			var mi := MeshInstance3D.new()

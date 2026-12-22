@@ -4,6 +4,7 @@ extends RefCounted
 ## matériau : photo CC0 (ambientCG) avec relief et rugosité, vitre avec pièce derrière, façade de nuit, néon, écran.
 
 const TEX := "res://assets/cite/tex/%s_%s.jpg"
+const ROBOT := "res://assets/cite/robots/%s.glb"
 const MODELE := "res://assets/cite/modeles/%s.glb"
 
 ## nom : [photo, mètres par motif, teinte, relief, rugosité, métal, crasse, petite pièce]
@@ -30,6 +31,11 @@ const PHOTOS := {
 	"bande_jaune": ["peint", 2.0, Color(0.75, 0.42, 0.05), 0.6, 0.9, 0.0, 0.6, 0.4],
 	"trottoir": ["trottoir", 2.4, Color(0.5, 0.5, 0.52), 1.0, 0.9, 0.0, 0.6, 0.0],
 	"dalle": ["dalle", 3.0, Color(0.9, 0.9, 1.0), 1.0, 0.8, 0.0, 0.4, 0.0],
+	"blindage": ["peint", 1.1, Color(0.62, 0.65, 0.72), 0.6, 0.85, 0.15, 0.75, 1.0],
+	"blindage_n": ["acier", 1.6, Color(0.24, 0.25, 0.31), 0.8, 0.8, 0.8, 0.45, 1.0],
+	"blindage_d": ["acier", 2.0, Color(0.62, 0.66, 0.85), 1.0, 0.7, 0.55, 0.5, 1.0],
+	"blindage_o": ["peint", 1.1, Color(1.05, 0.42, 0.07), 0.6, 0.7, 0.1, 0.75, 1.0],
+	"chantier": ["peint", 3.4, Color(1.3, 0.66, 0.05), 1.0, 0.75, 0.1, 0.95, 0.75],
 	"carrosserie": ["peint", 6.0, Color(0.42, 0.05, 0.05), 0.2, 0.5, 0.0, 0.3, 0.8],
 }
 ## façades de tours : [mètres par motif, fenêtres par motif, force de la nuit, teinte]
@@ -180,6 +186,15 @@ static func mat(nom: String) -> Material:
 				s.emission_enabled = true
 				s.emission = {"enseigne_taxi": Color(1.0, 0.72, 0.2), "girouette": Color(1.0, 0.5, 0.08)}[nom]
 				s.emission_energy_multiplier = {"enseigne_taxi": 4.0, "girouette": 5.0}[nom]
+				r = s
+			"marquage", "marquage_n":
+				# pochoirs peints sur les robots
+				var s := StandardMaterial3D.new()
+				s.albedo_texture = load("res://assets/cite/marquages.png")
+				s.albedo_color = Color(0.85, 0.87, 0.9) if nom == "marquage" else Color(0.03, 0.03, 0.04)
+				s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				s.alpha_scissor_threshold = 0.45
+				s.roughness = 0.6
 				r = s
 			"ecorce":
 				var s := StandardMaterial3D.new()

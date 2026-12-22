@@ -25,7 +25,7 @@ const ESPECES := {
 	"corbeau": [26.0, 7.0, 8.0, 0.34, 7.0, "hors_la_loi"],
 	"gardien": [620.0, 3.0, 30.0, 1.0, 160.0, "batisseur"],
 }
-const NOMS := {"gobelin": "Gobelin", "champignon": "Champignon", "oeil_volant": "Œil volant", "cristallin": "Golem de cristal", "slime": "Gelée des marais",
+const NOMS := {"guetteur": "Guetteur", "limier": "Limier", "milicien": "Milicien", "tisseuse": "Tisseuse", "gobelin": "Gobelin", "champignon": "Champignon", "oeil_volant": "Œil volant", "cristallin": "Golem de cristal", "slime": "Gelée des marais",
 	"loup": "Loup d'ombre", "scorpion": "Scorpion des dunes", "squelette": "Squelette des neiges", "epouvantail": "Épouvantail", "gardien": "Gardien du sanctuaire",
 	"sanglier": "Sanglier furieux", "souche": "Souche hargneuse", "crapaud": "Crapaud glouton", "cactus": "Cactus danseur", "bonhomme": "Bonhomme de givre",
 	"tortue": "Tortue volcan", "feu_follet": "Feu follet", "corbeau": "Corbeau pillard"}

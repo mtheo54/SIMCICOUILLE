@@ -19,6 +19,7 @@ var monde: Monde
 var heros: Heros
 var cite: Cite
 var circulation: Circulation
+var rondes: Rondes                       # robots et boss
 var env: Environment
 var construit := false
 var occupe := false                      # trajet ou transition en cours
@@ -188,6 +189,9 @@ func construire() -> void:
 	cab_village = _cabine(Vector3(9.0, y + 0.16, z), "village")
 	_semer_eclats()
 	_particules()
+	rondes = Rondes.new()
+	add_child(rondes)
+	rondes.installer(self)
 	for r in cite.rails:
 		rails.append([(r[0] as Vector3) + position, (r[1] as Vector3) + position])
 	print("ville du dessous construite en %d ms (%d m de dénivelé, %d lampes)" % [Time.get_ticks_msec() - t0, int(-y), cite.lampes.size()])
@@ -290,8 +294,9 @@ func _quartier(p: Vector3) -> void:
 		if not visites.has(q):
 			visites[q] = true
 			var l: Array = Cite.QUARTIERS[q]
-			Bruits.jouer(heros, "gemme", heros.global_position, 0.75, 4.0)
-			monde.interface.annoncer(l[1], l[3], l[2])
+			if not heros.face_boss:
+				Bruits.jouer(heros, "gemme", heros.global_position, 0.75, 4.0)
+				monde.interface.annoncer(l[1], l[3], l[2])
 	var actifs: Array = [["pluie"], ["pluie", "petales"], ["pluie", "pollen"], ["braises"], ["neige"], ["pluie"]][q]
 	var o := heros.global_position + Vector3(0, 5.0, 0) + heros.velocity.limit_length(40.0) * 0.5
 	for k in _chutes:
@@ -469,6 +474,7 @@ func entrer() -> void:
 	quartier = 0
 	heros.gravite_nette(Vector3.UP)
 	visible = true
+	Danger.ville = true
 	RenderingServer.global_shader_parameter_set("cite_pluie", 1.0)
 	monde.basculer_dessous(true)
 	heros.skate.rails = rails
@@ -487,6 +493,9 @@ func entrer() -> void:
 
 func sortir() -> void:
 	visible = false
+	Danger.ville = false
+	if rondes:
+		rondes.vider()
 	RenderingServer.global_shader_parameter_set("cite_pluie", 0.0)
 	heros.en_vol = false
 	heros.gravite_nette(Vector3.UP)

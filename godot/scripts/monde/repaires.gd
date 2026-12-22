@@ -144,7 +144,12 @@ func appeler(id: String) -> Boss:
 func _battu(_c: Cible, id: String) -> void:
 	_morts[id] = RETOUR
 	vivants.erase(id)
-	var f: Dictionary = Boss.FICHES[id]
+	recompenser(id)
+
+
+## Victoire sur un boss, d'en haut ou d'en bas
+func recompenser(id: String) -> void:
+	var f := Boss.fiche_de(id)
 	var c: Combat = monde.combat
 	var premier := c.boss_vaincus.is_empty()
 	c.boss_vaincus[id] = int(c.boss_vaincus.get(id, 0)) + 1
