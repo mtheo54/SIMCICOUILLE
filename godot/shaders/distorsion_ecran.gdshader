@@ -63,14 +63,20 @@ void fragment() {
 		// masse « adoucie » (cœur diffus de rayon rc > te) : la lumière est courbée vers la masse et le centre
 		// n'est grossi qu'un peu (×1,6), sans repli, sans anneau dur ni image inversée (pas de « donut »)
 		float rc = te * 1.6;
-		float alpha = te * te * r / (r * r + rc * rc);
+		// la courbure grandit de façon exponentielle en approchant du centre (terme en exp(-r/λ)),
+		// tout en restant sans repli (vérifié : grossissement final ≈ ×3, pas de « donut »)
+		float lam = te * 0.7;
+		float alpha = te * te * r / (r * r + rc * rc) + r * 0.3 * exp(-r / lam);
 		vec2 dir = d / max(r, 1e-5);
+		// torsion : l'espace s'enroule un peu, de plus en plus près du centre
+		float tors = 0.55 * exp(-r / (te * 0.9));
+		dir = vec2(dir.x * cos(tors) - dir.y * sin(tors), dir.x * sin(tors) + dir.y * cos(tors));
 		vec2 source = dir * (r - alpha);
 		float zone = abs(L.z);
 		float w = 1.0 - smoothstep(zone * 0.5, zone, r);
 		if (L.z < 0.0) {
 			// astre opaque (éclipse, trou noir) : on ne replie pas le fond à travers lui
-			w *= smoothstep(te * 0.3, te * 0.9, r);
+			w *= smoothstep(te * 0.2, te * 0.7, r);
 		}
 		dec += (source - d) * w / asp;
 	}

@@ -61,11 +61,11 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	pv -= degats
 	touche.emit(self, degats)
 	_cumul += degats
-	if _t_chiffre <= 0.0 or degats >= 10.0:
+	if _t_chiffre <= 0.0 or degats >= 25.0:
 		var ou := ragdoll.centre() + Vector3.UP * 0.6 if ragdoll.actif else global_position + Vector3.UP * 2.1
 		Vfx.nombre(get_parent(), ou, _cumul)
 		_cumul = 0.0
-		_t_chiffre = 0.25
+		_t_chiffre = 0.4
 	_anim_coup = 0.18
 	if pv <= 0.0 and not mort:
 		mort = true

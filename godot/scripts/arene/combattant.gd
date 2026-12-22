@@ -59,6 +59,7 @@ var _puits_part: GPUParticles3D
 var _puits_ppm: ParticleProcessMaterial
 var _puits_k := 0.0
 var _lentille_main := {}
+var _puits_main: Node3D
 var _tourne := false
 var _pente := PENTE_ISO
 var _cine_t := 0.0
@@ -257,12 +258,18 @@ func _charger_main(r: Dictionary, duree: float) -> void:
 	_puits.visible = true
 	_puits.scale = Vector3.ONE * 0.3
 	_puits_part.emitting = true
+	if _puits_k > 0.45 and sorts:
+		# à partir du niveau 6, la main attire vraiment : exponentiel en approchant de la paume
+		_puits_main = sorts.puits(_main_att.global_position, 2.5 + 3.0 * _puits_k, 0.8, 4.0 + 16.0 * _puits_k, duree + 0.2, _main_att)
 	_lentille_main = Distorsion.lentille(_main_att.global_position, 1.4 + 2.4 * _puits_k, 0.12 + 0.42 * _puits_k, duree + 0.4, _main_att, maxf(duree, 0.1))
 
 
 func _relacher_main() -> void:
 	if _puits == null:
 		return
+	if _puits_main and is_instance_valid(_puits_main):
+		_puits_main.queue_free()
+	_puits_main = null
 	if not _lentille_main.is_empty():
 		Distorsion.relacher(_lentille_main, 0.12)
 		_lentille_main = {}
@@ -578,17 +585,6 @@ func _physics_process(dt: float) -> void:
 		if _puits and _puits.visible:
 			_puits.scale = Vector3.ONE * (0.3 + t * (0.5 + 1.1 * _puits_k))
 			_puits.rotation.y += dt * 6.0
-			if _puits_k > 0.45 and sorts:
-				var mp := main()
-				for c in sorts.dans_sphere(mp, 2.5 + 3.0 * _puits_k):
-					if c is RigidBody3D:
-						# les objets glissent vers la main (sans décoller), de plus en plus fort, sans s'y écraser
-						var rb := c as RigidBody3D
-						var vers := mp - rb.global_position
-						vers.y = 0.0
-						var d := vers.length()
-						if d > 1.2 and rb.linear_velocity.length() < 3.0:
-							rb.apply_central_force(vers / d * rb.mass * 5.0 * _puits_k * t)
 		if incante <= 0.0:
 			_declencher()
 	var entree := Vector2.ZERO

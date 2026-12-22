@@ -132,6 +132,75 @@ func dans_sphere(pos: Vector3, rayon: float) -> Array:
 	return res
 
 
+# ---------------------------------------------------------------- puits de gravité
+
+## Gravité qui grandit de façon exponentielle en approchant du centre :
+## g(d) = g_bord · exp((R − d) / λ), avec λ choisi pour atteindre g_max au centre.
+## Tire objets, ragdolls, personnages (et le joueur, sauf si c'est son sort).
+class Puits extends Node3D:
+	var sorts: Sorts
+	var rayon := 6.0
+	var g_bord := 2.0
+	var g_max := 40.0
+	var vie := 3.0
+	var suivi: Node3D
+	var epargne: Node3D
+	var _montee := 0.0
+
+	func g(d: float) -> float:
+		var lam := rayon / maxf(log(g_max / maxf(g_bord, 0.01)), 0.1)
+		return minf(g_bord * exp((rayon - d) / lam), g_max)
+
+	func _physics_process(dt: float) -> void:
+		vie -= dt
+		if vie <= 0.0 or (suivi != null and not is_instance_valid(suivi)):
+			queue_free()
+			return
+		if suivi:
+			global_position = suivi.global_position
+		_montee = minf(_montee + dt / 0.3, 1.0)
+		var c := global_position
+		for o in sorts.dans_sphere(c, rayon):
+			if o == epargne:
+				continue
+			var p: Vector3 = (o as Node3D).global_position
+			if o is Cible and (o as Cible).ragdoll.actif:
+				p = (o as Cible).ragdoll.centre()
+			var v := c - p
+			var d := maxf(v.length(), 0.25)
+			var dir := v / d
+			var a := g(d) * _montee
+			if o is RigidBody3D:
+				var rb := o as RigidBody3D
+				rb.sleeping = false
+				rb.apply_central_force(dir * a * rb.mass)
+				if d < rayon * 0.12:
+					rb.linear_velocity *= 0.9          # capturé au cœur : il ne repart pas en fronde
+			elif o is Cible:
+				var ci := o as Cible
+				if ci.ragdoll.actif:
+					ci.ragdoll.pousser(dir * a * dt)
+					ci._t_ragdoll = maxf(ci._t_ragdoll, 1.0)
+				elif a > 14.0:
+					ci.subir(0.0, dir * minf(a * 0.3, 9.0) + Vector3.UP * 2.0, p)
+			elif o.has_method("attirer"):
+				o.attirer(dir * a * dt * 0.6)
+
+
+func puits(centre: Vector3, rayon_: float, g_bord: float, g_max: float, duree: float, suivi: Node3D = null, epargne := true) -> Puits:
+	var p := Puits.new()
+	p.sorts = self
+	p.rayon = rayon_
+	p.g_bord = g_bord
+	p.g_max = g_max
+	p.vie = duree
+	p.suivi = suivi
+	p.epargne = lanceur if epargne else null
+	add_child(p)
+	p.global_position = centre
+	return p
+
+
 # ---------------------------------------------------------------- projectiles
 
 class Projectile extends Node3D:
@@ -331,17 +400,14 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 	var racine := Node3D.new()
 	add_child(racine)
 	racine.global_position = centre
+	puits(centre, portee, 3.0, 60.0 * sqrt(k), duree, racine)       # le lanceur n'est que légèrement attiré (plus bas)
 	# vraie lentille gravitationnelle : l'arène se courbe autour du trou noir comme autour d'un astre
 	Distorsion.lentille(centre, portee * 0.9, (1.3 + 0.08 * niv) * 1.15, duree + 0.3, racine, 0.6, true)
 	# vraie gravité ponctuelle Jolt : les objets et les os de ragdoll tombent vers le centre
 	var zone := Area3D.new()
 	zone.collision_layer = 0
 	zone.collision_mask = 8 | 16
-	zone.gravity_space_override = Area3D.SPACE_OVERRIDE_REPLACE
-	zone.gravity_point = true
-	zone.gravity_point_center = Vector3.ZERO
-	zone.gravity_point_unit_distance = 3.0
-	zone.gravity = 30.0 * sqrt(k)
+	# l'Area3D ne garde qu'un léger freinage ; l'attraction, exponentielle vers le centre, vient du puits
 	zone.linear_damp_space_override = Area3D.SPACE_OVERRIDE_COMBINE
 	zone.linear_damp = 0.8
 	var zf := CollisionShape3D.new()

@@ -655,6 +655,21 @@ func _captures(dossier: String, scenario: String) -> void:
 		await _photo(dossier, "m1_main_charge")
 		await _attendre(inc_m * 0.38)
 		await _photo(dossier, "m2_main_pleine")
+	if liste.has("gravite"):
+		# vérifie la loi du puits : l'attraction grandit de façon exponentielle en approchant du centre
+		var c := Vector3(0, 0.5, 20)
+		var boites: Array = []
+		for d in [1.5, 3.0, 4.5, 6.0, 7.5]:
+			var b := Objets.caisse(self, c + Vector3(d, 0.0, 0), 0.6)
+			b.gravity_scale = 0.0
+			boites.append([d, b])
+		await get_tree().physics_frame
+		var pu := sorts.puits(c, 8.0, 2.0, 60.0, 1.0, null, false)
+		for i in 3:
+			await get_tree().physics_frame
+		for e in boites:
+			var b: RigidBody3D = e[1]
+			print("distance %.1f m : g = %5.1f m/s²  vitesse après 3 pas = %.3f m/s" % [e[0], pu.g(e[0]), b.linear_velocity.length()])
 	if liste.has("test"):
 		_cadrer(Vector3(0, 0.1, 6.0), 0.0, 16.0)
 		await _attendre(0.5)

@@ -117,7 +117,7 @@ func impact(pos: Vector3, r: Dictionary, k: float, petit := false, ami := true, 
 	if m.gravite > 0:
 		var g: int = m.gravite
 		Vfx.onde(self, pos + Vector3.UP * 0.2, Color(0.6, 0.3, 1.0), R * 1.6, 0.4)
-		sorts.souffle(pos, R * (1.5 + 0.4 * g), -6.0 * g * sqrt(p), 2.0 * p, false, 0.1, ami)
+		sorts.puits(pos + Vector3.UP * 0.6, R * (1.5 + 0.4 * g), 2.0, 22.0 * g * sqrt(p), 0.9, null, ami)
 	if m.eclats > 0 and not petit:
 		eclats_projectiles(pos, r, k, 5 * m.eclats)
 	if chaine < 0:
@@ -197,7 +197,8 @@ func _element(e: String, pos: Vector3, R: float, f: float, deg: float, ami: bool
 			t.tween_callback(s.queue_free)
 			Vfx.onde(self, pos + Vector3.UP * 0.2, col, R * 1.5, 0.35)
 			Distorsion.pince(pos + Vector3.UP * 0.8, R * 1.2, 0.25, 0.5)
-			var tot := sorts.souffle(pos, R * 1.4, -f * 0.9, deg * 0.5, false, 0.2, ami)
+			sorts.puits(pos + Vector3.UP * 0.8, R * 1.4, 2.0, 30.0, 0.38, null, ami)
+			var tot := 0.0
 			get_tree().create_timer(0.36).timeout.connect(func():
 				Vfx.gerbe(self, pos + Vector3.UP * 0.8, "magie", 50, R * 0.5, col)
 				sorts.souffle(pos, R, f * 0.8, deg * 0.5, false, 0.6, ami))
@@ -757,8 +758,8 @@ func eclipse(point: Vector3, r: Dictionary, k: float) -> void:
 	# un trait de lumière tombe sous l'astre
 	get_tree().create_timer(0.8).timeout.connect(func(): faisceau(centre - Vector3.UP * R, point, 0.18, Color(1, 0.95, 0.85), 1.8, 3.0))
 	# la gravité attire tout sous l'éclipse
-	for i in 8:
-		get_tree().create_timer(0.5 + i * 0.3).timeout.connect(func(): sorts.souffle(point, 9.0 * float(r.zone), -3.5, 1.0, false, 0.6, true))
+	# la gravité de l'astre : faible au bord, exponentielle en approchant du point sous l'éclipse
+	get_tree().create_timer(0.5).timeout.connect(func(): sorts.puits(point + Vector3.UP * 1.5, 10.0 * float(r.zone), 1.5, 35.0, 2.4))
 	# puis l'astre s'embrase et tombe
 	get_tree().create_timer(2.9).timeout.connect(func():
 		noir.albedo_color = Color(0.25, 0.05, 0.0)
@@ -802,6 +803,7 @@ func singularite(point: Vector3, r: Dictionary, k: float) -> void:
 	etoile(c, col, 3.0, 1.5)
 	cercle_runes(point, R * 2.0, col, 2.4)
 	var n: int = 10 + 4 * int(r.m.multi)
+	sorts.puits(c, R * 2.2, 1.5, 30.0, n * 0.07 + 1.1)
 	var lignes: Array = []
 	for i in n:
 		var d := Vector3(randf_range(-1, 1), randf_range(-0.35, 0.5), randf_range(-1, 1)).normalized()
