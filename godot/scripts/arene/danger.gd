@@ -13,7 +13,12 @@ static var _pic: Mesh
 static var ville := false                # vrai dans la ville du dessous : le sol est celui des rues
 
 
+static var face := false                 # vrai chez Monsieur Lune
+
+
 static func sol(x: float, z: float) -> float:
+	if face:
+		return FaceCachee.sol(x, z)
 	if ville:
 		return Envers.FOND + Cite.sol_net(x, z)
 	return relief.hauteur(x, z) if relief else 0.0

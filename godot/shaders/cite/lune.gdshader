@@ -1,12 +1,12 @@
 shader_type spatial;
 render_mode fog_disabled;
-#include "res://shaders/cite/commun.gdshaderinc"
-// Peau de Monsieur Lune : poussière de lune, mers sombres, cratères ; elle brille par elle-même, éclairée d'un seul côté.
-// UV.x : creux (cratères, orbites, rides). Quand il enrage, des failles s'ouvrent et brûlent.
+// Peau de Monsieur Lune : roche calcinée, sèche, crevassée. UV.x : creux ; UV.y : le noir qui suinte.
+// Au ciel (eclat fort) c'est un croissant blafard ; de près (eclat faible) il ne reste qu'un bord de lumière froide et du noir.
 uniform float eclat = 0.9;
 uniform float rage = 0.0;
 uniform float voile = 0.0;                 // nuages qui passent devant, quand il est au ciel
-uniform vec3 feu : source_color = vec3(1.0, 0.16, 0.3);
+uniform float coup = 0.0;
+uniform vec3 feu : source_color = vec3(0.85, 0.02, 0.03);
 varying vec3 po;
 varying vec3 no;
 void vertex() { po = VERTEX; no = NORMAL; }
@@ -38,29 +38,32 @@ vec4 fbm(vec3 p, int n) {
 void fragment() {
 	vec3 n = normalize(no);
 	float mer = fbm(po * 3.1, 3).x * 1.14;
-	vec4 gg = fbm(po * 13.0, 5);
-	float g = gg.x;
+	vec4 gg = fbm(po * 15.0, 5);
 	float f = fbm(po * 90.0 + 5.0, 2).x * 1.33;
-	float creux = clamp(UV.x, 0.0, 1.0);
-	vec3 c = mix(vec3(0.97, 0.9, 0.72), vec3(0.42, 0.42, 0.48), smoothstep(0.42, 0.62, mer) * 0.8);
-	c *= 0.72 + 0.42 * g;
-	c *= 0.84 + 0.3 * f;
-	c *= 1.0 - creux * 0.7;
-	c += vec3(0.16) * smoothstep(0.66, 0.8, g) * (1.0 - creux);
-	// relief fin
+	float creux = clamp(UV.x, 0.0, 1.0), noir = smoothstep(0.35, 0.75, 1.0 - UV.y + (gg.x - 0.5) * 0.5);
+	vec3 c = mix(vec3(0.62, 0.6, 0.55), vec3(0.17, 0.17, 0.2), smoothstep(0.4, 0.62, mer) * 0.85);
+	c *= 0.55 + 0.75 * gg.x;
+	c *= 0.75 + 0.45 * f;
+	// peau craquelée
+	vec4 cr = vol(po * 24.0 + gg.x * 2.0);
+	float craq = smoothstep(0.045, 0.0, abs(cr.x - 0.5)) * smoothstep(0.35, 0.6, fbm(po * 4.0 + 9.0, 2).x * 1.3);
+	c *= (1.0 - creux * 0.93) * (1.0 - craq * 0.7);
+	c = mix(c, vec3(0.004, 0.003, 0.004), noir);
 	vec3 pente = gg.yzw - n * dot(gg.yzw, n);
-	vec3 nn = normalize(n - pente * 0.34);
-	// sa lumière à lui : elle vient toujours d'en haut à gauche, dans son propre repère
-	float l = clamp(dot(nn, normalize(vec3(-0.35, 0.55, 0.75))), 0.0, 1.0);
-	float ombre = 0.05 + 1.05 * pow(l, 1.6);
-	float nuages = mix(1.0, 0.45 + 0.75 * nuage(po.xy * vec2(1.3, 3.0) + vec2(TIME * 0.02, 0.0)), voile);
-	// failles
+	vec3 nn = normalize(n - pente * 0.4 * (1.0 - noir * 0.8));
+	// sa lumière à lui, rasante : elle vient de sous son menton
+	float l = clamp(dot(nn, normalize(vec3(-0.62, -0.35, 0.42))), 0.0, 1.0);
+	float haut = clamp(dot(nn, normalize(vec3(-0.45, 0.6, 0.6))), 0.0, 1.0);
+	float ombre = mix(pow(l, 1.8) * 0.9 + 0.015, 0.05 + pow(haut, 1.5), smoothstep(0.3, 0.8, eclat));
+	float nuages = mix(1.0, 0.45 + 0.75 * vol(vec3(po.xy * vec2(1.3, 3.0) + vec2(TIME * 0.02, 0.0), 1.0)).x, voile);
+	// quand il enrage, ça s'ouvre et on voit dedans
 	float b = abs(fbm(po * 5.3 + mer * 0.6, 3).x - 0.45);
-	float faille = smoothstep(0.022, 0.004, b) * smoothstep(0.4, 0.55, mer + 0.08);
-	c *= 1.0 - faille * (0.12 + 0.75 * rage);
+	float faille = smoothstep(0.022, 0.003, b) * smoothstep(0.38, 0.55, mer + 0.08);
+	float bat = 0.6 + 0.4 * pow(abs(sin(TIME * 2.6)), 6.0) + 0.3 * pow(abs(sin(TIME * 2.6 + 0.5)), 6.0);
+	c *= 1.0 - faille * (0.1 + 0.9 * rage);
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz) * (FRONT_FACING ? 1.0 : -1.0);
 	ALBEDO = c * 0.55;
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.15;
-	EMISSION = c * c * ombre * eclat * nuages + feu * faille * rage * 5.0 * (0.7 + 0.3 * sin(TIME * 5.0 + po.y * 9.0)) + feu * rage * 0.05 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	ROUGHNESS = mix(0.92, 0.12, noir);
+	SPECULAR = mix(0.12, 0.7, noir);
+	EMISSION = c * ombre * eclat * nuages * mix(vec3(0.72, 0.8, 1.0), vec3(1.0, 0.97, 0.9), smoothstep(0.3, 0.8, eclat)) + feu * faille * rage * 4.0 * bat + vec3(0.35, 0.02, 0.02) * coup;
 }

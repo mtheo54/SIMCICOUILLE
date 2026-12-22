@@ -1,20 +1,27 @@
 class_name BossLune
 extends Boss
-## MONSIEUR LUNE descend du ciel quand on monte à son observatoire. Soixante-dix mètres de roche, un monocle, un sourire.
-##   regard      son gros œil s'allume et un rai de lumière brûle le sol à la poursuite du héros
-##   larmes      il pleure des morceaux de lune
-##   morsure     il recule, ouvre la bouche et mord la plate-forme : coincé, il est vulnérable
+## MONSIEUR LUNE, le boss secret, chez lui : la face cachée (FaceCachee). Il se lève derrière le bord du cratère, les yeux fermés,
+## puis les ouvre tous d'un coup. Soixante-dix mètres de roche morte et une bouche décousue.
+##   regard      son œil s'allume et un rai de lumière brûle le sol à la poursuite du héros
+##   vu          son regard entier : tout ce qu'il voit brûle ; il faut se cacher derrière une dent
+##   larmes      l'orbite vide pleure noir ; les flaques brûlent
+##   mains       ses mains sortent de terre et s'abattent
+##   morsure     il recule, ouvre la bouche et mord le cratère : coincé, il est vulnérable
 ##   maree       il attire tout vers lui ; des vagues parcourent le sol, il faut sauter
 ##   croissants  des lames en croissant partent et reviennent
-## Il tourne autour de la plate-forme et ne quitte jamais le héros des yeux.
+##   nuit        (enragé) tout s'éteint, on ne voit plus que ses yeux ; puis plus rien ; puis il est derrière
+## À mi-vie il se fend et les yeux du sol s'ouvrent eux aussi.
 
 const R := 37.0                          # rayon du croissant : plus de 70 m d'une corne à l'autre
-const PLACE := 33.0                      # rayon de la plate-forme
-const DUREE := {"regard": 5.6, "larmes": 4.6, "morsure": 7.0, "maree": 6.4, "croissants": 5.0}
+const PLACE := 38.0                      # rayon du cratère où l'on se bat
+const BOUCHE := Vector3(-0.6, -0.02, 0.3)  # le milieu des dents, repère du modèle
+const LEVER := 7.0                       # durée de son entrée
+const DUREE := {"regard": 5.6, "vu": 5.2, "larmes": 5.0, "mains": 5.4, "morsure": 7.0, "maree": 6.4, "croissants": 5.0, "nuit": 9.0}
 
 var lune: Lune
+var face: FaceCachee
 var _corps: Array[AnimatableBody3D] = []
-var _angle := PI                         # où il se tient autour de la plate-forme (PI : côté vide, vers -X)
+var _angle := PI * 0.5                   # où il se tient autour du cratère
 var _pos := Vector3.ZERO
 var _penche := 0.0                       # bascule en avant
 var _tangue := 0.0
@@ -28,8 +35,14 @@ var _lames: Array = []                   # [nœud, temps, départ, but, côté, 
 var _mord := Vector3.ZERO
 var _lampe: OmniLight3D
 var _flash_t := 0.0
-var _du_ciel: Transform3D
 var _coince := false
+var _projo: SpotLight3D                  # son regard entier : l'ombre des dents protège
+var _flaques: Array = []                 # [nœud, vie, place, rayon]
+var _brule_t := 0.0
+var _embusque := false                   # il mord par derrière
+var _yeux_t := 5.0
+var _peau := 0.24
+var _axe := Vector3.ZERO                 # pendant la morsure, il ne tourne plus la tête
 
 
 func _monter() -> void:
@@ -41,6 +54,7 @@ func _monter() -> void:
 	_forme.shape = s0
 	add_child(_forme)
 	lune = horde.envers.lune
+	face = horde.envers.face
 	for k in 9:
 		var t := lerpf(-1.75, 1.75, k / 8.0)
 		var b := AnimatableBody3D.new()
@@ -64,7 +78,7 @@ func _monter() -> void:
 	c.radial_segments = 14
 	c.rings = 1
 	_faisceau.mesh = c
-	_faisceau.material_override = Vfx.mat_lumiere(Color(1.0, 0.94, 0.75), 1.0)
+	_faisceau.material_override = Vfx.mat_lumiere(Color(0.95, 0.97, 1.0), 1.0)
 	var c2 := MeshInstance3D.new()
 	c2.mesh = c
 	c2.scale = Vector3(2.6, 1.0, 2.6)
@@ -76,13 +90,25 @@ func _monter() -> void:
 	_faisceau.visible = false
 	add_child(_faisceau)
 	_lampe = OmniLight3D.new()
-	_lampe.light_color = Color(1.0, 0.92, 0.7)
+	_lampe.light_color = Color(0.7, 0.8, 1.0)
 	_lampe.omni_range = 120.0
 	_lampe.omni_attenuation = 0.7
 	_lampe.light_energy = 0.0
 	_lampe.top_level = true
 	_lampe.light_volumetric_fog_energy = 0.2
 	add_child(_lampe)
+	_projo = SpotLight3D.new()
+	_projo.spot_range = 150.0
+	_projo.spot_angle = 42.0
+	_projo.spot_attenuation = 0.3
+	_projo.spot_angle_attenuation = 0.4
+	_projo.light_color = Color(0.92, 0.95, 1.0)
+	_projo.shadow_enabled = true
+	_projo.shadow_blur = 0.5
+	_projo.light_energy = 0.0
+	_projo.visible = false
+	_projo.top_level = true
+	add_child(_projo)
 	_ranger()
 
 
@@ -91,9 +117,9 @@ func _exit_tree() -> void:
 		_rendre()
 
 
-## Endormi : les corps attendent sous la plate-forme, la lune est au ciel
+## Couché sous l'horizon
 func _ranger() -> void:
-	_pos = maison + Vector3(-R * 2.4, 14.0, 0)
+	_pos = _poste() + Vector3.DOWN * 80.0
 	for b in _corps:
 		b.global_position = maison + Vector3(0, -400, 0)
 
@@ -101,11 +127,13 @@ func _ranger() -> void:
 func _rendre() -> void:
 	lune.reglage("rage", 0.0)
 	lune.reglage("charge", 0.0)
-	lune.rentrer()
+	lune.reglage("dilate", 0.0)
+	lune.pilote = null
+	lune.force = false
 
 
 func milieu() -> Vector3:
-	return lune.to_global(Vector3(-0.62, 0.1, 0.1)) if lune and lune.pilote == self else maison + Vector3.UP * 3.0
+	return lune.to_global(Vector3(-0.68, 0.12, 0.1)) if lune and lune.pilote == self else maison + Vector3.UP * 3.0
 
 
 func point_proche(p: Vector3) -> Vector3:
@@ -136,7 +164,9 @@ func attirer(_v: Vector3) -> void:
 
 func _cri_boss(h: float) -> void:
 	if is_inside_tree():
-		Bruits.jouer(self, "rugit", milieu(), 0.42 * h, 6.0)
+		Bruits.jouer(self, "rugit", milieu(), 0.36 * h, 8.0)
+		Bruits.jouer(self, "hurle", milieu(), 0.4 * h, 6.0)
+		Bruits.jouer(self, "crisse", milieu(), 0.5 * h, 4.0)
 		_trembler(1.0, joueur.global_position if joueur else maison)
 
 
@@ -145,14 +175,17 @@ func _sommeil(_dt: float) -> void:
 
 
 func _reveil() -> void:
-	super()
+	etat = "combat"
+	alerte = true
+	_attente = 1.6
 	lune.pilote = self
-	_du_ciel = lune.global_transform
 	_descente = 0.0
-	_angle = PI
 	lune.sommeil = 0.0
-	_attente = 1.2
+	lune.ferme = 1.0
+	lune.eveil = 0.0
+	lune.gueule = 0.0
 	_suite = 0
+	_marques.clear()
 	_ranger()
 
 
@@ -168,6 +201,12 @@ func _nettoyer() -> void:
 	_faisceau.visible = false
 	_coince = false
 	_lampe.light_energy = 0.0
+	_projo.visible = false
+	_embusque = false
+	_axe = Vector3.ZERO
+	for f in _flaques:
+		(f[0] as Node3D).queue_free()
+	_flaques.clear()
 	for v in _vagues:
 		(v[0] as Node3D).queue_free()
 	for l in _lames:
@@ -181,6 +220,9 @@ func _lacher_orbes() -> void:
 	if _faisceau:
 		_faisceau.visible = false
 		_coince = false
+		_projo.visible = false
+		_embusque = false
+		_axe = Vector3.ZERO
 
 
 # ---------------------------------------------------------------- vie
@@ -189,26 +231,38 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 	var h := joueur.global_position + Vector3.UP
 	_flash_t = maxf(_flash_t - dt, 0.0)
 	lune.regard = h
-	lune.reglage("eclat", 0.9 + _flash_t * 14.0)
+	lune.reglage("eclat", 0.24)
+	lune.peau(_peau)
+	lune.reglage("voile", 0.0)
+	lune.reglage("coup", _flash_t * 6.0)
 	lune.reglage("rage", 1.0 if fureur else 0.0)
 	if _descente < 1.0:
-		_descendre(dt)
+		_se_lever(dt)
 		return
 	_vaguer(dt)
 	_lancer(dt)
+	_bruler(dt)
+	if fureur:
+		_yeux_du_sol(dt)
+	face.rage = move_toward(face.rage, 1.0 if fureur else 0.0, dt * 0.5)
+	face.eveil = move_toward(face.eveil, 1.0 if fureur else 0.12, dt * 0.35)
 	var but := _poste()
 	var vif := 1.4
-	var penche := 0.0
+	var penche := 0.05
 	var roule := sin(_t * 0.5) * 0.05
-	lune.ouvert = 0.72
-	var gueule := 0.06
+	var gueule := 0.1
+	var noir := false
+	lune.ferme = move_toward(lune.ferme, 0.0, dt * 4.0)
+	lune.eveil = move_toward(lune.eveil, 1.0, dt)
 	if action != "regard":
 		_faisceau.visible = false
-		lune.reglage("charge", 0.0)
-		lune.reglage("dilate", 0.0)
+		if action != "vu":
+			lune.reglage("charge", 0.0)
+			lune.reglage("dilate", -0.6 if fureur else 0.0)
+			_projo.visible = false
 	if action == "":
 		_attente -= dt
-		_angle += dt * 0.11 * (1.0 if fmod(_t, 40.0) < 20.0 else -1.0)
+		_angle += dt * 0.13 * (1.0 if fmod(_t, 40.0) < 20.0 else -1.0)
 		if _attente <= 0.0:
 			_choisir_coup()
 	else:
@@ -216,22 +270,32 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 		match action:
 			"regard":
 				_regard(dt, h)
-				lune.ouvert = 1.0
 				penche = 0.16
+			"vu":
+				_vu(h)
+				penche = 0.2
+				roule = 0.0
 			"larmes":
 				_larmes()
-				lune.ouvert = 0.3
-				roule += 0.22
+				roule += 0.3
+				lune.ferme = 0.55
+			"mains":
+				_mains(h)
+				penche = 0.12
+				gueule = 0.3
+			"nuit":
+				noir = true
+				_nuit(h)
 			"morsure":
 				var m := _morsure(dt, h)
 				but = m[0]
 				vif = m[1]
 				penche = m[2]
 				gueule = m[3]
+				noir = _embusque and _at < 2.7
 			"maree":
 				_maree(dt)
-				gueule = 0.5
-				lune.ouvert = 1.0
+				gueule = 0.7
 				but += Vector3.UP * 5.0
 			"croissants":
 				_croissants()
@@ -240,7 +304,10 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 		if action != "" and _at >= _ad:
 			action = ""
 			_coince = false
+			_embusque = false
 			_attente = randf_range(0.7, 1.3) * (0.55 if fureur else 1.0)
+	face.noir = move_toward(face.noir, 1.0 if noir else 0.0, dt * (1.6 if noir else 5.0))
+	_peau = lerpf(0.24, 0.012, face.noir)
 	var k := 1.0 - exp(-dt * vif)
 	_pos = _pos.lerp(but + Vector3(0, sin(_t * 0.8) * 1.2, 0), k)
 	_penche = lerpf(_penche, penche, k)
@@ -249,9 +316,9 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 	_poser()
 
 
-## Sa place : dans le vide, à côté de la plate-forme
+## Sa place : derrière le bord du cratère, le menton caché par les dents
 func _poste() -> Vector3:
-	return maison + Vector3(cos(_angle), 0, -sin(_angle)) * (PLACE + 27.0) + Vector3.UP * 21.0
+	return maison + Vector3(cos(_angle), 0, -sin(_angle)) * (PLACE + 21.0) + Vector3.UP * 37.0
 
 
 func _poser() -> void:
@@ -260,6 +327,8 @@ func _poser() -> void:
 	v.y *= 0.55
 	if v.length() < 4.0:
 		v = c - _pos + Vector3(0.1, 0, 0)
+	if _axe != Vector3.ZERO:
+		v = _axe
 	var b := Basis.looking_at(-v.normalized(), Vector3.UP) * Basis(Vector3.RIGHT, _penche) * Basis(Vector3.BACK, _tangue)
 	# le creux du croissant fait pencher la balance : le visage reste au milieu
 	lune.global_transform = Transform3D(b.scaled(Vector3.ONE * R), _pos + b * Vector3(0.35 * R, 0, 0))
@@ -270,36 +339,64 @@ func _suivre_corps() -> void:
 	for x in _corps:
 		x.global_position = lune.to_global(Lune.arc(float(x.get_meta("t"))))
 	_lampe.global_position = lune.to_global(Vector3(-0.3, 0.1, 1.3))
-	_lampe.light_energy = lerpf(_lampe.light_energy, 7.0, 0.05)
-	_lampe.light_color = Color(1.0, 0.92, 0.7).lerp(Color(1.0, 0.35, 0.35), 0.7 if fureur else 0.0)
+	_lampe.light_energy = lerpf(_lampe.light_energy, 3.0 * (1.0 - face.noir) * smoothstep(0.62, 0.7, _descente), 0.08)
+	_lampe.light_color = Color(0.7, 0.8, 1.0).lerp(Color(1.0, 0.25, 0.2), face.rage * 0.8)
 	global_position = maison
 
 
-## Il quitte le ciel et grandit derrière la plate-forme
-func _descendre(dt: float) -> void:
-	_descente = minf(_descente + dt / 4.2, 1.0)
-	var u := _descente * _descente * (3.0 - 2.0 * _descente)
-	lune.au_ciel = 1.0 - u
-	_pos = _poste()
+## Son lever : d'abord rien, un murmure. Puis une masse noire monte derrière les dents et mange les étoiles. Puis il ouvre les yeux.
+func _se_lever(dt: float) -> void:
+	_descente = minf(_descente + dt / LEVER, 1.0)
+	var t := _descente * LEVER
+	var u := smoothstep(1.0, 4.4, t)
+	_pos = _poste() + Vector3.DOWN * 80.0 * (1.0 - u)
+	_penche = 0.1
 	_poser()
-	var fin := lune.global_transform
-	lune.global_transform = Lune.entre(_du_ciel, fin, u)
-	lune.ouvert = lerpf(0.72, 1.0, u)
-	lune.gueule = 0.5 * smoothstep(0.7, 0.95, _descente) * (1.0 - smoothstep(0.97, 1.0, _descente))
-	_suivre_corps()
-	if _descente >= 1.0:
-		_trembler(1.4, joueur.global_position)
-		_cri_boss(0.9)
-		Vfx.onde(get_parent(), maison + Vector3.UP * 0.6, fiche.couleur, PLACE, 0.9)
+	_peau = lerpf(0.0, 0.24, smoothstep(4.6, 5.0, t))
+	lune.reglage("eclat", _peau)
+	var ouvre := smoothstep(4.62, 4.72, t)
+	lune.ferme = 1.0 - ouvre
+	lune.eveil = smoothstep(4.9, 5.7, t)
+	face.eveil = 0.12 * ouvre
+	lune.gueule = 0.95 * smoothstep(5.2, 5.5, t) * (1.0 - smoothstep(6.4, 7.0, t))
+	for k in 5:
+		if t > 0.5 + k * 0.8 and not _marques.has("m%d" % k):
+			_marques["m%d" % k] = true
+			var d := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 5.0
+			Bruits.jouer(self, "murmure", joueur.global_position + d, randf_range(0.4, 0.7), 6.0)
+	if t > 1.0 and not _marques.has("gronde"):
+		_marques["gronde"] = true
+		Bruits.jouer(self, "sirene", _pos, 0.4, 4.0)
+	if t > 1.0 and t < 4.4 and fmod(t, 0.4) < dt:
+		_trembler(0.3, joueur.global_position)
+	if ouvre > 0.0 and not _marques.has("oeil"):
+		_marques["oeil"] = true
+		Bruits.jouer(self, "craque", _pos, 0.3, 10.0)
+	if t > 5.25 and not _marques.has("cri"):
+		_marques["cri"] = true
+		reveille.emit(self)
+		_cri_boss(1.0)
+		_trembler(1.5, joueur.global_position)
+		Vfx.onde(get_parent(), maison + Vector3.UP * 0.8, Color(0.6, 0.7, 1.0), PLACE, 0.9)
 
 
 func _choisir_coup() -> void:
 	_suite += 1
-	var l := DUREE.keys()
 	if _suite % 4 == 0:
-		_commencer("morsure", DUREE.morsure)     # toutes les quatre attaques, l'occasion de frapper
+		# toutes les quatre attaques, l'occasion de frapper ; enragé, il éteint tout avant
+		_commencer("nuit" if fureur and _suite % 8 == 0 else "morsure", DUREE.morsure)
+		if action == "nuit":
+			_ad = DUREE.nuit
 		return
+	if _suite == 2:
+		_commencer("mains", DUREE.mains)
+		return
+	if _suite == 6:
+		_commencer("vu", DUREE.vu)
+		return
+	var l := DUREE.keys()
 	l.erase("morsure")
+	l.erase("nuit")
 	var a := _choisir(l)
 	_commencer(a, DUREE[a])
 
@@ -344,21 +441,181 @@ func _regard(dt: float, h: Vector3) -> void:
 
 
 func _larmes() -> void:
-	var n := 15 if fureur else 11
+	var n := 14 if fureur else 10
 	for k in n:
-		if _passe(0.3 + k * 0.27):
+		if _passe(0.4 + k * 0.3):
 			var h := joueur.global_position
 			var p := _dans(h + joueur.velocity.slide(Vector3.UP) * 0.8 if k % 3 == 0 else h + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 15.0)
-			var o := (lune.pieces["oeil" if k % 2 else "oeil2"] as Node3D).global_position
-			var gros := randf_range(1.3, 2.4)
+			var o := (lune.pieces["orbite"] as Node3D).global_position
+			var gros := randf_range(1.2, 2.1)
 			var m := MeshInstance3D.new()
-			m.mesh = Cite._prop("roche_mousse_%d" % (1 + randi() % 13))
-			m.material_override = lune._peau
-			var tb := m.mesh.get_aabb().size
-			m.scale = Vector3.ONE * gros * 2.0 / maxf(maxf(tb.x, tb.y), tb.z)
-			Danger.tir(get_parent(), o, Danger.cloche(o, p, 1.5, 22.0), 0.0, joueur, fiche.couleur, {"gravite": 22.0, "vie": 1.55, "rayon": -9.0, "modele": m, "tourne": 4.0, "taille": gros * 0.5})
-			_zone(p, 2.9 * gros * 0.62, 1.5, 0.9, _impact)
-			Bruits.jouer(self, "dash", o, 0.5, 6.0)
+			var s := SphereMesh.new()
+			s.radius = 0.5
+			s.height = 1.7
+			s.radial_segments = 16
+			s.rings = 8
+			m.mesh = s
+			m.material_override = _encre()
+			m.scale = Vector3.ONE * gros
+			Danger.tir(get_parent(), o, Danger.cloche(o, p, 1.6, 22.0), 0.0, joueur, Color(0.22, 0.0, 0.012), {"gravite": 22.0, "vie": 1.65, "rayon": -9.0, "modele": m, "tourne": 0.0, "taille": gros * 0.5})
+			_zone(p, 1.7 * gros, 1.6, 0.8, func(q: Vector3): _flaque(q, 2.5 * gros))
+			Bruits.jouer(self, "bloup", o, 0.4, 8.0)
+
+
+static var _mat_encre: StandardMaterial3D
+
+
+static func _encre() -> StandardMaterial3D:
+	if _mat_encre == null:
+		_mat_encre = StandardMaterial3D.new()
+		_mat_encre.albedo_color = Color(0.004, 0.001, 0.002)
+		_mat_encre.roughness = 0.04
+		_mat_encre.metallic_specular = 0.9
+		_mat_encre.rim_enabled = true
+		_mat_encre.emission_enabled = true
+		_mat_encre.emission = Color(0.1, 0.0, 0.008)
+	return _mat_encre
+
+
+## Ce qui tombe reste : une mare noire qui brûle quand on marche dedans
+func _flaque(p: Vector3, r: float) -> void:
+	Bruits.jouer(self, "eau", p, 0.5, 4.0)
+	Vfx.gerbe(get_parent(), p + Vector3.UP * 0.4, "poussiere", 16, 1.1)
+	_trembler(0.3, p)
+	var m := MeshInstance3D.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := []
+	for k in 28:
+		var a := k * TAU / 28.0
+		pts.append(Vector3(cos(a), 0, sin(a)) * r * (0.82 + 0.2 * sin(a * 3.0 + p.x) + 0.13 * sin(a * 7.0 + p.z)))
+	for k in 28:
+		for v in [Vector3.ZERO, pts[k], pts[(k + 1) % 28]]:
+			var q := Danger.au_sol(p + v)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q - p + Vector3.UP * 0.05)
+	m.mesh = st.commit()
+	m.material_override = _encre()
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(m)
+	m.global_position = p
+	m.scale = Vector3(0.2, 1, 0.2)
+	m.create_tween().tween_property(m, "scale", Vector3.ONE, 0.25).set_ease(Tween.EASE_OUT)
+	_flaques.append([m, 11.0, p, r])
+
+
+func _bruler(dt: float) -> void:
+	_brule_t -= dt
+	var h := joueur.global_position
+	for f in _flaques.duplicate():
+		f[1] -= dt
+		var m: Node3D = f[0]
+		if f[1] < 1.0:
+			m.scale = Vector3(maxf(f[1], 0.01), 1, maxf(f[1], 0.01))
+		if f[1] <= 0.0:
+			m.queue_free()
+			_flaques.erase(f)
+		elif _brule_t <= 0.0 and h.y - (f[2] as Vector3).y < 0.7 and Vector2(h.x - f[2].x, h.z - f[2].z).length() < float(f[3]) * 0.85:
+			_brule_t = 0.6
+			joueur.subir(_degats * 0.18, Vector3.UP * 1.5)
+			Vfx.gerbe(get_parent(), h + Vector3.UP * 0.3, "feu", 10, 0.8)
+
+
+## Son regard entier : une seconde et demie pour passer derrière une dent. L'ombre au sol montre où se mettre.
+func _vu(h: Vector3) -> void:
+	var o := (lune.pieces["oeil"] as Node3D).to_global(Vector3(0, 0, 0.16))
+	if _passe(0.0):
+		magie.arene.message("NE LE LAISSE PAS TE VOIR", Color(1.0, 0.3, 0.28))
+		Bruits.jouer(self, "charge", joueur.global_position, 0.35, 8.0)
+		Bruits.jouer(self, "murmure", joueur.global_position, 0.4, 8.0)
+	var c := smoothstep(0.2, 2.9, _at)
+	lune.reglage("dilate", lerpf(0.0, 1.0, c))
+	lune.reglage("charge", c * (1.0 if _at < 3.5 else maxf(4.0 - _at, 0.0) * 2.0))
+	_projo.visible = _at < 3.9
+	_projo.global_position = o
+	_projo.look_at(maison.lerp(h, 0.5), Vector3.UP)
+	_projo.light_energy = (2.0 + 5.0 * c) if _at < 3.0 else 60.0 * maxf(3.9 - _at, 0.0)
+	if _passe(3.0):
+		magie.arene.flash_ecran(0.5)
+		_trembler(1.1, h)
+		Bruits.jouer(self, "laser", h, 0.22, 10.0)
+		Bruits.jouer(self, "hurle", h, 0.45, 8.0)
+		if a_vue(h):
+			joueur.subir(_degats * 1.9, (h - o).slide(Vector3.UP).normalized() * 9.0 + Vector3.UP * 5.0)
+			Vfx.gerbe(get_parent(), h, "feu", 40, 1.4)
+		for k in 12:
+			var p := _dans(maison + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * PLACE)
+			if a_vue(p + Vector3.UP):
+				Vfx.gerbe(get_parent(), p + Vector3.UP * 0.3, "feu", 12, 1.6)
+
+
+func a_vue(p: Vector3) -> bool:
+	var o := (lune.pieces["oeil"] as Node3D).to_global(Vector3(0, 0, 0.16))
+	var q := PhysicsRayQueryParameters3D.create(o, p, 1)
+	q.exclude = [joueur.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Ses mains sortent du sol
+func _mains(h: Vector3) -> void:
+	for k in (5 if fureur else 3):
+		if _passe(0.2 + k * (0.62 if fureur else 0.95)):
+			var but := _dans(h + joueur.velocity.slide(Vector3.UP) * 0.7)
+			var d := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+			# elle ne sort pas du bord du cratère
+			if (but - d * MainLune.PORTEE - maison).slide(Vector3.UP).length() > PLACE:
+				d = -d
+			var m := MainLune.new()
+			get_parent().add_child(m)
+			var t := m.lancer(but, d, 1.15 if fureur else 1.0, func() -> void: _claque(but))
+			Danger.zone(get_parent(), but, 5.6, t, _degats, joueur, Callable(), 3.0)
+
+
+func _claque(p: Vector3) -> void:
+	Bruits.jouer(self, "boum", p, 0.75, 6.0)
+	_trembler(0.9, p)
+	Vfx.onde(get_parent(), p + Vector3.UP * 0.4, Color(0.6, 0.65, 0.8), 11.0, 0.45)
+	for k in 4:
+		Vfx.gerbe(get_parent(), p + Vector3(randf_range(-4, 4), 0.4, randf_range(-4, 4)), "poussiere", 26, 2.6)
+
+
+## Tout s'éteint. On voit ses yeux, puis ils se ferment un à un. Il chuchote. Il est derrière.
+func _nuit(h: Vector3) -> void:
+	if _passe(0.0):
+		Bruits.jouer(self, "sirene", h, 0.35, 4.0)
+	lune.eveil = 1.0 - smoothstep(0.9, 2.2, _at) if _at < 3.6 else smoothstep(3.6, 3.9, _at)
+	lune.ferme = smoothstep(2.0, 2.3, _at) if _at < 3.6 else 0.0
+	if _passe(2.6):
+		var cam := get_viewport().get_camera_3d()
+		var d := (h - cam.global_position).slide(Vector3.UP).normalized() if cam else Vector3.FORWARD
+		_angle = atan2(d.z, -d.x)             # de l'autre côté de la caméra
+		_pos = _poste()
+	for t in [2.4, 2.9, 3.3]:
+		if _passe(t):
+			var cam := get_viewport().get_camera_3d()
+			var d := (cam.global_position - h) if cam else Vector3.BACK
+			Bruits.jouer(self, "murmure", h + d.normalized() * 4.0, 0.4 + 0.1 * (t - 2.4), 9.0)
+	if _at >= 4.1:
+		_embusque = true
+		_mord = _dans(h)
+		_commencer("morsure", DUREE.morsure)
+		_at = 1.2
+		_cri_boss(1.3)
+
+
+## Enragé, le sol aussi le regarde : les yeux les plus proches crachent
+func _yeux_du_sol(dt: float) -> void:
+	_yeux_t -= dt
+	if _yeux_t > 0.0 or action in ["nuit", "vu"] or _embusque:
+		return
+	_yeux_t = 4.2
+	var l := face.yeux_proches(joueur.global_position, 7)
+	l.shuffle()
+	for p in l.slice(0, 4):
+		_zone(p, 1.25, 1.2, 0.55, func(q: Vector3) -> void:
+			Vfx.gerbe(get_parent(), q + Vector3.UP * 0.5, "feu", 34, 2.4)
+			Vfx.flash(get_parent(), q + Vector3.UP * 1.5, Color(1.0, 0.15, 0.1), 5.0, 12.0, 0.4)
+			Bruits.jouer(self, "souffle_feu", q, 1.4, 2.0), 5.0)
 
 
 func _impact(p: Vector3) -> void:
@@ -370,29 +627,32 @@ func _impact(p: Vector3) -> void:
 
 ## [but, vivacité, bascule, bouche]
 func _morsure(_dt: float, h: Vector3) -> Array:
-	var ici := maison + Vector3(cos(_angle), 0, -sin(_angle)) * (PLACE + 44.0) + Vector3.UP * 32.0
+	var ici := maison + Vector3(cos(_angle), 0, -sin(_angle)) * (PLACE + 36.0) + Vector3.UP * 44.0
 	if _at < 1.5:
 		if _passe(0.0):
 			_cri_boss(1.2)
-			_angle = atan2(-(h.z - maison.z), h.x - maison.x) + PI if (h - maison).slide(Vector3.UP).length() > 4.0 else _angle
+			_angle = _angle if _embusque else atan2(-(h.z - maison.z), h.x - maison.x) + PI if (h - maison).slide(Vector3.UP).length() > 4.0 else _angle
 		_mord = _dans(h)
 		return [ici, 2.2, -0.2, smoothstep(0.2, 1.2, _at)]
 	if _passe(1.5):
 		_zone(_mord, 7.6, 1.25, 1.7, _croque, 7.0)
 		Bruits.jouer(self, "charge", _pos, 0.5, 10.0)
-	# la bouche est au tiers bas du croissant : le centre s'arrête au-dessus de la proie
-	var dir := (_mord - _pos).slide(Vector3.UP).normalized()
-	var but := _mord - dir * R * 0.18 + Vector3.UP * R * 0.42
+	if _passe(1.95):
+		_axe = (_mord - _pos).slide(Vector3.UP).normalized() + Vector3.DOWN * 0.35
+	# les dents se referment au sol, sur la proie : on part de la bouche pour placer le reste
+	var but := _mord + Vector3.UP * 2.5 - lune.global_basis.orthonormalized() * (BOUCHE + Vector3(0.35, 0, 0)) * R
 	if _at < 2.1:
+		but = ici
 		return [ici, 2.0, -0.3, 1.0]
 	if _at < 2.75:
-		return [but, 13.0, 0.5, 1.0]
+		return [but, 13.0, 0.3, 1.15]
 	if _at < 5.9:
 		# les dents plantées dans le béton : il tire, il s'énerve
 		_coince = true
-		lune.ouvert = 0.45 + 0.4 * absf(sin(_t * 6.0))
-		return [but + Vector3(sin(_t * 13.0), 0, cos(_t * 11.0)) * 0.5, 9.0, 0.5 + sin(_t * 9.0) * 0.03, 0.12]
+		lune.reglage("dilate", sin(_t * 9.0))
+		return [but + Vector3(sin(_t * 13.0), 0, cos(_t * 11.0)) * 0.5, 9.0, 0.3 + sin(_t * 9.0) * 0.03, 0.12]
 	_coince = false
+	_axe = Vector3.ZERO
 	if _passe(5.9):
 		_trembler(0.8, _mord)
 		Vfx.gerbe(get_parent(), _mord + Vector3.UP, "poussiere", 40, 4.0)
@@ -414,7 +674,7 @@ func _maree(dt: float) -> void:
 	if _at > 0.6 and _at < 5.6:
 		var v := (_pos - joueur.global_position).slide(Vector3.UP)
 		var bord := (joueur.global_position - maison).slide(Vector3.UP).length()
-		joueur.velocity += v.normalized() * dt * (15.0 if bord < PLACE - 5.0 else 4.0)
+		joueur.velocity += v.normalized() * dt * (12.0 if bord < PLACE - 5.0 else 3.0)
 		if fmod(_at, 0.16) < dt:
 			Vfx.gerbe(get_parent(), _dans(joueur.global_position + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9))) + Vector3.UP * 0.3, "magie", 5, 1.2, Color(0.5, 0.7, 1.0))
 	for k in (5 if fureur else 4):
@@ -430,7 +690,7 @@ func _vague() -> void:
 	t.rings = 72
 	t.ring_segments = 8
 	m.mesh = t
-	m.material_override = Vfx.mat_lumiere(Color(0.55, 0.75, 1.0) if not fureur else Color(1.0, 0.4, 0.45), 0.85)
+	m.material_override = Vfx.mat_lumiere(Color(0.6, 0.7, 0.9) if not fureur else Color(1.0, 0.4, 0.45), 0.85)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	get_parent().add_child(m)
 	m.global_position = maison + Vector3.UP * 0.35
@@ -442,7 +702,7 @@ func _vaguer(dt: float) -> void:
 	for v in _vagues.duplicate():
 		v[1] += dt * (17.0 if fureur else 13.5)
 		var m: MeshInstance3D = v[0]
-		m.scale = Vector3(v[1], 14.0, v[1])
+		m.scale = Vector3(v[1], 11.0, v[1])
 		var e := joueur.global_position - maison
 		var d := Vector2(e.x, e.z).length()
 		if not v[2] and absf(d - float(v[1])) < 0.9 and e.y < 1.25 and e.y > -2.0:
@@ -499,24 +759,35 @@ func _lancer(dt: float) -> void:
 # ---------------------------------------------------------------- fin
 
 func _agonie(dt: float) -> void:
-	_fin_t += dt
-	if _fin_t < 0.1:
+	if _fin_t == 0.0:
 		_nettoyer()
-	lune.reglage("rage", clampf(1.0 - (_fin_t - 2.2) * 0.8, 0.0, 1.0))
+		_cri_boss(1.5)
+	_fin_t += dt
+	var t := _fin_t
+	face.noir = move_toward(face.noir, 0.0, dt * 3.0)
+	face.rage = clampf(1.0 - (t - 2.0) * 0.4, 0.0, 1.0)
+	face.eveil = 1.0 - smoothstep(1.0, 4.0, t)
+	lune.reglage("rage", clampf(1.4 - t * 0.35 + 0.5 * sin(t * 31.0), 0.0, 1.0))
 	lune.reglage("charge", 0.0)
-	lune.ouvert = lerpf(1.0, 0.0, smoothstep(0.6, 2.4, _fin_t))
-	lune.gueule = 0.9 * (1.0 - smoothstep(1.0, 2.6, _fin_t))
-	if _fin_t < 2.8:
-		_pos += Vector3(sin(_fin_t * 40.0), -1.5, cos(_fin_t * 33.0)) * dt * 5.0
-		_tangue = lerpf(_tangue, 0.5, dt)
-		_poser()
-		if fmod(_fin_t, 0.24) < dt:
-			var p := lune.to_global(Lune.arc(randf_range(-1.8, 1.8)))
-			Vfx.gerbe(get_parent(), p, "etincelles", 30, 3.5)
-			Vfx.flash(get_parent(), p, fiche.couleur, 8.0, 30.0, 0.3)
-			Bruits.jouer(self, "boum", p, 1.2, 2.0)
+	lune.reglage("dilate", sin(t * 23.0) * (1.0 - smoothstep(2.0, 4.0, t)))
+	lune.regard = _pos + Vector3(sin(t * 7.0), cos(t * 9.0), 0) * 60.0 if t < 3.6 else joueur.global_position
+	lune.eveil = 1.0 - smoothstep(0.8, 3.8, t)
+	lune.gueule = lerpf(1.35, 0.0, smoothstep(4.6, 5.2, t))
+	_peau = lerpf(0.24, 0.0, smoothstep(3.0, 5.0, t))
+	lune.peau(_peau)
+	# il s'enfonce derrière l'horizon ; il ne reste que l'œil, qui te fixe, et qui se ferme en dernier
+	lune.ferme = smoothstep(5.9, 6.3, t)
+	_pos += Vector3(sin(t * 40.0) * (3.0 if t < 3.0 else 0.0), -2.0 - 3.0 * smoothstep(2.0, 5.0, t), 0) * dt
+	_tangue = lerpf(_tangue, 0.35, dt * 0.6)
+	_poser()
+	if t < 3.4 and fmod(t, 0.24) < dt:
+		var p := lune.to_global(Lune.arc(randf_range(-1.8, 1.8)))
+		Vfx.gerbe(get_parent(), p, "poussiere", 40, 6.0)
+		Vfx.flash(get_parent(), p, Color(1.0, 0.2, 0.15), 8.0, 40.0, 0.3)
+		Bruits.jouer(self, "craque", p, 0.4, 6.0)
+	if t < 6.6:
 		return
-	# il remonte se coucher, les yeux fermés, jusqu'à la nuit prochaine
 	lune.sommeil = Rondes.RETOUR_BOSS
 	_rendre()
+	horde.envers.lune_vaincue()
 	queue_free()

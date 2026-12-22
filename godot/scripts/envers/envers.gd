@@ -19,7 +19,10 @@ var monde: Monde
 var heros: Heros
 var cite: Cite
 var circulation: Circulation
-var lune: Lune                           # Monsieur Lune, au ciel ou descendu se battre
+var lune: Lune                           # Monsieur Lune, au ciel ou chez lui
+var face: FaceCachee                     # son arène
+var chez_lune := false                   # le héros est sur la face cachée
+var _phases: Array = []                  # les neuf disques du cadran : un s'allume par boss vaincu
 var rondes: Rondes                       # robots et boss
 var env: Environment
 var construit := false
@@ -261,10 +264,14 @@ func _remettre() -> void:
 # ================================================================ jeu
 
 func _process(dt: float) -> void:
+	if visible and construit and chez_lune:
+		lune.vivre(dt)
+		face.vivre(get_viewport().get_camera_3d(), heros, dt)
+		return
 	if visible and construit:
 		circulation.rouler(dt)
 		lune.suivre(get_viewport().get_camera_3d(), heros.global_position + Vector3.UP, dt)
-		_ciel.set_shader_parameter("presence", lune.au_ciel)
+		_ciel.set_shader_parameter("presence", 0.08 if cam.current else 0.3)
 		_orage(dt)
 
 
@@ -272,6 +279,12 @@ func _physics_process(dt: float) -> void:
 	if not visible or not construit:
 		return
 	_t += dt
+	if chez_lune:
+		if not occupe:
+			face.retenir(heros)
+			if heros.global_position.y < FaceCachee.CENTRE.y - 30.0:
+				relever()
+		return
 	circulation.porter(dt)
 	if occupe:
 		return
@@ -378,6 +391,8 @@ func _invites() -> void:
 	for a in [cab_depart, cab_village, cab_retour]:
 		if a.pret():
 			t = "%s : %s" % [Touches.nom("agir"), "REMONTER AU VILLAGE" if a.vers == "village" else "RETOURNER EN HAUT DE LA VILLE"]
+	if _a_la_lunette():
+		t = "%s : REGARDER LA LUNE" % Touches.nom("agir")
 	monde.interface.invite = t
 
 
@@ -393,6 +408,8 @@ func _suivre_skate(dt: float) -> void:
 
 ## Tombé dans le vide : on repart du dernier endroit sûr
 func relever() -> void:
+	if chez_lune:
+		_quitter_face()
 	if heros.skate.sur:
 		heros.skate.descendre()
 	heros.velocity = Vector3.ZERO
@@ -406,11 +423,222 @@ func relever() -> void:
 	Vfx.gerbe(self, heros.global_position + Vector3.UP, "magie", 40, 1.2, VIOLET)
 
 
+# ================================================================ le secret : la lunette, puis la face cachée
+
+const OEILLETON := Vector3(15.1, 0.4, 28.6)   # derrière la lunette, depuis le centre de l'observatoire
+
+
+## Boss vaincus, dans les deux mondes, sans compter Monsieur Lune
+func progres() -> int:
+	var n := 0
+	for l in [Boss.FICHES, Boss.FICHES_BAS]:
+		for id in l:
+			if id != "lune" and monde.combat.boss_vaincus.has(id):
+				n += 1
+	return mini(n, Lune.TOUS)
+
+
+## Un boss de moins : là-haut, quelque chose remue
+func compter() -> void:
+	lune.progres = progres()
+	_cadran()
+
+
+func _a_la_lunette() -> bool:
+	return visible and construit and not chez_lune and to_local(heros.global_position).distance_to(Cite.LUNE + OEILLETON) < 4.2
+
+
+## Les disques du cadran, dans le dallage de l'observatoire
+func _cadran() -> void:
+	if _phases.is_empty():
+		for k in 9:
+			var a := k * TAU / 8.0 + TAU / 16.0
+			var m := MeshInstance3D.new()
+			var c := TorusMesh.new()
+			c.outer_radius = 2.95 if k < 8 else 4.95
+			c.inner_radius = c.outer_radius - 0.16
+			c.rings = 64
+			c.ring_segments = 6
+			m.mesh = c
+			m.scale.y = 0.25
+			var ma := StandardMaterial3D.new()
+			ma.albedo_color = Color(0.03, 0.03, 0.035)
+			ma.emission_enabled = true
+			ma.emission = Color(0.75, 0.85, 1.0)
+			m.material_override = ma
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(m)
+			m.position = Cite.LUNE + (Vector3(cos(a), 0, -sin(a)) * 19.5 if k < 8 else Vector3.ZERO) + Vector3.UP * 0.03
+			_phases.append(ma)
+	for k in 9:
+		(_phases[k] as StandardMaterial3D).emission_energy_multiplier = 3.0 if k < lune.progres else 0.0
+
+
+## L'œil collé à la lunette. Il n'y a rien à voir, d'abord. Quand les neuf autres boss sont tombés, c'est lui qui regarde.
+func regarder() -> void:
+	occupe = true
+	_passer = false
+	monde.interface.invite = ""
+	monde.combat.relacher()
+	if heros.skate.sur:
+		heros.skate.descendre()
+	heros.fige = true
+	heros.velocity = Vector3.ZERO
+	lune.progres = progres()
+	var n := lune.progres
+	var pret := n >= Lune.TOUS and rondes.present("lune")
+	var vue := Lunette.new()
+	add_child(vue)
+	await vue.voiler(1.0, 0.01)
+	monde.interface.visible = false
+	_voir_chutes(false)                       # à ce grossissement, une cendre devient un pavé
+	var o := Cite.LUNE + Vector3(15.0, 5.4, 20.0)
+	var vers := Lune.DIR.normalized()
+	cam.position = o
+	cam.basis = Basis.looking_at(vers, Vector3.UP)
+	var serre := rad_to_deg(atan(lerpf(Lune.PETIT, Lune.GRAND, float(n) / Lune.TOUS) / Lune.LOIN)) * 2.5
+	cam.fov = serre * 2.4
+	cam.make_current()
+	Bruits.jouer(heros, "porte", heros.global_position, 0.6, -6.0)
+	vue.voiler(0.0, 0.7)
+	var t := 0.0
+	var dit := false
+	var fin := 8.0 if not pret else 7.4
+	while t < fin and not (_passer and (not pret or t > 1.0)):
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		cam.fov = lerpf(cam.fov, serre, 1.0 - exp(-dt * 1.3))
+		cam.basis = Basis.looking_at(vers, Vector3.UP) * Basis.from_euler(Vector3(sin(t * 1.1) * 0.0016, cos(t * 0.8) * 0.0022, 0.0))
+		if t > 2.4 and not dit:
+			dit = true
+			vue.dire(Lunette.REPOS if n >= Lune.TOUS and not pret else Lunette.TEXTES[n])
+			Bruits.jouer(heros, "murmure", heros.global_position + Vector3(0, 3, 0), 0.45, 2.0)
+		if pret and t > 4.6 and not lune.force:
+			lune.force = true
+			Bruits.jouer(heros, "craque", heros.global_position, 0.3, 6.0)
+	if not pret:
+		await vue.voiler(1.0, 0.3)
+		_voir_chutes(true)
+		heros.cam.make_current()
+		monde.interface.visible = true
+		await vue.voiler(0.0, 0.05)
+		vue.queue_free()
+		heros.fige = false
+		occupe = false
+		return
+	# il nous a vus : on tombe dans son œil
+	Bruits.jouer(heros, "hurle", heros.global_position, 0.4, 8.0)
+	Bruits.jouer(heros, "rugit", heros.global_position, 0.35, 8.0)
+	t = 0.0
+	vue.voiler(1.0, 1.05)
+	var oeil := (lune.pieces["oeil"] as Node3D).global_position
+	while t < 1.1:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		var u := t / 1.1
+		cam.global_basis = cam.global_basis.slerp(Basis.looking_at((oeil - cam.global_position).normalized(), Vector3.UP), 1.0 - exp(-dt * 9.0))
+		cam.fov = lerpf(serre, serre * 0.05, u * u)
+		cam.h_offset = sin(t * 90.0) * 0.6 * u
+	cam.h_offset = 0.0
+	entrer_face()
+	vue.dire("")
+	await _attendre(0.5)
+	monde.interface.visible = true
+	await vue.voiler(0.0, 1.4)
+	vue.queue_free()
+
+
+func _voir_chutes(oui: bool) -> void:
+	for k in _chutes:
+		_chutes[k].visible = oui
+
+
+## Chez lui
+func entrer_face() -> void:
+	if face == null:
+		face = FaceCachee.new()
+		add_child(face)
+		face.construire(monde._soleil)
+	rondes.vider()
+	chez_lune = true
+	Danger.face = true
+	face.visible = true
+	face.noir = 0.0
+	face.rage = 0.0
+	face.eveil = 0.0
+	for n in [cite, circulation, cab_depart, cab_retour, cab_village]:
+		n.visible = false
+	for k in _chutes:
+		_chutes[k].emitting = false
+	_voir_chutes(false)
+	RenderingServer.global_shader_parameter_set("cite_pluie", 0.0)
+	monde._we.environment = face.env
+	monde.ecran.changer_ambiance(face.env)
+	Qualite.appliquer(get_viewport(), face.env, monde._soleil, monde.cam)
+	get_viewport().use_occlusion_culling = false
+	face.eclairer()
+	lune.force = false
+	lune.global_position = FaceCachee.CENTRE + Vector3.DOWN * 400.0
+	heros.pesanteur = FaceCachee.PESANTEUR
+	heros.gravite_nette(Vector3.UP)
+	var p := FaceCachee.CENTRE + Vector3(0, 0, 25.0)
+	heros.global_position = Vector3(p.x, FaceCachee.sol(p.x, p.z) + 0.3, p.z)
+	heros.velocity = Vector3.ZERO
+	heros._cap = PI
+	heros.yaw_cam = 0.0
+	heros.pitch_cam = 0.08
+	heros.pivot_cam.global_position = heros.global_position + Vector3.UP * 1.55
+	heros.fige = false
+	heros.cam.make_current()
+	occupe = false
+	_sur = Cite.LUNE + OEILLETON
+	rondes.appeler("lune")
+
+
+## Retour à l'observatoire, vaincu ou vainqueur
+func _quitter_face() -> void:
+	chez_lune = false
+	Danger.face = false
+	heros.pesanteur = 1.0
+	face.visible = false
+	rondes.vider()
+	lune.pilote = null
+	for n in [cite, circulation, cab_depart, cab_retour, cab_village]:
+		n.visible = true
+	_voir_chutes(true)
+	RenderingServer.global_shader_parameter_set("cite_pluie", 1.0)
+	_clair_de_ville()
+	monde.appliquer_qualite()
+	_sur = Cite.LUNE + OEILLETON
+
+
+## Il s'est refermé. Le silence, puis la ville.
+func lune_vaincue() -> void:
+	await _attendre(1.5)
+	if not chez_lune:
+		return
+	occupe = true
+	await voile.aller(1.0, 0.8)
+	relever()
+	heros.yaw_cam = 0.0
+	occupe = false
+	await _attendre(0.3)
+	voile.aller(2.0, 0.6)
+	if int(monde.combat.boss_vaincus.get("lune", 0)) == 1:
+		await _attendre(1.2)
+		monde.interface.annoncer("LE PAS DE LUNE", Color(0.82, 0.86, 0.98), "GARDE LE SAUT APPUYÉ POUR FLOTTER, DANS TOUS LES MONDES")
+
+
 # ================================================================ trajets
 
 func agir() -> bool:
 	if occupe:
 		return false
+	if _a_la_lunette():
+		regarder()
+		return true
 	for a in [gare, cab_depart, cab_village, cab_retour]:
 		if a and a.is_visible_in_tree() and a.pret():
 			match a.vers:
@@ -491,19 +719,28 @@ func entrer() -> void:
 	monde.basculer_dessous(true)
 	heros.skate.rails = rails
 	heros.skate.vmax = 46.0
-	var so := monde._soleil
 	if _soleil.is_empty():
-		_soleil = [so.rotation, so.light_color, so.light_energy]
-	so.rotation = Vector3(-0.62, -2.6, 0.0)
-	so.light_color = Color(0.55, 0.66, 1.0)
-	so.light_energy = _lune
-	so.light_volumetric_fog_energy = 0.3
-	monde.ecran.changer_ambiance(env)
+		_soleil = [monde._soleil.rotation, monde._soleil.light_color, monde._soleil.light_energy]
+	_clair_de_ville()
+	lune.progres = progres()
+	_cadran()
 	regler()
 	_ambiance(0.0)
 
 
+func _clair_de_ville() -> void:
+	var so := monde._soleil
+	so.rotation = Vector3(-0.62, -2.6, 0.0)
+	so.light_color = Color(0.55, 0.66, 1.0)
+	so.light_energy = _lune
+	so.light_volumetric_fog_energy = 0.3
+	monde._we.environment = env
+	monde.ecran.changer_ambiance(env)
+
+
 func sortir() -> void:
+	if chez_lune:
+		_quitter_face()
 	visible = false
 	Danger.ville = false
 	if rondes:

@@ -32,8 +32,9 @@ const FICHES_BAS := {
 		"couleur": Color(1.0, 0.55, 0.12), "attaques": {"poing": 2.6, "foreuse": 3.2, "fournaise": 4.4, "missiles": 3.2, "pietine": 2.0}},
 	"dragon": {"geant": 3.2, "lourd": 1.35, "nom": "Tetsuryū", "titre": "Le dragon d'acier", "niveau": 20, "pv": 2700.0, "vitesse": 16.0, "degats": 27.0, "taille": [1.4, 3.0], "xp": 3600.0,
 		"couleur": Color(0.5, 0.35, 1.0), "attaques": {}},
-	"lune": {"geant": 3.2, "lourd": 1.0, "nom": "Monsieur Lune", "titre": "Le veilleur de nuit", "niveau": 17, "pv": 2400.0, "vitesse": 12.0, "degats": 26.0, "taille": [2.0, 6.0], "xp": 2800.0,
-		"couleur": Color(1.0, 0.8, 0.4), "attaques": {}},
+	# le boss secret : chez lui, une fois les neuf autres vaincus (Envers.regarder)
+	"lune": {"geant": 3.2, "lourd": 1.0, "nom": "Monsieur Lune", "titre": "Il ne dormait pas", "niveau": 25, "pv": 3000.0, "vitesse": 12.0, "degats": 26.0, "taille": [2.0, 6.0], "xp": 6000.0,
+		"couleur": Color(0.82, 0.86, 0.98), "attaques": {}},
 }
 const COUCHE_CAMERA := 1 << 14            # la caméra bute contre le corps des géants au lieu d'y entrer
 const VUE := 62.0                        # distance à laquelle il se réveille

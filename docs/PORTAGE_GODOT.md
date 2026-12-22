@@ -242,14 +242,22 @@ Une vraie ville réaliste, de nuit, bâtie sur une pente : on y circule libremen
 - **Patrouilles** (`robots/rondes.gd`) : un groupe par lieu autour du héros, retour après 4 min, plafond lié au réglage « monstres ».
 - **Boss** (`Boss.FICHES_BAS`) : KAITAÏ-09, démolisseur de 17 m, dans le chantier des ateliers (`boss_colosse.gd`) : après
   quelques attaques il surchauffe et encaisse 1,7 fois plus. TETSURYŪ, dragon d'acier, sur le belvédère (`boss_chaine.gd`,
-  forme `dragon`) : rayon continu, missiles, charge. MONSIEUR LUNE (`boss_lune.gd`), plus de 70 m d'une corne à l'autre. Marqués d'un crâne sur la jauge de descente ; retour après 10 min.
-- **Monsieur Lune** (`lune.gd`) : le croissant du ciel est un vrai modèle, posé très loin au bout de l'avenue, dont les yeux
-  suivent le héros. Quand on monte à l'observatoire (`Cite.LUNE`, au bout de la 15e rue), `BossLune` en prend les commandes et le
-  fait descendre : regard brûlant, larmes de roche, morsure (dents coincées, il encaisse 1,8 fois plus), marée et vagues à
-  sauter, lames en croissant. Vaincu, il remonte dormir les yeux fermés. `lune.au_ciel` règle aussi le halo de `ciel.gdshader`.
+  forme `dragon`) : rayon continu, missiles, charge. Marqués d'un crâne sur la jauge de descente ; retour après 10 min.
+- **Monsieur Lune, le boss secret** (rien ne le signale : pas de crâne sur la jauge, pas de quête) :
+  - *Au ciel* (`envers/lune.gd`) : un croissant pâle, minuscule (3,5°), au bout de l'avenue. `Envers.progres()` compte les neuf autres
+    boss vaincus (sept en haut, deux en bas) ; à chacun il s'éveille un peu, grossit un peu, un disque du cadran de l'observatoire s'allume.
+  - *La lunette* (`Envers.regarder()`, `envers/lunette.gd`) : « agir » derrière la lunette de l'observatoire (`Cite.LUNE`, au bout de la
+    15e rue). On le voit de près, avec une phrase différente à chaque étape (`Lunette.TEXTES`). À neuf sur neuf, il nous emporte.
+  - *La face cachée* (`envers/face_cachee.gd`) : son arène, à 6 km de la ville (`FaceCachee.CENTRE`). Cratère bordé de dents, pesanteur
+    0,55 (`Heros.pesanteur`), sept dents de pierre pour se cacher, yeux enterrés, statues qui se tournent et avancent quand elles sont
+    hors champ. `Danger.face` : le sol est celui du cratère. `noir` éteint tout, `rage` rougit tout.
+  - *Le combat* (`robots/boss_lune.gd`, niveau 25) : rai brûlant, regard entier (se mettre à l'ombre d'une dent), larmes noires et flaques,
+    mains qui sortent de terre (`robots/main_lune.gd`), morsure (coincé, il encaisse 1,8 fois plus), marée et vagues, croissants ; enragé :
+    yeux du sol qui crachent, et la nuit, où tout s'éteint avant qu'il morde par derrière.
+  - Mort : on se réveille à l'observatoire. Victoire : le « pas de lune » (saut tenu, on flotte), dans tous les mondes ; il se rendort 10 min.
 - `Danger.ville` : vrai en bas ; zones et projectiles se posent alors sur le sol de la ville.
 - Musique : `assets/musique/envers.ogg` (ou mp3, wav).
-- **Sources** : `tools/cite/*.py` (Blender : immeubles, bas_fonds, rue, mobilier, vehicules, robots, lune, observatoire ; planches :
+- **Sources** : `tools/cite/*.py` (Blender : immeubles, bas_fonds, rue, mobilier, vehicules, robots, lune, face_cachee, observatoire ; planches :
   enseignes, panneaux, marquages),
   `tools/prep_cite.py` (matériaux ambientCG, CC0), `tools/blender/make_envers.py` (cabine et station).
   Lettrages : Zen Kaku Gothic New et Yuji Syuku (Google Fonts, licence OFL).

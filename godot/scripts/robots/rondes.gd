@@ -29,7 +29,7 @@ func installer(e: Envers) -> void:
 	heros = e.heros
 	combat = e.monde.combat
 	magie = combat.magie
-	repaires = {"colosse": e.to_global(Cite.CHANTIER), "lune": e.to_global(Cite.LUNE), "dragon": e.to_global(Vector3(0, Cite.niv[Cite.RANGS] + Cite.BORD, -(Cite.RANGS * Cite.PAS + Cite.RUE) - 62.0))}
+	repaires = {"colosse": e.to_global(Cite.CHANTIER), "dragon": e.to_global(Vector3(0, Cite.niv[Cite.RANGS] + Cite.BORD, -(Cite.RANGS * Cite.PAS + Cite.RUE) - 62.0))}
 
 
 func vider() -> void:
@@ -153,7 +153,7 @@ func appeler(id: String) -> Boss:
 	var b := Boss.creer(id)
 	b.horde = self
 	b.magie = magie
-	b.maison = repaires[id]
+	b.maison = repaires.get(id, FaceCachee.CENTRE)      # Monsieur Lune se bat chez lui
 	b.set_meta("sanctuaire", true)
 	var f := Boss.fiche_de(id)
 	add_child(b)

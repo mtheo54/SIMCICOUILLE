@@ -122,6 +122,7 @@ var mult_vitesse := 1.0
 var charges_max := DASH_CHARGES
 var recharge_dash := DASH_RECHARGE
 var mult_saut := 1.0
+var pesanteur := 1.0                    # moins de 1 sur la face cachée de la Lune
 var mult_ecrasement := 1.0
 var nage := false
 var human: Node3D:                         # attendu par la magie : ce qui porte la direction du regard
@@ -433,7 +434,12 @@ func _physics_process(dt: float) -> void:
 		# en incantation, il fait face à ce que l'on vise
 		_cap = lerp_angle(_cap, _cap_vise if _regard_t > 0.0 else yaw_cam + PI, 1.0 - exp(-dt * 16.0))
 	if not (_dash_t > 0.0 and _dash_en_l_air) and not reacteur and not nage:
-		velocity.y -= GRAVITE * dt
+		# le pas de lune (récompense secrète) : saut tenu, la chute devient flottement
+		var g := GRAVITE * pesanteur
+		if velocity.y < 1.5 and combat and combat.boss_vaincus.has("lune") and _tenu_saut() and not pique:
+			g *= 0.3
+			velocity.y = maxf(velocity.y, -7.0)
+		velocity.y -= g * dt
 	if glisse:
 		var vise := souhait.normalized() if bouge else _glisse_dir
 		var ang := _glisse_dir.signed_angle_to(vise, Vector3.UP)

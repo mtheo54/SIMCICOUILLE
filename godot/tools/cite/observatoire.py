@@ -148,7 +148,7 @@ def lunette(p):
     p.cyl("noir", (0, 0, 0.5), (0, 0, 1.0), 1.1, 0.8, n=20)
     p.cyl("noir", (0, 0, 1.0), (0, 0, 2.4), 0.42, 0.36, n=16)
     p.col((0, 0, 1.2), (2.6, 2.6, 2.4))
-    d = Vector((-0.45, 0.79, 0.42)).normalized()
+    d = Vector((-0.02, 0.9, 0.42)).normalized()          # vers la lune (Lune.DIR)
     a = math.atan2(d.y, d.x)
     p.pousser(Matrix.Translation((0, 0, 3.4)) @ Matrix.Rotation(a, 4, "Z"))
     for s in (-1, 1):

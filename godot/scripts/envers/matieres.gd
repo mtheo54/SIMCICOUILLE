@@ -164,15 +164,20 @@ static func mat(nom: String) -> Material:
 				var s := ShaderMaterial.new()
 				s.shader = load("res://shaders/cite/%s.gdshader" % nom)
 				r = s
-			"lune", "oeil_lune":
+			"pierre_lune", "sol_lune":
+				var s := ShaderMaterial.new()
+				s.shader = load("res://shaders/cite/pierre_lune.gdshader")
+				s.set_shader_parameter("roche", 1.0 if nom == "pierre_lune" else 0.0)
+				r = s
+			"lune", "oeil_lune", "yeux_lune", "dent_lune":
 				var s := ShaderMaterial.new()
 				s.shader = load("res://shaders/cite/%s.gdshader" % nom)
 				r = s
-			"or", "dent", "soie", "ruban", "bouche", "lame_lune":
-				# la garde-robe de Monsieur Lune : hors brume, un peu lumineuse, comme lui
+			"bouche", "lame_lune", "fil", "lueur_lune":
+				# le reste de Monsieur Lune : hors brume, comme lui
 				var s := StandardMaterial3D.new()
-				var d: Array = {"or": [Color(0.86, 0.58, 0.2), 0.26, 0.95, 0.14], "dent": [Color(1.0, 0.96, 0.82), 0.3, 0.0, 0.75], "soie": [Color(0.045, 0.03, 0.085), 0.3, 0.0, 0.25], "ruban": [Color(0.42, 0.03, 0.07), 0.45, 0.0, 0.3],
-					"bouche": [Color(0.06, 0.008, 0.012), 0.5, 0.0, 0.2], "lame_lune": [Color(1.0, 0.85, 0.5), 0.2, 0.6, 2.4]}[nom]
+				var d: Array = {"bouche": [Color(0.05, 0.004, 0.008), 0.18, 0.0, 0.25], "fil": [Color(0.008, 0.006, 0.007), 0.25, 0.0, 0.0],
+					"lame_lune": [Color(0.75, 0.82, 0.95), 0.2, 0.6, 1.6], "lueur_lune": [Color(1.0, 0.9, 0.75), 0.5, 0.0, 5.0]}[nom]
 				s.albedo_color = d[0]
 				s.roughness = d[1]
 				s.metallic = d[2]
@@ -180,7 +185,7 @@ static func mat(nom: String) -> Material:
 				s.emission = d[0]
 				s.emission_energy_multiplier = d[3]
 				s.disable_fog = true
-				if nom in ["soie", "lame_lune"]:
+				if nom == "lame_lune":
 					s.cull_mode = BaseMaterial3D.CULL_DISABLED
 				r = s
 			"vide":

@@ -1,31 +1,31 @@
 class_name Lune
 extends Node3D
-## Monsieur Lune, le veilleur de nuit : le croissant qui éclaire la ville du dessous. Il est loin, énorme, et il regarde le
-## héros, où qu'il aille. Quand on monte à l'observatoire (Cite.LUNE), il descend se battre : BossLune prend alors les commandes.
+## Monsieur Lune. Très loin au bout du ciel, ce n'est qu'un croissant pâle : on l'a cloué là-haut et on lui a cousu la bouche.
+## Il dort. À chaque boss vaincu, dans un monde ou dans l'autre, il s'éveille un peu plus : un fil lâche, un cratère s'ouvre,
+## l'œil cherche le héros. Il ne descend jamais en ville ; c'est nous qui allons chez lui (FaceCachee), et BossLune prend les commandes.
 ## Modèle de rayon 1, tourné vers +Z, creux du croissant vers +X (tools/cite/lune.py).
 
-const DIR := Vector3(0.17, 0.43, -0.89) # au bout de l'avenue, comme dans ciel.gdshader : on descend vers elle
+const DIR := Vector3(-0.02, 0.42, -0.9)  # au bout de l'avenue, comme dans ciel.gdshader
 const LOIN := 2550.0
-const TAILLE := 680.0                    # rayon au ciel : une trentaine de degrés d'un bout à l'autre
+const PETIT := 76.0                      # rayon au ciel quand il dort : trois degrés et demi d'un bout à l'autre
+const GRAND := 118.0                     # quand il est tout à fait réveillé : il s'est rapproché, un peu
+const TOUS := 9                          # boss à vaincre avant qu'il n'ouvre l'œil
 
-var pilote: Node3D                       # le boss, quand il est descendu
-var gueule := 0.0                        # 0 sourire fermé, 1 grande ouverte
-var ouvert := 0.72                       # paupières : 0 fermées, 1 écarquillées
-var regard := Vector3.INF                # ce qu'il fixe (monde) ; sinon le héros
+var pilote: Node3D                       # le boss, pendant le combat
+var gueule := 0.0                        # 0 sourire serré, 1 grande ouverte
+var ferme := 1.0                         # l'œil : 1 peau tirée par-dessus, 0 grand ouvert (il n'a plus de paupière)
+var eveil := 0.0                         # yeux des cratères
+var regard := Vector3.INF                # ce qu'il fixe (monde)
 var pieces := {}
 var sommeil := 0.0                       # secondes à dormir après une défaite
-var au_ciel := 1.0                       # 1 à sa place, 0 descendue
+var progres := 0                         # boss vaincus, 0 à TOUS
+var force := false                       # la lunette le réveille
 var _t := 0.0
-var _de: Transform3D                    # d'où elle remonte
-var _monte := 1.0
-var _clin := 4.0
 var _peau: ShaderMaterial
-var _oeil: ShaderMaterial
+var _mats: Array[ShaderMaterial] = []
 var _bas0: Transform3D
-var _lant := Vector2.ZERO
-var _lv := Vector2.ZERO
-var _av := Vector3.ZERO
-var _rot_ch: Vector3
+var _sac := Vector2.ZERO
+var _sac_t := 0.0
 
 
 func _init() -> void:
@@ -39,91 +39,76 @@ func _init() -> void:
 		(x as MeshInstance3D).ignore_occlusion_culling = true
 	pieces["lame"].visible = false
 	_bas0 = pieces["bas"].transform
-	_rot_ch = pieces["chapeau"].rotation
 	_peau = Matieres.mat("lune")
-	_oeil = Matieres.mat("oeil_lune")
-	# la lanterne pend de la corne du bas
-	var la: Node3D = pieces["lanterne"]
-	var ou := la.position - (pieces["bas"] as Node3D).position
-	la.owner = null
-	la.get_parent().remove_child(la)
-	pieces["bas"].add_child(la)
-	la.position = ou
+	for m in ["lune", "oeil_lune", "yeux_lune", "dent_lune"]:
+		_mats.append(Matieres.mat(m))
+	# les yeux du bas suivent la mâchoire
+	var y: Node3D = pieces["yeux2"]
+	y.owner = null
+	y.get_parent().remove_child(y)
+	pieces["bas"].add_child(y)
+	y.transform = Transform3D.IDENTITY
 
 
 func reglage(nom: String, v: float) -> void:
-	for m in [_peau, _oeil]:
+	for m in _mats:
 		m.set_shader_parameter(nom, v)
+
+
+## La roche seule : dans le noir, on ne voit plus que ses yeux
+func peau(eclat: float) -> void:
+	_peau.set_shader_parameter("eclat", eclat)
+	(Matieres.mat("dent_lune") as ShaderMaterial).set_shader_parameter("eclat", eclat)
 
 
 ## Au ciel : elle accompagne la caméra, si loin qu'elle ne semble jamais bouger
 func suivre(cam: Camera3D, cible: Vector3, dt: float) -> void:
 	if pilote == null and cam:
-		var but := place_au_ciel(cam.global_position)
-		if _monte < 1.0:
-			_monte = minf(_monte + dt / 4.0, 1.0)
-			but = entre(_de, but, smoothstep(0.0, 1.0, _monte))
-			au_ciel = maxf(au_ciel, _monte)
-		global_transform = but
+		global_transform = place_au_ciel(cam.global_position, progres)
 		regard = cible
-		gueule = move_toward(gueule, 0.0, dt)
 		sommeil = maxf(sommeil - dt, 0.0)
-		ouvert = move_toward(ouvert, 0.0 if sommeil > 0.0 else 0.72, dt * 0.6)
+		var u := float(progres) / TOUS if sommeil <= 0.0 else 0.0
+		if force:
+			u = 1.0
+		ferme = move_toward(ferme, 1.0 - u, dt * (5.0 if force else 0.3))
+		eveil = move_toward(eveil, u * 0.95, dt * (2.0 if force else 0.3))
+		gueule = move_toward(gueule, 0.16 * u, dt * 0.2)
+		reglage("eclat", 1.0)
+		reglage("rage", 0.0)
+		reglage("voile", 1.0)
 	vivre(dt)
 
 
-## Le combat est fini : elle remonte d'où elle est
-func rentrer() -> void:
-	pilote = null
-	_de = global_transform
-	_monte = 0.0
-
-
-## Trajet entre la rue et le ciel : la taille suit la distance, elle semble fondre sur nous (ou s'en aller) en ligne droite
-static func entre(a: Transform3D, b: Transform3D, u: float) -> Transform3D:
-	var ta := a.basis.x.length()
-	var tb := b.basis.x.length()
-	var t := exp(lerpf(log(ta), log(tb), u))
-	var k := (t - ta) / (tb - ta) if absf(tb - ta) > 0.01 else u
-	var q := a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), u)
-	return Transform3D(Basis(q).scaled(Vector3.ONE * t), a.origin.lerp(b.origin, k))
-
-
-static func place_au_ciel(o: Vector3) -> Transform3D:
+static func place_au_ciel(o: Vector3, n := 0) -> Transform3D:
 	var d := DIR.normalized()
-	# légèrement penché, comme on se penche au-dessus d'un berceau
-	return Transform3D((Basis.looking_at(d, Vector3.UP) * Basis(Vector3.BACK, 0.2) * Basis(Vector3.RIGHT, 0.0)).scaled(Vector3.ONE * TAILLE), o + d * LOIN)
+	# penché, comme on se penche au-dessus d'un berceau
+	return Transform3D((Basis.looking_at(d, Vector3.UP) * Basis(Vector3.BACK, 0.2)).scaled(Vector3.ONE * lerpf(PETIT, GRAND, float(n) / TOUS)), o + d * LOIN)
 
 
-## Les yeux, les paupières, la mâchoire, le chapeau et la lanterne
+## L'œil, les yeux des cratères et la mâchoire
 func vivre(dt: float) -> void:
-	reglage("voile", au_ciel)
 	_t += dt
-	_clin -= dt
-	if _clin < -0.22:
-		_clin = randf_range(2.5, 8.0)
-	var ferme := 1.0 - absf(_clin + 0.11) / 0.11 if _clin < 0.0 else 0.0
-	for k in 2:
-		var suf := "" if k == 0 else "2"
-		var o: Node3D = pieces["oeil" + suf]
-		if regard != Vector3.INF:
-			var l := to_local(regard) - o.position
-			l.z = maxf(l.z, 0.2 * l.length())
-			var v := Vector2(atan2(l.x, l.z), atan2(-l.y, Vector2(l.x, l.z).length())).limit_length(0.62)
-			o.rotation.y = lerp_angle(o.rotation.y, v.x + sin(_t * 1.7) * 0.012, 1.0 - exp(-dt * 7.0))
-			o.rotation.x = lerp_angle(o.rotation.x, v.y, 1.0 - exp(-dt * 7.0))
-		var ou := clampf(ouvert * (1.0 if k == 0 else 0.62), 0.0, 1.0) * (1.0 - ferme)
-		(pieces["paupiere" + suf] as Node3D).rotation.x = lerpf(1.05, -1.05, ou)
-	pieces["bas"].transform = _bas0 * Transform3D(Basis(Vector3.BACK, -(gueule * 0.62 + (sin(_t * 0.7) * 0.5 + 0.5) * 0.02)), Vector3.ZERO)
-	pieces["chapeau"].rotation = _rot_ch + Vector3(0, 0, sin(_t * 0.9) * 0.03 + gueule * 0.14)
-	# pendule amorti, entraîné par les mouvements du corps
-	var a := global_position
-	var acc := (global_basis.orthonormalized().inverse() * (a - _av)) / maxf(global_basis.x.length(), 0.01) if _av != Vector3.ZERO and pilote else Vector3.ZERO
-	_av = a
-	_lv += (Vector2(-_lant.x * 7.0, -_lant.y * 7.0) - _lv * 0.9) * dt - Vector2(acc.x, acc.z) * 2.5
-	_lant = (_lant + _lv * dt).limit_length(1.2)
-	var la: Node3D = pieces["lanterne"]
-	la.global_basis = Basis(Vector3.BACK, _lant.x + sin(_t * 0.8) * 0.09) * Basis(Vector3.RIGHT, -_lant.y) * Basis.from_scale(Vector3.ONE * global_basis.x.length())
+	# le regard saute d'un point à l'autre, puis revient se planter sur sa proie
+	_sac_t -= dt
+	if _sac_t <= 0.0:
+		_sac_t = randf_range(0.5, 2.6)
+		_sac = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (0.16 if randf() < 0.25 else 0.012)
+		if _sac.length() > 0.05:
+			_sac_t = 0.13
+	_mats[1].set_shader_parameter("ferme", ferme)
+	_mats[2].set_shader_parameter("eveil", eveil)
+	var o: Node3D = pieces["oeil"]
+	if regard != Vector3.INF:
+		var ici := to_local(regard)
+		_mats[2].set_shader_parameter("cible", ici)
+		var l := ici - o.position
+		l.z = maxf(l.z, 0.2 * l.length())
+		var v := Vector2(atan2(l.x, l.z), atan2(-l.y, Vector2(l.x, l.z).length())).limit_length(0.62) + _sac
+		o.rotation.y = lerp_angle(o.rotation.y, v.x, 1.0 - exp(-dt * 24.0))
+		o.rotation.x = lerp_angle(o.rotation.x, v.y, 1.0 - exp(-dt * 24.0))
+	# la mâchoire tremble, claque un peu
+	var tic := maxf(sin(_t * 0.9) * sin(_t * 2.3 + 1.0) - 0.75, 0.0) * sin(_t * 60.0) * 0.12
+	pieces["bas"].transform = _bas0 * Transform3D(Basis(Vector3.BACK, -(gueule * 0.62 + tic * (1.0 - ferme))), Vector3.ZERO)
 
 
 ## Points du croissant (repère du modèle) : le corps, pour les coups

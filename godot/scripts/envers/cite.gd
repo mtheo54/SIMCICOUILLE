@@ -1122,6 +1122,9 @@ func _horizon() -> void:
 				continue
 			var base := clampf(p.z * 0.18, -230.0, 0.0)
 			p.y = base - (tailles[k] as Vector3).y * rng.randf_range(0.35, 0.8)
+			# rien entre la lunette de l'observatoire et la lune
+			if p.z < LUNE.z and absf(p.x - LUNE.x - 15.0 - (LUNE.z + 20.0 - p.z) * Lune.DIR.x / -Lune.DIR.z) < 95.0:
+				continue
 			ts.append(Transform3D(Basis(Vector3.UP, roundf(a / (PI * 0.5)) * PI * 0.5), p))
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D

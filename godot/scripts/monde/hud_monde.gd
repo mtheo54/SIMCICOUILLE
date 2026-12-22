@@ -570,7 +570,7 @@ func _trajet(vp: Vector2) -> void:
 ## Le monde à l'envers : la pente dessinée sur la droite avec ses quartiers, éclats ramassés, chrono de descente, vitesse
 func _envers(vp: Vector2) -> void:
 	var e: Envers = monde.envers
-	if not e.construit or e.occupe:
+	if not e.construit or e.occupe or e.chez_lune:
 		return
 	var haut := vp.y * 0.24
 	var bas := vp.y * 0.66

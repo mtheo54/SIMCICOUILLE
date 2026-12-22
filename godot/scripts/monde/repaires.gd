@@ -156,6 +156,8 @@ func recompenser(id: String) -> void:
 	c.pv = c.pv_max
 	c.mana = c.mana_max
 	c.sauver()
+	if monde.en_bas and id != "lune":
+		monde.envers.compter()
 	monde.ecran.hitstop(0.25)
 	monde.ecran.flash_ecran(0.4)
 	monde.interface.annoncer("BOSS VAINCU", f.couleur, String(f.nom).to_upper())
