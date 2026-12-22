@@ -44,7 +44,31 @@ L'Arène (`index.html`, `js/`) sert de maquette jouable. Ce document dit comment
 ## Où on en est
 Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour la lancer : ouvrir la scène dans l'éditeur et faire F6, ou `godot --path godot res://scenes/arene.tscn`.
 
-### Vue 2.5D et Forge de sorts
+### Première personne, déplacements rapides, bestiaire low poly
+- **Le jeu se joue en première personne uniquement** (la vue 2.5D et la vue épaule ont été retirées). On voit les deux bras
+  du mage low poly : le bâton dans la main droite, la main gauche qui lance les sorts. Le corps n'est visible que par son ombre.
+- **Animations de la vue** (`scripts/arene/vue_fps.gd`, tout par code) : balancement selon la vitesse, retard des bras sur la
+  souris, bras qui remontent au saut et se tassent à l'atterrissage, vue qui descend et se couche dans la glissade ;
+  incantation : la main gauche monte, paume en avant, un petit astre de gravité y grossit et l'espace se courbe autour,
+  elle tremble selon le niveau ; au lâcher la main part en avant et le bâton recule ; coup de bâton en balayage.
+  Champ de vision qui s'élargit avec la vitesse, lignes de vitesse au bord de l'écran au-delà de 9 m/s.
+- **Déplacements plus rapides** : course de base 4,2 m/s, sprint 7,2, gravité 19 (sauts nerveux) ; **Espace maintenu**
+  enchaîne les sauts et chaque saut pris à l'atterrissage donne de l'**élan** (jusqu'à +7 m/s) ; **double saut** ;
+  **Ctrl : glissade** (coup d'accélération, garde l'élan, on peut sauter en sortie de glissade) ; l'élan se perd si on
+  reste au sol. Mesuré : 6,8 m/s après 2 s de sauts enchaînés, 9 m/s en glissade.
+- **Sorts plus rapides** : incantations 2,5 fois plus courtes, on incante en courant, projectiles 1,5 fois plus rapides.
+  Les sorts restent lancés à la main, avec leur répartie.
+- **Bestiaire low poly** (`tools/blender/make_lowpoly.py`, designs originaux, 140 à 510 faces) : héros mage, gobelin,
+  champignon bondissant, œil volant, petit golem de cristal, gemme. Exportés en pièces détachées (corps, tête, bras,
+  pieds, ailes, queue, bâton) avec leur pivot sur l'articulation ; `pantin.gd` les anime par code, **image par image
+  (12 par seconde)** pour un rendu saccadé façon stop-motion, lisible quand il y a du monde.
+- **Monstres** (`monstre.gd`) : gobelin qui se dandine et abat son gourdin, champignon qui avance par bonds (se tasse,
+  s'étire en l'air), œil qui plane en battant des ailes, golem lourd qui frappe des deux poings ; ils clignotent quand
+  ils sont touchés, reculent, et éclatent en morceaux qui rebondissent. Ils subissent tous les sorts (gravité comprise).
+- **H : vagues de monstres** (facultatif, `horde.gd`) : ils arrivent par paquets, de plus en plus nombreux ; gemmes
+  d'expérience aimantées vers le joueur.
+
+### Forge de sorts (et ancienne vue 2.5D)
 - **Vue 2.5D par défaut** : caméra haute qui regarde un peu vers la visée, visée à la souris, cercle de runes au sol qui montre la zone du sort choisi. Les grands sorts dans le ciel (éclipse, tempête, jugement) relèvent la caméra un moment. **V** passe en vue par-dessus l'épaule.
 - **Forge de sorts (Tab ou G)** : le jeu se met en pause. Sur une grille hexagonale, la case du haut reçoit le **noyau** (un élément), puis on étend un chemin de runes reliées :
   - **9 éléments** : feu, glace, foudre, vent, terre, lumière, vide, arcane, sang ;
@@ -96,12 +120,13 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 | `scripts/arene/objets.gd` | Caisses, tonneaux (dont explosifs en chaîne), tours de briques, vitres qui éclatent en morceaux |
 | `scripts/arene/distorsion.gd` | Distorsions de la vision et de la carte, lentilles gravitationnelles, réglage global |
 | `scripts/arene/specialites.gd`, `fiche.gd` | 13 spécialités : vie et mana par niveau, coût des sorts, affinités ; fiche personnage (touche C) |
+| `scripts/arene/vue_fps.gd`, `pantin.gd`, `monstre.gd`, `horde.gd` | Vue première personne animée ; pantins low poly ; monstres ; vagues |
 | `scripts/arene/hud.gd` | Barre des 6 sorts (runes de chaque sort), fiche du sort avec sa répartie, vie, surcharge, viseur |
 | `shaders/` | `distorsion_ecran`, `refraction`, `faille`, `runes_cercle`, `couronne`, `tornade`, `bouclier`, `rayon`, `lame`, `etoile`, `impact`, `trou_noir`, `disque`, `champignon` |
 
-Commandes : ZQSD/WASD, Maj courir, Espace sauter, A (Q en AZERTY) esquive, **clic gauche sort**, clic droit épée, 1 à 6 choisir, Tab Forge, V vue, F distorsion, C fiche personnage, M mana illimitée, B changer d'arme, molette zoom, clic molette maintenu pour tourner la caméra.
+Commandes : souris pour regarder, ZQSD/WASD, Maj sprint, Espace (maintenu : sauts enchaînés, en l'air : double saut), Ctrl glissade, A (Q en AZERTY) esquive, **clic gauche sort**, clic droit coup de bâton, 1 à 6 choisir, Tab Forge, F distorsion, C fiche personnage, M mana illimitée, B objet en main, H vagues de monstres.
 
-Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--distorsion=0|1|1.6] [--scenario=chocs,vue,forge,boule,tornade,faille,tempete,lames,orbes,singularite,eclipse,soleil,jugement,pics,bouclier,trou_noir]`.
+Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--distorsion=0|1|1.6] [--scenario=fps,chocs,vue,forge,boule,tornade,faille,tempete,lames,orbes,singularite,eclipse,soleil,jugement,pics,bouclier,trou_noir]`.
 
 Captures (rendu logiciel, sans carte graphique) : [`docs/captures/godot/2d5/`](captures/godot/2d5/) pour la vue 2.5D et la Forge, [`docs/captures/godot/distorsion/`](captures/godot/distorsion/) pour les distorsions (à gauche sans, à droite avec), [`docs/captures/godot/`](captures/godot/) pour la première version.
 

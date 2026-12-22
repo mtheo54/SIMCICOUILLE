@@ -15,6 +15,7 @@ var sorts: Sorts
 var magie: Magie
 var hud: HudArene
 var forge: Forge
+var horde: Horde
 var fiche: Fiche
 var _teinte: ColorRect
 var _lumiere_base := {}
@@ -58,6 +59,11 @@ func _ready() -> void:
 	add_child(magie)
 	joueur.magie = magie
 	_personnages()
+	horde = Horde.new()
+	horde.name = "Horde"
+	horde.joueur = joueur
+	horde.arene = self
+	add_child(horde)
 	_interface()
 	var args := _args()
 	_lumiere_base = {"soleil": soleil.light_energy, "ambiance": env.ambient_light_energy, "ciel": env.background_energy_multiplier}
@@ -411,6 +417,14 @@ func secousse(a: float, pos := Vector3.INF) -> void:
 	_secousse = maxf(_secousse, a)
 
 
+func basculer_horde() -> void:
+	if horde.actif:
+		horde.arreter()
+		message("Fin de la horde", Color(1, 0.8, 0.5))
+	else:
+		horde.demarrer()
+
+
 func ouvrir_fiche() -> void:
 	if fiche and not fiche.visible and not forge.visible:
 		fiche.ouvrir()
@@ -497,13 +511,20 @@ func _photo(dossier: String, nom: String) -> void:
 	print("capture : ", nom)
 
 
-func _cadrer(pos: Vector3, yaw: float, dist := 17.0) -> void:
+func _cadrer(pos: Vector3, yaw: float, _dist := 0.0, pitch := -0.08) -> void:
 	joueur.global_position = pos
 	joueur.velocity = Vector3.ZERO
 	joueur.yaw = yaw
-	joueur.distance_iso = dist
-	joueur.regler_vue(true)
+	joueur.pitch = pitch
+	joueur.regler_vue()
 	joueur.human.rotation.y = yaw + PI
+
+
+## Tourne le regard (première personne) vers un point
+func _regarder(cible: Vector3) -> void:
+	var d := cible - (joueur.global_position + Vector3.UP * 1.62)
+	joueur.yaw = atan2(-d.x, -d.z)
+	joueur.pitch = atan2(d.y, Vector2(d.x, d.z).length())
 
 
 ## Charge une recette dans l'emplacement 1, vise et lance. Rend la durée d'incantation.
@@ -688,6 +709,85 @@ func _captures(dossier: String, scenario: String) -> void:
 		for e in boites:
 			var b: RigidBody3D = e[1]
 			print("distance %.1f m : g = %5.1f m/s²  vitesse après 3 pas = %.3f m/s" % [e[0], pu.g(e[0]), b.linear_velocity.length()])
+	if liste.has("fps"):
+		# première personne : vue, course rapide avec sauts enchaînés, glissade, incantation avec astre dans
+		# la main, lancer, coup de bâton, et des monstres low poly qui chargent
+		joueur.mana_illimitee = true
+		for c in get_tree().get_nodes_in_group("cibles"):
+			if not (c is Monstre):
+				(c as Node3D).visible = false
+				(c as Node3D).process_mode = Node.PROCESS_MODE_DISABLED
+				(c as Cible).remove_from_group("cibles")
+		# déplacements d'abord, sur un terrain dégagé (le long du mur sud)
+		_cadrer(Vector3(-20, 0.1, 26.0), -PI * 0.5, 0.0, -0.05)
+		joueur.force_entree = Vector2(0, 1)
+		joueur.force_saut = true
+		await _attendre(1.9)
+		await _photo(dossier, "f2_course_saut")
+		print("    sauts enchaînés : %.1f m/s, élan %.1f" % [Vector2(joueur.velocity.x, joueur.velocity.z).length(), joueur.elan])
+		joueur.force_saut = false
+		await _attendre(0.25)
+		joueur.force_glisse = true
+		await _attendre(0.22)
+		await _photo(dossier, "f3_glissade")
+		print("    glissade : %.1f m/s" % Vector2(joueur.velocity.x, joueur.velocity.z).length())
+		joueur.force_glisse = false
+		joueur.force_entree = Vector2.ZERO
+		await _attendre(0.8)
+		# puis les monstres low poly, qui attendent avant de charger
+		_cadrer(Vector3(0, 0.1, 14.0), 0.0, 0.0, -0.12)
+		var especes := ["gobelin", "champignon", "oeil_volant", "gobelin", "cristallin", "champignon", "gobelin"]
+		for i in especes.size():
+			var m := horde.apparaitre(especes[i], Vector3(-6.0 + i * 2.0, 0, -2.0 - (i % 3) * 2.5), 1)
+			m.joueur = null
+		await _attendre(0.8)
+		await _photo(dossier, "f1_vue")
+		for m in get_tree().get_nodes_in_group("monstres"):
+			(m as Monstre).joueur = joueur
+		await _attendre(0.9)
+		await _photo(dossier, "f1b_charge")
+		# incantation d'un gros sort : la main gauche monte, l'astre de gravité grossit dans la paume
+		var proche := sorts._plus_proche(joueur.global_position, 30.0, {})
+		var vise := proche.global_position if proche else joueur.global_position + Vector3(0, 0, -8)
+		_regarder(vise + Vector3.UP * 0.5)
+		joueur.grilles[0] = Runes.grille_de("Fusion nucléaire")
+		joueur.recompiler()
+		joueur.choisir(0)
+		joueur.vise_force = vise
+		joueur.lancer()
+		await _attendre(joueur.incante_total * 0.7)
+		await _photo(dossier, "f4_incantation")
+		await _attendre(joueur.incante_total * 0.3 + 0.08)
+		await _photo(dossier, "f5_lancer")
+		joueur.vise_force = Vector3.INF
+		await _attendre(2.6)
+		await _photo(dossier, "f6_explosion")
+		_nettoyer()
+		await _attendre(1.0)
+		# boule de feu dans un groupe de monstres
+		_cadrer(Vector3(0, 0.1, 10.0), 0.0, 0.0, -0.1)
+		for i in 5:
+			horde.apparaitre(["gobelin", "champignon", "gobelin", "oeil_volant", "champignon"][i], Vector3(-2.0 + i, 0, 1.0 + (i % 2)), 1).joueur = null
+		await _attendre(0.5)
+		_regarder(Vector3(0, 0.6, 1.5))
+		var inc: float = await _sort("Boule de feu", Vector3(0, 0.6, 1.5))
+		await _attendre(inc * 0.4 + 0.05)
+		await _photo(dossier, "f7_boule_lancee")
+		await _attendre(0.25)
+		await _photo(dossier, "f8_impact")
+		await _attendre(1.2)
+		# coup de bâton
+		joueur.frapper()
+		await _attendre(0.14)
+		await _photo(dossier, "f9_coup_baton")
+		await _attendre(1.0)
+		# faille : en première personne c'est un vrai portail
+		_nettoyer()
+		_cadrer(Vector3(-8, 0.1, 12.0), 0.0, 0.0, -0.05)
+		inc = await _sort("Faille", Vector3(-8, 0, 2))
+		await _attendre(inc * 0.4 + 1.0)
+		await _photo(dossier, "f10_faille")
+		joueur.vise_force = Vector3.INF
 	if liste.has("armures"):
 		# les ennemis en armure, de près
 		for i in 4:

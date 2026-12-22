@@ -9,9 +9,12 @@ extends CharacterBody3D
 
 signal change
 
-const MARCHE := 2.4
-const COURSE := 6.4
-const SAUT := 5.2
+const MARCHE := 4.2                # course de base (le personnage est vif par défaut)
+const COURSE := 7.2                # Maj : sprint
+const SAUT := 6.4
+const GRAVITE := 19.0              # plus forte que la vraie : sauts nerveux, retombées rapides
+const ELAN_MAX := 7.0              # vitesse en plus gagnée en enchaînant sauts et glissades
+const VITESSE_MAX := 17.0
 const COUCHE := 2
 const PENTE_ISO := -0.82            # inclinaison de la caméra en 2.5D (environ 47°)
 
@@ -25,8 +28,7 @@ var bras: SpringArm3D
 var yaw := 0.0
 var pitch := -0.18
 var actif := true
-var iso := true
-var distance_iso := 14.0
+var iso := false
 var vise_force := Vector3.INF      # pour les captures : point visé imposé
 
 ## Spécialités (duo) et niveaux : ils donnent la vie et la mana maximales (voir specialites.gd)
@@ -55,11 +57,29 @@ var _esquive := 0.0
 var _recharge_esquive := 0.0
 var _coup := 0.0
 var _air := 0.0
+## Déplacements rapides : saut enchaîné (bunny hop), double saut, glissade, élan
+var elan := 0.0
+var _sol_t := 0.0              # temps passé au sol depuis l'atterrissage
+var _sauts := 0                # sauts faits depuis le sol (2 = double saut utilisé)
+var _espace_avant := false
+var glisse := 0.0              # temps restant de glissade
+var _glisse_dir := Vector3.ZERO
+var _recharge_glisse := 0.0
+var _ecrase := 0.0             # écrasement / étirement du corps (atterrissage, saut)
+var _penche := Vector2.ZERO
+var _vy_avant := 0.0
+var _trainee: GPUParticles3D
+## commandes imposées (captures automatiques)
+var force_entree := Vector2.ZERO
+var force_saut := false
+var force_glisse := false
 var _poussee := Vector3.ZERO
 var _anneau: MeshInstance3D
 var _apercu: MeshInstance3D
 var _apercu_mat: ShaderMaterial
 var _epee: Node3D
+var vue: VueFPS               # bras et bâton devant la caméra (première personne)
+var roulis := 0.0
 var _main_att: BoneAttachment3D
 var _puits: Node3D                 # la gravité qui naît dans la main pendant l'incantation
 var _puits_part: GPUParticles3D
@@ -87,8 +107,10 @@ func setup(look: Dictionary) -> void:
 	human = Human.new()
 	add_child(human)
 	human.setup(look)
+	for mi in human.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	pivot = Node3D.new()
-	pivot.position.y = 1.6
+	pivot.position.y = 1.62
 	add_child(pivot)
 	bras = SpringArm3D.new()
 	bras.margin = 0.2
@@ -101,6 +123,10 @@ func setup(look: Dictionary) -> void:
 	cam.near = 0.08
 	cam.far = 800.0
 	bras.add_child(cam)
+	vue = VueFPS.new()
+	vue.name = "VueFPS"
+	cam.add_child(vue)
+	vue.construire(self)
 	calculer_stats(true)
 	for nom in Runes.DEPART:
 		grilles.append(Runes.grille_de(nom))
@@ -155,22 +181,16 @@ func recompiler() -> void:
 	change.emit()
 
 
-func regler_vue(en_iso: bool) -> void:
-	iso = en_iso
-	if iso:
-		bras.spring_length = distance_iso
-		bras.position = Vector3.ZERO
-		bras.collision_mask = 0
-		cam.fov = 40.0
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	else:
-		bras.spring_length = 4.0
-		bras.position = Vector3(0.55, 0, 0)       # par-dessus l'épaule droite
-		bras.collision_mask = 1
-		cam.fov = 64.0
-		pitch = -0.18
-		if actif:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+## Le jeu se joue en première personne : caméra dans les yeux, souris capturée, viseur au centre.
+func regler_vue(_ignore := false) -> void:
+	iso = false
+	bras.spring_length = 0.0
+	bras.position = Vector3.ZERO
+	bras.collision_mask = 0
+	cam.fov = 78.0
+	cam.near = 0.03
+	if actif:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _faire_anneau() -> MeshInstance3D:
@@ -215,6 +235,8 @@ func _attacher_epee() -> Node3D:
 	human.skeleton.add_child(att)
 	_main_att = att
 	_faire_puits()
+	if true:
+		return null       # en première personne, l'arme est tenue par la vue (vue_fps.gd), pas par le corps
 	var ps := load("res://assets/weapons/epee_fournaise.glb") as PackedScene
 	if ps == null:
 		return null
@@ -235,8 +257,8 @@ func _attacher_epee() -> Node3D:
 ## Le puits de gravité de la main : un minuscule astre noir avec son disque, et des particules aspirées
 func _faire_puits() -> void:
 	_puits = Node3D.new()
-	_puits.position = Vector3(0.0, 0.1, 0.06)
-	_main_att.add_child(_puits)
+	_puits.position = Vector3.ZERO
+	vue.paume.add_child(_puits)
 	var noir := StandardMaterial3D.new()
 	noir.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	noir.albedo_color = Color(0, 0, 0)
@@ -305,8 +327,9 @@ func _charger_main(r: Dictionary, duree: float) -> void:
 	_puits_part.emitting = true
 	if _puits_k > 0.45 and sorts:
 		# à partir du niveau 6, la main attire vraiment : exponentiel en approchant de la paume
-		_puits_main = sorts.puits(_main_att.global_position, 2.5 + 3.0 * _puits_k, 0.8, 4.0 + 16.0 * _puits_k, duree + 0.2, _main_att)
-	_lentille_main = Distorsion.lentille(_main_att.global_position, 1.4 + 2.4 * _puits_k, 0.12 + 0.42 * _puits_k, duree + 0.4, _main_att, maxf(duree, 0.1))
+		_puits_main = sorts.puits(vue.paume.global_position, 2.5 + 3.0 * _puits_k, 0.8, 4.0 + 16.0 * _puits_k, duree + 0.2, vue.paume)
+	_lentille_main = Distorsion.lentille(vue.paume.global_position, 0.1 + 0.16 * _puits_k, 0.012 + 0.03 * _puits_k, duree + 0.4, vue.paume, maxf(duree, 0.1))
+	vue.incanter(true, r.couleur, int(r.niveau))
 
 
 func _relacher_main() -> void:
@@ -321,7 +344,7 @@ func _relacher_main() -> void:
 	if _puits.visible:
 		# la masse se libère d'un coup : onde dans l'espace autour de la main
 		var p := main()
-		Distorsion.onde(p, 2.5 + 4.0 * _puits_k, 0.5 + 0.7 * _puits_k, 0.4)
+		Distorsion.onde(p + cam.global_basis.z * -1.5, 1.5 + 2.5 * _puits_k, 0.4 + 0.6 * _puits_k, 0.35)
 		if _puits_k > 0.6:
 			Distorsion.aberration(_puits_k * 0.6)
 	_puits.visible = false
@@ -341,54 +364,17 @@ const ARSENAL := [
 	["Blaster arcanique", "res://assets/arsenal/flingues/blaster_arcane.glb", "arme"],
 ]
 var arme_choisie := 0
-
-
-## Place l'objet tenu : à la main, bâton debout (légèrement penché vers l'avant), arme pointée où regarde le personnage
-func _tenir() -> void:
-	if _epee == null or not is_instance_valid(_epee) or not _epee.top_level:
-		return
-	var genre := String(ARSENAL[arme_choisie][2])
-	var main_p := main()
-	var avant := Vector3(sin(human.global_rotation.y), 0, cos(human.global_rotation.y))
-	if genre == "baton":
-		var haut := (Vector3.UP + avant * 0.12).normalized()
-		var cote := haut.cross(avant).normalized()
-		var b := Basis(cote, haut, haut.cross(cote).normalized() * -1.0)
-		_epee.global_transform = Transform3D(b, main_p - haut * 1.05 + avant * 0.02)
-	else:
-		var x := avant
-		var y := Vector3.UP
-		var b := Basis(x, y, x.cross(y))
-		_epee.global_transform = Transform3D(b, main_p + Vector3.UP * 0.02 + avant * 0.03)
+const RAPIDITE_INCANTATION := 0.4   # les incantations sont 2,5 fois plus courtes
+var _invuln := 0.0
 
 
 ## Change l'objet tenu en main droite (touche B)
 func equiper(i: int) -> void:
-	arme_choisie = posmod(i, ARSENAL.size())
-	var d: Array = ARSENAL[arme_choisie]
-	if _epee and is_instance_valid(_epee):
-		_epee.queue_free()
-	var ps := load(String(d[1])) as PackedScene
-	if ps == null or _main_att == null:
-		return
-	var e: Node3D = ps.instantiate()
-	_main_att.add_child(e)
-	match String(d[2]):
-		"epee":
-			e.rotation_degrees = Vector3(0, 0, -90)
-			e.position = Vector3(0.0, 0.08, 0.02)
-			var aabb := AABB()
-			for mi in e.find_children("*", "MeshInstance3D", true, false):
-				aabb = aabb.merge((mi as MeshInstance3D).get_aabb())
-			var longueur := maxf(aabb.size.x, maxf(aabb.size.y, aabb.size.z))
-			if longueur > 0.01:
-				e.scale = Vector3.ONE * (1.05 / longueur)
-		"baton", "arme":
-			# suit la main, mais garde sa propre orientation (voir _tenir) : bâton vertical, canon vers l'avant
-			e.top_level = true
-	_epee = e
-	if arene:
-		arene.message(String(d[0]), Color(1, 0.85, 0.55))
+	if vue:
+		var nom := vue.equiper(i)
+		arme_choisie = vue.arme_choisie
+		if arene:
+			arene.message(nom, Color(1, 0.85, 0.55))
 
 
 func recette() -> Dictionary:
@@ -401,6 +387,8 @@ func niveau() -> int:
 
 ## Position de la main droite (d'où partent les sorts)
 func main() -> Vector3:
+	if vue and vue.paume:
+		return vue.paume.global_position
 	if human.skeleton and human.skeleton.find_bone("hand_r") >= 0:
 		return human.skeleton.global_transform * human.skeleton.get_bone_global_pose(human.skeleton.find_bone("hand_r")).origin
 	return global_position + Vector3.UP * 1.4
@@ -459,18 +447,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not actif:
 		return
 	if e is InputEventMouseMotion:
-		if not iso and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			yaw -= e.relative.x * 0.0032
-			pitch = clampf(pitch - e.relative.y * 0.0032, -1.2, 0.7)
-		elif iso and _tourne:
-			yaw -= e.relative.x * 0.006
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			yaw -= e.relative.x * 0.0028
+			pitch = clampf(pitch - e.relative.y * 0.0028, -1.45, 1.45)
 	elif e is InputEventMouseButton:
-		if e.button_index == MOUSE_BUTTON_MIDDLE:
-			_tourne = e.pressed
-			return
 		if not e.pressed:
 			return
-		if not iso and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			return
 		match e.button_index:
@@ -478,26 +461,15 @@ func _unhandled_input(e: InputEvent) -> void:
 				lancer()
 			MOUSE_BUTTON_RIGHT:
 				frapper()
-			MOUSE_BUTTON_WHEEL_UP:
-				if iso:
-					distance_iso = clampf(distance_iso - 1.2, 8.0, 32.0)
-					bras.spring_length = distance_iso
-				else:
-					bras.spring_length = clampf(bras.spring_length - 0.4, 1.6, 9.0)
-			MOUSE_BUTTON_WHEEL_DOWN:
-				if iso:
-					distance_iso = clampf(distance_iso + 1.2, 8.0, 32.0)
-					bras.spring_length = distance_iso
-				else:
-					bras.spring_length = clampf(bras.spring_length + 0.4, 1.6, 9.0)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		var k: int = e.physical_keycode
 		if k >= KEY_1 and k <= KEY_6:
 			choisir(k - KEY_1)
 		elif k == KEY_Q:
 			esquiver()
-		elif k == KEY_V:
-			regler_vue(not iso)
+		elif k == KEY_H:
+			if arene:
+				arene.basculer_horde()
 		elif k == KEY_B:
 			equiper(arme_choisie + 1)
 		elif k == KEY_C:
@@ -541,8 +513,8 @@ func lancer() -> void:
 			return
 		mana -= cout
 	_sort_en_cours = {"r": r, "c": c}
-	incante_total = c.incantation
-	incante = c.incantation
+	incante_total = c.incantation * RAPIDITE_INCANTATION
+	incante = incante_total
 	human.play("Spell_Simple_Enter" if incante > 0.0 else "Spell_Simple_Shoot", 0.1)
 	if incante <= 0.0:
 		if _main_att and int(r.niveau) >= 2:
@@ -564,15 +536,17 @@ func _declencher() -> void:
 	var depart := main()
 	var dir: Vector3 = (v.point - depart).normalized()
 	human.rotation.y = atan2(dir.x, dir.z)
-	human.play("Spell_Simple_Shoot", 0.05, 1.3)
+	human.play("Spell_Simple_Shoot", 0.04, 2.2)
+	if vue:
+		vue.lancer_anim()
 	if r.forme == "projectile" or r.forme == "rayon":
 		# en 2.5D on tire à hauteur de poitrine vers le point visé
 		var but: Vector3 = v.point
-		if iso and v.collider == null:
-			but.y = depart.y * 0.6
+
 		dir = (but - depart).normalized()
 	_relacher_main()
-	magie.lancer(r, depart + dir * 0.4, v.point, v.collider)
+	# le sort part de la main mais naît un peu devant (sinon il éblouit, la main est à 45 cm des yeux)
+	magie.lancer(r, depart + dir * 1.3, v.point, v.collider)
 	_anneau.visible = false
 	# la répartie
 	surcharge += c.surcharge
@@ -594,14 +568,12 @@ func _declencher() -> void:
 func frapper() -> void:
 	if _coup > 0.0 or _etourdi > 0.0 or incante > 0.0:
 		return
-	_coup = 0.6
-	if iso:
-		var v := visee()
-		var d: Vector3 = v.point - global_position
-		human.rotation.y = atan2(d.x, d.z)
+	_coup = 0.5
+	if vue:
+		vue.coup()
 	human.play("Sword_Attack", 0.05, 1.4)
 	get_tree().create_timer(0.22).timeout.connect(func():
-		var avant := Vector3(sin(human.rotation.y), 0, cos(human.rotation.y))
+		var avant := Vector3(-sin(yaw), 0, -cos(yaw))
 		var centre := global_position + Vector3.UP + avant * 1.2
 		var touche := false
 		for c in sorts.dans_sphere(centre, 1.0):
@@ -631,8 +603,10 @@ func esquiver() -> void:
 
 
 func subir(degats: float, impulsion: Vector3, propre := false) -> void:
-	if _esquive > 0.0 and not propre:
-		return
+	if (_esquive > 0.0 or _invuln > 0.0 or glisse > 0.0) and not propre:
+		return          # roulade, glissade et courte invulnérabilité après un coup
+	if not propre and degats > 0.0:
+		_invuln = 0.6
 	if bouclier_pv > 0.0 and not propre:
 		var absorbe := minf(bouclier_pv, degats)
 		bouclier_pv -= absorbe
@@ -643,9 +617,11 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> void:
 			_bouclier_mat.set_shader_parameter("point_coup", impulsion if impulsion != Vector3.ZERO else Vector3.FORWARD)
 	pv = maxf(pv - degats, 1.0 if propre else 0.0)
 	_poussee += impulsion
-	if not propre and degats > 0.0:
+	if not propre and degats >= 12.0:
 		human.play("Hit_Chest", 0.05)
-		_etourdi = 0.3
+		_etourdi = 0.25
+	elif not propre and degats > 0.0:
+		_ecrase = 0.2
 	if pv <= 0.0:
 		pv = pv_max
 		global_position = Vector3(0, 1, 10)
@@ -669,6 +645,28 @@ func proteger(montant: float, duree: float, mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("coup", 0.0)
 
 
+## Le corps vit avec la vitesse : il se penche dans la course et les virages, s'écrase à l'atterrissage,
+## s'étire au saut, se couche en arrière pendant la glissade ; traînée lumineuse au-delà de 10 m/s.
+func _animer_corps(dt: float, vit: float) -> void:
+	var avant := Vector3(sin(human.rotation.y), 0, cos(human.rotation.y))
+	var hv := Vector3(velocity.x, 0, velocity.z)
+	var cible_penche := Vector2(clampf(hv.dot(avant) / 14.0, -0.2, 0.32), 0.0)
+	if glisse > 0.0:
+		cible_penche.x = -0.55
+	# virage : on penche vers l'intérieur selon la rotation demandée
+	var vire := wrapf(atan2(velocity.x, velocity.z) - human.rotation.y, -PI, PI) if vit > 1.0 else 0.0
+	cible_penche.y = clampf(-vire * vit * 0.05, -0.35, 0.35)
+	_penche = _penche.lerp(cible_penche, 1.0 - exp(-dt * 10.0))
+	human.rotation.x = _penche.x
+	human.rotation.z = _penche.y
+	_ecrase = move_toward(_ecrase, 0.0, dt * 2.2)
+	var e := _ecrase
+	human.scale = Vector3(1.0 + e * 0.6, 1.0 - e, 1.0 + e * 0.6)
+	human.position.y = -0.28 if glisse > 0.0 else 0.0
+	if cam:
+		cam.fov = lerpf(cam.fov, 78.0 + clampf((vit - 6.0) * 1.2, 0.0, 14.0), 1.0 - exp(-dt * 4.0))
+
+
 ## Plan « cinéma » pour les grands sorts dans le ciel : la caméra se relève un moment (2.5D)
 func cinematique(pente: float, duree: float) -> void:
 	_cine_pente = pente
@@ -680,9 +678,10 @@ func attirer(v: Vector3) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	var g := 9.8
 	bloque = maxf(bloque - dt, 0.0)
 	epuise = maxf(epuise - dt, 0.0)
+	_invuln = maxf(_invuln - dt, 0.0)
+
 	_etourdi = maxf(_etourdi - dt, 0.0)
 	_esquive = maxf(_esquive - dt, 0.0)
 	_recharge_esquive = maxf(_recharge_esquive - dt, 0.0)
@@ -708,7 +707,7 @@ func _physics_process(dt: float) -> void:
 		am.set_shader_parameter("apparition", t)
 		human.play("Spell_Simple_Idle", 0.15)
 		if _puits and _puits.visible:
-			_puits.scale = Vector3.ONE * (0.3 + t * (0.5 + 1.1 * _puits_k))
+			_puits.scale = Vector3.ONE * (0.12 + t * (0.12 + 0.28 * _puits_k))
 			_puits.rotation.y += dt * 6.0
 		if incante <= 0.0:
 			_declencher()
@@ -722,65 +721,134 @@ func _physics_process(dt: float) -> void:
 			entree.x -= 1
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 			entree.x += 1
+	if not actif:
+		entree = force_entree
 	var avant := Vector3(-sin(yaw), 0, -cos(yaw))
 	var droite := Vector3(cos(yaw), 0, -sin(yaw))
 	var dir := avant * entree.y + droite * entree.x
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	var vmax := COURSE * Specialites.vitesse(duo) if Input.is_key_pressed(KEY_SHIFT) and epuise <= 0.0 else MARCHE
+	var saut_appuye := (actif and Input.is_key_pressed(KEY_SPACE)) or force_saut
+	var glisse_appuye := (actif and Input.is_key_pressed(KEY_CTRL)) or force_glisse
+	var vmax := (COURSE if Input.is_key_pressed(KEY_SHIFT) and actif else MARCHE) * Specialites.vitesse(duo)
 	if incante > 0.0:
-		vmax *= 0.35
+		vmax *= 0.8                  # on incante en courant (à peine ralenti)
 	if epuise > 0.0:
 		vmax *= 0.6
-	var but := dir * vmax + _poussee
+	var au_sol := is_on_floor()
+	# --- glissade (Ctrl) : part avec un coup d'accélération, garde l'élan, se termine en douceur
+	_recharge_glisse = maxf(_recharge_glisse - dt, 0.0)
+	var plat_v := Vector3(velocity.x, 0, velocity.z)
+	if glisse_appuye and au_sol and glisse <= 0.0 and _recharge_glisse <= 0.0 and plat_v.length() > 2.5:
+		glisse = 0.75
+		_recharge_glisse = 0.35
+		_glisse_dir = plat_v.normalized()
+		elan = minf(elan + 2.2, ELAN_MAX)
+		var v0 := maxf(plat_v.length(), vmax) + 3.0
+		velocity.x = _glisse_dir.x * v0
+		velocity.z = _glisse_dir.z * v0
+		Vfx.gerbe(sorts, global_position + Vector3.UP * 0.1, "poussiere", 18, 0.7)
+		human.play("Crouch_Fwd", 0.06, 0.0)
+	if glisse > 0.0:
+		glisse -= dt
+		if not glisse_appuye and glisse < 0.6:
+			glisse = minf(glisse, 0.05)
+		# on peut infléchir la glissade, et elle ralentit peu
+		if dir.length() > 0.1:
+			_glisse_dir = _glisse_dir.slerp(dir.normalized(), 1.0 - exp(-dt * 2.5)).normalized()
+		var vs := maxf(Vector3(velocity.x, 0, velocity.z).length() - 3.5 * dt, 0.0)
+		velocity.x = _glisse_dir.x * vs
+		velocity.z = _glisse_dir.z * vs
+		if vs < 2.5:
+			glisse = 0.0
+		if int(glisse * 30.0) % 3 == 0:
+			Vfx.gerbe(sorts, global_position + Vector3.UP * 0.05, "poussiere", 3, 0.4)
+	else:
+		# --- course : très réactive au sol, bon contrôle en l'air ; l'élan s'ajoute à la vitesse max
+		var but := dir * (vmax + elan) + _poussee
+		var acc := 14.0 if au_sol else 6.0
+		var freine := 18.0 if au_sol and dir.length() < 0.1 else acc
+		var k := (freine if but.length() < Vector2(velocity.x, velocity.z).length() else acc) * maxf(vmax, but.length()) * dt
+		velocity.x = move_toward(velocity.x, but.x, k)
+		velocity.z = move_toward(velocity.z, but.z, k)
 	_poussee = _poussee.move_toward(Vector3.ZERO, dt * (30.0 if _esquive > 0.0 else 12.0))
-	var acc := 10.0 if is_on_floor() else 2.5
-	velocity.x = move_toward(velocity.x, but.x, acc * maxf(vmax, but.length()) * dt)
-	velocity.z = move_toward(velocity.z, but.z, acc * maxf(vmax, but.length()) * dt)
-	if is_on_floor():
+	# --- sauts : garder Espace enchaîne les sauts (bunny hop) ; chaque saut pris juste à l'atterrissage donne de l'élan
+	if au_sol:
+		if _air > 0.25:
+			# atterrissage : écrasement, poussière, et l'élan se garde si on repart tout de suite
+			_ecrase = clampf(-_vy_avant / 22.0, 0.1, 0.45)
+			if vue:
+				vue.atterrir(_ecrase)
+			Vfx.gerbe(sorts, global_position + Vector3.UP * 0.05, "poussiere", int(8 + 10 * _ecrase), 0.5 + _ecrase)
+			_sol_t = 0.0
 		_air = 0.0
-		if actif and Input.is_key_pressed(KEY_SPACE) and epuise <= 0.0:
-			velocity.y = SAUT
-			human.play("Jump_Start", 0.1)
+		_sauts = 0
+		_sol_t += dt
+		if glisse <= 0.0 and _sol_t > 0.12:
+			elan = move_toward(elan, 0.0, dt * 9.0)          # au sol trop longtemps : on perd l'élan
+		if saut_appuye and epuise <= 0.0 and (not _espace_avant or _sol_t < 0.1):
+			var bonus := 1.1 if _sol_t < 0.12 else 0.4
+			elan = minf(elan + bonus, ELAN_MAX)
+			velocity.y = SAUT + (0.8 if glisse > 0.0 else 0.0)
+			if glisse > 0.0:
+				# saut depuis une glissade : on garde toute la vitesse
+				elan = minf(elan + 1.0, ELAN_MAX)
+				glisse = 0.0
+			_sauts = 1
+			_ecrase = -0.3
+			human.play("Jump_Start", 0.05, 1.6)
 	else:
 		_air += dt
-		velocity.y -= g * dt
+		velocity.y -= GRAVITE * dt
+		# double saut (un seul en l'air)
+		if saut_appuye and not _espace_avant and _sauts < 2 and _air > 0.08:
+			velocity.y = SAUT * 0.9
+			_sauts = 2
+			_ecrase = -0.25
+			Vfx.onde(sorts, global_position + Vector3.UP * 0.1, Color(0.6, 0.85, 1.0), 1.6, 0.25)
+			human.play("Jump_Start", 0.05, 2.0)
+		if _sauts == 0 and _air > 0.1:
+			_sauts = 1          # tombé d'un rebord : il reste le double saut
+	_espace_avant = saut_appuye
+	_vy_avant = velocity.y
+	# limite de vitesse horizontale
+	var hv := Vector2(velocity.x, velocity.z)
+	if hv.length() > VITESSE_MAX:
+		hv = hv.normalized() * VITESSE_MAX
+		velocity.x = hv.x
+		velocity.z = hv.y
 	move_and_slide()
 	var plat := Vector2(velocity.x, velocity.z)
 	var vit := plat.length()
-	# en incantation, le personnage regarde ce qu'il vise ; sinon là où il va
-	if incante > 0.0 and not v.is_empty():
-		var d: Vector3 = v.point - global_position
-		var vise_yaw := atan2(d.x, d.z) if iso else yaw + PI
-		human.rotation.y = lerp_angle(human.rotation.y, vise_yaw, 1.0 - exp(-dt * 14.0))
-	elif vit > 0.3 and _esquive <= 0.0:
-		human.rotation.y = lerp_angle(human.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-dt * 12.0))
+	# première personne : le corps (dont on ne voit que l'ombre) regarde là où regarde la caméra
+	human.rotation.y = yaw + PI
 	if _esquive > 0.0 or _coup > 0.0 or incante > 0.0 or _etourdi > 0.0:
 		pass
-	elif not is_on_floor() and _air > 0.15:
-		human.play("Jump", 0.2)
-	elif vit > 3.2:
-		human.play("Sprint", 0.2, clampf(vit / COURSE, 0.7, 1.3))
+	elif glisse > 0.0:
+		human.play("Crouch_Fwd", 0.06, 0.0)
+	elif not is_on_floor() and _air > 0.08:
+		human.play("Jump", 0.1, 1.4)
+	elif vit > 5.0:
+		human.play("Sprint", 0.12, clampf(vit / 6.0, 1.0, 2.1))
 	elif vit > 0.3:
-		human.play("Jog_Fwd" if vit > 2.0 else "Walk", 0.2, clampf(vit / MARCHE, 0.6, 1.5))
+		human.play("Jog_Fwd", 0.12, clampf(vit / 3.2, 0.9, 1.8))
 	elif _coup <= 0.0:
-		human.play("Sword_Idle", 0.3)
-	_cine_t -= dt
-	_pente = lerpf(_pente, _cine_pente if _cine_t > 0.0 else PENTE_ISO, 1.0 - exp(-dt * 3.0))
-	_tenir()
-	pivot.rotation = Vector3(_pente if iso else pitch, yaw, 0)
-	# en 2.5D la caméra regarde un peu en avant, vers ce qu'on vise
-	var cible_pivot := Vector3(0, 1.6, 0)
-	if iso and not v.is_empty():
-		var ecart: Vector3 = v.point - global_position
-		ecart.y = 0.0
-		cible_pivot += ecart.limit_length(10.0) * 0.15
-	pivot.position = pivot.position.lerp(cible_pivot, 1.0 - exp(-dt * 6.0))
-	human.visible = iso or bras.get_hit_length() > 0.9
+		human.play("Sword_Idle", 0.2)
+	_animer_corps(dt, vit)
+	# caméra dans les yeux : elle descend pendant la glissade, se couche un peu dans les virages et en glissade,
+	# s'enfonce à l'atterrissage, et balance légèrement avec les pas
+	var droite_v := Vector3(cos(yaw), 0, -sin(yaw))
+	var lat := Vector3(velocity.x, 0, velocity.z).dot(droite_v)
+	var roulis_but := -lat * 0.006 + (0.07 if glisse > 0.0 else 0.0)
+	roulis = lerpf(roulis, roulis_but, 1.0 - exp(-dt * 8.0))
+	pivot.rotation = Vector3(pitch, yaw, roulis)
+	var hauteur := 1.05 if glisse > 0.0 else 1.62
+	var pas_cam := sin(Time.get_ticks_msec() * 0.001 * (6.0 + vit)) * 0.025 * clampf(vit / 7.0, 0.0, 1.0) if is_on_floor() and glisse <= 0.0 else 0.0
+	pivot.position = pivot.position.lerp(Vector3(0, hauteur - _ecrase * 0.25 + pas_cam, 0), 1.0 - exp(-dt * 14.0))
 	# aperçu au sol de la zone du sort
 	var r := recette()
 	var ra := rayon_apercu(r)
-	_apercu.visible = iso and ra > 0.0 and not v.is_empty()
+	_apercu.visible = ra > 0.0 and not v.is_empty()
 	if _apercu.visible:
 		var p: Vector3 = v.point
 		_apercu.global_position = Vector3(p.x, maxf(p.y, 0.0) + 0.07, p.z)

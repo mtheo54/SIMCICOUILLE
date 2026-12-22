@@ -208,6 +208,12 @@ Les outils communs (matières, lofts, balayages, sphères bosselées, cristaux, 
   à son os (BoneAttachment3D), elle suit donc les animations. Les tenues sont faites pour un sexe (scientifique et athlète :
   corps féminin ; les autres : masculin).
 
+**Bestiaire low poly** (designs originaux, en pièces détachées animées par code dans le jeu) :
+
+```
+blender -b --factory-startup --python godot/tools/blender/make_lowpoly.py -- godot/assets/arsenal/lowpoly [<dossier des rendus>]
+```
+
 Dans l'arène : **B** fait passer l'arme tenue en main (épée, 4 bâtons, 4 armes à feu), et les ennemis portent la tenue de
 leur spécialité. Rendus : `docs/captures/blender/`.
 

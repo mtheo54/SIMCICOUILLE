@@ -254,5 +254,10 @@ func armure(design: String) -> void:
 			copie.set_surface_override_material(i, m.get_surface_override_material(i))
 		att.add_child(copie)
 		# repère du monde Blender (glTF, Y vers le haut) -> repère de l'os au repos
-		copie.transform = skeleton.get_bone_global_rest(os).affine_inverse() * m.global_transform
+		var t := m.transform
+		var n := m.get_parent()
+		while n != null and n is Node3D:
+			t = (n as Node3D).transform * t
+			n = n.get_parent()
+		copie.transform = skeleton.get_bone_global_rest(os).affine_inverse() * t
 	racine.free()

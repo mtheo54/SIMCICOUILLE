@@ -140,11 +140,32 @@ func _draw() -> void:
 	if joueur.epuise > 0.0:
 		_texte(bx.position + Vector2(14, 120), "Épuisé %.1f s" % joueur.epuise, 12, Color(1, 0.7, 0.4))
 	# aide (en haut à gauche)
-	var aide := Rect2(24, 24, 340, 216)
+	var aide := Rect2(24, 24, 340, 238)
 	_panneau(aide, 0.45)
-	var l := ["ARÈNE — Godot 4.8 · Jolt · vue " + ("2.5D" if joueur.iso else "épaule"), "Clic gauche : lancer le sort   Clic droit : épée", "1 à 6 : choisir   Tab : Forge de sorts", "ZQSD / WASD · Maj courir · Espace sauter", "A (Q en AZERTY) : esquive   V : changer de vue", "Molette : zoom   Clic molette : tourner", "F : distorsion (" + Distorsion.nom_reglage() + ")", "C : fiche personnage   M : mana illimitée", "B : changer d'arme (bâtons, flingues)"]
+	var l := ["ARÈNE — Godot 4.8 · Jolt · première personne", "Clic gauche : lancer le sort   Clic droit : coup de bâton", "1 à 6 : choisir   Tab : Forge de sorts", "ZQSD / WASD · Maj courir · Espace sauter", "A (Q en AZERTY) : esquive", "F : distorsion (" + Distorsion.nom_reglage() + ")", "C : fiche personnage   M : mana illimitée", "B : objet en main   H : vagues de monstres", "Ctrl : glissade   Espace maintenu : sauts enchaînés"]
 	for i in l.size():
 		_texte(aide.position + Vector2(14, 26 + i * 22), l[i], 15 if i == 0 else 13, Color(1, 0.85, 0.5) if i == 0 else Color(1, 1, 1, 0.8))
+	# horde : temps, vague, monstres vaincus ; vitesse et élan
+	var ar := joueur.arene
+	if ar and ar.horde and ar.horde.actif:
+		var hz: Horde = ar.horde
+		var tx := "%d:%02d   vague %d   vaincus %d" % [int(hz.temps) / 60, int(hz.temps) % 60, hz.vague, hz.tues]
+		_texte(Vector2(0, 44), tx, 26, Color(1, 0.85, 0.5), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
+	var vit := Vector2(joueur.velocity.x, joueur.velocity.z).length()
+	_texte(Vector2(vp.x - 260, vp.y - 120), "%.1f m/s" % vit, 22, Color(0.6, 0.9, 1.0).lerp(Color(1, 0.5, 0.3), clampf((vit - 7.0) / 9.0, 0, 1)), HORIZONTAL_ALIGNMENT_RIGHT, 236)
+	if joueur.elan > 0.3:
+		_texte(Vector2(vp.x - 260, vp.y - 144), "élan +%.1f" % joueur.elan, 15, Color(1, 0.85, 0.4), HORIZONTAL_ALIGNMENT_RIGHT, 236)
+	# lignes de vitesse sur les bords de l'écran au-delà de 9 m/s
+	if vit > 9.0:
+		var k := clampf((vit - 9.0) / 7.0, 0.0, 1.0)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(Time.get_ticks_msec() / 50)
+		for i in int(24 * k) + 6:
+			var a := rng.randf() * TAU
+			var dir := Vector2(cos(a), sin(a))
+			var r0 := rng.randf_range(0.42, 0.55) * vp.y
+			var p0 := c + dir * Vector2(vp.x / vp.y, 1.0) * r0
+			draw_line(p0, p0 + dir * rng.randf_range(40, 140) * (0.5 + k), Color(1, 1, 1, 0.18 * k), rng.randf_range(1.0, 2.5))
 	# message
 	if _msg_t > 0.0:
 		var a := clampf(_msg_t, 0.0, 1.0)
@@ -173,7 +194,16 @@ func _etiquettes() -> void:
 		return
 	for n in get_tree().get_nodes_in_group("cibles"):
 		var c := n as Cible
-		if c.mort:
+		if c.mort or not c.visible:
+			continue
+		if c is Monstre:
+			# monstres de horde : seulement une petite barre, et seulement s'ils sont blessés
+			if c.pv >= c.pv_max:
+				continue
+			var cm := get_viewport().get_camera_3d()
+			var pm := cm.unproject_position(c.global_position + Vector3.UP * 1.4)
+			draw_rect(Rect2(pm - Vector2(18, 0), Vector2(36, 4)), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(pm - Vector2(18, 0), Vector2(36 * clampf(c.pv / c.pv_max, 0, 1), 4)), Color(0.95, 0.25, 0.2))
 			continue
 		var tete := c.ragdoll.centre() + Vector3.UP * 0.9 if c.ragdoll.actif else c.global_position + Vector3.UP * 2.15
 		if cam.is_position_behind(tete):

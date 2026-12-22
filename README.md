@@ -32,7 +32,7 @@ Toutes les ressources tierces sont libres (CC0 ou MIT) : on peut les modifier et
 3. Ouvrir `godot/project.godot` dans Godot. Le premier import prend plusieurs minutes (environ 420 Mo de modèles et
    de textures ; le cache `.godot/` n'est pas dans le dépôt, Godot le reconstruit).
 4. F5. Le premier lancement calcule le relief (environ 10 s) puis le garde en cache.
-   Pour l’**arène de combat** en 2.5D (Forge de sorts, ragdolls, impact frames) : ouvrir `scenes/arene.tscn` et faire F6.
+   Pour l’**arène de combat** en première personne (Forge de sorts, déplacements rapides, monstres low poly, ragdolls) : ouvrir `scenes/arene.tscn` et faire F6.
    Captures : [`docs/captures/godot/`](docs/captures/godot/), détails dans [`docs/PORTAGE_GODOT.md`](docs/PORTAGE_GODOT.md).
 5. Facultatif, pour les bruitages : ils viennent d'un pack payant (Cymatics) qui n'est pas dans le dépôt.
    Avec sa propre copie du pack, lancer `python godot/tools/import_cymatics.py "<dossier du pack>"`

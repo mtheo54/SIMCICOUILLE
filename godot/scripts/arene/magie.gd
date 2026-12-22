@@ -221,7 +221,7 @@ func _element(e: String, pos: Vector3, R: float, f: float, deg: float, ami: bool
 func projectile(depart: Vector3, dir: Vector3, r: Dictionary, k: float, taille := 1.0) -> Sorts.Projectile:
 	var col: Color = r.couleur
 	var p := Sorts.Projectile.new()
-	p.vitesse = dir * 26.0 * float(r.vitesse)
+	p.vitesse = dir * 38.0 * float(r.vitesse)
 	if lanceur is CollisionObject3D:
 		p.exclu = [(lanceur as CollisionObject3D).get_rid()]
 	p.sur_impact = func(pos: Vector3): impact(pos, r, k)

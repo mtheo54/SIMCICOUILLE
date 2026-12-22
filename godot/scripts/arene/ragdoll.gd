@@ -24,10 +24,15 @@ var human: Human
 var sim: PhysicalBoneSimulator3D
 var os: Array[PhysicalBone3D] = []
 var actif := false
+var proprio: Node3D          # pour un monstre sans squelette (pas de ragdoll) : le nœud qui le porte
 
 
-func _init(h: Human) -> void:
+## h = null : « faux » ragdoll d'un monstre low poly (jamais actif, centre = son corps)
+func _init(h: Human, p: Node3D = null) -> void:
 	human = h
+	proprio = p
+	if h == null:
+		return
 	var sk := h.skeleton
 	sim = PhysicalBoneSimulator3D.new()
 	sim.name = "Ragdoll"
@@ -80,6 +85,8 @@ func _init(h: Human) -> void:
 
 ## Démarre le ragdoll. impulsion = changement de vitesse voulu (m/s), plus fort près du point d'impact.
 func demarrer(impulsion: Vector3, point := Vector3.INF, vitesse := Vector3.ZERO) -> void:
+	if human == null:
+		return
 	if human.anim:
 		human.anim.pause()
 	sim.physical_bones_start_simulation()
@@ -90,6 +97,10 @@ func demarrer(impulsion: Vector3, point := Vector3.INF, vitesse := Vector3.ZERO)
 
 
 func pousser(impulsion: Vector3, point := Vector3.INF) -> void:
+	if human == null:
+		if proprio and proprio.has_method("projeter"):
+			proprio.projeter(impulsion * 0.05)
+		return
 	for pb in os:
 		var w := 1.0
 		if point != Vector3.INF:
@@ -99,6 +110,8 @@ func pousser(impulsion: Vector3, point := Vector3.INF) -> void:
 
 
 func arreter() -> void:
+	if human == null:
+		return
 	sim.physical_bones_stop_simulation()
 	actif = false
 	if human.anim:
@@ -106,6 +119,8 @@ func arreter() -> void:
 
 
 func centre() -> Vector3:
+	if human == null:
+		return proprio.global_position + Vector3.UP * 0.5
 	return os[0].global_position if os.size() > 0 else human.global_position
 
 
