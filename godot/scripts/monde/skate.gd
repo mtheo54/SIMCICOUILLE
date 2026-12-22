@@ -1,0 +1,711 @@
+class_name Skate
+extends Node3D
+## Le skate : utilisable partout. On pousse, on tourne, on prend de la vitesse dans les pentes, on charge un ollie,
+## on enchaîne figures, rotations, grabs, barres et manuals. Un combo n'est encaissé que s'il est bien reposé au sol.
+##   direction         pousser et tourner vers là où l'on regarde ; à l'opposé de la planche : freiner en travers
+##   saut (tenu)       charger l'ollie, relâcher pour sauter ; contre un mur en l'air : rebond
+##   dash              au sol : grand coup de pied ; en l'air + direction : figure de planche ou salto
+##   glisse (tenue)    au sol : se baisser (plus vite en descente) ; en l'air + direction : grab
+##   gauche / droite   en l'air : tourner (180, 360, 540…)
+##   reculer (tenu)    à la réception d'une figure : manual, le combo continue
+
+signal combo_encaisse(score: int, noms: Array)
+signal combo_perdu
+
+const POUSSE := 15.0
+const VMAX := 44.0
+const PESANTEUR := 23.0
+const H_PLANCHE := 0.17
+## [nom, points, durée, tours de vrille de la planche, tours à plat, saltos du corps]
+const FIGURES := {
+	"neutre": ["Kickflip", 100, 0.42, 1.0, 0.0, 0.0], "gauche": ["Heelflip", 120, 0.42, -1.0, 0.0, 0.0],
+	"droite": ["360 Shove-it", 130, 0.48, 0.0, 1.0, 0.0], "avant": ["Frontflip", 350, 0.78, 0.0, 0.0, 1.0],
+	"arriere": ["Backflip", 350, 0.78, 0.0, 0.0, -1.0], "double": ["360 Flip", 220, 0.55, 1.0, 1.0, 0.0],
+}
+const GRABS := {"neutre": "Indy", "gauche": "Melon", "droite": "Mute", "avant": "Nosegrab", "arriere": "Tailgrab"}
+
+var h: Heros
+var sur := false
+var rails: Array = []                    # [Vector3 a, Vector3 b] : tout ce qui se glisse
+var vit := 0.0                           # le long de la planche
+var cap := 0.0
+var etat := "sol"                        # sol, air, barre, chute
+var vrille := 0.0                        # rotation du corps depuis le décollage
+var switch := false                      # il roule de l'autre pied
+
+# combo en cours
+var noms: Array[String] = []
+var points := 0.0
+var combo_t := 0.0                       # avant l'encaissement
+var dernier := 0                         # dernier score encaissé
+var dernier_t := 0.0
+var record := 0
+
+var _n := Vector3.UP
+var _plie := 0.0                         # charge de l'ollie
+var _air_t := 0.0
+var _fig := []                           # figure en cours
+var _fig_t := 0.0
+var _double := false                     # figure relancée dans la fenêtre : 360 Flip
+var _grab := ""
+var _manual := 0.0
+var _pousse_t := 0.0
+var _frein := 0.0
+var _penche := 0.0
+var _barre := []
+var _barre_s := 0.0
+var _barre_sens := 1.0
+var _barre_libre := 0.0                  # pas de barre juste après l'avoir quittée
+var _barre_nom := ""
+var _chute_t := 0.0
+var _mur_libre := 0.0
+var _son_t := 0.0
+var _apparition := 0.0
+var _vert := Vector3.ZERO                # au-dessus d'une courbe : direction du retour
+var _nez := 0.0                          # assiette de la planche
+var _t := 0.0
+
+var _planche: Node3D
+var _roues: Array[Node3D] = []
+var _etincelles := 0.0
+
+
+func _ready() -> void:
+	top_level = true
+	_planche = (load("res://assets/arsenal/skate/skate.glb") as PackedScene).instantiate()
+	add_child(_planche)
+	Toon.appliquer(_planche, 0.008, false)
+	for i in 4:
+		_roues.append(_planche.find_child("roue_%d" % i, true, false))
+	visible = false
+
+
+func basculer() -> void:
+	if sur:
+		descendre()
+	elif not h.nage and not h.pique:
+		monter()
+
+
+func monter() -> void:
+	sur = true
+	visible = true
+	etat = "sol" if h.au_sol else "air"
+	var v := Vector3(h.velocity.x, 0, h.velocity.z)
+	cap = atan2(v.x, v.z) if v.length() > 2.0 else h._cap
+	vit = v.length()
+	vrille = 0.0
+	_air_t = 0.0
+	_n = Vector3.UP
+	_apparition = 0.35
+	_fig = []
+	_chute_t = 0.0
+	h.glisse = false
+	h._dash_t = 0.0
+	h._couper_reacteur()
+	h.floor_max_angle = deg_to_rad(80.0)
+	h.floor_snap_length = 0.6
+	h.impact(0.3)
+	Bruits.jouer(h, "os", h.global_position, 1.6, -6.0)
+	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.15, "magie", 14, 0.7, Color(0.4, 0.55, 1.0))
+
+
+func descendre() -> void:
+	if not sur:
+		return
+	_encaisser()
+	sur = false
+	visible = false
+	etat = "sol"
+	h.floor_max_angle = deg_to_rad(50.0)
+	h.floor_snap_length = 0.4
+	h.modele.position = Vector3(0, 0.07, 0)
+	h.modele.rotation = Vector3(0, h.modele.rotation.y, 0)
+	h._cap = cap
+	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.15, "magie", 10, 0.6, Color(0.6, 0.4, 1.0))
+
+
+func _av() -> Vector3:
+	return Vector3(sin(cap), 0, cos(cap))
+
+
+# ---------------------------------------------------------------- physique (à la place de celle du héros)
+
+func physique(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_saut: bool, appui_dash: bool, tenu_c: bool) -> void:
+	_t += dt
+	_barre_libre = maxf(_barre_libre - dt, 0.0)
+	_mur_libre = maxf(_mur_libre - dt, 0.0)
+	_apparition = maxf(_apparition - dt, 0.0)
+	dernier_t = maxf(dernier_t - dt, 0.0)
+	match etat:
+		"sol":
+			_au_sol(dt, souhait, brut, appui_saut, tenu_saut, appui_dash, tenu_c)
+		"air":
+			_en_l_air(dt, souhait, brut, appui_saut, appui_dash, tenu_c)
+		"barre":
+			_sur_barre(dt, appui_saut)
+		"chute":
+			_au_tapis(dt)
+	if etat != "barre":
+		var avant := h.velocity
+		h.move_and_slide()
+		_apres_glisse(avant)
+	h.au_sol = etat == "sol" or etat == "barre"
+	h._cap = cap if h._regard_t <= 0.0 and h._geste == "" else h._cap
+	_sons(dt)
+
+
+func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_saut: bool, appui_dash: bool, tenu_c: bool) -> void:
+	var av := _av()
+	var pente := av.slide(_n)
+	pente = pente.normalized() if pente.length() > 0.01 else av
+	# la pente fait tout : on accélère en descente, on ralentit en montée
+	vit += -pente.y * PESANTEUR * (1.0 if tenu_c else 0.85) * dt
+	_frein = move_toward(_frein, 0.0, dt * 5.0)
+	_pousse_t = maxf(_pousse_t - dt, 0.0)
+	var vise := 0.0
+	if souhait.length() > 0.1 and _manual <= 0.0:
+		var ang := av.signed_angle_to(souhait.normalized(), Vector3.UP)
+		if absf(ang) > 2.1 and vit > 2.5:
+			# demande opposée : il met la planche en travers
+			vit = move_toward(vit, 0.0, 26.0 * dt)
+			_frein = minf(_frein + dt * 12.0, 1.0)
+			if fmod(_t, 0.08) < dt:
+				Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.08, "poussiere", 4, 0.6)
+		else:
+			var rapide := lerpf(4.2, 1.7, clampf(vit / 28.0, 0.0, 1.0)) if vit > 2.5 else 9.0
+			vise = clampf(ang * 1.6, -1.0, 1.0)
+			cap += clampf(ang, -rapide * dt, rapide * dt)
+			var vp := POUSSE * h.mult_vitesse * (h.combat.facteur_vitesse() if h.combat else 1.0)
+			if (not tenu_c or vit < 6.0) and vit < vp and absf(ang) < 1.4 and _plie <= 0.0:
+				if _pousse_t <= 0.0:
+					_pousse_t = 0.62
+					Bruits.jouer(h, "pas", h.global_position, 1.3, 2.0)
+				# chaque poussée donne un élan au moment où le pied chasse le sol
+				vit = minf(vit + (17.0 if _pousse_t < 0.45 and _pousse_t > 0.2 else 4.0) * dt, vp)
+	_penche = lerpf(_penche, vise * clampf(vit / 14.0, 0.0, 1.0), 1.0 - exp(-dt * 7.0))
+	vit -= signf(vit) * minf(absf(vit), (0.7 + 0.0042 * vit * vit * (0.45 if tenu_c else 1.0)) * dt)
+	if vit < -0.4:
+		# il redescend en arrière : la planche repart dans l'autre sens
+		vit = -vit
+		cap += PI
+		switch = not switch
+	vit = minf(vit, VMAX)
+	if appui_dash and h.dash_charges >= 1.0:
+		h.dash_charges -= 1.0
+		vit = maxf(vit + 8.0, 21.0 * h.mult_vitesse)
+		_pousse_t = 0.5
+		h.secouer(0.12)
+		h.impact(0.2)
+		Bruits.jouer(h, "dash", h.global_position)
+		if h.combat:
+			h.combat.a_dashe()
+		Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.1, "magie", 22, 0.8, Color(0.4, 0.55, 1.0))
+	# manual : le combo vit tant que l'équilibre tient
+	if _manual > 0.0:
+		_manual -= dt
+		points += 90.0 * dt
+		combo_t = 0.7
+		if brut.y > -0.3 or vit < 2.0:
+			_manual = 0.0
+		elif _manual <= 0.0:
+			_tomber()
+			return
+	if combo_t > 0.0 and _manual <= 0.0:
+		combo_t -= dt
+		if combo_t <= 0.0:
+			_encaisser()
+	h.velocity = pente * vit
+	h.velocity.y -= 1.5
+	if appui_saut:
+		_plie = maxf(_plie, 0.02)
+	if _plie > 0.0:
+		if tenu_saut:
+			_plie = minf(_plie + dt, 0.45)
+		else:
+			_ollie(6.8 + 5.2 * minf(_plie / 0.38, 1.0))
+
+
+func _ollie(force: float) -> void:
+	h.velocity = _av().slide(_n).normalized() * vit
+	h.velocity.y = maxf(h.velocity.y, 0.0) * 0.6 + force * h.mult_saut
+	_manual = 0.0
+	_decoller()
+	_nez = 0.75
+	h.impact(0.35)
+	Bruits.jouer(h, "os", h.global_position, 1.9, -5.0)
+	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.1, "poussiere", 6, 0.5)
+
+
+func _decoller() -> void:
+	etat = "air"
+	_vert = Vector3.ZERO
+	_air_t = 0.0
+	_plie = 0.0
+	vrille = 0.0
+	_fig = []
+	_fig_t = 0.0
+	_grab = ""
+	_pousse_t = 0.0
+	_frein = 0.0
+
+
+func _direction(brut: Vector2) -> String:
+	if brut.length() < 0.4:
+		return "neutre"
+	if absf(brut.x) > absf(brut.y):
+		return "droite" if brut.x > 0.0 else "gauche"
+	return "avant" if brut.y > 0.0 else "arriere"
+
+
+func _en_l_air(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, appui_dash: bool, tenu_c: bool) -> void:
+	_air_t += dt
+	h.velocity.y -= PESANTEUR * dt
+	if _vert == Vector3.ZERO:
+		h.velocity += souhait * 5.0 * dt
+	if absf(brut.x) > 0.3 and _fig.is_empty():
+		vrille -= brut.x * 7.4 * dt
+	if not _fig.is_empty():
+		_fig_t += dt
+		if appui_dash and not _double and _fig[0] in ["Kickflip", "Heelflip"] and _fig_t < _fig[2] * 0.7:
+			_fig = FIGURES.double                  # deuxième pression en plein flip : 360 Flip
+			_double = true
+		if _fig_t >= _fig[2]:
+			_ajouter(_fig[0], _fig[1])
+			_fig = []
+	elif appui_dash:
+		_fig = FIGURES[_direction(brut)]
+		_fig_t = 0.0
+		_double = false
+		_grab = ""
+		Bruits.jouer(h, "lame", h.global_position, 1.5, -6.0)
+	elif tenu_c and _air_t > 0.22:
+		if _grab == "":
+			_grab = GRABS[_direction(brut)]
+			_ajouter(_grab, 60)
+		points += 160.0 * dt
+	else:
+		_grab = ""
+	if appui_saut and _mur_libre <= 0.0:
+		var m := h._sonder_mur()
+		if m != Vector3.ZERO:
+			var v := Vector3(h.velocity.x, 0, h.velocity.z).bounce(m)
+			v = v if v.length() > 7.0 else m * 8.0
+			h.velocity = Vector3(v.x, 10.0, v.z)
+			_mur_libre = 0.35
+			vrille = 0.0
+			cap = atan2(v.x, v.z)
+			_ajouter("Wallie", 180)
+			h.impact(-0.3)
+			Bruits.jouer(h, "os", h.global_position, 1.5, -4.0)
+	if _barre_libre <= 0.0 and h.velocity.y < 3.5:
+		_chercher_barre(brut)
+
+
+func _apres_glisse(avant: Vector3) -> void:
+	var sol := h.is_on_floor()
+	if sol:
+		_n = _n.slerp(h.get_floor_normal(), 0.6).normalized() if etat == "sol" else h.get_floor_normal()
+	if etat == "sol":
+		if not sol:
+			# petite bosse : on reste collé ; vraie rampe : on s'envole avec l'élan de la pente
+			var d := h.global_position.y - h._sol_sous()
+			if d > 0.35 or avant.y > 3.0:
+				h.velocity = _av().slide(_n).normalized() * vit
+				_decoller()
+				if _n.y < 0.6 and h.velocity.y > 1.0:
+					# sortie de courbe verticale : on monte droit et on retombe dans la courbe
+					var dedans := Vector3(_n.x, 0, _n.z).normalized()
+					h.velocity = Vector3.UP * h.velocity.length() * 0.95 + dedans * 0.9
+					_vert = dedans
+			return
+		# un mur ou un arbre : on perd la vitesse perdue par le choc
+		var reel := h.velocity.length()
+		var prevu := avant.length()
+		var face := h.get_wall_normal() if h.is_on_wall() else Vector3.ZERO
+		if prevu > 5.0 and reel < prevu * 0.5 and face != Vector3.ZERO and face.y < 0.15 and _n.y > 0.8:
+			if prevu > 17.0:
+				_tomber()
+			else:
+				vit = reel * 0.6
+				h.impact(-0.3)
+				Bruits.jouer(h, "choc", h.global_position, 1.2, -6.0)
+	elif etat == "air" and sol and h.velocity.y <= 0.5:
+		_reposer(avant)
+
+
+func _reposer(avant: Vector3) -> void:
+	# il faut avoir fini sa figure, et la planche dans l'axe (droite ou inversée)
+	var demi := roundf(vrille / PI)
+	var ecart := absf(vrille - demi * PI)
+	if (not _fig.is_empty() and _fig_t < _fig[2] * 0.72) or ecart > 0.95:
+		etat = "sol"
+		_tomber()
+		return
+	if not _fig.is_empty():
+		_ajouter(_fig[0], _fig[1])
+		_fig = []
+	if absf(demi) >= 1.0:
+		_ajouter(str(int(absf(demi)) * 180), int(80 * absf(demi) * absf(demi)))
+		if int(absf(demi)) % 2 == 1:
+			switch = not switch
+	if _air_t > 1.5 and not noms.is_empty():
+		_ajouter("Grand saut", int(120 * _air_t))
+	vrille = 0.0
+	_grab = ""
+	etat = "sol"
+	_n = h.get_floor_normal()
+	# la chute dans le sens de la pente devient de la vitesse
+	var plan := avant.slide(_n)
+	if _vert != Vector3.ZERO:
+		cap = atan2(_vert.x, _vert.z)
+		if int(absf(demi)) % 2 == 0:
+			switch = not switch                # sans demi-tour, il redescend en arrière
+	elif Vector2(avant.x, avant.z).length() > 1.5:
+		cap = atan2(avant.x, avant.z)
+	_vert = Vector3.ZERO
+	vit = clampf(plan.dot(_av().slide(_n).normalized()), 0.0, VMAX)
+	_nez = 0.0
+	h.impact(-minf(0.45, -avant.y * 0.022))
+	h._atterri = clampf(-avant.y / 20.0, 0.2, 1.0)
+	Bruits.jouer(h, "os", h.global_position, 1.3, -3.0)
+	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.08, "poussiere", 8, 0.7)
+	if not noms.is_empty():
+		combo_t = 0.9
+		vit = minf(vit + 1.5, VMAX)               # une figure propre relance
+		if h.force_entree.y + (Touches.marche().y if h.actif else 0.0) < -0.3 and vit > 3.0:
+			_ajouter("Manual", 60)
+			_manual = 2.6
+
+
+# ---------------------------------------------------------------- barres
+
+func _chercher_barre(brut: Vector2) -> void:
+	var p := h.global_position
+	for r in rails:
+		var a: Vector3 = r[0]
+		var b: Vector3 = r[1]
+		var ab := b - a
+		var u := (p - a).dot(ab) / ab.length_squared()
+		if u < 0.0 or u > 1.0:
+			continue
+		var q := a + ab * u
+		var dy := p.y - q.y
+		if dy < -0.55 or dy > 0.45 or Vector2(p.x - q.x, p.z - q.z).length() > 0.85:
+			continue
+		var d := ab.normalized()
+		var v := Vector3(h.velocity.x, 0, h.velocity.z)
+		if v.length() > 2.0 and absf(v.normalized().dot(d)) < 0.35:
+			continue
+		_barre = [a, b]
+		_barre_sens = 1.0 if h.velocity.dot(d) >= 0.0 else -1.0
+		_barre_s = u * ab.length()
+		vit = maxf(v.length(), 8.0)
+		if not _fig.is_empty() and _fig_t > _fig[2] * 0.6:
+			_ajouter(_fig[0], _fig[1])
+		_fig = []
+		var demi := roundf(vrille / PI)
+		if absf(demi) >= 1.0:
+			_ajouter(str(int(absf(demi)) * 180), int(80 * absf(demi) * absf(demi)))
+		var travers := absf(vrille - demi * PI) > 0.6 or absf(brut.x) > 0.5
+		_barre_nom = "Boardslide" if travers else ("Nosegrind" if brut.y > 0.4 and _air_t > 0.45 else ("5-0" if brut.y < -0.4 else "50-50"))
+		vrille = 0.0
+		_grab = ""
+		cap = atan2(d.x * _barre_sens, d.z * _barre_sens)
+		_ajouter(_barre_nom, 150)
+		etat = "barre"
+		_nez = 0.0
+		h.secouer(0.1)
+		Bruits.jouer(h, "lame", q, 0.8, 0.0)
+		return
+
+
+func _sur_barre(dt: float, appui_saut: bool) -> void:
+	var a: Vector3 = _barre[0]
+	var ab: Vector3 = _barre[1] - a
+	var L := ab.length()
+	var d := ab / L * _barre_sens
+	vit = clampf(vit - d.y * PESANTEUR * dt - 0.8 * dt, 5.0, VMAX)
+	_barre_s += _barre_sens * vit * dt
+	points += 220.0 * dt
+	combo_t = 0.9
+	h.velocity = d * vit
+	h.global_position = a + ab / L * clampf(_barre_s, 0.0, L)
+	_n = Vector3.UP
+	_etincelles -= dt
+	if _etincelles <= 0.0:
+		_etincelles = 0.05
+		Vfx.gerbe(h.get_parent(), h.global_position, "etincelles", 5, 0.6, Color(0.6, 0.75, 1.0))
+	var fini := _barre_s < 0.0 or _barre_s > L
+	if fini:
+		# une autre barre dans le prolongement ?
+		for r in rails:
+			for k in 2:
+				if (r[k] as Vector3).distance_to(h.global_position) < 0.5 and r != _barre and ((r[1 - k] - r[k]) as Vector3).normalized().dot(d) > 0.5:
+					_barre = [r[0], r[1]]
+					_barre_sens = 1.0 if k == 0 else -1.0
+					_barre_s = 0.0 if k == 0 else (r[1] - r[0]).length()
+					cap = atan2((r[1 - k] - r[k]).x, (r[1 - k] - r[k]).z)
+					return
+	if appui_saut or fini:
+		_decoller()
+		_barre_libre = 0.35
+		h.velocity = d * vit + Vector3.UP * (9.0 * h.mult_saut if appui_saut else 2.5)
+		_nez = 0.6 if appui_saut else 0.0
+
+
+# ---------------------------------------------------------------- combo
+
+func _ajouter(nom: String, pts: float) -> void:
+	# répéter la même figure rapporte de moins en moins
+	var deja := noms.count(nom)
+	noms.append(nom)
+	points += pts / (1.0 + deja)
+	combo_t = 0.9
+	if h.combat:
+		h.combat.mana = minf(h.combat.mana_max, h.combat.mana + 1.5)
+
+
+func multiplicateur() -> int:
+	return maxi(noms.size(), 1)
+
+
+func score() -> int:
+	return int(points) * multiplicateur()
+
+
+func _encaisser() -> void:
+	if noms.is_empty():
+		return
+	dernier = score()
+	dernier_t = 2.2
+	record = maxi(record, dernier)
+	combo_encaisse.emit(dernier, noms.duplicate())
+	if h.combat:
+		# un beau combo nourrit aussi le héros : du mana et un peu d'expérience
+		h.combat.mana = minf(h.combat.mana_max, h.combat.mana + minf(dernier / 60.0, h.combat.mana_max * 0.5))
+		h.combat.gagner_xp(minf(sqrt(float(dernier)) * 0.35, 40.0))
+	if dernier >= 2500:
+		Bruits.jouer(h, "gemme", h.global_position, 1.0, 4.0)
+	noms.clear()
+	points = 0.0
+	combo_t = 0.0
+
+
+func _tomber() -> void:
+	if not noms.is_empty():
+		combo_perdu.emit()
+	noms.clear()
+	points = 0.0
+	combo_t = 0.0
+	_manual = 0.0
+	_plie = 0.0
+	_fig = []
+	_grab = ""
+	vrille = 0.0
+	etat = "chute"
+	_chute_t = 0.95
+	vit = minf(vit, 16.0) * 0.6
+	h.secouer(0.35)
+	h.impact(-0.5)
+	Bruits.jouer(h, "choc", h.global_position, 1.0, -2.0)
+	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.2, "poussiere", 22, 1.1)
+
+
+## Il roule par terre, puis remonte aussitôt sur sa planche
+func _au_tapis(dt: float) -> void:
+	_chute_t -= dt
+	vit = move_toward(vit, 0.0, 9.0 * dt)
+	h.velocity = Vector3(sin(cap) * vit, h.velocity.y - PESANTEUR * dt, cos(cap) * vit)
+	if _chute_t <= 0.0:
+		etat = "sol" if h.is_on_floor() else "air"
+		_apparition = 0.3
+		_air_t = 0.0
+		_n = Vector3.UP
+
+
+func _sons(dt: float) -> void:
+	_son_t -= dt
+	if _son_t > 0.0:
+		return
+	if etat == "sol" and vit > 2.0:
+		_son_t = 0.3
+		Bruits.jouer(h, "roule", h.global_position, 1.5 + vit * 0.03, -17.0 + minf(vit * 0.35, 9.0))
+	elif etat == "barre":
+		_son_t = 0.18
+		Bruits.jouer(h, "crisse", h.global_position, 1.7, -8.0)
+	if etat == "sol" and _frein > 0.4:
+		Bruits.jouer(h, "crisse", h.global_position, 1.1, -8.0)
+
+
+# ---------------------------------------------------------------- posture et planche
+
+## Os du héros : de profil sur la planche, genoux souples ; appelé à la place des poses à pied
+func poser(dt: float) -> void:
+	var c := -1.0 if switch else 1.0               # +1 : pied gauche devant
+	var av := "g" if c > 0.0 else "d"
+	var ar := "d" if c > 0.0 else "g"
+	var sa := 1.0 if av == "g" else -1.0           # côté de la jambe avant
+	var plie := 0.32 + 0.06 * sin(_t * 3.0) + minf(_plie * 2.6, 1.0) * 0.75 + h._atterri * 0.5
+	h._atterri = move_toward(h._atterri, 0.0, dt * 2.5)
+	var torse := Vector3(0.18, sa * 0.35, 0)
+	var bras_av := Vector3(-0.25, 0, sa * -0.95)
+	var bras_ar := Vector3(-0.1, 0, sa * 0.8)
+	var avb := -0.45
+	var bas := h._tenu_c() and etat == "sol"
+	if bas:
+		plie = 1.15
+		torse.x = 0.75
+		bras_av = Vector3(-1.0, 0, sa * -0.25)
+		bras_ar = Vector3(0.7, 0, sa * 0.35)
+	var ecarte := 0.3
+	if etat == "air":
+		# ollie : les genoux remontent sur la planche ; descente : jambes prêtes à amortir
+		plie = lerpf(1.15, 0.45, smoothstep(0.1, 0.6, _air_t)) if h.velocity.y > -4.0 else 0.5
+		bras_av.z *= 1.45
+		bras_ar.z *= 1.5
+		if not _fig.is_empty():
+			plie = 1.25
+			if _fig[5] != 0.0:
+				plie = 1.6
+				torse.x = 0.7
+		if _grab != "":
+			plie = 1.5
+			torse = Vector3(1.15, sa * 0.2, sa * (0.3 if _grab == "Nosegrab" else (-0.3 if _grab == "Tailgrab" else 0.0)))
+			bras_ar = Vector3(-0.55, 0, sa * 0.05)
+			h._bassin_cible = -0.4
+			bras_av = Vector3(0.4, 0, sa * -1.9)
+			avb = -0.1
+	elif etat == "barre":
+		plie = 0.7
+		torse.z = sin(_t * 5.0) * 0.1
+		bras_av = Vector3(-0.1, 0, sa * (-1.4 + sin(_t * 6.0) * 0.2))
+		bras_ar = Vector3(-0.1, 0, sa * (1.4 + sin(_t * 6.0 + 1.0) * 0.2))
+	elif _manual > 0.0:
+		plie = 0.6
+		torse.z = sa * -0.25
+		bras_av = Vector3(-0.1, 0, sa * (-1.5 + sin(_t * 9.0) * 0.25))
+		bras_ar = Vector3(-0.1, 0, sa * (1.2 + sin(_t * 9.0) * 0.25))
+	elif _frein > 0.2:
+		plie = 0.85
+		torse = Vector3(0.1, 0, sa * 0.3 * _frein)
+		bras_av = Vector3(-0.3, 0, sa * -1.5)
+		bras_ar = Vector3(-0.3, 0, sa * 1.5)
+	h._p("hanches", Vector3(0.05, 0, 0))
+	h._p("torse", torse)
+	h._p("tete", Vector3(-torse.x * 0.6 - 0.05, sa * 1.0, -torse.z * 0.7))
+	h._p("cuisse_" + av, Vector3(-plie * 0.95, 0, sa * ecarte))
+	h._p("cuisse_" + ar, Vector3(-plie * 0.95, 0, sa * -ecarte))
+	for k in ["g", "d"]:
+		h._p("jambe_" + k, Vector3(plie * 1.75, 0, 0))
+		h._p("pied_" + k, Vector3(-plie * 0.75, 0, 0))
+		h._p("avbras_" + k, Vector3(avb, 0, 0))
+	h._p("bras_" + av, Vector3(bras_av.x, 0, -bras_av.z))
+	h._p("bras_" + ar, Vector3(bras_ar.x, 0, -bras_ar.z))
+	h._p("echarpe", Vector3(-minf(vit * 0.06, 1.3) + sin(_t * 13.0) * 0.12, 0, sin(_t * 8.0) * 0.15))
+	h._bassin_cible = -0.27 * minf(plie, 1.4) - 0.02
+	if _pousse_t > 0.0 and etat == "sol" and not bas:
+		# la jambe arrière quitte la planche, chasse le sol et revient
+		var u := 1.0 - _pousse_t / 0.62
+		var k := sin(clampf(u, 0.0, 1.0) * PI)
+		var f := cos(clampf(u * 1.15, 0.0, 1.0) * PI)
+		h._p("torse", Vector3(0.38, sa * 0.1, 0))
+		h._p("cuisse_" + av, Vector3(-0.75, 0, sa * 0.08))
+		h._p("jambe_" + av, Vector3(0.95, 0, 0))
+		h._p("cuisse_" + ar, Vector3(-0.75 * f * k, 0, sa * -0.42 * k - sa * ecarte * (1.0 - k)))
+		h._p("jambe_" + ar, Vector3(0.12 + 0.85 * (1.0 - k), 0, 0))
+		h._p("bras_" + av, Vector3(0.7 * f, 0, sa * 0.35))
+		h._p("bras_" + ar, Vector3(-0.7 * f, 0, sa * -0.35))
+		h._bassin_cible = -0.3
+
+
+## Place le corps et la planche dans l'espace (pente, rotation, salto, figures)
+func placer(dt: float) -> void:
+	var base_sol := _base_pente(cap)
+	var sa := -1.0 if switch else 1.0
+	# le corps est de profil ; de face quand il pousse ou lance un sort
+	var profil := PI * 0.42 * -sa
+	if etat == "sol" and _pousse_t > 0.0:
+		profil *= 0.3
+	var yaw := cap + vrille + profil
+	if h._regard_t > 0.0 or (h._geste != "" and not h._geste_lache):
+		yaw = h._cap
+	h.modele.rotation.y = lerp_angle(h.modele.rotation.y, yaw, 1.0 - exp(-dt * (30.0 if etat == "air" else 13.0)))
+	var corps := Basis(Vector3.UP, h.modele.rotation.y)
+	var av := _av()
+	var cote := Vector3.UP.cross(av)
+	var redresse := Quaternion(Vector3.UP, Vector3.UP.slerp(_n, 0.7) if etat != "air" else Vector3.UP)
+	corps = Basis(redresse) * Basis(av, _penche * -0.42) * corps
+	var pivot := Vector3(0, 0.95, 0)
+	var salto := 0.0
+	if not _fig.is_empty() and _fig[5] != 0.0:
+		var u := clampf(_fig_t / float(_fig[2]), 0.0, 1.0)
+		salto = float(_fig[5]) * TAU * (u * u * (3.0 - 2.0 * u))
+	if etat == "chute":
+		salto = (1.0 - clampf(_chute_t / 0.95, 0.0, 1.0)) * TAU
+	var tourne := Basis(cote, salto)
+	var haut := H_PLANCHE + (0.07 if etat != "chute" else 0.0)
+	h.modele.basis = tourne * corps
+	h.modele.position = pivot + tourne * (Vector3.UP * haut - pivot)
+	# planche
+	visible = _apparition < 0.3
+	var pb := Basis(Vector3.UP, cap + vrille)
+	if etat != "air":
+		pb = base_sol
+	if etat == "sol" and _frein > 0.0:
+		pb = pb * Basis(Vector3.UP, 1.35 * _frein)
+	if etat == "barre" and _barre_nom == "Boardslide":
+		pb = pb * Basis(Vector3.UP, PI * 0.5)
+	_nez = move_toward(_nez, 0.0, dt * 2.2)
+	var pique_ := -_nez * 0.9
+	if _manual > 0.0 or (etat == "barre" and _barre_nom == "5-0"):
+		pique_ = -0.32 + sin(_t * 9.0) * 0.04
+	elif etat == "barre" and _barre_nom == "Nosegrind":
+		pique_ = 0.32
+	elif _pousse_t <= 0.0 and etat == "sol" and _plie > 0.0:
+		pique_ = -0.06
+	pb = pb * Basis(Vector3.RIGHT, pique_) * Basis(Vector3.BACK, _penche * -0.3)
+	var leve := 0.0
+	var p := h.global_position
+	if not _fig.is_empty() and _fig[5] == 0.0:
+		var u := clampf(_fig_t / float(_fig[2]), 0.0, 1.0)
+		pb = pb * Basis(Vector3.UP, float(_fig[4]) * TAU * u) * Basis(Vector3.BACK, float(_fig[3]) * TAU * u)
+		leve = -0.12 * sin(u * PI)
+	if etat == "air":
+		leve += 0.1
+	if salto != 0.0 and etat == "air":
+		pb = tourne * pb
+		p += pivot + tourne * (Vector3.UP * 0.3 - pivot)
+	if etat == "chute":
+		# la planche roule à côté de lui
+		p = h.global_position - av * 0.9 + cote * 0.7 + Vector3.UP * (0.25 + 0.3 * sin(_chute_t * 7.0))
+		pb = Basis(Vector3.UP, cap + _chute_t * 9.0) * Basis(Vector3.BACK, _chute_t * 11.0)
+		visible = true
+	var ech := 1.12 * (1.0 - clampf(_apparition / 0.3, 0.0, 1.0) * 0.7)
+	global_transform = Transform3D(pb.orthonormalized().scaled(Vector3.ONE * ech), p + Vector3.UP * (0.03 + leve))
+	for r in _roues:
+		r.rotate_object_local(Vector3.RIGHT, vit * dt / 0.065 if etat != "barre" else 0.0)
+
+
+func _base_pente(yaw: float) -> Basis:
+	var av := Vector3(sin(yaw), 0, cos(yaw)).slide(_n)
+	av = av.normalized() if av.length() > 0.01 else Vector3(sin(yaw), 0, cos(yaw))
+	return Basis(_n.cross(av).normalized(), _n, av)
+
+
+## Le grappin emporte le skateur : il quitte le sol, son combo continue
+func accroche() -> void:
+	if etat != "air":
+		_decoller()
+	_ajouter("Grappin", 200)
+	_barre_libre = 0.1
+
+
+## Après la traction, la planche suit la nouvelle trajectoire
+func recaler() -> void:
+	etat = "air"
+	var v := Vector2(h.velocity.x, h.velocity.z)
+	vit = v.length()
+	if vit > 2.0:
+		cap = lerp_angle(cap, atan2(v.x, v.y), 0.2)
+	vrille = 0.0

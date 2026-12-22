@@ -110,6 +110,9 @@ var _canons: Array[Node3D] = []
 
 # combat (combat.gd) : bonus de classe, geste d'incantation, coups d'arme
 var combat: Combat
+var skate: Skate
+var grappin: Grappin
+var force_grappin := false
 var mult_vitesse := 1.0
 var charges_max := DASH_CHARGES
 var recharge_dash := DASH_RECHARGE
@@ -170,6 +173,12 @@ func preparer(g: GenMonde, camera: Camera3D) -> void:
 	pivot_cam.add_child(bras_cam)
 	cam.reparent(bras_cam, false)
 	cam.transform = Transform3D.IDENTITY
+	skate = Skate.new()
+	skate.h = self
+	add_child(skate)
+	grappin = Grappin.new()
+	grappin.h = self
+	add_child(grappin)
 	changer_classe(classe)
 
 
@@ -268,6 +277,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		_clic_dash = true
 	elif Touches.appui(e, "glisse"):
 		_clic_c = true
+	elif Touches.appui(e, "skate"):
+		skate.basculer()
+	elif Touches.appui(e, "grappin"):
+		_utiliser_grappin()
 	elif Touches.appui(e, "classes"):
 		if combat:
 			# échange les deux classes du duo (tenue, arme et double saut suivent la première)
@@ -322,6 +335,28 @@ func _physics_process(dt: float) -> void:
 	_nager(dt)
 	if nage:
 		marche *= 0.55
+	if force_grappin:
+		force_grappin = false
+		_utiliser_grappin()
+	if nage and skate.sur:
+		skate.descendre()
+	if grappin.physique(dt, appui_saut):
+		pique = false
+		glisse = false
+		_dash_t = 0.0
+		if absf(velocity.x) + absf(velocity.z) > 1.0:
+			_cap = lerp_angle(_cap, atan2(velocity.x, velocity.z), 1.0 - exp(-dt * 12.0))
+		move_and_slide()
+		au_sol = false
+		if skate.sur:
+			skate.recaler()
+		_finir_image(dt, souhait)
+		return
+	if skate.sur:
+		var brut := force_entree + (Touches.marche() if actif else Vector2.ZERO)
+		skate.physique(dt, souhait, brut, appui_saut, _tenu_saut(), appui_dash, _tenu_c())
+		_finir_image(dt, souhait)
+		return
 	var hauteur_sol := position.y - _sol_sous()
 
 	# écrasement (en l'air) et glissade (au sol)
@@ -481,6 +516,15 @@ func _physics_process(dt: float) -> void:
 		_sauts_mur = 0
 		_dash_air = 1
 		carburant = minf(CARBURANT * mult_saut, carburant + dt * 2.0)
+	_finir_image(dt, souhait)
+
+
+func _utiliser_grappin() -> void:
+	if grappin.debloque():
+		grappin.appuyer()
+
+
+func _finir_image(dt: float, souhait: Vector3) -> void:
 	_vitesse_plate = Vector2(velocity.x, velocity.z).length()
 	if gen:
 		# le monde finit dans les hautes montagnes ; et si l'on passe sous le sol, on revient en ville
@@ -840,6 +884,8 @@ func secouer(f: float) -> void:
 
 
 func reapparaitre() -> void:
+	if skate and skate.sur:
+		skate.descendre()
 	velocity = Vector3.ZERO
 	pique = false
 	_dash_t = 0.0
@@ -1104,14 +1150,21 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("echarpe", Vector3(1.4 + f * 4.0, 0, 0))
 	if nage:
 		_poser_nage(vit)
+	if grappin.etat == "tire" and not skate.sur:
+		_poser_grappin()
+	if skate.sur:
+		skate.poser(dt)
 	_poser_coup(dt)
 	_poser_geste(dt)
 	# inclinaison du corps dans les virages et l'accélération
 	var lat := 0.0
 	if souhait.length() > 0.1 and au_sol:
 		lat = clampf(_avant().cross(souhait.normalized()).y, -1.0, 1.0) * k * 0.25
-	modele.rotation.y = lerp_angle(modele.rotation.y, _cap, 1.0 - exp(-dt * 16.0))
-	modele.rotation.z = lerpf(modele.rotation.z, -lat, 1.0 - exp(-dt * 8.0))
+	if skate.sur:
+		skate.placer(dt)
+	else:
+		modele.rotation.y = lerp_angle(modele.rotation.y, _cap, 1.0 - exp(-dt * 16.0))
+		modele.rotation.z = lerpf(modele.rotation.z, -lat, 1.0 - exp(-dt * 8.0))
 	# salto
 	if _salto_t >= 0.0:
 		_salto_t += dt
@@ -1142,6 +1195,20 @@ func _animer(dt: float, souhait: Vector3) -> void:
 	_vs += (-_s * ks - _vs * 2.0 * sqrt(ks) * 0.3) * dt
 	_s = clampf(_s + _vs * dt, -0.4, 0.45)
 	corps.scale = Vector3(1.0 - _s * 0.45, 1.0 + _s, 1.0 - _s * 0.45)
+
+
+## Tiré par le grappin : un bras tendu vers le crochet, le corps qui suit
+func _poser_grappin() -> void:
+	_p("bras_g", Vector3(-2.3, 0, 0.1))
+	_p("avbras_g", Vector3(-0.1, 0, 0))
+	_p("bras_d", Vector3(0.7, 0, 0.6))
+	_p("torse", Vector3(0.45, 0.3, 0))
+	_p("tete", Vector3(-0.4, -0.2, 0))
+	_p("cuisse_g", Vector3(0.5, 0, 0))
+	_p("jambe_g", Vector3(0.6, 0, 0))
+	_p("cuisse_d", Vector3(-0.5, 0, 0))
+	_p("jambe_d", Vector3(1.3, 0, 0))
+	_p("echarpe", Vector3(-1.5, 0, 0))
 
 
 func _poser_nage(vit: float) -> void:
@@ -1297,7 +1364,7 @@ func _poser_geste(dt: float) -> void:
 
 
 func _genoux(k: float) -> void:
-	if _leve > 0.05 or not au_sol:
+	if _leve > 0.05 or not au_sol or skate.sur:
 		return
 	for c in ["g", "d"]:
 		_p("cuisse_" + c, Vector3(-0.95 * k, 0, 0.18 if c == "g" else -0.18))

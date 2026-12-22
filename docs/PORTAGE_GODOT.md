@@ -199,6 +199,17 @@ Sept boss, un par biome, dorment dans un repaire fixe pour un monde donné (têt
 - Un boss vaincu est compté dans la sauvegarde (`combat.boss_vaincus`) et revient, plus fort, après dix minutes.
 - Modèles : `tools/blender/make_boss.py`.
 
+### Skate et grappin (`scripts/monde/skate.gd`, `grappin.gd`)
+
+- Le skate remplace la physique du héros (`Skate.physique`) tant qu'il est dessus : la pente accélère, on pousse jusqu'à
+  15 m/s, 44 m/s au plus en descente. États : sol, air, barre, chute. Les sorts restent utilisables.
+- Figures : kickflip, heelflip, 360 shove-it, 360 flip (deux pressions), frontflip, backflip, cinq grabs, 180 à 1080,
+  wallie, 50-50, 5-0, nosegrind, boardslide, manual. Score = points × nombre de figures, encaissé 0,9 s après une
+  réception propre (mana et un peu d'expérience) ; figure inachevée ou planche de travers : chute, combo perdu.
+- `monde.rails` : segments à glisser. Skatepark près de la porte sud-est, barres en ville, tremplins le long des routes.
+- Grappin : débloqué par `combat.boss_vaincus` non vide, portée 48 m, utilisable en skate (le combo continue).
+- Modèles : `tools/blender/make_skate.py` ; modules du skatepark dans `make_monde.py`.
+
 ### Rangs, maîtrise et déblocage des sorts (`scripts/arene/maitrise.gd`)
 - **Rang (1 à 10)** = complexité du sort (nombre de runes dans la Forge) : 1 Débutant, 2 Apprenti, 3 Initié, 4 Adepte,
   5 Expert, 6 Maître, 7 Grand maître, 8 Archimage, 9 Légende, 10 Dieu. Il fixe la puissance de départ et la répartie.

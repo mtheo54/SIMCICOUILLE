@@ -22,6 +22,9 @@ F5 ouvre l'accueil. **Continuer / Nouvelle partie** mènent au monde du dessus ;
 | Clic droit | arme |
 | Tab / I / K / M | Forge / fiche / échanger les classes / carte |
 | E / J | lire le tableau des quêtes / journal |
+| F | skate : monter, descendre |
+| en skate | Espace tenu puis relâché : ollie · en l'air Maj + direction : figure · C + direction : grab · gauche / droite : tourner · S à la réception : manual · au sol C : se baisser, Maj : grand élan |
+| A (AZERTY) | grappin, après le premier gros boss |
 | Échap / F1 | pause et paramètres / caméra libre |
 
 Toutes ces touches se changent dans Paramètres, Commandes. Manette acceptée. Musiques : voir `assets/musique/LISEZMOI.md`.

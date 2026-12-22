@@ -30,6 +30,8 @@ var _ech := 1.0
 var _annonce := ""                      # grande bande (sanctuaire révélé)
 var _annonce_c := OR
 var _annonce_t := 0.0
+const BLEU_SK := Color(0.32, 0.45, 1.0)
+const VIOLET_SK := Color(0.68, 0.3, 1.0)
 var _annonce_2 := ""
 var _retard_boss := 1.0
 var _vie := VIE
@@ -170,6 +172,7 @@ func _draw() -> void:
 	_lieu(vp)
 	_epreuve(vp)
 	_quete(vp)
+	_skate(vp)
 
 
 # ---------------------------------------------------------------- héros
@@ -526,6 +529,44 @@ func _quete(vp: Vector2) -> void:
 	var l := Decoupe.etiquette(self, Vector2(6, 36), t, 21, BLANC, Color(NOIR, 0.9), 0.0, 97 + i, 0)
 	if n > 1:
 		Decoupe.etiquette(self, Vector2(6 + l + 4, 36), "%d/%d" % [q.compte(i), n], 21, NOIR, c, 0.0, 99 + i, 0)
+	_droit()
+
+
+## Skate : figures du combo en cours, points et multiplicateur, puis le score encaissé ; grappin à portée
+func _skate(vp: Vector2) -> void:
+	var g: Grappin = heros.grappin
+	if g.a_portee and g.recharge <= 0.0:
+		# quatre coins qui se referment autour du viseur : on peut s'accrocher ici
+		var c0 := vp * 0.5
+		for k in 4:
+			var d := Vector2.from_angle(k * TAU / 4.0 + TAU / 8.0)
+			var o := c0 + d * (21.0 + sin(_t * 6.0) * 2.0)
+			var pts := PackedVector2Array([o + d * 7.0, o + d.rotated(2.2) * 6.0, o + d.rotated(-2.2) * 6.0])
+			draw_colored_polygon(pts, BLEU_SK)
+	var s: Skate = heros.skate
+	if not s.sur:
+		return
+	if s.record == 0 and s.noms.is_empty():
+		draw_set_transform(Vector2(vp.x * 0.5, 112), -0.012)
+		Decoupe.etiquette(self, Vector2.ZERO, "%s (TENIR) : OLLIE     EN L'AIR  %s : FIGURE     %s : GRAB     GAUCHE / DROITE : TOURNER" % [Touches.nom("saut"), Touches.nom("dash"), Touches.nom("glisse")], 22, NOIR, BLANC, 0.5, 120, 0, BLEU_SK)
+	if s.noms.is_empty():
+		if s.dernier_t > 0.0:
+			var z := pow(clampf((s.dernier_t - 1.95) / 0.25, 0.0, 1.0), 2.0)
+			draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.24), -0.05, Vector2.ONE * (1.0 + z * 1.2))
+			Decoupe.etiquette(self, Vector2.ZERO, "+%d" % s.dernier, 74, NOIR, BLANC, 0.5, 121, _pas, BLEU_SK)
+			if s.dernier == s.record and s.dernier > 500:
+				Decoupe.etiquette(self, Vector2(20, 46), "NOUVEAU RECORD", 30, BLANC, VIOLET_SK, 0.5, 122, _pas)
+		_droit()
+		return
+	var n := s.noms.size()
+	draw_set_transform(Vector2(vp.x - 70, vp.y * 0.33), 0.035)
+	var l := Decoupe.etiquette(self, Vector2.ZERO, "x%d" % n, 62, NOIR, BLANC, 1.0, 123 + n, _pas, VIOLET_SK)
+	Decoupe.etiquette(self, Vector2(-l - 8, 2), str(int(s.points)), 50, BLANC, NOIR, 1.0, 124, _pas, BLEU_SK)
+	draw_rect(Rect2(-260, 34, 260, 9), NOIR)
+	draw_rect(Rect2(-258, 36, 256 * clampf((s._manual / 2.6 if s._manual > 0.0 else s.combo_t / 0.9), 0.0, 1.0), 5), OR if s._manual > 0.0 else BLEU_SK)
+	for i in mini(n, 5):
+		var nom: String = s.noms[n - 1 - i]
+		Decoupe.etiquette(self, Vector2(-i * 9, 72 + i * 38), nom.to_upper(), 30 if i == 0 else 23, NOIR if i == 0 else BLANC, OR if i == 0 else Color(NOIR, 0.85), 1.0, 125 + n - i, _pas if i == 0 else 0)
 	_droit()
 
 

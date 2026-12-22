@@ -755,9 +755,95 @@ def parchemin():
 
 
 TAU_ = math.tau
+
+
+# ----------------------------------------------------------------------------- skatepark (bois, pierre et métal)
+
+def _courbe(x0, x1, y0, sens, rayon, haut, mat, n=9):
+    """quart de tuyau : surface courbe pleine, du sol (y0) vers sens * y, avec sa plate-forme derrière"""
+    prof = []
+    amax = math.acos(max(-1.0, 1.0 - haut / rayon))
+    for k in range(n + 1):
+        a = amax * k / n
+        prof.append((y0 + sens * rayon * math.sin(a), rayon * (1.0 - math.cos(a))))
+    yf = prof[-1][0] + sens * 1.5
+    prof += [(yf, haut), (yf, -0.4), (y0, -0.4)]
+    bm = bmesh.new()
+    a = [bm.verts.new((x0, y, z)) for y, z in prof]
+    b = [bm.verts.new((x1, y, z)) for y, z in prof]
+    for i in range(len(prof)):
+        j = (i + 1) % len(prof)
+        bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(a)
+    bm.faces.new(list(reversed(b)))
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    _fin("courbe", bm, mat)
+    return prof[n]
+
+
+def demi_lune():
+    """half-pipe : 10 m de large, deux courbes de 2,6 m, barres métalliques au sommet"""
+    with Piece("corps", (0, 0, 0)):
+        lp_bloc("fond", (0, 0, -0.17), (10, 5.0, 0.4), "m_bois_c")
+        for s in (-1, 1):
+            y, z = _courbe(-5, 5, s * 2.5, s, 3.0, 2.6, "m_bois_c")
+            lp_tube("barre", (-5, y, z + 0.03), (5, y, z + 0.03), 0.07, "m_metal", n=8)
+            for k in range(5):
+                x = -4.9 + k * 2.45
+                lp_bloc("joue", (x, y + s * 1.52, 1.1), (0.22, 0.12, 3.0), "m_bois")
+            lp_bloc("bande", (0, y + s * 1.56, 2.2), (10.0, 0.06, 0.5), "m_tissu_b" if s < 0 else "m_cristal")
+
+
+def tremplin():
+    """petit tremplin en planches : 3 m de large, 1,3 m de haut (on monte vers -Y, l'avant)"""
+    with Piece("corps", (0, 0, 0)):
+        n = 7
+        for k in range(n):
+            y0, y1 = 2.0 - k * 4.0 / n, 2.0 - (k + 1) * 4.0 / n
+            z0, z1 = 1.3 * (k / n) ** 1.45, 1.3 * ((k + 1) / n) ** 1.45
+            a = math.atan2(z1 - z0, y0 - y1)
+            lp_bloc("planche", (0, (y0 + y1) / 2, (z0 + z1) / 2 - 0.05), (3.0, math.hypot(y1 - y0, z1 - z0) + 0.02, 0.1), "m_bois_c" if k % 2 else "m_bois", rot=(-a, 0, 0))
+        for s in (-1, 1):
+            lp_bloc("pied", (s * 1.35, -1.8, 0.5), (0.18, 0.18, 1.3), "m_bois")
+            lp_tube("etai", (s * 1.35, 0.9, 0.0), (s * 1.35, -1.8, 0.75), 0.06, "m_bois", n=6)
+        lp_bloc("bande", (0, -1.93, 1.02), (3.0, 0.05, 0.3), "m_tissu_b")
+
+
+def barre_skate():
+    """barre droite de 8 m, hauteur 0,6 m, à faire glisser"""
+    with Piece("corps", (0, 0, 0)):
+        lp_tube("barre", (0, -4, 0.6), (0, 4, 0.6), 0.06, "m_metal", n=8)
+        for k in range(4):
+            y = -3.6 + k * 2.4
+            lp_tube("pied", (0, y, -0.3), (0, y, 0.58), 0.045, "m_metal", n=6)
+            lp_bloc("socle", (0, y, 0.0), (0.4, 0.4, 0.14), "m_pierre_f")
+        for s in (-1, 1):
+            lp_boule("bout", (0, s * 4, 0.6), 0.09, "m_cristal", sub=1)
+
+
+def bloc_skate():
+    """table : deux pentes, un plateau, une barre sur chaque bord"""
+    with Piece("corps", (0, 0, 0)):
+        bm = bmesh.new()
+        prof = [(-5.0, -0.02), (-2.0, 0.95), (2.0, 0.95), (5.0, -0.02), (5.0, -0.4), (-5.0, -0.4)]
+        a = [bm.verts.new((-2.2, y, z)) for y, z in prof]
+        b = [bm.verts.new((2.2, y, z)) for y, z in prof]
+        for i in range(6):
+            j = (i + 1) % 6
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+        for l in (a, list(reversed(b))):
+            bm.faces.new((l[0], l[1], l[2], l[3]))
+            bm.faces.new((l[0], l[3], l[4], l[5]))
+        _fin("table", bm, "m_pierre_c")
+        for s in (-1, 1):
+            lp_tube("arete", (s * 2.2, -2, 0.97), (s * 2.2, 2, 0.97), 0.06, "m_metal", n=8)
+            lp_bloc("bande", (s * 2.21, 0, 0.5), (0.05, 3.6, 0.3), "m_tissu_b" if s < 0 else "m_cristal")
+
+
 OBJETS_FLORE = [chene_geant, bouleau, saule, cerisier, arbre_magique, fougere, souche, tronc_couche, champignons, pierres,
                 nenuphar, herbe_haute, buisson_fleuri, autel, pilier_ruine, arche_ruine, parchemin,
-                torii_noir, torii_rouge, os_geant, totem_gobelin, pic_glace]
+                torii_noir, torii_rouge, os_geant, totem_gobelin, pic_glace,
+                demi_lune, tremplin, barre_skate, bloc_skate]
 
 OBJETS = [maison_a, maison_b, maison_c, maison_pierre, tour, rempart, porte_ville, donjon, eglise, puits, moulin,
           echoppe_r, echoppe_b, tableau_quetes, tonneau, caisse, charrette, lanterne,

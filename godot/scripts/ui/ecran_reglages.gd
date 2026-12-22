@@ -256,7 +256,7 @@ func _commandes() -> void:
 	_curseur("Sensibilité de la manette", "sens_manette", 0.3, 2.5, 0.05, "%.2f", "Vitesse de la caméra au stick droit.")
 	_oui("Inverser la caméra verticale", "inverser_y", "Pousser vers le haut fait regarder vers le bas.")
 	_oui("Vibrations", "vibrations", "La manette vibre pendant les chocs et les explosions.")
-	for bloc in [["DÉPLACEMENT", 0, 7], ["COMBAT", 7, 17], ["MENUS ET DIVERS", 17, Touches.ACTIONS.size()]]:
+	for bloc in [["DÉPLACEMENT", 0, 9], ["COMBAT", 9, 19], ["MENUS ET DIVERS", 19, Touches.ACTIONS.size()]]:
 		_titre(bloc[0])
 		for i in range(bloc[1], bloc[2]):
 			var a: Array = Touches.ACTIONS[i]

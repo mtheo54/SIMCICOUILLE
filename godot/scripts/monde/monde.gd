@@ -96,6 +96,7 @@ var sanctuaires: Array[Sanctuaire] = []
 var tableau: Node3D                    # panneau des quêtes, place du marché
 var quetes: Quetes
 var repaires: Repaires
+var rails: Array = []                  # [a, b] : barres à glisser en skate
 var journal: Journal
 var _lieux: Array[Vector2] = []        # emplacements des sanctuaires
 var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
@@ -145,6 +146,7 @@ func construire(graine: int) -> void:
 	_iles.clear()
 	_pales.clear()
 	_batis.clear()
+	rails.clear()
 	_animaux.clear()
 	_nuees.clear()
 	_troncs.clear()
@@ -194,6 +196,7 @@ func construire(graine: int) -> void:
 		s.preparer(self, Runes.PARCHEMINS[i], _lieux[i])
 		sanctuaires.append(s)
 	repaires.decorer()
+	heros.skate.rails = rails
 	quetes.preparer(self)
 	print("monde construit en %d ms" % (Time.get_ticks_msec() - t0))
 	_carte()
@@ -591,6 +594,7 @@ func _ville() -> void:
 	for k in 4:
 		var a := k * TAU / 4 + 0.6
 		poser("lanterne", _sol(place + Vector2(sin(a), cos(a)) * 19.0, 0.1), a, 1.0, false)
+	_skatepark()
 	poser("charrette", _sol(place + Vector2(-6, -15), 0.1), 1.2, 1.0, true)
 	# maisons le long des rues, façade vers la rue
 	for r in gen.rues:
@@ -619,6 +623,68 @@ func _ville() -> void:
 		var vers := (place - p).normalized()
 		_maison(p, atan2(vers.x, vers.y) + rng.randf_range(-0.5, 0.5), rng)
 	print("ville : %d bâtiments" % _batis.size())
+
+
+## Barres de chaque module, dans son repère
+const BARRES := {"barre_skate": [[Vector3(0, 0.66, -4), Vector3(0, 0.66, 4)]],
+	"bloc_skate": [[Vector3(-2.2, 1.03, -2), Vector3(-2.2, 1.03, 2)], [Vector3(2.2, 1.03, -2), Vector3(2.2, 1.03, 2)]],
+	"demi_lune": [[Vector3(-5, 2.7, -5.47), Vector3(5, 2.7, -5.47)], [Vector3(-5, 2.7, 5.47), Vector3(5, 2.7, 5.47)]]}
+
+
+func _module(nom: String, p: Vector2, rot: float, haut := 0.0) -> void:
+	var n := poser(nom, _sol(p, -haut), rot)
+	if nom == "demi_lune":
+		# le contour dessiné déborderait dans le creux de la courbe
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			for i in (mi as MeshInstance3D).mesh.get_surface_count():
+				var t := (mi as MeshInstance3D).get_surface_override_material(i)
+				if t:
+					t = t.duplicate()
+					t.next_pass = null
+					(mi as MeshInstance3D).set_surface_override_material(i, t)
+	for b in BARRES.get(nom, []):
+		rails.append([n.transform * (b[0] as Vector3), n.transform * (b[1] as Vector3)])
+
+
+## Le skatepark des remparts : half-pipe, table, tremplins et barres, à côté de la porte sud-est
+func _skatepark() -> void:
+	var a := PI * 0.25 - 0.34
+	var c := Vector2(sin(a), cos(a)) * 119.0
+	var t := Vector2(cos(a), -sin(a))              # le long du rempart
+	var r := Vector2(sin(a), cos(a))
+	var rot := atan2(t.x, t.y)
+	_batis.append([c, 24.0])
+	_module("demi_lune", c - t * 17.0, rot, 0.05)
+	_module("bloc_skate", c + t * 1.0 - r * 2.0, rot)
+	_module("barre_skate", c + t * 1.0 + r * 5.0, rot)
+	_module("tremplin", c + t * 12.0 + r * 5.0, rot + PI)
+	_module("tremplin", c + t * 13.0 - r * 2.0, rot + PI)
+	_module("barre_skate", c + t * 21.0 - r * 2.0, rot)
+	poser("lanterne", _sol(c - r * 7.0, 0.1), a, 1.0, false)
+	poser("lanterne", _sol(c + r * 9.0 + t * 8.0, 0.1), a, 1.0, false)
+	# une barre au bord de quelques rues
+	for i in range(1, gen.rues.size(), 3):
+		var p0: Vector2 = gen.rues[i][0]
+		var p1: Vector2 = gen.rues[i][1]
+		if p0.distance_to(p1) > 24.0:
+			var d := (p1 - p0).normalized()
+			_module("barre_skate", (p0 + p1) * 0.5 + Vector2(-d.y, d.x) * 2.2, atan2(d.x, d.y))
+
+
+## Des tremplins et des barres le long des routes, pour voyager en skate
+func _routes_skate() -> void:
+	for route in gen.routes:
+		var k := 0
+		for i in range(18, (route as Array).size() - 2, 22):
+			var p: Vector2 = route[i]
+			var d: Vector2 = (route[i + 1] - route[i - 1]).normalized()
+			var h0 := gen.hauteur(p.x, p.y)
+			var av := p + d * 4.0
+			var ar := p - d * 4.0
+			if absf(gen.hauteur(av.x, av.y) - h0) > 0.8 or absf(gen.hauteur(ar.x, ar.y) - h0) > 0.8 or h0 < GenMonde.NIVEAU_EAU + 0.6:
+				continue
+			k += 1
+			_module("tremplin" if k % 2 else "barre_skate", p + Vector2(-d.y, d.x) * 1.5, atan2(d.x, d.y))
 
 
 func _mur(a: Vector2, b: Vector2, ext: Vector2) -> void:
@@ -650,6 +716,7 @@ func _maison(p: Vector2, rot: float, rng: RandomNumberGenerator) -> void:
 # ---------------------------------------------------------------------------------------------- campagne
 
 func _campagne() -> void:
+	_routes_skate()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen.graine + 29
 	# moulins dans les champs
@@ -1161,7 +1228,8 @@ func _placer_camera(pos: Vector3, cible: Vector3) -> void:
 
 ## Le premier gros boss vaincu laisse un grappin
 func debloquer_grappin() -> void:
-	pass
+	interface.annoncer("GRAPPIN", Color(0.45, 0.5, 1.0), "%s : S'ACCROCHER LÀ OÙ TU VISES" % Touches.nom("grappin"))
+	Bruits.jouer(heros, "niveau", heros.global_position)
 
 
 func _unhandled_input(e: InputEvent) -> void:

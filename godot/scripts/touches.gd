@@ -12,6 +12,7 @@ const M_HAUT := -MOUSE_BUTTON_WHEEL_UP
 const ACTIONS := [
 	["avancer", "Avancer", KEY_W, -1], ["reculer", "Reculer", KEY_S, -1], ["gauche", "Aller à gauche", KEY_A, -1], ["droite", "Aller à droite", KEY_D, -1],
 	["saut", "Sauter, double saut", KEY_SPACE, JOY_BUTTON_A], ["dash", "Dash", KEY_SHIFT, JOY_BUTTON_X], ["glisse", "Glissade, écrasement", KEY_C, JOY_BUTTON_B],
+	["skate", "Skate : monter, descendre", KEY_F, JOY_BUTTON_LEFT_STICK], ["grappin", "Grappin", KEY_Q, JOY_BUTTON_RIGHT_STICK],
 	["sort", "Lancer le sort", M_G, 100 + JOY_AXIS_TRIGGER_RIGHT], ["arme", "Coup d'arme", M_D, 100 + JOY_AXIS_TRIGGER_LEFT],
 	["sort_suivant", "Sort suivant", M_BAS, JOY_BUTTON_RIGHT_SHOULDER], ["sort_precedent", "Sort précédent", M_HAUT, JOY_BUTTON_LEFT_SHOULDER],
 	["sort1", "Sort 1", KEY_1, -1], ["sort2", "Sort 2", KEY_2, -1], ["sort3", "Sort 3", KEY_3, -1], ["sort4", "Sort 4", KEY_4, -1], ["sort5", "Sort 5", KEY_5, -1], ["sort6", "Sort 6", KEY_6, -1],
