@@ -565,42 +565,40 @@ func _trajet(vp: Vector2) -> void:
 	_droit()
 
 
-## Le monde à l'envers : chrono, éclats, vitesse, et la descente dessinée sur la droite
+## Le monde à l'envers : la pente dessinée sur la droite avec ses quartiers, éclats ramassés, chrono de descente, vitesse
 func _envers(vp: Vector2) -> void:
 	var e: Envers = monde.envers
-	if not e.construit:
+	if not e.construit or e.occupe:
 		return
 	var haut := vp.y * 0.24
 	var bas := vp.y * 0.66
 	var x := vp.x - 46.0
-	var u := clampf(e.s / e.piste.longueur, 0.0, 1.0)
+	var fin := (Cite.RANGS + 1) * Cite.PAS
+	var u := clampf(-(heros.global_position.z) / fin, 0.0, 1.0)
 	draw_line(Vector2(x, haut), Vector2(x, bas), NOIR, 12.0)
 	draw_line(Vector2(x, haut), Vector2(x, bas), Color(BLANC, 0.35), 4.0)
 	draw_line(Vector2(x, haut), Vector2(x, lerpf(haut, bas, u)), BLEU_SK, 6.0)
-	for q in Biomes.LISTE.size():
-		var p: float = e.piste.passages[q]
-		var y := lerpf(haut, bas, p / e.piste.longueur)
+	for q in Cite.QUARTIERS.size():
+		var l: Array = Cite.QUARTIERS[q]
+		var y := lerpf(haut, bas, float(l[0]) * Cite.PAS / fin)
 		_losange(Vector2(x, y), 8, NOIR)
-		_losange(Vector2(x, y), 5, Biomes.LISTE[q].a if e.s >= p else BLANC)
+		_losange(Vector2(x, y), 5, l[3] if e.visites.has(q) else BLANC)
 	var ici := Vector2(x, lerpf(haut, bas, u))
 	draw_colored_polygon(PackedVector2Array([ici + Vector2(-32, -15), ici + Vector2(-4, 0), ici + Vector2(-32, 15)]), NOIR)
 	draw_colored_polygon(PackedVector2Array([ici + Vector2(-28, -9), ici + Vector2(-11, 0), ici + Vector2(-28, 9)]), BLANC)
 	Decoupe.etiquette(self, ici + Vector2(-38, 8), "-%d M" % int(1500.0 + e.profondeur), 23, BLANC, NOIR, 1.0, 144, 0)
-	if e.phase == "course":
-		Decoupe.etiquette(self, Vector2(vp.x - 40, bas + 40), Biomes.LISTE[e.biome].nom, 19, NOIR, BLANC, 1.0, 150, 0)
-	if e.phase != "pret":
+	Decoupe.etiquette(self, Vector2(vp.x - 40, bas + 40), Cite.QUARTIERS[e.quartier][1], 19, NOIR, BLANC, 1.0, 150, 0)
+	Decoupe.etiquette(self, Vector2(vp.x - 40, bas + 70), "ÉCLATS %d/%d" % [e.pris.size(), e.total_eclats()], 19, BLANC, NOIR, 1.0, 146, 0)
+	if e.phase == "course" and heros.skate.sur:
 		draw_set_transform(Vector2(vp.x * 0.5, 80), -0.03)
-		Decoupe.etiquette(self, Vector2.ZERO, Envers.temps(e.chrono), 58, NOIR, BLANC, 0.5, 145, _pas if e.phase == "course" else 0, BLEU_SK)
-		Decoupe.etiquette(self, Vector2(0, 38), "ÉCLATS %d/%d" % [e.eclats, e.total_eclats()] + ("    RECORD %s" % Envers.temps(e.record) if e.record > 0.0 else ""), 21, BLANC, NOIR, 0.5, 146, 0)
+		Decoupe.etiquette(self, Vector2.ZERO, Envers.temps(e.chrono), 50, NOIR, BLANC, 0.5, 145, _pas, BLEU_SK)
+		if e.record > 0.0:
+			Decoupe.etiquette(self, Vector2(0, 36), "RECORD %s" % Envers.temps(e.record), 20, BLANC, NOIR, 0.5, 147, 0)
 		_droit()
-	elif not heros.skate.sur:
-		draw_set_transform(Vector2(vp.x * 0.5, 62), -0.02)
-		Decoupe.etiquette(self, Vector2.ZERO, "%s : MONTE SUR TON SKATE ET DESCENDS" % Touches.nom("skate"), 28, NOIR, BLANC, 0.5, 147, _pas, BLEU_SK)
-		_droit()
-	if heros.skate.sur or e.phase == "course":
+	if heros.skate.sur:
 		var v := int(heros.velocity.length() * 3.6)
 		draw_set_transform(Vector2(vp.x * 0.5 + 6, vp.y - 40), -0.05)
-		var l := Decoupe.etiquette(self, Vector2.ZERO, str(v), 66 + mini(v / 8, 20), NOIR, BLANC, 1.0, 148, _pas if v > 120 else 0, VIOLET_SK if v > 140 else BLEU_SK)
+		Decoupe.etiquette(self, Vector2.ZERO, str(v), 66 + mini(v / 8, 20), NOIR, BLANC, 1.0, 148, _pas if v > 120 else 0, VIOLET_SK if v > 140 else BLEU_SK)
 		Decoupe.etiquette(self, Vector2(8, 0), "KM/H", 22, BLANC, NOIR, 0.0, 149, 0)
 		_droit()
 

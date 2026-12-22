@@ -3,6 +3,7 @@ shader_type spatial;
 // deux aplats de lumière bien tranchés (clair / ombre colorée), reflet de bord, petit reflet brillant,
 // et une texture peinte à la main simulée : grain de couleur, dessus plus clair, dessous plus chaud et plus sombre.
 
+global uniform float cite_pluie;          // 1 dans la ville du dessous
 uniform vec4 couleur : source_color = vec4(1.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform bool a_texture = false;
@@ -89,11 +90,17 @@ void fragment() {
 void light() {
 	float d = dot(NORMAL, LIGHT);
 	float ombre_portee = mix(1.0, smoothstep(0.35, 0.55, ATTENUATION), v_ombres);
+	if (cite_pluie > 0.5 && !LIGHT_IS_DIRECTIONAL) ombre_portee = 1.0;
 	// deux aplats : ombre colorée / lumière, avec une frontière nette
 	float clair = smoothstep(0.0, 0.06, d) * ombre_portee;
 	float plein = smoothstep(0.5, 0.56, d) * ombre_portee;
 	float bande = clair * 0.75 + plein * 0.25;
 	vec3 l = LIGHT_COLOR / PI;
+	if (cite_pluie > 0.5 && !LIGHT_IS_DIRECTIONAL) {
+		// dans la ville du dessous, des centaines de lampes : chacune s'éteint avec la distance et ne brûle pas le dessin
+		l *= ATTENUATION;
+		l /= 1.0 + 1.6 * max(l.r, max(l.g, l.b));
+	}
 	DIFFUSE_LIGHT += l * mix(teinte_ombre.rgb * 0.6 + 0.08, vec3(1.0), bande);
 	// reflet de bord, seulement du côté éclairé
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);

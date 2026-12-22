@@ -30,6 +30,10 @@ enabled=PackedStringArray("res://addons/terrain_3d/plugin.cfg")
 
 [shader_globals]
 
+cite_pluie={
+"type": "float",
+"value": 0.0
+}
 contour_portee={
 "type": "float",
 "value": 140.0

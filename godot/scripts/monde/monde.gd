@@ -206,6 +206,8 @@ func construire(graine: int) -> void:
 		add_child(envers)
 		envers.preparer(self)
 		envers.record = combat.record_descente
+		for i in combat.eclats_cite:
+			envers.pris[int(i)] = true
 		combat.envers = envers
 		heros.refuge = envers.relever
 	elif en_bas:

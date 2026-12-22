@@ -584,8 +584,8 @@ func _haut_du_sol() -> float:
 
 # ---------------------------------------------------------------------------------------------- pesanteur
 # Le héros porte son propre « haut » (grav.y). Vitesse, cap et visée de la caméra sont exprimés dans ce repère ; dans le
-# monde du dessus, c'est le repère ordinaire et rien ne change. En bas, la route qui se vrille le
-# font tourner (voir Envers et Piste.haut_pesanteur).
+# monde du dessus et dans la ville du dessous, c'est le repère ordinaire et rien ne change ; l'ascenseur qui passe de l'un à
+# l'autre le retourne (voir Envers._trajet).
 
 func avant_monde() -> Vector3:
 	return grav * _avant()

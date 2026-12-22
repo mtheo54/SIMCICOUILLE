@@ -216,8 +216,10 @@ func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_
 		combo_t -= dt
 		if combo_t <= 0.0:
 			_encaisser()
+	# lancé dans la ville du dessous, il décolle au sommet des rues au lieu d'y rester collé
+	h.floor_snap_length = 0.05 if h.dessous and vit > 15.0 else 0.6
 	h.velocity = pente * vit
-	h.velocity.y -= 1.5
+	h.velocity.y -= 0.0 if h.dessous and vit > 15.0 else 1.5
 	if appui_saut:
 		_plie = maxf(_plie, 0.02)
 	if _plie > 0.0:
