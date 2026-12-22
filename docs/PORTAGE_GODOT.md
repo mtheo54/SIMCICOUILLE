@@ -174,6 +174,31 @@ Un monstre sonné rate son attaque ; golem en boule et scorpion enterré encaiss
 - Un sanctuaire reste **scellé et absent de la carte** jusqu'à la fin de sa quête ; ensuite colonne de lumière, boussole, carte.
 - Tout est dans `Quetes.LISTE` (données) ; progression enregistrée dans `user://partie.json`.
 
+### Nouveaux monstres et gros boss (`scripts/arene/`, `scripts/monde/repaires.gd`)
+
+Huit monstres de biome (`poses_biomes.gd`), chacun avec sa démarche et une attaque annoncée au sol : sanglier (charge),
+souche (racines), crapaud (langue), cactus (rafale d'épines), bonhomme de neige (boules), tortue (toupie), feu follet
+(flammes guidées), corbeau (piqué). `danger.gd` fournit les zones annoncées, projectiles et piques communs.
+
+Sept boss, un par biome, dorment dans un repaire fixe pour un monde donné (tête de mort sur la carte et la boussole) :
+
+| Boss | Biome | Niveau | Attaques |
+|---|---|---|---|
+| Grosh, roi des gobelins | plaine | 4 | massue, saut, toupie, appel de la horde |
+| Vieux Chêne | forêt | 6 | racines, glands, ronces, poing |
+| Hydre | marais | 8 | chaque tête mord, crache ou souffle ; une tête de plus à 2/3 puis à 1/3 de vie |
+| Gueule-des-Sables | désert | 10 | jaillit du sable, crache, aspire ; invulnérable sous terre |
+| Yéti | toundra | 12 | poings, saut, rocher, blizzard, pics de glace |
+| Kitsune | forêt enchantée | 14 | ruée, neuf feux, mirage, pluie de feu |
+| Kokuryū, le dragon noir | montagnes | 18 | charge en piqué, souffle, foudre, étau de ses anneaux |
+
+- `boss.gd` : états dort / combat / agonie, rage à mi-vie, abandon et récupération si le héros s'éloigne de plus de 115 m.
+- `boss_chaine.gd` : la tête trace un chemin, les anneaux le suivent ; chaque anneau peut être touché. Après trois
+  attaques il se pose, épuisé : dégâts × 1,6.
+- `boss_hydre.gd` : cous en courbe de Bézier tirés par des ressorts.
+- Un boss vaincu est compté dans la sauvegarde (`combat.boss_vaincus`) et revient, plus fort, après dix minutes.
+- Modèles : `tools/blender/make_boss.py`.
+
 ### Rangs, maîtrise et déblocage des sorts (`scripts/arene/maitrise.gd`)
 - **Rang (1 à 10)** = complexité du sort (nombre de runes dans la Forge) : 1 Débutant, 2 Apprenti, 3 Initié, 4 Adepte,
   5 Expert, 6 Maître, 7 Grand maître, 8 Archimage, 9 Légende, 10 Dieu. Il fixe la puissance de départ et la répartie.

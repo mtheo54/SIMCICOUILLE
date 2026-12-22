@@ -69,9 +69,12 @@ func _monter() -> void:
 		for m in _maillages:
 			for i in m.mesh.get_surface_count():
 				var t := m.get_surface_override_material(i) as ShaderMaterial
-				if t and (t.get_shader_parameter("couleur") as Color).v < 0.1:
+				if t and not t.has_meta("noir") and (t.get_shader_parameter("couleur") as Color).v < 0.35:
+					t.set_meta("noir", true)       # ces matières sont partagées : une seule fois
 					t.set_shader_parameter("lisere", Color(0.045, 0.048, 0.07))
-					t.set_shader_parameter("brillance", 0.12)
+					t.set_shader_parameter("brillance", 0.01)
+					t.set_shader_parameter("bord", 0.0)
+					t.set_shader_parameter("couleur", (t.get_shader_parameter("couleur") as Color).darkened(0.3))
 					t.next_pass = null
 
 

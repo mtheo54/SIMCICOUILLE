@@ -696,6 +696,7 @@ func _campagne() -> void:
 func _vegetation() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen.graine + 5
+	var clairieres := _batis.filter(func(b): return b.size() > 2)
 	var lots := {}            # "région:objet" -> [Array[Transform3D], Array[Color]]
 	var N := GenMonde.N
 	var demi := GenMonde.TAILLE * 0.5
@@ -741,6 +742,8 @@ func _vegetation() -> void:
 						nom = "sapin_neige"
 					if b == GenMonde.B.DESERT and nom == "cactus" and hh < GenMonde.NIVEAU_EAU + 2.5:
 						nom = "palmier"
+					if (etage == 0 or nom.begins_with("rocher")) and clairieres.any(func(c): return Vector2(x, z).distance_squared_to(c[0]) < c[1] * c[1]):
+						break          # la place de se battre chez un boss
 					_ajouter(lots, nom, x, z, hh, rng, float(e[2]), float(e[3]))
 					break
 	# nénuphars sur les lacs perchés et les bassins
