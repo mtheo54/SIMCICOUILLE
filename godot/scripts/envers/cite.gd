@@ -1,15 +1,15 @@
 class_name Cite
 extends Node3D
 ## La ville du dessous : une vraie ville où l'on va où l'on veut, entièrement en descente vers -Z.
-## Un quadrillage de rues : 7 avenues qui plongent, 17 rues à plat qui les croisent (comme une ville bâtie sur une colline),
-## 6 × 16 îlots, chacun coupé en deux lots en terrasse, l'un de plain-pied avec la rue du haut, l'autre avec celle du bas.
+## Un quadrillage de rues : 7 avenues qui plongent, 20 rues à plat qui les croisent (comme une ville bâtie sur une colline),
+## 6 × 19 îlots, chacun coupé en deux lots en terrasse, l'un de plain-pied avec la rue du haut, l'autre avec celle du bas.
 ## On circule sur les trottoirs, les toits, les coursives, dans les parkings et les ruelles. Repère : l'origine est au départ, y = 0.
 
-const RANGS := 16
+const RANGS := 19
 const PAS := 64.0
 const RUE := 16.0                        # largeur d'une rue en travers, trottoirs compris
 const ILOT := 48.0
-const CHUTES := [10.0, 13.0, 9.0, 15.0, 11.0, 12.0, 9.0, 14.0, 12.0, 10.0, 15.0, 9.0, 12.0, 16.0, 11.0, 13.0]
+const CHUTES := [10.0, 13.0, 9.0, 15.0, 11.0, 12.0, 9.0, 14.0, 12.0, 10.0, 15.0, 9.0, 12.0, 13.0, 9.0, 14.0, 16.0, 11.0, 13.0]
 ## avenues : [axe, largeur totale, trottoir]
 const AVENUES := [[-200.0, 16.0, 3.4], [-136.0, 16.0, 3.4], [-71.0, 18.0, 3.8], [0.0, 28.0, 4.2], [71.0, 18.0, 3.8], [136.0, 16.0, 3.4], [200.0, 16.0, 3.4]]
 const TERRE_PLEIN := 5.0
@@ -20,14 +20,23 @@ const QUARTIERS := [
 	[4, "VIEUX QUARTIER", "LANTERNES ET TUILES", Color(1.0, 0.45, 0.2), Color(1.0, 0.62, 0.32), Color(0.1, 0.055, 0.12), 0.003, Color(0.34, 0.14, 0.3), Color(0.32, 0.2, 0.42)],
 	[7, "JARDINS NOYÉS", "LA MOUSSE A GAGNÉ", Color(0.4, 1.0, 0.65), Color(0.72, 1.0, 0.82), Color(0.03, 0.1, 0.11), 0.004, Color(0.09, 0.24, 0.3), Color(0.12, 0.34, 0.36)],
 	[10, "LES ATELIERS", "FORGES ET CONTENEURS", Color(1.0, 0.6, 0.15), Color(1.0, 0.7, 0.36), Color(0.12, 0.065, 0.04), 0.0036, Color(0.42, 0.18, 0.1), Color(0.34, 0.22, 0.24)],
-	[13, "QUARTIER GELÉ", "IL NEIGE SOUS LA TERRE", Color(0.75, 0.9, 1.0), Color(0.8, 0.9, 1.0), Color(0.11, 0.15, 0.24), 0.0038, Color(0.24, 0.3, 0.52), Color(0.34, 0.42, 0.7)],
-	[16, "LE BELVÉDÈRE", "AU BORD DU VIDE", Color(0.7, 0.4, 1.0), Color(0.75, 0.7, 1.0), Color(0.055, 0.05, 0.19), 0.002, Color(0.24, 0.14, 0.52), Color(0.26, 0.24, 0.64)],
+	[13, "LES BAS-FONDS", "TÔLE, BOUE ET NÉONS MORTS", Color(0.85, 0.95, 0.3), Color(0.95, 0.95, 0.52), Color(0.075, 0.08, 0.045), 0.0046, Color(0.26, 0.26, 0.12), Color(0.27, 0.29, 0.24)],
+	[16, "QUARTIER GELÉ", "IL NEIGE SOUS LA TERRE", Color(0.75, 0.9, 1.0), Color(0.8, 0.9, 1.0), Color(0.11, 0.15, 0.24), 0.0038, Color(0.24, 0.3, 0.52), Color(0.34, 0.42, 0.7)],
+	[19, "LE BELVÉDÈRE", "AU BORD DU VIDE", Color(0.7, 0.4, 1.0), Color(0.75, 0.7, 1.0), Color(0.055, 0.05, 0.19), 0.002, Color(0.24, 0.14, 0.52), Color(0.26, 0.24, 0.64)],
 ]
 const TAILLES := {"brique": [21, 21, 20], "carrele": [21, 21, 23], "beton_a": [21, 21, 17], "beton_b": [21, 21, 30], "enduit_a": [21, 21, 14], "plaque": [21, 21, 20], "barre": [45, 21, 30], "bureaux": [45, 21, 23],
-	"crayons": [21, 18, 18], "parking": [45, 21, 14], "halle": [45, 21, 10], "usine": [45, 21, 13], "silo": [21, 21, 12], "maison_a": [11.4, 9.5, 6], "maison_b": [7.6, 7.6, 9], "maison_c": [15.2, 7.6, 3],
+	"residence": [21, 21, 29], "ruine_a": [20.4, 20.4, 18], "ruine_b": [20.4, 20.4, 25], "ruine_c": [20.4, 20.4, 11], "taudis_a": [21, 21, 10], "taudis_b": [21, 21, 10], "taudis_c": [21, 21, 10],
+	"pauvre_a": [21, 21, 24], "pauvre_b": [21, 21, 17], "pauvre_c": [21, 21, 30], "barre_p": [45, 21, 26], "crayons": [21, 18, 18], "parking": [45, 21, 14], "halle": [45, 21, 10], "usine": [45, 21, 13], "silo": [21, 21, 12], "maison_a": [11.4, 9.5, 6], "maison_b": [7.6, 7.6, 9], "maison_c": [15.2, 7.6, 3],
 	"tour_a": [33, 18, 128], "tour_b": [21, 18, 96], "tour_c": [23, 14, 168], "tour_d": [36, 15, 84], "tour_e": [15, 15, 140], "tour_f": [30, 18, 110]}
 const CHANTIER := Vector3(38.0, -115.0 + 0.16, -648.0)   # cour plate du colosse, à cheval sur la 11e rue
-const PORTEES := {"lampadaire": 260.0, "feu": 200.0, "poteau": 260.0, "garde": 220.0, "arbre_a": 320.0, "arbre_b": 300.0, "arbre_c": 300.0, "sapin": 300.0, "lierre": 260.0, "conteneur": 320.0}
+const PORTEES := {"lampadaire": 260.0, "feu": 200.0, "poteau": 260.0, "garde": 220.0, "arbre_a": 320.0, "arbre_b": 300.0, "arbre_c": 300.0, "sapin": 300.0, "lierre": 260.0, "conteneur": 320.0, "arbre_mort": 300.0, "epave": 200.0, "cabane_a": 280.0, "cabane_b": 280.0, "cabane_c": 280.0, "egout": 80.0, "avaloir": 60.0, "vapeur": 110.0, "tache_0": 70.0, "tache_1": 70.0, "papiers_0": 70.0, "papiers_1": 70.0, "terrasse": 90.0, "caddie": 90.0, "cable_sol": 60.0, "grille_arbre": 80.0, "velo": 90.0, "cone": 100.0}
+## immeubles ouverts à tous les vents : on voit au travers
+const PERCES := ["parking", "ruine_a", "ruine_b", "ruine_c", "taudis_a", "taudis_b", "taudis_c"]
+## immeubles avec des boutiques au pied : le trottoir devant leur appartient
+const BOUTIQUES := ["brique", "carrele", "beton_a", "beton_b", "enduit_a", "barre", "crayons", "residence", "pauvre_a", "pauvre_b", "pauvre_c", "barre_p"]
+## saleté de chaque quartier
+const SALE := [0.4, 0.55, 0.3, 0.7, 1.0, 0.25, 0.1]
+const LUNE := Vector3(-292.0, -164.0 + 0.16, -904.0)   # jetée de Monsieur Lune, au bout de la 15e rue
 
 static var niv := PackedFloat32Array()
 
@@ -35,6 +44,7 @@ var rails: Array = []                    # barres à glisser, dans le repère de
 var places: Array = []                   # [centre, rayon, rang] : lieux dégagés (robots, boss)
 var lampes: Array[OmniLight3D] = []
 var rng := RandomNumberGenerator.new()
+var sale := RandomNumberGenerator.new()  # tirages à part pour la crasse : elle ne déplace pas la ville
 var _lots := {}                          # rang → nom → [transformations]
 var _corps := {}                         # rang → StaticBody3D
 var _cables: SurfaceTool
@@ -106,6 +116,7 @@ static func sol_net(x: float, z: float) -> float:
 func construire() -> void:
 	niveaux()
 	rng.seed = 5
+	sale.seed = 11
 	_cables = SurfaceTool.new()
 	_cables.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for r in RANGS + 1:
@@ -216,7 +227,7 @@ func batiment(r: int, nom: String, p: Vector3, rot: float) -> void:
 	mi.set_instance_shader_parameter("variante", Vector4(g * rng.randf_range(0.92, 1.08), g, g * rng.randf_range(0.92, 1.1), rng.randf()))
 	add_child(mi)
 	_solide(r, a[1], mi.transform)
-	if TAILLES.has(nom) and nom != "parking":
+	if TAILLES.has(nom) and nom not in PERCES:
 		var t: Array = TAILLES[nom]
 		var oc := OccluderInstance3D.new()
 		var b := BoxOccluder3D.new()
@@ -392,7 +403,12 @@ func _avenue(r: int, i: int) -> void:
 				var c := 1.0 if rng.randf() < 0.5 else -1.0
 				var z := z0 - 8.0 - k * 22.0 - rng.randf_range(0.0, 10.0)
 				var d := (pente(z - 2.0) - pente(z + 2.0)) / 4.0
+				if sale.randf() < (0.85 if q == 4 else (0.3 if i == 0 or i == 6 else 0.0)):
+					_penche(r, "epave", x + c * (w - t - 1.5), z, 0.0, PI if c > 0.0 else 0.0)
+					rng.randf()
+					continue
 				pose(r, "taxi" if rng.randf() < 0.6 else "sport", Vector3(x + c * (w - t - 1.55), pente(z) + 0.22, z), PI if c > 0.0 else 0.0, atan(d) * (-1.0 if c > 0.0 else 1.0) * -1.0)
+	_salir_avenue(r, i, q)
 	# élan supplémentaire en haut de certaines pentes
 	if (r * 3 + i) % 4 == 1:
 		var tz := z0 + 5.5
@@ -465,6 +481,11 @@ func _plante(r: int, p: Vector3, q: int) -> void:
 		1: pose(r, "arbre_c", p, rng.randf() * TAU)
 		2: pose(r, "arbre_a" if rng.randf() < 0.6 else "arbre_b", p, rng.randf() * TAU)
 		3: pose(r, "barriere", p, PI * 0.5)
+		4:
+			if sale.randf() < 0.55:
+				pose(r, "arbre_mort", p, sale.randf() * TAU)
+			else:
+				_penche(r, ["gravats", "pneus", "sacs_1", "canape"][sale.randi() % 4], 0.0, p.z, BORD + 0.1, sale.randf() * TAU)
 		_: pose(r, "sapin", p, rng.randf() * TAU)
 
 
@@ -499,6 +520,7 @@ func _traverse(r: int, i: int) -> void:
 	lampe(Vector3((x0 + x1) * 0.5, y + 6.9, zl - c * 2.5), QUARTIERS[q][4])
 	if r == 10 and i == 3:
 		return                                   # la cour du colosse reste dégagée
+	_salir_traverse(r, i, q, x0, x1, y)
 	# étals, abris, distributeurs, poteaux électriques
 	var p := Vector3(rng.randf_range(x0 + 8.0, x1 - 8.0), y + BORD, 0)
 	if r > 0:
@@ -506,9 +528,10 @@ func _traverse(r: int, i: int) -> void:
 			p.z = z0 - 1.2
 			pose(r, "etal", p + Vector3(0, 0, -0.3), PI)
 			lampe(p + Vector3(0, 2.3, -1.4), Color(1.0, 0.55, 0.25), 8.0, 2.0)
+			_gargote(r, p + Vector3(0, 0, -0.3))
 		elif rng.randf() < 0.5:
 			pose(r, "abri", Vector3(p.x, p.y, z0 - 1.6), PI)
-	if q != 0 and q != 5:
+	if q != 0 and q != 6:
 		var h := 9.6
 		var pa := Vector3(x0 + 1.0, y, z0 - RUE + 0.8)
 		var pb := Vector3(x1 - 1.0, y, z0 - RUE + 0.8)
@@ -576,11 +599,12 @@ func _dalle(r: int, x0: float, x1: float, z0: float, z1: float, y: float, ep: fl
 
 
 const LOTS := [
-	[["tour_a"], ["tour_c"], ["tour_f"], ["plaque", "carrele"], ["tour_b"], ["halle"], ["tour_d"], ["crayons", "plaque"], ["bureaux"], ["tour_e"], ["*skate"], ["parking"], ["carrele", "crayons"]],
+	[["tour_a"], ["tour_c"], ["tour_f"], ["plaque", "carrele"], ["tour_b"], ["halle"], ["tour_d"], ["crayons", "plaque"], ["bureaux"], ["residence", "crayons"], ["tour_e"], ["*skate"], ["parking"], ["carrele", "crayons"]],
 	[["*maisons"], ["*maisons"], ["*maisons"], ["enduit_a", "brique"], ["crayons", "enduit_a"], ["*maisons"], ["carrele", "brique"], ["tour_b"], ["*jardin"]],
-	[["*jardin"], ["barre"], ["beton_b", "beton_a"], ["*jardin"], ["tour_e"], ["enduit_a", "beton_b"], ["*jardin"], ["bureaux"]],
+	[["*jardin"], ["barre"], ["beton_b", "beton_a"], ["*jardin"], ["tour_e"], ["enduit_a", "beton_b"], ["*jardin"], ["residence", "beton_a"], ["bureaux"]],
 	[["usine"], ["silo", "beton_a"], ["*depot"], ["usine"], ["parking"], ["brique", "silo"], ["*depot"], ["tour_f"]],
-	[["barre"], ["beton_b", "carrele"], ["*skate"], ["tour_d"], ["bureaux"], ["*jardin"], ["beton_a", "beton_b"], ["tour_c"]],
+	[["ruine_a", "taudis_a"], ["*camp"], ["pauvre_a", "taudis_b"], ["barre_p"], ["taudis_c", "ruine_b"], ["*casse"], ["pauvre_c", "pauvre_b"], ["taudis_a", "taudis_b"], ["*camp"], ["ruine_c", "pauvre_a"], ["taudis_b", "pauvre_c"]],
+	[["barre"], ["beton_b", "residence"], ["*skate"], ["tour_d"], ["bureaux"], ["*jardin"], ["beton_a", "beton_b"], ["tour_c"]],
 ]
 
 
@@ -606,6 +630,9 @@ func _ilot(r: int, i: int) -> void:
 			continue
 		var choix: Array = LOTS[q]
 		var l: Array = choix[(r * 7 + i * 5 + h * 3 + rng.randi() % 3) % choix.size()]
+		if (i == 0 or i == 5) and q < 4 and r > 0 and sale.randf() < 0.5:
+			# les deux lisières de la ville sont déjà à moitié tombées
+			l = LOTS[4][sale.randi() % LOTS[4].size()]
 		if r == 0 and h == 0 and (i == 2 or i == 3):
 			l = [["tour_a"], ["tour_c"]][i - 2]
 		match l[0]:
@@ -613,18 +640,26 @@ func _ilot(r: int, i: int) -> void:
 			"*maisons": _maisons(r, x0, x1, zc, y, av)
 			"*jardin": _jardin(r, x0, x1, zc, y, q)
 			"*depot": _depot(r, xc, zc, y, av)
+			"*camp": _camp(r, xc, zc, y, av)
+			"*casse": _casse(r, xc, zc, y, av)
 			_:
 				if l.size() == 1:
 					var d: float = TAILLES[l[0]][1]
 					batiment(r, l[0], Vector3(xc, y, zc + av * maxf(0.0, (23.0 - (24.0 if (l[0] as String).begins_with("tour") else d)) * 0.5)), rot)
+					if l[0] in BOUTIQUES:
+						_devanture(r, xc, 42.0, zc + av * 12.0, y, av, q)
 				else:
 					for k in 2:
 						batiment(r, l[k], Vector3(xc + (k * 2 - 1) * 12.4 * av, y, zc + av * 1.2), rot)
+						if l[k] in BOUTIQUES:
+							_devanture(r, xc + (k * 2 - 1) * 12.4 * av, 19.0, zc + av * 12.0, y, av, q)
+					_ruelle(r, xc, zc, y, av, q)
 		# lumières colorées des vitrines
 		if q != 2 and not (l[0] as String).begins_with("*"):
 			for k in 2:
-				var c: Color = [Color(0.2, 0.6, 1.0), Color(0.65, 0.25, 1.0), Color(1.0, 0.75, 0.5), Color(1.0, 0.2, 0.45)][rng.randi() % 4] if q == 0 else (Color(1.0, 0.7, 0.42) if q == 1 or q == 3 else Color(0.75, 0.88, 1.0))
+				var c: Color = [Color(0.2, 0.6, 1.0), Color(0.65, 0.25, 1.0), Color(1.0, 0.75, 0.5), Color(1.0, 0.2, 0.45)][rng.randi() % 4] if q == 0 else (Color(1.0, 0.7, 0.42) if q == 1 or q == 3 else ([Color(0.8, 1.0, 0.4), Color(1.0, 0.72, 0.35), Color(0.3, 1.0, 0.75)][rng.randi() % 3] if q == 4 else Color(0.75, 0.88, 1.0)))
 				lampe(Vector3(xc + (k * 2 - 1) * 12.0, y + 3.6, zc + av * 13.5), c, 11.0, 2.2)
+	_murs(r, x0, x1, z0, zm, q, i)
 	# passerelle d'un îlot à l'autre, au-dessus de l'avenue
 	if i < AVENUES.size() - 2 and i != 2 and (r + i) % 3 == 0:
 		_passerelle(r, x1, x1 + float(b[1]), zm + 1.6, niv[r] + BORD)
@@ -671,7 +706,7 @@ func _maisons(r: int, x0: float, x1: float, zc: float, y: float, av: float) -> v
 
 
 func _jardin(r: int, x0: float, x1: float, zc: float, y: float, q: int) -> void:
-	var gel := q == 4
+	var gel := q == 5
 	for k in 9:
 		var p := Vector3(rng.randf_range(x0 + 3.0, x1 - 3.0), y - 0.05, zc + rng.randf_range(-9.0, 9.0))
 		pose(r, "sapin" if gel else (["arbre_a", "arbre_b", "arbre_c"] if q == 1 else ["arbre_a", "arbre_a", "arbre_b"])[k % 3], p, rng.randf() * TAU)
@@ -733,6 +768,215 @@ func _chantier(r: int, xc: float, zc: float, y: float, av: float) -> void:
 		pose(r, "@roche_mousse_%d" % (1 + rng.randi() % 13), Vector3(xc + rng.randf_range(-21.0, 21.0), y - 0.15, zc - av * rng.randf_range(5.5, 8.0)), rng.randf() * TAU, 0.0, false)
 
 
+# ---------------------------------------------------------------- crasse, restaurants, misère
+
+## Pose un objet couché dans la pente d'une avenue
+func _penche(r: int, nom: String, x: float, z: float, dy: float, rot: float, dur := true) -> void:
+	var d := (pente(z - 1.0) - pente(z + 1.0)) * 0.5
+	_poser_t(r, nom, Transform3D(Basis(Vector3.RIGHT, atan(d)) * Basis(Vector3.UP, rot), Vector3(x, pente(z) + dy, z)), dur)
+
+
+func _feu(r: int, p: Vector3) -> void:
+	pose(r, "fut", p, sale.randf() * TAU)
+	pose(r, "flamme", p + Vector3(0, 0.78, 0), sale.randf() * TAU, 0.0, false)
+	lampe(p + Vector3(0, 1.5, 0), Color(1.0, 0.42, 0.12), 11.0, 2.6)
+
+
+## Chaussée d'une avenue : plaques d'égout dans l'axe des voies, grilles là où l'eau s'écoule, taches sous les véhicules, papiers au caniveau
+func _salir_avenue(r: int, i: int, q: int) -> void:
+	var a: Array = AVENUES[i]
+	var x: float = a[0]
+	var w: float = float(a[1]) * 0.5
+	var b: float = w - float(a[2])             # bord du trottoir
+	var z0 := -(r * PAS + RUE)
+	var k_: float = maxf(SALE[q], 0.75 if (i == 0 or i == 6) and q < 5 else 0.0)
+	for k in 2:
+		var z := z0 - 9.0 - k * 21.0 - sale.randf_range(0.0, 6.0)
+		var xx := x + (1.0 if (k + r) % 2 else -1.0) * (b * 0.46 if i != 3 else 5.6)
+		if q == 4 and k == 0 and sale.randf() < 0.3:
+			_penche(r, "egout_ouvert", xx, z, 0.0, sale.randf() * TAU)
+		else:
+			_penche(r, "egout", xx, z, 0.0, sale.randf() * TAU, false)
+			if sale.randf() < 0.5:
+				pose(r, "vapeur", Vector3(xx, pente(z) + 0.02, z), 0.0, 0.0, false)
+	for c in [-1.0, 1.0]:
+		for z in [z0 - 5.0, z0 - 25.0, z0 - ILOT + 2.5]:
+			_penche(r, "avaloir", x + c * (b - 0.3), z, 0.0, PI * 0.5, false)
+		# papiers et taches, au pied des bordures
+		for k in 1 + int(k_ * 3.0):
+			var z := z0 - sale.randf_range(3.0, 45.0)
+			_penche(r, "papiers_%d" % (sale.randi() % 2), x + c * (b - 1.4), z, 0.0, sale.randf() * TAU, false)
+		if sale.randf() < k_:
+			_penche(r, "papiers_%d" % (sale.randi() % 2), x + c * (w - 1.9), z0 - sale.randf_range(3.0, 45.0), BORD, sale.randf() * TAU, false)
+		if sale.randf() < k_:
+			_penche(r, "tache_%d" % (sale.randi() % 2), x + c * (w - 1.8), z0 - sale.randf_range(3.0, 45.0), BORD, sale.randf() * TAU, false)
+		# contre les murs : armoires, sacs, cartons, vieilleries
+		for k in 1 + int(k_ * 2.6):
+			var z := z0 - 6.0 - k * 12.0 - sale.randf_range(0.0, 8.0)
+			var l: Array = ["armoire", "sacs_0", "cartons", "sacs_1"] if k_ < 0.6 else ["sacs_1", "cartons", "canape", "teles", "caddie", "pneus", "velo", "armoire", "palettes", "sacs_1", "benne"]
+			var nom: String = l[sale.randi() % l.size()]
+			_penche(r, nom, x + c * (w - (0.35 if nom in ["armoire", "velo"] else 0.75)), z, BORD, -c * PI * 0.5 + (0.0 if nom == "armoire" else sale.randf_range(-0.25, 0.25)) + (PI * 0.5 if nom == "velo" else 0.0))
+	if sale.randf() < 0.22 + k_ * 0.2:
+		# un trou de chantier recouvert d'une tôle, balisé
+		var c := 1.0 if sale.randf() < 0.5 else -1.0
+		var z := z0 - sale.randf_range(12.0, 38.0)
+		var xx := x + c * (b * 0.55 if i != 3 else 7.4)
+		_penche(r, "plaque_acier", xx, z, 0.0, sale.randf_range(-0.1, 0.1), false)
+		for k in 4:
+			_penche(r, "cone", xx + (k % 2 * 2 - 1) * 1.6, z + (k / 2 * 2 - 1) * 1.3, 0.0, sale.randf() * TAU, false)
+	if q == 1 and i == 3 or q == 2 and i == 3:
+		for k in 4:
+			_penche(r, "grille_arbre", 0.0, z0 - 6.0 - k * 11.5, BORD + 0.1, 0.0, false)
+
+
+func _salir_traverse(r: int, i: int, q: int, x0: float, x1: float, y: float) -> void:
+	var z0 := -r * PAS
+	var k_: float = maxf(SALE[q], 0.75 if (i == 0 or i == 5) and q < 5 else 0.0)
+	var xe := lerpf(x0, x1, sale.randf_range(0.2, 0.8))
+	var ze := z0 - RUE * 0.5 + (2.2 if (r + i) % 2 else -2.2)
+	pose(r, "egout", Vector3(xe, y, ze), sale.randf() * TAU, 0.0, false)
+	if sale.randf() < 0.45:
+		pose(r, "vapeur", Vector3(xe, y + 0.02, ze), 0.0, 0.0, false)
+	for c in [z0 - 3.7, z0 - RUE + 3.7]:
+		for xx in [x0 + 3.0, x1 - 3.0]:
+			pose(r, "avaloir", Vector3(xx, y, c), 0.0, 0.0, false)
+	for k in 1 + int(k_ * 4.0):
+		var haut := sale.randf() < 0.5
+		pose(r, "papiers_%d" % (sale.randi() % 2), Vector3(sale.randf_range(x0 + 2.0, x1 - 2.0), y, z0 - 4.9 if haut else z0 - RUE + 4.9), sale.randf() * TAU, 0.0, false)
+		if sale.randf() < 0.6:
+			pose(r, "tache_%d" % (sale.randi() % 2), Vector3(sale.randf_range(x0 + 2.0, x1 - 2.0), y + BORD, z0 - 1.8 if sale.randf() < 0.5 else z0 - RUE + 1.8), sale.randf() * TAU, 0.0, false)
+	if q == 4:
+		for k in 2:
+			var xx := lerpf(x0, x1, 0.25 + 0.5 * k) + sale.randf_range(-4.0, 4.0)
+			match sale.randi() % 4:
+				0: _feu(r, Vector3(xx, y + BORD, z0 - RUE + 2.4))
+				1: pose(r, "epave", Vector3(xx, y, z0 - RUE + 4.9), PI * 0.5 + sale.randf_range(-0.2, 0.2))
+				2: pose(r, "gravats", Vector3(xx, y + BORD, z0 - RUE + 1.8), sale.randf() * TAU)
+				3: pose(r, "cable_sol", Vector3(xx, y + BORD, z0 - RUE + 1.6), PI * 0.5, 0.0, false)
+
+
+## Étal de rue : tabourets, ardoise, bannières au vent
+func _gargote(r: int, p: Vector3) -> void:
+	var n := sale.randi() % 8
+	pose(r, "chevalet_%d" % n, p + Vector3(-2.6, 0, -1.3), PI * 0.5 + 0.3)
+	pose(r, "banniere_%d" % n, p + Vector3(-2.0, 0, -0.5), PI)
+	pose(r, "banniere_%d" % ((n + 3) % 8), p + Vector3(2.6, 0, -0.5), PI)
+	pose(r, "terrasse", p + Vector3(3.9, 0, -0.4), sale.randf() * TAU, 0.0, false)
+	pose(r, "sacs_0", p + Vector3(-3.6, 0, 0.7), sale.randf() * TAU, 0.0, false)
+
+
+## Trottoir devant un immeuble à boutiques : chevalets et caissons lumineux aux portes, bannières, une terrasse. zf : ligne de façade
+func _devanture(r: int, xc: float, large: float, zf: float, y: float, av: float, q: int) -> void:
+	var pauvre := q == 4
+	var n := int(large / 6.4)
+	var base := sale.randi() % 8
+	for k in n:
+		var x := xc - large * 0.5 + (k + 0.5) * large / n + sale.randf_range(-0.7, 0.7)
+		var p := Vector3(x, y, zf + av * 0.75)
+		var face := 0.0 if av > 0.0 else PI
+		match (k * 3 + base) % (6 if pauvre else 5):
+			0, 1:
+				pose(r, "chevalet_%d" % ((base + k * 3) % 8), p + Vector3(0, 0, av * 0.25), PI * 0.5 + sale.randf_range(-0.35, 0.35))
+			2:
+				pose(r, "totem_%d" % ((base + k) % 4), p, PI * 0.5 + sale.randf_range(-0.2, 0.2))
+				lampe(p + Vector3(0, 1.2, av * 0.5), [Color(1.0, 0.3, 0.5), Color(0.3, 0.8, 1.0), Color(1.0, 0.75, 0.3)][(base + k) % 3], 6.0, 0.9)
+			3:
+				for j in 2:
+					pose(r, "banniere_%d" % ((base + k) % 8), p + Vector3(j * 1.3, 0, -av * 0.2), face)
+			4:
+				pose(r, "terrasse", p + Vector3(0, 0, av * 0.35), sale.randf() * TAU, 0.0, false)
+				pose(r, "chevalet_%d" % ((base + k * 5) % 8), p + Vector3(1.7, 0, 0.0), PI * 0.5 + 0.2)
+			5:
+				pose(r, ["sacs_1", "cartons", "canape", "teles"][sale.randi() % 4], p, face)
+	if sale.randf() < 0.5:
+		pose(r, "velo", Vector3(xc + large * 0.5 - 0.6, y, zf + av * 0.35), PI * 0.5)
+
+
+## Ruelle entre deux immeubles : c'est là que finissent les poubelles
+func _ruelle(r: int, xc: float, zc: float, y: float, av: float, q: int) -> void:
+	var k_: float = SALE[q]
+	pose(r, "benne", Vector3(xc - 1.15, y, zc + av * 6.0), PI * 0.5)
+	pose(r, "sacs_%d" % (1 if k_ > 0.35 else 0), Vector3(xc + 1.1, y, zc + av * 8.6), PI * 0.5 * av)
+	pose(r, ["palettes", "cartons"][sale.randi() % 2], Vector3(xc + 1.1, y, zc - av * 2.0), PI * 0.5)
+	pose(r, "tache_%d" % (sale.randi() % 2), Vector3(xc, y, zc + av * 4.0), 0.4, 0.0, false)
+	pose(r, "papiers_0", Vector3(xc, y, zc), 1.0, 0.0, false)
+	if k_ > 0.5:
+		pose(r, ["pneus", "teles", "caddie", "canape"][sale.randi() % 4], Vector3(xc - 1.0, y, zc - av * 5.0), PI * 0.5)
+		if sale.randf() < k_ * 0.6:
+			_feu(r, Vector3(xc + 0.6, y, zc + av * 2.0))
+			return
+	lampe(Vector3(xc, y + 3.4, zc + av * 3.0), Color(0.9, 1.0, 0.7) if k_ > 0.5 else Color(0.6, 0.75, 1.0), 9.0, 0.8)
+
+
+## Murs de soutènement : tags, affiches, coulures. Le long des avenues, et dans la venelle entre les deux terrasses
+func _murs(r: int, x0: float, x1: float, z0: float, zm: float, q: int, i: int) -> void:
+	var k_: float = maxf(SALE[q], 0.75 if (i == 0 or i == 5) and q < 5 else 0.0)
+	var h := niv[r] - niv[r + 1]
+	for c in [[x0 - 0.015, -PI * 0.5], [x1 + 0.015, PI * 0.5]]:
+		for k in 2:
+			var z := zm + 2.3 + k * 4.2
+			var bas := pente(z - 1.7) + BORD
+			if niv[r] + BORD - pente(z) < 3.9 or sale.randf() > 0.3 + k_ * 0.6:
+				continue
+			var nom: String = "tag_%d" % (sale.randi() % 8) if sale.randf() < 0.68 else "affiches_%d" % (sale.randi() % 2)
+			pose(r, nom, Vector3(c[0], bas + (0.45 if nom.begins_with("tag") else 1.0), z), c[1], 0.0, false)
+		if h > 9.0:
+			pose(r, "coulure_%d" % (sale.randi() % 2), Vector3(c[0], niv[r] + BORD - 5.0, zm + 1.7), c[1], 0.0, false)
+	for k in 1 + int(k_ * 4.0):
+		var x := sale.randf_range(x0 + 3.0, x1 - 3.0)
+		if sale.randf() < 0.6:
+			pose(r, "tag_%d" % (sale.randi() % 8), Vector3(x, niv[r + 1] + BORD + 0.4, zm - 0.015), PI, 0.0, false)
+		else:
+			pose(r, "coulure_%d" % (sale.randi() % 2), Vector3(x, niv[r] + BORD - 5.0, zm - 0.015), PI, 0.0, false)
+
+
+## Campement : cabanes tournées vers un feu, épaves, canapé crevé, arbres morts ; de la boue partout
+func _camp(r: int, xc: float, zc: float, y: float, av: float) -> void:
+	var feu := Vector3(xc, y, zc + av * 2.0)
+	_feu(r, feu)
+	_feu(r, Vector3(xc + 16.5, y, zc + av * 8.0))
+	for k in 6:
+		var p := Vector3(xc - 19.5 + k * 7.8, y, zc - av * (7.4 + sale.randf_range(-0.8, 1.2)))
+		pose(r, "cabane_%s" % ["a", "b", "c"][(k + r) % 3], p, (0.0 if av > 0.0 else PI) + sale.randf_range(-0.22, 0.22))
+	for c in [-1.0, 1.0]:
+		pose(r, "cabane_%s" % ["b", "c"][int(c > 0.0)], Vector3(xc + c * 20.0, y, zc + av * 1.5), -c * PI * 0.5)
+	pose(r, "canape", feu + Vector3(-2.6, 0, 0.4), PI * 0.5)
+	pose(r, "canape", feu + Vector3(1.0, 0, -av * 2.8), 0.0 if av > 0.0 else PI)
+	pose(r, "terrasse", feu + Vector3(2.8, 0, 0.8), 0.5, 0.0, false)
+	pose(r, "epave", Vector3(xc - 11.0, y, zc + av * 7.0), 0.8 * av)
+	pose(r, "epave", Vector3(xc + 9.5, y, zc + av * 6.5), 2.2)
+	pose(r, "arbre_mort", Vector3(xc - 15.5, y - 0.1, zc + av * 8.8), 1.0)
+	pose(r, "arbre_mort", Vector3(xc + 13.0, y - 0.1, zc - av * 2.0), 2.4)
+	for n in ["pneus", "teles", "sacs_1", "gravats", "caddie", "palettes", "cartons", "sacs_1"]:
+		pose(r, n, Vector3(xc + sale.randf_range(-17.0, 17.0), y, zc + av * sale.randf_range(7.4, 10.5)), sale.randf() * TAU)
+	for k in 6:
+		pose(r, "tache_%d" % (k % 2), Vector3(xc + sale.randf_range(-18.0, 18.0), y, zc + sale.randf_range(-3.0, 9.0) * av), sale.randf() * TAU, 0.0, false)
+	for k in 3:
+		_guirlande(Vector3(xc - 16.0 + k * 12.0, y + 3.4, zc - av * 6.0), Vector3(xc - 12.0 + k * 11.0, y + 4.4, zc + av * 8.6), k == 1, r)
+	places.append([Vector3(xc + 5.0, y, zc + av * 1.0), 6.0, r])
+
+
+## Casse : épaves empilées, pneus, conteneurs habités
+func _casse(r: int, xc: float, zc: float, y: float, av: float) -> void:
+	for k in 5:
+		for e in 1 + (k * 7 + r) % 3:
+			var p := Vector3(xc - 18.0 + k * 5.2 + sale.randf_range(-0.3, 0.3), y + e * 1.32, zc - av * 7.5)
+			pose(r, "epave", p, sale.randf_range(-0.12, 0.12) + PI * (e % 2))
+	for k in 2:
+		pose(r, "conteneur", Vector3(xc + 14.5, y + k * 2.62, zc - av * 7.0), PI * 0.5 + 0.12 * k)
+	pose(r, "cabane_b", Vector3(xc + 14.5, y + 5.3, zc - av * 7.0), 0.0 if av > 0.0 else PI)
+	pose(r, "epave", Vector3(xc + 6.0, y, zc + av * 4.0), 1.1)
+	for k in 4:
+		pose(r, "pneus", Vector3(xc - 19.0 + k * 1.9, y, zc + av * (2.0 + (k % 2) * 1.4)), k * 1.7)
+	for n in ["palettes", "gravats", "teles", "gravats", "caddie", "benne"]:
+		pose(r, n, Vector3(xc + sale.randf_range(-18.0, 18.0), y, zc + av * sale.randf_range(6.5, 10.0)), sale.randf() * TAU)
+	for k in 5:
+		pose(r, "tache_0", Vector3(xc + sale.randf_range(-18.0, 18.0), y, zc + sale.randf_range(-6.0, 9.0)), sale.randf() * TAU, 0.0, false)
+	_feu(r, Vector3(xc - 2.0, y, zc + av * 1.0))
+	lampe(Vector3(xc + 9.0, y + 6.5, zc - av * 3.0), Color(0.85, 1.0, 0.5), 20.0, 3.0)
+	places.append([Vector3(xc + 1.0, y, zc), 5.0, r])
+
+
 # ---------------------------------------------------------------- extrémités
 
 ## Esplanade de l'ascenseur, au-dessus de la première rue : dos à la falaise de tours
@@ -776,8 +1020,8 @@ func _belvedere() -> void:
 		batiment(RANGS, "tour_f" if c < 0 else "tour_a", Vector3(c * 82.0, h, z0 - 14.0), 0.0)
 		for k in 4:
 			var p := Vector3(c * (30.0 + k * 22.0), h, z0 - 100.0)
-			_lampadaire(RANGS, p, 1.0 if c > 0 else -1.0, 5)
-			_lampadaire(RANGS, Vector3(c * 58.0, h, z0 - 10.0 - k * 24.0), c, 5)
+			_lampadaire(RANGS, p, 1.0 if c > 0 else -1.0, 6)
+			_lampadaire(RANGS, Vector3(c * 58.0, h, z0 - 10.0 - k * 24.0), c, 6)
 		pose(RANGS, "quart", Vector3(c * 92.0, h, z0 - 60.0), -c * PI * 0.5)
 		pose(RANGS, "etal", Vector3(c * 24.0, h, z0 - 5.0), 0.0)
 		lampe(Vector3(c * 24.0, h + 2.4, z0 - 6.5), Color(1.0, 0.55, 0.25), 9.0, 2.2)
@@ -817,13 +1061,15 @@ func _bords() -> void:
 			xx += 4.0
 
 
-func _poser_t(r: int, nom: String, t: Transform3D) -> void:
+func _poser_t(r: int, nom: String, t: Transform3D, dur := true) -> void:
 	if not _lots.has(r):
 		_lots[r] = {}
 	if not _lots[r].has(nom):
 		_lots[r][nom] = []
 	_lots[r][nom].append(t)
-	_solide(r, Matieres.modele(nom)[1], t)
+	var f: Shape3D = Matieres.modele(nom)[1]
+	if dur and f:
+		_solide(r, f, t)
 
 
 ## Les autres villes au loin, plantées dans la brume du vide
@@ -836,10 +1082,10 @@ func _horizon() -> void:
 			var a := rng.randf() * TAU
 			var p := Vector3.ZERO
 			for essai in 20:
-				p = Vector3(rng.randf_range(-1100, 1100), 0, rng.randf_range(-2100, 700))
-				if absf(p.x) > 285.0 or p.z > 135.0 or p.z < -1270.0:
+				p = Vector3(rng.randf_range(-1100, 1100), 0, rng.randf_range(-2300, 700))
+				if absf(p.x) > (285.0 if absf(p.z - LUNE.z) > 190.0 or p.x > 0.0 else 520.0) or p.z > 135.0 or p.z < -1470.0:
 					break
-			if absf(p.x) <= 285.0 and p.z <= 135.0 and p.z >= -1270.0:
+			if absf(p.x) <= (285.0 if absf(p.z - LUNE.z) > 190.0 or p.x > 0.0 else 520.0) and p.z <= 135.0 and p.z >= -1470.0:
 				continue
 			var base := clampf(p.z * 0.18, -230.0, 0.0)
 			p.y = base - (tailles[k] as Vector3).y * rng.randf_range(0.35, 0.8)

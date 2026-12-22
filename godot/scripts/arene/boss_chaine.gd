@@ -62,7 +62,7 @@ func _monter() -> void:
 		# ryū : fin au cou, puissant au milieu, effilé vers la queue ; ver : presque droit
 		var k := lerpf(0.72, 1.0, smoothstep(0.0, 0.25, u)) * lerpf(1.0, 0.42, smoothstep(0.45, 1.0, u)) if _vole else lerpf(1.0, 0.6, smoothstep(0.4, 1.0, u))
 		_profil.append(k)
-		var a := _piece(src, "queue" if i == n - 1 else "seg")
+		var a := _piece(src, "queue" if i == n - 1 else ("seg_b" if espece == "dragon" and i % 4 == 2 else "seg"))
 		_anneaux.append(a)
 		if i % 2 == 0:
 			_ajouter_corps(a, 0.68)

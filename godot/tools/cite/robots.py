@@ -563,156 +563,359 @@ def colosse():
 
 
 # ================================================================ dragon mécanique (unités : rayon du corps = 1)
+def lame(p, mat, pts, ep, fil=None):
+    """lame plate : contour pts (plan quelconque), épaisse au milieu, tranchante au bord ; fil : matière du liseré lumineux"""
+    P_ = [V(q) for q in pts]
+    c = sum(P_, V((0, 0, 0))) / len(P_)
+    n = V((0, 0, 0))
+    for i in range(len(P_)):
+        n += (P_[i] - c).cross(P_[(i + 1) % len(P_)] - c)
+    n = n.normalized() * ep
+    for i in range(len(P_)):
+        q, r = P_[i], P_[(i + 1) % len(P_)]
+        p.poly(mat, [c + n, q, r])
+        p.poly(mat, [c - n, r, q])
+    if fil:
+        for i in fil[1]:
+            p.cyl(fil[0], P_[i], P_[(i + 1) % len(P_)], ep * 0.35, n=5)
+
+
+def ecaille(p, mat, t, y, r, w, L, lev, h=0.03):
+    """écaille en losange couchée vers l'arrière (+Y) : racine au rayon r, pointe relevée de lev, arête centrale"""
+    def q(a, yy, rr):
+        return V((math.cos(a) * rr, yy, math.sin(a) * rr))
+    r0, r1 = r, r + lev
+    A, Bg, C, Bd, D = q(t - w * 0.72, y, r0), q(t - w, y + L * 0.5, r0 + lev * 0.55), q(t, y + L, r1), q(t + w, y + L * 0.5, r0 + lev * 0.55), q(t + w * 0.72, y, r0)
+    c0, c1 = q(t, y, r0 + h), q(t, y + L * 0.55, r0 + lev * 0.6 + h * 1.5)
+    d = q(t, 0, 1)
+    for f in ([A, c0, c1, Bg], [Bg, c1, C], [c0, D, Bd, c1], [c1, Bd, C]):
+        n = (f[1] - f[0]).cross(f[2] - f[0])
+        p.poly(mat, f if n.dot(d) > 0 else f[::-1])
+    e = d * -0.035
+    dos = [A + e, Bg + e, C + e * 0.4, Bd + e, D + e]
+    n = (dos[1] - dos[0]).cross(dos[2] - dos[0])
+    p.poly("noir", dos if n.dot(d) < 0 else dos[::-1])
+    for u, v in ((Bg, C), (C, Bd)):                     # chant de la plaque
+        f = [u, v, v + e * 0.4, u + e]
+        n = (f[1] - f[0]).cross(f[2] - f[0])
+        p.poly("alu", f if n.dot(v + u - c1 * 2) > 0 else f[::-1])
+
+
+class Tete:
+    """sections du crâne le long de -Y : (y, z du centre, demi-largeur, hauteur au-dessus, hauteur au-dessous)"""
+    def __init__(s, sec, e=0.72):
+        s.sec, s.e = sec, e
+
+    def pt(s, y, a, off=0.0):
+        S = s.sec
+        i = 0
+        while i < len(S) - 2 and y < S[i + 1][0]:
+            i += 1
+        A, B = S[i], S[i + 1]
+        t = min(max((A[0] - y) / (A[0] - B[0]), 0), 1)
+        t = t * t * (3 - 2 * t)
+        z, w, hu, hd = (A[k] + (B[k] - A[k]) * t for k in range(1, 5))
+        c, q = math.cos(a), math.sin(a)
+        return V(((w + off) * sp(c, s.e), y, z + ((hu if q > 0 else hd) + off) * sp(q, s.e)))
+
+    def peau(s, p, mat, a0, a1, y0, y1, off=0.0, ep=0.05, n=12, m=14, haut=0.0):
+        """plaque de blindage qui épouse le crâne entre deux angles (degrés) et deux abscisses ; haut : bombé"""
+        plein = a1 - a0 >= 359
+        an = [math.radians(a0 + (a1 - a0) * k / n) for k in range(n if plein else n + 1)]
+        ys = [y0 + (y1 - y0) * k / m for k in range(m + 1)]
+        def o(i, j):
+            v = math.sin(math.pi * i / m) ** 0.5 if haut else 0
+            u = 1 if plein else math.sin(math.pi * j / n) ** 0.5
+            return off + haut * v * u
+        L = [[s.pt(y, t, o(i, j)) for j, t in enumerate(an)] for i, y in enumerate(ys)]
+        p.grille(mat, L[::-1] if False else [l[::-1] for l in L], ferme=plein)
+        if plein:
+            return
+        I = lambda y, t: s.pt(y, t, off - ep)
+        for i in range(m):                              # tranches
+            for j, k in ((0, 1), (n, -1)):
+                f = [L[i][j], L[i + 1][j], I(ys[i + 1], an[j]), I(ys[i], an[j])]
+                p.poly(mat, f[::-1] if k < 0 else f)
+        for j in range(n):
+            for i, k in ((0, 1), (m, -1)):
+                f = [L[i][j + 1], L[i][j], I(ys[i], an[j]), I(ys[i], an[j + 1])]
+                p.poly(mat, f if k > 0 else f[::-1])
+
+
 def dragon():
     A, E = "blindage_d", 4.8
     r = []
-    # un anneau : âme, bague de plasma, plaques qui se recouvrent, arête, vérins
-    g = P("seg", ech=E)
-    g.cyl("noir", (0, 0.68, 0), (0, -0.68, 0), 0.66, n=24)
-    g.cyl("plasma", (0, -0.34, 0), (0, -0.44, 0), 0.8, n=30)
-    g.cyl("plasma", (0, -0.44, 0), (0, -0.34, 0), 0.8, n=30)
-    for y in (0.66, 0.44, -0.22, -0.48):
-        g.cyl("acier", (0, y, 0), (0, y - 0.09, 0), 0.76, n=30)
-    def plaque(a0, a1, ra, rb, ya, yb, mat=A, ep=0.05):
-        n = 9
-        an = [math.radians(a0 + (a1 - a0) * i / n) for i in range(n + 1)]
-        L = []
-        for y, q in ((ya, ra - ep * 1.6), (ya, ra - ep * 0.3), (ya - 0.04, ra), ((ya + yb) / 2, (ra + rb) / 2 + 0.03), (yb + 0.05, rb), (yb, rb - ep * 0.4), (yb, rb - ep * 1.6)):
-            L.append([(math.cos(t) * q, y, math.sin(t) * q) for t in an])
-        g.grille(mat, [l[::1] for l in L])
-        for t, k in ((an[0], 1), (an[-1], -1)):
-            p = [(math.cos(t) * q, y, math.sin(t) * q) for y, q in ((ya, ra), (yb, rb), (yb, rb - ep * 1.6), (ya, ra - ep * 1.6))]
-            g.poly(mat, p if k > 0 else p[::-1])
-    # évasées vers l'arrière comme des écailles
-    for a0, a1 in ((40, 140), (-28, 34), (146, 208)):
-        plaque(a0, a1, 1.08, 0.92, 0.7, -0.3)
-    for a0, a1 in ((214, 266), (274, 326)):
-        plaque(a0, a1, 1.0, 0.88, 0.66, -0.26, "acier")
-    # arête dorsale
-    for y, h in ((0.36, 0.62), (-0.22, 0.5)):
+
+    def anneau(nom, moteur):
+        # âme mécanique à vif, trois rangs d'écailles, plastron ventral, crête, vérins
+        g = P(nom, ech=E)
+        g.cyl("noir", (0, 0.68, 0), (0, -0.68, 0), 0.6, n=24)
         for s in (1, -1):
-            q = [(s * 0.055, y - 0.3, 0.9), (s * 0.055, y + 0.22, 0.98), (0, y + 0.52, 0.98 + h), (0, y + 0.3, 0.98 + h * 0.8)]
-            g.poly("alu", q if s > 0 else q[::-1])
-        g.poly("alu", [(-0.055, y + 0.22, 0.98), (0.055, y + 0.22, 0.98), (0, y + 0.52, 0.98 + h)][::-1])
-        g.poly("alu", [(-0.055, y - 0.3, 0.9), (0.055, y - 0.3, 0.9), (0, y + 0.3, 0.98 + h * 0.8)])
-    for s in (-1, 1):
-        g.boite("neon_v", (s * 0.985, 0.08, 0.06), (0.05, 0.6, 0.05))
-        g.verin((s * 0.62, 0.62, -0.5), (s * 0.62, -0.62, -0.42), 0.05)
-        g.cable([(s * 0.3, 0.66, -0.68), (s * 0.36, 0.0, -0.82), (s * 0.3, -0.66, -0.66)], 0.045)
-        for y in (0.3, -0.3):
-            g.cyl("alu", (s * 0.52, y, 0.82), (s * 0.56, y, 0.89), 0.035, n=6)
-        g.marque(5, (s * 1.0, -0.05, 0.3), (s, -0.1, 0.3), (0, 0, 1), 0.26, "marquage")
-    r.append(g)
-    # queue : lame à trois pointes
+            g.cyl("plasma", (0, -0.39 + s * 0.05, 0), (0, -0.39 - s * 0.05, 0), 0.74, n=30)
+        for y in (0.66, -0.2, -0.52):
+            g.cyl("acier", (0, y, 0), (0, y - 0.07, 0), 0.72, n=30)
+        for k in range(12):                             # nervures sous les écailles
+            t = k * math.tau / 12
+            g.boite("acier", (math.cos(t) * 0.68, 0.2, math.sin(t) * 0.68), (0.09, 0.8, 0.09))
+        for rang, (y, ra, L) in enumerate(((-0.62, 0.83, 0.62), (-0.24, 0.86, 0.66), (0.16, 0.88, 0.7))):
+            n = 13
+            for k in range(n):                          # du flanc bas gauche au flanc bas droit, par le dos
+                u = (k + (0.5 if rang % 2 else 0.0)) / (n - 1)
+                if u > 1.0:
+                    continue
+                t = math.radians(-32 + 244 * u)
+                dos = max(0.0, math.sin(t))
+                ecaille(g, A if (k * 5 + rang * 3) % 7 else "alu", t, y, ra, 0.2, L * (0.9 + 0.25 * dos), 0.12 + 0.12 * dos, 0.035)
+        for k in range(3):                              # plastron : larges lames articulées
+            y = -0.6 + k * 0.42
+            n = 8
+            an = [math.radians(222 + 96 * j / n) for j in range(n + 1)]
+            L = [[(math.cos(t) * q, yy, math.sin(t) * q) for t in an] for yy, q in ((y, 0.8), (y, 0.86), (y + 0.1, 0.9), (y + 0.4, 0.98), (y + 0.42, 0.93))]
+            g.grille("acier", L[::-1])
+            g.boite("plasma", (0, y + 0.43, -0.9), (0.5, 0.02, 0.03))
+        for y, h in ((-0.5, 0.52), (0.02, 0.82)):       # crête : lames courbes ajourées, tranchant allumé
+            lame(g, "alu", [(0, y - 0.05, 0.86), (0, y + 0.12, 0.98 + h * 0.6), (0, y + 0.42, 0.98 + h), (0, y + 0.74, 1.0 + h * 1.16), (0, y + 0.55, 0.98 + h * 0.55), (0, y + 0.46, 0.9)], 0.06, ("neon_v", (0, 1, 2)))
+            for s in (-1, 1):
+                lame(g, A, [(s * 0.2, y, 0.86), (s * 0.27, y + 0.2, 1.02 + h * 0.3), (s * 0.33, y + 0.55, 1.05 + h * 0.5), (s * 0.24, y + 0.4, 0.9)], 0.04)
+        for s in (-1, 1):
+            g.verin((s * 0.6, 0.62, -0.5), (s * 0.62, -0.62, -0.42), 0.05)
+            g.cable([(s * 0.3, 0.66, -0.62), (s * 0.42, 0.0, -0.8), (s * 0.3, -0.66, -0.62)], 0.045)
+            g.cable([(s * 0.42, 0.66, -0.56), (s * 0.58, 0.1, -0.72), (s * 0.42, -0.66, -0.56)], 0.03, "acier")
+            lame(g, A, [(s * 0.86, -0.3, -0.3), (s * 1.08, 0.1, -0.36), (s * 1.42, 0.74, -0.42), (s * 1.0, 0.5, -0.36)], 0.045, ("plasma", (1,)))   # aileron de flanc
+            if moteur:                                  # un anneau sur quatre porte ses tuyères
+                c = V((s * 0.96, 0.1, 0.18))
+                g.cyl("acier", c + V((0, -0.34, 0)), c + V((0, 0.24, 0)), 0.17, 0.2, n=18)
+                g.cyl("noir", c + V((0, -0.4, 0)), c + V((0, -0.34, 0)), 0.1, 0.17, n=18)
+                fusee(g, c + V((0, 0.26, 0)), 0.19, (s * 0.12, 1, 0.05), "alu", "plasma")
+                g.boite(A, tuple(c + V((s * 0.1, -0.05, 0.02))), (0.12, 0.42, 0.24), ch=0.04)
+        return g
+    r.append(anneau("seg", False))
+    r.append(anneau("seg_b", True))
+    # queue : gaine d'écailles puis bouquet de cinq lames
     q = P("queue", ech=E)
-    q.cyl("noir", (0, 0.6, 0), (0, -0.6, 0), 0.35, 0.6, n=20)
-    q.cyl("plasma", (0, 0.1, 0), (0, 0.0, 0), 0.56, n=20)
-    q.sq(A, (0, 0.4, 0), (0.6, 0.9, 0.6), 0.6, 0.8, n=28)
-    for a in (90, 210, 330):
+    q.cyl("noir", (0, 0.7, 0), (0, -0.6, 0), 0.3, 0.6, n=20)
+    q.cyl("plasma", (0, 0.36, 0), (0, 0.26, 0), 0.47, n=20)
+    for rang in range(4):
+        n = 12 - rang
+        for k in range(n):
+            ecaille(q, A if k % 5 else "alu", k * math.tau / n + rang * 0.3, -0.6 + rang * 0.3, 0.8 - rang * 0.11, 0.3, 0.6, 0.12)
+    for k, (a, L) in enumerate(((90, 3.2), (25, 2.3), (155, 2.3), (-60, 1.7), (240, 1.7))):
         d = V((math.cos(math.radians(a)), 0, math.sin(math.radians(a))))
-        u = V((0, 1, 0)).cross(d) * 0.06
-        b0, b1, t1, t0 = d * 0.4 + V((0, 0.0, 0)), d * 0.3 + V((0, 1.1, 0)), d * 0.9 + V((0, 2.6, 0)), d * 1.4 + V((0, 0.9, 0))
-        for s in (1, -1):
-            f = [b0 + u * s, b1 + u * s, t1, t0]
-            q.poly("alu", f if s < 0 else f[::-1])
-        q.poly("alu", [b0 + u, b0 - u, t0])
-        q.poly("alu", [t0, b0 - u, b0 + u])
+        lame(q, "alu" if k else A, [d * 0.3 + V((0, 0.1, 0)), d * 0.95 + V((0, 0.55, 0)), d * 1.15 + V((0, 0.35 + L * 0.42, 0)), d * 0.5 + V((0, L, 0)), d * 0.42 + V((0, L * 0.45, 0)), d * 0.12 + V((0, 0.8, 0))], 0.07, ("neon_v", (1, 2)))
     r.append(q)
-    # tête
+
+    # ------------------------------------------------ tête
     t = P("tete", ech=E * 1.1)
-    t.cyl("noir", (0, 0.8, 0), (0, -0.1, 0.05), 0.55, 0.5, n=24)
-    t.sq("noir", (0, -0.5, 0.12), (0.5, 0.85, 0.34), 0.5, 0.6)
-    t.sq(A, (0, -0.05, 0.22), (0.68, 0.72, 0.48), 0.5, 0.55, v=(-10, 90), n=40)           # crâne
-    t.sq(A, (0, -0.95, 0.14), (0.42, 0.85, 0.3), 0.45, 0.6, v=(-14, 90), n=40)            # museau
-    t.sq("acier", (0, -0.95, 0.06), (0.4, 0.82, 0.16), 0.4, 0.6, v=(-60, -4), n=36)
+    T = Tete([(0.75, 0.1, 0.5, 0.44, 0.4), (0.3, 0.16, 0.62, 0.52, 0.42), (-0.15, 0.2, 0.62, 0.54, 0.34), (-0.5, 0.2, 0.52, 0.44, 0.27), (-0.85, 0.15, 0.4, 0.31, 0.21), (-1.3, 0.1, 0.33, 0.25, 0.17),
+              (-1.65, 0.1, 0.33, 0.27, 0.17), (-1.88, 0.06, 0.25, 0.2, 0.13), (-1.97, 0.04, 0.1, 0.08, 0.06)])
+    T.peau(t, "noir", 0, 360, 0.78, -1.97, -0.03, n=36, m=30)
+    t.cyl("noir", (0, 0.95, 0), (0, 0.6, 0.05), 0.55, 0.5, n=24)
+    t.poly("noir", [tuple(T.pt(-1.97, k * math.tau / 14, -0.03)) for k in range(14)])
+    # blindage en plaques qui se chevauchent, du nez vers la nuque
+    T.peau(t, A, 38, 142, -1.93, -1.42, 0.02, haut=0.035)
+    T.peau(t, A, 52, 128, -1.46, -0.62, 0.045, haut=0.05)
+    T.peau(t, "alu", 78, 102, -1.5, -0.35, 0.1, haut=0.07, n=6)                    # arête du nez
+    T.peau(t, A, 48, 132, -0.62, 0.02, 0.06, haut=0.06)
+    T.peau(t, A, 30, 150, -0.04, 0.5, 0.09, haut=0.06, n=16)
+    T.peau(t, "acier", 28, 152, 0.46, 0.78, 0.12, haut=0.05, n=16)
     for s in (-1, 1):
-        t.sq(A, (s * 0.44, -0.2, 0.3), (0.26, 0.55, 0.16), 0.5, 0.6, v=(0, 90), n=24)      # arcade
-        t.boite("oeil", (s * 0.5, -0.56, 0.24), (0.2, 0.2, 0.05), ch=0.015)
-        t.boite("noir", (s * 0.47, -0.52, 0.24), (0.24, 0.26, 0.12), ch=0.03)
-        t.sq(A, (s * 0.56, 0.1, -0.06), (0.2, 0.62, 0.34), 0.5, 0.6, n=24)                  # joue
-        t.cyl("noir", (s * 0.18, -1.74, 0.24), (s * 0.2, -1.8, 0.26), 0.06, n=14)
-        t.cyl("four", (s * 0.2, -1.8, 0.26), (s * 0.201, -1.803, 0.261), 0.045, n=14)
-        # cornes : trois segments de métal
-        t.tuyau(A, [(s * 0.36, 0.15, 0.55), (s * 0.5, 0.55, 0.85), (s * 0.62, 1.1, 1.0), (s * 0.66, 1.4, 1.0)], 0.12, 10)
-        t.cyl("alu", (s * 0.66, 1.38, 1.0), (s * 0.6, 2.2, 1.28), 0.115, 0.008, n=10)
-        t.cyl("plasma", (s * 0.6, 1.0, 0.985), (s * 0.615, 1.06, 0.99), 0.135, n=12)
-        t.tuyau("acier", [(s * 0.6, 0.35, 0.1), (s * 0.95, 0.75, 0.2), (s * 1.1, 1.2, 0.26)], 0.08, 8)
-        t.cyl("alu", (s * 1.1, 1.19, 0.26), (s * 1.22, 1.75, 0.36), 0.078, 0.006, n=8)
-        for k in range(8):                                                                   # crocs
-            y = -0.5 - k * 0.155
-            w = 0.36 * (1 - max(0, (k - 4)) * 0.12)
-            l = 0.3 if k in (1, 6) else 0.17
-            t.cyl("alu", (s * w, y, 0.0), (s * w * 0.96, y - 0.02, -l), 0.052, 0.004, n=8)
-        t.cable([(s * 0.4, 0.5, -0.2), (s * 0.55, 0.2, -0.38), (s * 0.4, -0.3, -0.2)], 0.05)
-        t.marque(11, (s * 0.765, 0.12, -0.04), (s, 0, 0), (0, 0, 1), 0.36, "marquage")
-        # moustaches de câble
-        t.cable([(s * 0.3, -1.6, 0.05), (s * 0.7, -1.7, 0.1), (s * 1.0, -1.1, -0.1), (s * 1.25, -0.4, 0.1), (s * 1.5, 0.4, 0.0)], 0.025)
-    t.boite("neon_v", (0, -0.75, 0.445), (0.05, 0.7, 0.02))
-    t.ouies((0, -0.1, 0.71), 0.4, 0.4, 5, (0, 0, 1))
-    r.append(t)
-    m = P("machoire", (0, -0.1, -0.12), ech=E * 1.1)
-    m.sq(A, (0, -0.78, -0.16), (0.36, 0.86, 0.17), 0.45, 0.6, v=(-90, 6), n=36)
-    m.sq("noir", (0, -0.75, -0.12), (0.3, 0.75, 0.08), 0.5, 0.6)
-    m.cyl("plasma", (0, -0.1, -0.05), (0, -0.5, -0.05), 0.12, 0.08, n=14)
-    for s in (-1, 1):
-        m.axe((s * 0.46, 0, 0), 0.17, 0.16)
-        m.boite(A, (s * 0.4, -0.25, -0.1), (0.12, 0.6, 0.2), ch=0.04)
-        m.verin((s * 0.5, 0.25, -0.18), (s * 0.4, -0.5, -0.22), 0.045)
+        def an(a0, a1):
+            return (a0, a1) if s > 0 else (180 - a1, 180 - a0)
+        T.peau(t, A, *an(-34, 8), -1.9, -0.72, 0.03, haut=0.03, n=8)                 # babines
+        T.peau(t, "acier", *an(12, 34), -1.42, -0.8, 0.03, haut=0.02, n=6)
+        T.peau(t, A, *an(-44, 22), 0.0, 0.62, 0.07, haut=0.09, n=10)                 # joues
+        T.peau(t, "alu", *an(-30, 12), 0.1, 0.48, 0.17, haut=0.05, n=8)
+        # œil enfoncé sous une arcade en lame, trois capteurs derrière
+        c = T.pt(-0.42, math.radians(24 if s > 0 else 156), 0.0)
+        n_ = V((s * 0.86, -0.42, 0.2)).normalized()
+        t.sphere("noir", tuple(c - n_ * 0.03), 0.17, 18, 12)
+        t.pousser(Matrix.Translation(c + n_ * 0.105) @ V((0, -1, 0)).rotation_difference(n_).to_matrix().to_4x4() @ Matrix.Rotation(s * 0.42, 4, "Y"))
+        t.sq("oeil", (0, 0, 0), (0.125, 0.045, 0.05), 0.8, 0.9, n=20, m=8)
+        t.boite("noir", (0, -0.047, 0), (0.022, 0.02, 0.088), ch=0.006)
+        t.tirer()
+        lame(t, A, [tuple(c + V((s * 0.02, -0.34, -0.03))), tuple(c + V((s * 0.17, -0.12, 0.07))), tuple(c + V((s * 0.23, 0.2, 0.2))), tuple(c + V((s * 0.2, 0.62, 0.42))), tuple(c + V((s * -0.02, 0.3, 0.22))), tuple(c + V((s * -0.05, -0.1, 0.13)))], 0.06)
+        lame(t, "alu", [tuple(c + V((s * 0.04, -0.22, -0.13))), tuple(c + V((s * 0.13, 0.0, -0.12))), tuple(c + V((s * 0.12, 0.3, -0.02))), tuple(c + V((s * 0.03, 0.1, -0.16)))], 0.03)
+        for k in range(3):
+            o = T.pt(-0.12 + k * 0.15, math.radians(26 if s > 0 else 154), 0.1)
+            t.sphere("oeil", tuple(o), 0.032, 10, 6)
+            t.cyl("noir", tuple(o - V((s * 0.05, 0, 0))), tuple(o), 0.05, n=10)
+        # naseau : tuyère ourlée
+        o = T.pt(-1.7, math.radians(48 if s > 0 else 132), 0.05)
+        d = V((s * 0.55, -0.7, 0.45)).normalized()
+        t.cyl("acier", tuple(o - d * 0.06), tuple(o + d * 0.05), 0.1, 0.085, n=16)
+        t.cyl("four", tuple(o + d * 0.045), tuple(o + d * 0.055), 0.06, n=14)
+        # ramure : merrain annelé et quatre andouillers
+        b0, b1, b2, b3, b4 = V((s * 0.32, 0.12, 0.62)), V((s * 0.46, 0.55, 0.98)), V((s * 0.74, 1.05, 1.3)), V((s * 0.86, 1.7, 1.42)), V((s * 0.72, 2.5, 1.74))
+        t.tuyau("noir", [b0 - V((0, 0.1, 0.12)), b0, b1], 0.15, 12)
+        for u0, u1, r0, r1 in ((b0, b1, 0.155, 0.13), (b1, b2, 0.13, 0.105), (b2, b3, 0.105, 0.08), (b3, b4, 0.08, 0.006)):
+            m_ = 5
+            for k in range(m_):
+                p0, p1 = u0.lerp(u1, k / m_), u0.lerp(u1, (k + 0.92) / m_)
+                ra, rb = r0 + (r1 - r0) * k / m_, r0 + (r1 - r0) * (k + 1) / m_
+                t.cyl(A if k % 2 else "alu", p0, p1, ra * 1.06, rb, n=11)
+        for o, d, L, ra in ((b1, V((s * 0.75, 0.1, 0.5)), 0.75, 0.085), (b1.lerp(b2, 0.55), V((s * -0.15, -0.15, 1.0)), 0.62, 0.075), (b2, V((s * 0.8, 0.7, 0.35)), 0.8, 0.07), (b3, V((s * 0.7, 0.8, -0.1)), 0.62, 0.055)):
+            d = d.normalized()
+            k_ = o + d * L * 0.55 + V((0, 0.05, 0.03))
+            t.tuyau("alu", [o, o + d * L * 0.3, k_], ra, 9)
+            t.cyl("alu", k_ - d * 0.01, k_ + (d + V((0, 0.5, 0.35))).normalized() * L * 0.55, ra * 0.98, 0.004, n=9)
+        for o in (b1, b2, b3):
+            t.sphere("plasma", tuple(o), 0.128 - 0.02 * (o == b3), 12, 8)
+        # collerette : sept lames en éventail, membrane de câbles
+        base = V((s * 0.6, 0.45, 0.05))
+        pr = None
         for k in range(7):
-            y = -0.55 - k * 0.155
-            w = 0.3 * (1 - max(0, (k - 3)) * 0.12)
-            m.cyl("alu", (s * w, y, -0.06), (s * w, y - 0.02, 0.14 if k != 5 else 0.24), 0.042, 0.004, n=8)
+            a = math.radians(62 - k * 24)
+            d = V((s * math.cos(a) * 0.95, 0.62, math.sin(a))).normalized()
+            L = (1.05, 1.3, 1.45, 1.4, 1.2, 0.95, 0.75)[k]
+            x = d.cross(V((0, 1, 0))).normalized() * 0.105
+            o = base + V((0, 0, math.sin(a) * 0.3))
+            lame(t, A if k % 2 == 0 else "acier", [tuple(o - x), tuple(o + d * L * 0.55 - x * 1.35), tuple(o + d * L), tuple(o + d * L * 0.5 + x * 1.35), tuple(o + x)], 0.045, ("neon_v", (1,)))
+            m_ = o + d * L * 0.62
+            if pr is not None:
+                t.cable([pr, (pr + m_) / 2 - d * 0.1, m_], 0.014)
+            pr = m_
+        # crocs : deux rangs, canines démesurées
+        for k in range(12):
+            y = -0.62 - k * 0.112
+            o = T.pt(y, math.radians(-40 if s > 0 else 220), -0.02)
+            L = 0.46 if k == 9 else (0.34 if k in (2, 5) else 0.17 + 0.05 * (k % 2))
+            t.cyl("acier", tuple(o + V((0, 0, 0.05))), tuple(o - V((0, 0, 0.015))), 0.05, 0.046, n=8)
+            t.tuyau("os", [o, o + V((s * 0.012, -0.01, -L * 0.5))], 0.04, 8)
+            t.cyl("os", tuple(o + V((s * 0.012, -0.01, -L * 0.48))), tuple(o + V((s * -0.02, 0.05, -L))), 0.04, 0.002, n=8)
+            if k % 2:
+                i_ = T.pt(y, math.radians(-62 if s > 0 else 242), -0.03)
+                t.cyl("os", tuple(i_), tuple(i_ - V((0, 0, 0.13))), 0.026, 0.002, n=6)
+        t.cable([(s * 0.42, 0.6, -0.2), (s * 0.62, 0.25, -0.42), (s * 0.44, -0.3, -0.24)], 0.05)
+        t.cable([(s * 0.36, 0.66, -0.28), (s * 0.5, 0.3, -0.5), (s * 0.36, -0.2, -0.3)], 0.035, "acier")
+        t.verin((s * 0.5, 0.5, -0.12), (s * 0.44, -0.2, -0.26), 0.05)
+        # moustaches de câble tressé, lestées d'une diode
+        w = [(s * 0.3, -1.7, 0.0), (s * 0.75, -1.85, 0.12), (s * 1.1, -1.2, -0.12), (s * 1.35, -0.35, 0.12), (s * 1.75, 0.55, -0.05), (s * 1.95, 1.4, 0.15)]
+        t.cable(w, 0.03)
+        t.sphere("plasma", w[-1], 0.055, 10, 6)
+        t.marque(11, tuple(T.pt(0.3, 0.12 if s > 0 else math.pi - 0.12, 0.24)), (s, 0, 0), (0, 0, 1), 0.3, "marquage")
+    # crinière : trois rangs de lames sur la nuque
+    for rang in range(3):
+        for k in range(-3, 4):
+            a = math.radians(90 - k * 17)
+            d = V((math.cos(a) * 0.8, 1.0, math.sin(a) * (0.62 - rang * 0.12))).normalized()
+            o = V((math.cos(a) * 0.55, 0.3 + rang * 0.2, 0.14 + math.sin(a) * 0.5))
+            x = d.cross(V((math.cos(a), 0, math.sin(a)))).normalized() * 0.075
+            L = 1.15 - abs(k) * 0.12 - rang * 0.12
+            lame(t, "alu" if (k + rang) % 2 else A, [tuple(o - x), tuple(o + d * L * 0.4 - x), tuple(o + d * L), tuple(o + d * L * 0.4 + x), tuple(o + x)], 0.035)
+    # palais, gorge : le canon à plasma
+    t.sq("four", (0, -0.35, -0.03), (0.21, 0.2, 0.13), 0.6, 0.8, n=20)
+    for k in range(4):
+        t.cyl("acier", (0, -0.5 - k * 0.09, -0.06), (0, -0.54 - k * 0.09, -0.06), 0.2 - k * 0.02, n=20, bouts=False)
+    t.cyl("plasma", (0, -0.52, -0.06), (0, -0.53, -0.06), 0.15, n=18)
+    r.append(t)
+
+    m = P("machoire", (0, -0.1, -0.12), ech=E * 1.1)
+    M = Tete([(0.15, -0.12, 0.44, 0.1, 0.24), (-0.3, -0.13, 0.42, 0.08, 0.26), (-0.8, -0.13, 0.33, 0.07, 0.2), (-1.35, -0.1, 0.27, 0.07, 0.17), (-1.62, -0.07, 0.22, 0.07, 0.17), (-1.76, -0.05, 0.1, 0.05, 0.08)])
+    M.peau(m, "noir", 0, 360, 0.15, -1.76, -0.02, n=26, m=18)
+    M.peau(m, A, 196, 344, 0.1, -0.62, 0.02, haut=0.04, n=14)
+    M.peau(m, A, 200, 340, -0.58, -1.2, 0.03, haut=0.04, n=14)
+    M.peau(m, "acier", 205, 335, -1.16, -1.72, 0.03, haut=0.03, n=12)
+    m.sq("cable_r", (0, -0.75, -0.05), (0.15, 0.62, 0.05), 0.6, 0.7, n=18, m=8)                       # langue
+    m.cyl("plasma", (0, 0.0, -0.05), (0, -0.3, -0.05), 0.13, 0.09, n=14)
+    for s in (-1, 1):
+        m.axe((s * 0.46, 0, 0), 0.18, 0.18)
+        m.verin((s * 0.52, 0.25, -0.18), (s * 0.42, -0.5, -0.24), 0.05)
+        for k in range(11):
+            y = -0.45 - k * 0.112
+            o = M.pt(y, math.radians(38 if s > 0 else 142), -0.02)
+            L = 0.4 if k == 10 else (0.28 if k in (3, 6) else 0.14 + 0.04 * (k % 2))
+            m.cyl("acier", tuple(o - V((0, 0, 0.05))), tuple(o + V((0, 0, 0.01))), 0.046, 0.042, n=8)
+            m.cyl("os", tuple(o), tuple(o + V((s * 0.01, 0.03, L))), 0.037, 0.002, n=8)
+        for k in range(4):                                # barbe de lames sous le menton
+            o = M.pt(-1.5 + k * 0.34, math.radians(292 if s > 0 else 248), 0.03)
+            L = 0.62 - k * 0.09
+            lame(m, "alu" if k % 2 else A, [tuple(o + V((0, -0.08, 0))), tuple(o + V((s * 0.03, 0.12, -L * 0.6))), tuple(o + V((s * 0.05, 0.42, -L))), tuple(o + V((0, 0.2, -0.1)))], 0.03)
+        lame(m, A, [(s * 0.44, 0.1, -0.1), (s * 0.62, 0.2, -0.3), (s * 0.78, 0.75, -0.52), (s * 0.5, 0.3, -0.38)], 0.045, ("neon_v", (1,)))
     r.append(m)
-    # pattes : cuisse, avant-bras, trois serres, d'un seul tenant (elles sont pliées en vol)
+
+    # pattes : cuisse, avant-bras, quatre serres, d'un seul tenant (elles sont pliées en vol)
     for s, n in ((-1, "g"), (1, "d")):
         p = P("patte_" + n, ech=E * 0.9)
-        p.axe((0, 0, 0), 0.3, 0.4)
+        p.axe((0, 0, 0), 0.32, 0.42)
         p.pousser(Matrix.Rotation(-0.5, 4, "X"))
-        p.sq("noir", (s * 0.12, 0, -0.55), (0.14, 0.17, 0.6), 0.5, 0.7, n=20)
-        p.sq(A, (s * 0.14, -0.02, -0.5), (0.22, 0.28, 0.5), 0.45, 0.5, n=28)
-        p.verin((s * 0.12, 0.27, -0.15), (s * 0.12, 0.25, -1.0), 0.06)
+        p.sq("noir", (s * 0.12, 0, -0.55), (0.15, 0.18, 0.62), 0.5, 0.7, n=20)
+        p.sq(A, (s * 0.15, -0.02, -0.5), (0.22, 0.29, 0.48), 0.45, 0.5, n=28)
+        for k in range(3):                                # écailles de cuisse
+            z = -0.2 - k * 0.27
+            lame(p, "alu" if k == 1 else A, [(s * 0.3, -0.26, z + 0.16), (s * 0.44, -0.02, z + 0.12), (s * 0.3, 0.26, z + 0.16), (s * 0.36, 0.16, z - 0.12), (s * 0.44, 0.0, z - 0.3), (s * 0.36, -0.18, z - 0.12)], 0.05)
+        p.verin((s * 0.12, 0.29, -0.15), (s * 0.12, 0.26, -1.0), 0.065)
+        p.cable([(s * 0.02, 0.24, -0.1), (s * -0.08, 0.34, -0.55), (s * 0.02, 0.24, -1.0)], 0.035)
         p.tirer()
         c = V((s * 0.12, -0.52, -0.98))
-        p.axe(tuple(c), 0.2, 0.36)
+        p.axe(tuple(c), 0.22, 0.38)
+        lame(p, A, [tuple(c + V((0, 0.1, 0.12))), tuple(c + V((s * 0.05, 0.5, 0.36))), tuple(c + V((s * 0.02, 0.3, 0.02))), tuple(c + V((0, 0.12, -0.12)))], 0.06)   # éperon du coude
         p.pousser(Matrix.Translation(c) @ Matrix.Rotation(0.75, 4, "X"))
-        p.sq(A, (0, 0, -0.45), (0.16, 0.2, 0.46), 0.45, 0.5, n=26)
-        p.verin((0, -0.2, -0.1), (0, -0.16, -0.85), 0.05)
+        p.sq("noir", (0, 0, -0.45), (0.12, 0.15, 0.5), 0.5, 0.6, n=18)
+        p.sq(A, (0, 0.03, -0.42), (0.17, 0.2, 0.42), 0.45, 0.5, n=26)
+        p.verin((0, -0.22, -0.1), (0, -0.17, -0.85), 0.05)
+        p.cyl("plasma", (0, 0, -0.83), (0, 0, -0.87), 0.15, n=16)
         for k in range(-1, 3):
-            a = k * 0.55 if k < 2 else math.pi
+            a = k * 0.6 if k < 2 else math.pi
             d = V((math.sin(a), -math.cos(a), 0))
             o = V((0, 0, -0.92))
-            p.tuyau("acier", [o, o + d * 0.28 + V((0, 0, -0.06)), o + d * 0.46 + V((0, 0, -0.24))], 0.075, 8)
-            p.cyl("alu", o + d * 0.45 + V((0, 0, -0.22)), o + d * 0.5 + V((0, 0, -0.62)), 0.075, 0.005, n=8)
+            j = [o, o + d * 0.3 + V((0, 0, 0.02)), o + d * 0.52 + V((0, 0, -0.2))]
+            for q0, q1, ra in ((j[0], j[1], 0.095), (j[1], j[2], 0.08)):
+                p.cyl("acier", q0, q1, ra, ra * 0.86, n=10)
+                p.sphere("alu", tuple(q1), ra * 0.98, 10, 6)
+            l_ = d * 0.09
+            x = d.cross(V((0, 0, 1))) * 0.06
+            g0 = j[2]
+            for sgn in (1, -1):                           # serre en faucille
+                f = [g0 + l_ * 0.9, g0 + d * 0.26 + V((0, 0, -0.24)), g0 + d * 0.2 + V((0, 0, -0.62)), g0 + d * 0.06 + V((0, 0, -0.3)), g0 - l_ * 0.9]
+                ce = sum(f, V((0, 0, 0))) / 5 + x * sgn
+                for i in range(5):
+                    u, v = f[i], f[(i + 1) % 5]
+                    nn = (u - ce).cross(v - ce)
+                    p.poly("os", [ce, u, v] if nn.dot(x * sgn) > 0 else [ce, v, u])
         p.tirer()
         r.append(p)
-    # ailes : épaule, longeron coudé, huit pennes d'acier au bord lumineux
+
+    # ailes : épaule, longeron coudé, poignet griffu, dix rémiges doublées d'un rang de couvertures
     for s, n in ((-1, "g"), (1, "d")):
         w = P("aile_" + n, ech=E)
-        w.axe((0, 0, 0), 0.34, 0.5, (0, 1, 0))
-        c0, c1, c2 = V((0, 0, 0)), V((s * 1.7, -0.35, 0.5)), V((s * 4.6, 0.25, 0.15))
-        w.tuyau(A, [c0, c0.lerp(c1, 0.5) + V((0, 0, 0.06)), c1], 0.2, 12)
-        w.sphere("acier", tuple(c1), 0.27, 18, 12)
-        w.tuyau(A, [c1, c1.lerp(c2, 0.4) + V((0, -0.08, 0.05)), c2], 0.13, 12)
-        w.verin(c0 + V((s * 0.3, -0.25, 0)), c1 + V((0, -0.22, -0.05)), 0.07)
-        fusee(w, c1 + V((0, 0.2, -0.05)), 0.2, (0, 1, 0), "acier", "plasma")
-        for k in range(10):
-            u = k / 9
-            o = c0.lerp(c1, 0.35 + u * 1.3) if u < 0.5 else c1.lerp(c2, (u - 0.5) * 2)
-            d = V((s * (0.1 + 0.95 * u), 1.0 - 0.45 * u, -0.1)).normalized()
-            L = 2.0 + 1.5 * math.sin(u * math.pi * 0.75)
-            x = d.cross(V((0, 0, 1))).normalized()
-            e = 0.27
-            zz = V((0, 0, 0.035))
-            a, b, c, f = o - x * e * 0.7, o + x * e * 0.7, o + d * L * 0.8 + x * e, o + d * L
-            g2 = o + d * L * 0.75 - x * e * 0.8
-            top = [a + zz, b + zz, c + zz * 0.4, f, g2 + zz * 0.4]
-            bas = [a - zz, b - zz, c - zz * 0.4, f, g2 - zz * 0.4]
-            n1 = (V(top[1]) - V(top[0])).cross(V(top[2]) - V(top[0])).z
-            w.poly(A, top if n1 > 0 else top[::-1])
-            w.poly("acier", bas[::-1] if n1 > 0 else bas)
-            q0, q1 = c + (b - c) * 0.35, f
-            w.cyl("plasma", q0, c, 0.022, n=6)
-            w.cyl("plasma", c, q1, 0.022, 0.012, n=6)
+        w.axe((0, 0, 0), 0.38, 0.54, (0, 1, 0))
+        c0, c1, c2 = V((0, 0, 0)), V((s * 1.8, -0.45, 0.6)), V((s * 5.0, 0.3, 0.2))
+        w.tuyau("noir", [c0, c1], 0.15, 12)
+        for k in range(3):
+            w.cyl(A, c0.lerp(c1, 0.12 + k * 0.29), c0.lerp(c1, 0.37 + k * 0.29), 0.25 - k * 0.02, 0.2 - k * 0.02, n=14)
+        w.sphere("acier", tuple(c1), 0.29, 18, 12)
+        w.cyl("plasma", c1 + V((0, -0.31, 0)), c1 + V((0, 0.31, 0)), 0.15, n=16)
+        w.tuyau("noir", [c1, c2], 0.09, 10)
+        for k in range(5):
+            w.cyl(A if k % 2 == 0 else "acier", c1.lerp(c2, 0.05 + k * 0.19), c1.lerp(c2, 0.22 + k * 0.19), 0.17 - k * 0.018, 0.14 - k * 0.018, n=12)
+        w.verin(c0 + V((s * 0.3, -0.3, 0)), c1 + V((0, -0.26, -0.05)), 0.08)
+        w.verin(c0 + V((s * 0.4, 0.26, 0.1)), c1 + V((s * -0.1, 0.24, 0.05)), 0.06)
+        w.verin(c1 + V((s * 0.1, -0.24, 0)), c1.lerp(c2, 0.5) + V((0, -0.16, 0)), 0.05)
+        w.cable([c0, c0.lerp(c1, 0.5) + V((0, 0.2, -0.3)), c1, c1.lerp(c2, 0.4) + V((0, 0.1, -0.25)), c1.lerp(c2, 0.8)], 0.04)
+        for k in (-1, 0, 1):                              # griffes du poignet
+            d = V((s * (0.25 + 0.3 * k), -1, 0.5)).normalized()
+            w.cyl("acier", c1 + d * 0.2, c1 + d * 0.42, 0.075, 0.06, n=9)
+            w.cyl("os", c1 + d * 0.4, c1 + d * 0.85 + V((0, 0, -0.22)), 0.06, 0.003, n=9)
+        fusee(w, c1 + V((0, 0.26, -0.08)), 0.22, (0, 1, 0), "acier", "plasma")
+        fusee(w, c1.lerp(c2, 0.45) + V((0, 0.16, -0.06)), 0.14, (0, 1, 0), "acier", "plasma")
+        def penne(u, L, e, z, mat, feu):
+            o = c0.lerp(c1, 0.3 + u * 1.4) if u < 0.5 else c1.lerp(c2, (u - 0.5) * 2)
+            o = o + V((0, 0, z))
+            d = V((s * (0.05 + 1.0 * u ** 1.3), 1.0 - 0.5 * u, -0.1)).normalized()
+            x = d.cross(V((0, 0, 1))).normalized() * e
+            w.cyl("noir", o, o + d * L * 0.3, 0.05, 0.035, n=7)
+            pts = [o + d * L * 0.1 - x * 0.4, o + d * L * 0.3 - x, o + d * L * 0.82 - x * 0.75, o + d * L, o + d * L * 0.86 + x * 0.9, o + d * L * 0.3 + x, o + d * L * 0.1 + x * 0.4]
+            lame(w, mat, pts, 0.045)
+            w.cyl("alu", o + d * L * 0.12 + V((0, 0, 0.045)), o + d * L * 0.94, 0.028, 0.006, n=6)   # rachis
+            if feu:
+                w.cyl("plasma", pts[4], pts[3], 0.022, 0.008, n=5)
+                w.cyl("plasma", pts[5], pts[4], 0.022, n=5)
+        for k in range(11):
+            u = k / 10
+            penne(u, 2.1 + 1.9 * math.sin(u * math.pi * 0.72), 0.24, 0.0, A if k % 3 else "acier", True)
+        for k in range(12):
+            u = k / 11.5
+            penne(u, 1.0 + 0.7 * math.sin(u * math.pi * 0.75), 0.19, 0.1, "acier" if k % 2 else "alu", False)
         r.append(w)
     return r
 

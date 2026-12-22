@@ -36,6 +36,17 @@ const PHOTOS := {
 	"blindage_d": ["acier", 2.0, Color(0.62, 0.66, 0.85), 1.0, 0.7, 0.55, 0.5, 1.0],
 	"blindage_o": ["peint", 1.1, Color(1.05, 0.42, 0.07), 0.6, 0.7, 0.1, 0.75, 1.0],
 	"chantier": ["peint", 2.6, Color(1.15, 0.76, 0.06), 0.45, 0.8, 0.1, 0.6, 0.9],
+	"os": ["acier", 0.9, Color(0.93, 0.88, 0.78), 0.8, 0.7, 0.5, 0.35, 1.0],
+	"cable_r": ["peint", 1.2, Color(0.3, 0.03, 0.035), 0.6, 0.6, 0.1, 0.5, 1.0],
+	"fonte": ["acier", 0.9, Color(1.0, 0.96, 0.9), 1.2, 0.75, 0.8, 0.6, 1.0],
+	"carton": ["enduit", 1.4, Color(0.46, 0.32, 0.2), 0.35, 1.0, 0.0, 0.7, 0.7],
+	"benne": ["peint", 1.8, Color(0.09, 0.26, 0.2), 0.8, 0.9, 0.2, 0.9, 0.4],
+	"tissu_sale": ["enduit", 1.1, Color(0.32, 0.17, 0.13), 0.9, 1.0, 0.0, 1.0, 0.5],
+	"parpaing": ["brique", 3.4, Color(0.95, 1.0, 1.02), 0.9, 1.0, 0.0, 0.7, 0.0],
+	"contreplaque": ["bois", 2.6, Color(0.5, 0.47, 0.43), 0.5, 1.0, 0.0, 0.9, 0.2],
+	"tole_r": ["tole", 2.4, Color(0.62, 0.3, 0.17), 1.3, 1.0, 0.25, 1.0, 0.0],
+	"tole_b": ["tole", 2.4, Color(0.2, 0.36, 0.46), 1.3, 1.0, 0.2, 1.0, 0.0],
+	"tole_v": ["tole", 2.4, Color(0.3, 0.42, 0.26), 1.3, 1.0, 0.2, 1.0, 0.0],
 	"carrosserie": ["peint", 6.0, Color(0.42, 0.05, 0.05), 0.2, 0.5, 0.0, 0.3, 0.8],
 }
 ## façades de tours : [mètres par motif, fenêtres par motif, force de la nuit, teinte]
@@ -45,7 +56,7 @@ const FACADES := {"fac_a": [38.4, Vector2(16, 12), 2.6, Color(0.75, 0.72, 0.7)],
 const LUEURS := {"lampe": [Color(1.0, 0.87, 0.68), 7.0], "neon_c": [Color(0.12, 0.62, 1.0), 6.0], "neon_v": [Color(0.55, 0.12, 1.0), 6.5], "feu_rouge": [Color(1.0, 0.06, 0.03), 6.0],
 	"feu_vert": [Color(0.05, 1.0, 0.45), 5.0], "feu_orange": [Color(1.0, 0.42, 0.04), 5.0], "four": [Color(1.0, 0.3, 0.05), 6.0], "phare": [Color(0.85, 0.93, 1.0), 14.0], "feu_ar": [Color(1.0, 0.03, 0.05), 8.0],
 	"reacteur": [Color(0.25, 0.6, 1.0), 9.0], "oeil": [Color(1.0, 0.12, 0.05), 14.0], "plasma": [Color(0.5, 0.25, 1.0), 9.0]}
-const FEUILLES := {"feuille": ["leaves_beech", Color(0.32, 0.42, 0.26)], "petale": ["leaves_beech", Color(0.85, 0.5, 0.62)], "aiguille": ["leaves_fir", Color(0.4, 0.5, 0.45)]}
+const FEUILLES := {"feuille": ["leaves_beech", Color(0.3, 0.42, 0.24), Color(0.52, 0.46, 0.16)], "petale": ["leaves_beech", Color(0.95, 0.42, 0.6), Color(1.0, 0.68, 0.8)], "aiguille": ["leaves_fir", Color(0.36, 0.48, 0.42), Color(0.3, 0.36, 0.3)]}
 
 static var _m := {}
 static var _formes := {}
@@ -97,16 +108,12 @@ static func mat(nom: String) -> Material:
 		s.roughness = 0.3
 		r = s
 	elif FEUILLES.has(nom):
-		var s := StandardMaterial3D.new()
-		s.albedo_texture = load("res://assets/textures/foliage/%s.png" % FEUILLES[nom][0])
-		s.albedo_color = FEUILLES[nom][1]
-		s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		s.alpha_scissor_threshold = 0.4
-		s.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
-		s.cull_mode = BaseMaterial3D.CULL_DISABLED
-		s.roughness = 0.55
-		s.backlight_enabled = true
-		s.backlight = (FEUILLES[nom][1] as Color).darkened(0.4)
+		var s := ShaderMaterial.new()
+		s.shader = load("res://shaders/cite/feuille.gdshader")
+		s.set_shader_parameter("image", load("res://assets/textures/foliage/%s.png" % FEUILLES[nom][0]))
+		s.set_shader_parameter("teinte", FEUILLES[nom][1])
+		s.set_shader_parameter("autre", FEUILLES[nom][2])
+		s.set_shader_parameter("gris", 1.0 if nom == "petale" else 0.0)
 		r = s
 	else:
 		match nom:
@@ -135,6 +142,56 @@ static func mat(nom: String) -> Material:
 				var s := ShaderMaterial.new()
 				s.shader = load("res://shaders/cite/%s.gdshader" % nom)
 				s.set_shader_parameter("planche", load("res://assets/cite/enseignes.png"))
+				r = s
+			"panneau":
+				# chevalets et bannières de restaurant : imprimés, éclairés par la rue et un peu par eux-mêmes
+				var s := StandardMaterial3D.new()
+				s.albedo_texture = load("res://assets/cite/panneaux.png")
+				s.roughness = 0.45
+				s.emission_enabled = true
+				s.emission_texture = s.albedo_texture
+				s.emission_energy_multiplier = 0.16
+				r = s
+			"crasse":
+				# motifs plats : graffitis, affiches, taches, papiers
+				var s := ShaderMaterial.new()
+				s.shader = load("res://shaders/cite/crasse.gdshader")
+				s.set_shader_parameter("image", load("res://assets/cite/crasse.png"))
+				s.render_priority = 1
+				r = s
+			"feu", "vapeur":
+				var s := ShaderMaterial.new()
+				s.shader = load("res://shaders/cite/%s.gdshader" % nom)
+				r = s
+			"vide":
+				var s := StandardMaterial3D.new()
+				s.albedo_color = Color(0.004, 0.004, 0.005)
+				s.roughness = 1.0
+				s.metallic_specular = 0.0
+				r = s
+			"sac":
+				var s := StandardMaterial3D.new()
+				s.albedo_color = Color(0.014, 0.015, 0.02)
+				s.roughness = 0.36
+				s.metallic_specular = 0.6
+				s.normal_enabled = true
+				s.normal_texture = tex("enduit", "n")
+				s.normal_scale = 2.2
+				s.uv1_triplanar = true
+				s.uv1_scale = Vector3.ONE * 1.3
+				r = s
+			"cone":
+				var s := StandardMaterial3D.new()
+				s.albedo_color = Color(0.72, 0.13, 0.02)
+				s.roughness = 0.5
+				r = s
+			"bache":
+				var s := StandardMaterial3D.new()
+				s.albedo_color = Color(0.03, 0.12, 0.3)
+				s.roughness = 0.36
+				s.cull_mode = BaseMaterial3D.CULL_DISABLED
+				s.backlight_enabled = true
+				s.backlight = Color(0.03, 0.1, 0.22)
 				r = s
 			"tissu":
 				var s := ShaderMaterial.new()

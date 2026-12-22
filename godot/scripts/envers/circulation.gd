@@ -55,7 +55,7 @@ func construire(rng: RandomNumberGenerator) -> void:
 		mm.instance_count = lots[nom].size()
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
-		n.custom_aabb = AABB(Vector3(-900, -400, -1600), Vector3(1800, 700, 2000))
+		n.custom_aabb = AABB(Vector3(-900, -450, -1800), Vector3(1800, 750, 2200))
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 		for i in lots[nom].size():

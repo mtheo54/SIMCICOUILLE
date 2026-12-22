@@ -11,6 +11,7 @@ const GROUPES := [
 	[["limier", "limier", "limier"], ["milicien", "limier"], ["guetteur", "guetteur", "guetteur"]],
 	[["tisseuse"], ["limier", "limier", "guetteur"], ["guetteur", "guetteur"]],
 	[["tisseuse", "guetteur"], ["milicien", "milicien"], ["tisseuse", "limier"]],
+	[["limier", "limier", "limier", "limier"], ["tisseuse", "limier"], ["guetteur", "guetteur", "milicien"], ["tisseuse", "tisseuse"]],
 	[["milicien", "milicien", "guetteur"], ["limier", "limier", "limier"], ["tisseuse", "guetteur", "guetteur"]],
 	[["milicien", "limier", "limier"]],
 ]

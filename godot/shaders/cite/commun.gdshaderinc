@@ -11,8 +11,11 @@ float bruit(vec2 p) {
 float nuage(vec2 p) { return bruit(p) * 0.5 + bruit(p * 2.1 + 5.0) * 0.28 + bruit(p * 4.7 + 9.0) * 0.22; }
 
 float bande(float z, float a, float b) { return smoothstep(-a + 18.0, -a - 18.0, z) * smoothstep(-b - 18.0, -b + 18.0, z); }
-// x mousse (jardins), y neige (haute-froide), z rouille (ateliers), w encens (vieux quartier)
-vec4 quartier(float z) { return vec4(bande(z, 448.0, 640.0), bande(z, 832.0, 1040.0), bande(z, 640.0, 832.0), bande(z, 256.0, 448.0)); }
+// x mousse (jardins), y neige (quartier gelé), z rouille (ateliers), w encens (vieux quartier)
+vec4 quartier(float z) { return vec4(bande(z, 448.0, 640.0), bande(z, 1024.0, 1232.0), bande(z, 640.0, 832.0), bande(z, 256.0, 448.0)); }
+
+// misère : les Bas-Fonds en entier, et les deux lisières de la ville
+float misere(vec3 p) { return max(bande(p.z, 832.0, 1024.0), smoothstep(120.0, 165.0, abs(p.x)) * 0.6 * (1.0 - bande(p.z, 1024.0, 1300.0))); }
 
 // rides de la pluie dans les flaques
 vec2 rides(vec2 p, float t) {

@@ -122,13 +122,14 @@ func _ambiance(z: float) -> void:
 	env.ambient_light_color = (qa[8] as Color).lerp(qb[8], u)
 	_ciel.set_shader_parameter("brume", brume)
 	_ciel.set_shader_parameter("lueur", (qa[7] as Color).lerp(qb[7], u))
-	_ciel.set_shader_parameter("couvert", 0.55 if b != 5 else lerpf(0.55, 0.42, u))
+	_ciel.set_shader_parameter("couvert", 0.55 if b != 6 else lerpf(0.55, 0.42, u))
 
 
 func _particules() -> void:
 	# nom : [couleur, largeur, longueur, vitesse, dérive, nombre, direction]
 	for d in [["pluie", Color(0.62, 0.74, 1.0, 0.2), 0.011, 0.85, 26.0, 0.0, 2600, Vector3(0.06, -1, 0.03)], ["neige", Color(0.95, 0.97, 1.0, 0.85), 0.035, 0.035, 2.2, 1.2, 2600, Vector3(0.2, -1, 0)],
-			["braises", Color(1.0, 0.42, 0.08, 1.0), 0.028, 0.028, 1.6, 1.4, 260, Vector3(0.3, 1, 0)], ["pollen", Color(0.6, 1.0, 0.75, 0.9), 0.022, 0.022, 0.5, 0.9, 300, Vector3(0.3, 0.4, 0)], ["petales", Color(1.0, 0.62, 0.74, 0.95), 0.05, 0.05, 1.3, 1.3, 320, Vector3(0.6, -1, 0.2)]]:
+			["braises", Color(1.0, 0.42, 0.08, 1.0), 0.028, 0.028, 1.6, 1.4, 260, Vector3(0.3, 1, 0)], ["pollen", Color(0.6, 1.0, 0.75, 0.9), 0.022, 0.022, 0.5, 0.9, 300, Vector3(0.3, 0.4, 0)], ["petales", Color(1.0, 0.62, 0.74, 0.95), 0.05, 0.05, 1.3, 1.3, 320, Vector3(0.6, -1, 0.2)],
+			["cendres", Color(0.5, 0.48, 0.42, 0.7), 0.03, 0.03, 0.8, 1.5, 420, Vector3(0.7, 0.15, 0.2)]]:
 		var gp := GPUParticles3D.new()
 		gp.amount = d[6]
 		gp.lifetime = 1.1 if d[0] == "pluie" else 5.0
@@ -303,7 +304,7 @@ func _quartier(p: Vector3) -> void:
 		var l: Array = Cite.QUARTIERS[q]
 		Bruits.jouer(heros, "gemme", heros.global_position, 0.75, 4.0)
 		monde.interface.annoncer(l[1], l[3], l[2])
-	var actifs: Array = [["pluie"], ["pluie", "petales"], ["pluie", "pollen"], ["braises"], ["neige"], ["pluie"]][q]
+	var actifs: Array = [["pluie"], ["pluie", "petales"], ["pluie", "pollen"], ["braises"], ["pluie", "cendres"], ["neige"], ["pluie"]][q]
 	var o := heros.global_position + Vector3(0, 5.0, 0) + heros.velocity.limit_length(40.0) * 0.5
 	for k in _chutes:
 		var g: GPUParticles3D = _chutes[k]
@@ -358,7 +359,7 @@ func _arriver() -> void:
 		record = chrono
 	Bruits.jouer(heros, "niveau", heros.global_position)
 	monde.interface.annoncer(temps(chrono), MAUVE if nouveau else CYAN, "NOUVEAU RECORD DE DESCENTE" if nouveau else "RECORD %s" % temps(record))
-	visites[5] = true
+	visites[6] = true
 	monde.combat.gagner_xp(20.0)
 	monde.combat.sauver()
 

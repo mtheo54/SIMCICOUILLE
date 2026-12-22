@@ -39,6 +39,12 @@ void fragment() {
 	float r = clamp(o.g * rugueux + sale * 0.15, 0.04, 1.0);
 	float m = o.b * metal;
 	vec4 q = quartier(pm.z) * (1.0 - nu);
+	// misère : murs plus noirs, boue et poussière au sol
+	float mis = misere(pm) * (1.0 - nu);
+	c *= 1.0 - mis * 0.4 * smoothstep(0.2, 0.55, coul_ + g * 0.25) * (1.0 - haut);
+	float boue = mis * haut * smoothstep(0.38, 0.62, g * 0.6 + bruit(h * 1.1) * 0.4);
+	c = mix(c, vec3(0.115, 0.09, 0.06) * (0.6 + 0.7 * g), boue * 0.88);
+	r = mix(r, 0.92, boue);
 	// rouille : elle coule des métaux et des bords
 	float ro = q.z * smoothstep(0.5, 0.75, g + coul_ * 0.5) * 0.7;
 	c = mix(c, vec3(0.22, 0.085, 0.03) * (0.5 + g), ro);

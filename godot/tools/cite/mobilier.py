@@ -261,52 +261,89 @@ def muret():
 
 # -------------------------------------------------------------- végétation
 
-def feuilles(p, c, r, n, mat, t=1.0):
+def feuilles(p, c, r, n, mat, t, coeur):
+    """bouquet de rameaux ; les normales partent du cœur de l'arbre : le feuillage prend la lumière comme une masse"""
     for _ in range(n):
-        d = Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 0.7))).normalized()
-        o = Vector(c) + d * r * R.uniform(0.35, 1.0)
+        d = Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 0.75))).normalized()
+        o = Vector(c) + d * r * R.uniform(0.2, 1.0) - Vector((0, 0, r * 0.12))
         nn = (d + Vector((R.uniform(-0.8, 0.8), R.uniform(-0.8, 0.8), R.uniform(0.0, 0.9)))).normalized()
-        u = nn.orthogonal().normalized()
-        u = Matrix.Rotation(R.uniform(0, math.tau), 3, nn) @ u
+        u = Matrix.Rotation(R.uniform(0, math.tau), 3, nn) @ nn.orthogonal().normalized()
         w = nn.cross(u)
-        s = t * R.uniform(0.7, 1.3)
-        p.poly(mat, [tuple(o - u * s - w * s), tuple(o + u * s - w * s), tuple(o + u * s + w * s), tuple(o - u * s + w * s)], [(0, 0), (1, 0), (1, 1), (0, 1)], lisse=True)
+        s = t * R.uniform(0.65, 1.3)
+        i = len(p.f)
+        # carte pliée en deux : jamais tout à fait plate
+        pli = nn * s * R.uniform(-0.35, 0.35)
+        A, B, C, D = o - u * s - w * s, o + u * s - w * s, o + u * s + w * s, o - u * s + w * s
+        M0, M1 = o - w * s + pli, o + w * s + pli
+        p.poly(mat, [tuple(A), tuple(M0), tuple(M1), tuple(D)], [(0, 0), (0.5, 0), (0.5, 1), (0, 1)], lisse=True)
+        p.poly(mat, [tuple(M0), tuple(B), tuple(C), tuple(M1)], [(0.5, 0), (1, 0), (1, 1), (0.5, 1)], lisse=True)
+        q = ((o - coeur).normalized() + nn * 0.35 + Vector((0, 0, 0.25))).normalized()
+        p.norm[i] = p.norm[i + 1] = tuple(q)
 
 
-def arbre(nom, h, mat, etale=0.5):
+def arbre(nom, h, mat, etale=0.5, tombe=0.0, penche=0.12):
+    """tronc à empattements, trois générations de branches, brindilles ; mat None : arbre mort"""
     p = Piece(nom)
     bouts = []
 
     def branche(a, d, L, r, prof):
         pts, rs = [Vector(a)], [r]
-        n = 5
+        n = 8 if prof == 0 else 5
         for k in range(n):
-            d = (d + Vector((R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-0.2, 0.6))) * 0.16).normalized()
+            f = 0.13 if prof == 0 else 0.24
+            d = (d + Vector((R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-0.35, 0.6) - tombe * prof * 0.5)) * f).normalized()
             pts.append(pts[-1] + d * L / n)
-            rs.append(r * (1 - 0.5 * (k + 1) / n))
+            rs.append(max(r * (1 - 0.58 * (k + 1) / n), 0.008))
         l = []
-        m = 10 if prof == 0 else 6
+        m = (14, 8, 5, 4)[prof]
         ref = d.orthogonal().normalized()
         for i, q in enumerate(pts):
             dd = (pts[min(i + 1, n)] - pts[max(i - 1, 0)]).normalized()
             u = (ref - dd * ref.dot(dd)).normalized()
             w = dd.cross(u)
-            k_ = rs[i] * (1.7 if prof == 0 and i == 0 else 1)
-            l.append([tuple(q + (u * math.cos(t) + w * math.sin(t)) * k_ * (1 + 0.12 * math.sin(3 * t + i))) for t in (j * math.tau / m for j in range(m))])
+            ev = 1 + (1.5 * math.exp(-i * 1.5) if prof == 0 else 0.25 * math.exp(-i * 2.0))
+            l.append([tuple(q + (u * math.cos(t) + w * math.sin(t)) * rs[i] * ev * (1 + ((0.22 * math.exp(-i * 0.8) + 0.07) * math.sin(5 * t + i * 0.4) if prof == 0 else 0.08 * math.sin(3 * t + i)))) for t in (j * math.tau / m for j in range(m))])
         p.grille("ecorce", l, ferme=True)
-        if prof >= 2:
+        if prof == 0:                        # nœuds et moignons de branches coupées
+            for k in range(3):
+                i = R.randint(1, 4)
+                an = R.uniform(0, math.tau)
+                dd = Vector((math.cos(an), math.sin(an), 0.3)).normalized()
+                p.cyl("ecorce", tuple(pts[i]), tuple(pts[i] + dd * rs[i] * 1.75), rs[i] * 0.42, rs[i] * 0.3, n=8)
+        if prof >= 3:
             bouts.append(pts[-1])
-            bouts.append(pts[3])
             return
-        for k in range(4 if prof == 0 else 3):
-            i = R.randint(2, n)
-            an = R.uniform(0, math.tau)
-            nd = (d * (1 - etale) + Vector((math.cos(an), math.sin(an), 0.25)) * etale * 1.5).normalized()
-            branche(pts[i], nd, L * R.uniform(0.5, 0.72), rs[i] * 0.72, prof + 1)
-    branche((0, 0, -0.4), Vector((0, 0, 1)), h * 0.5, h * 0.035, 0)
-    for b in bouts:
-        feuilles(p, b, h * 0.13, 15, mat, h * 0.055)
+        if prof == 2:
+            bouts.append(pts[3])
+        for k in range((6, 4, 2)[prof]):
+            i = R.randint((3, 2, 2)[prof], n) if k else n
+            an = k * 2.4 + R.uniform(-0.5, 0.5)
+            nd = (d * (1 - etale) + Vector((math.cos(an), math.sin(an), 0.3 - tombe)) * etale * 1.5).normalized()
+            branche(pts[i], nd, L * R.uniform(0.46, 0.66), rs[i] * 0.66, prof + 1)
+    branche((0, 0, -0.35), Vector((R.uniform(-penche, penche), R.uniform(-penche, penche), 1)).normalized(), h * 0.5, h * 0.03, 0)
+    if mat:
+        coeur = sum(bouts, Vector()) / len(bouts) - Vector((0, 0, h * 0.1))
+        for b in bouts:
+            feuilles(p, b, h * 0.085, 7, mat, h * 0.042, coeur)
     p.col((0, 0, h * 0.2), (h * 0.07, h * 0.07, h * 0.45))
+    return p
+
+
+def grille_arbre():
+    """grille de fonte au pied des arbres, cadre et tuteurs"""
+    p = Piece("grille_arbre")
+    for k in range(4):
+        p.pousser(Matrix.Rotation(k * math.pi / 2, 4, "Z"))
+        p.boite("acier", (0, -0.98, 0.0), (2.04, 0.08, 0.05))
+        for q in range(8):
+            x = -0.84 + q * 0.24
+            p.boite("rouille", (x, -0.68 + abs(x) * 0.18, 0.0), (0.07, 0.52 - abs(x) * 0.3, 0.035))
+        p.boite("rouille", (0, -0.42, 0.0), (0.84, 0.05, 0.04))
+        p.tirer()
+    for x in (-0.55, 0.55):
+        p.cyl("bois", (x, 0.35, -0.3), (x, 0.3, 1.7), 0.04, n=8)
+    p.boite("bois", (0, 0.33, 1.5), (1.2, 0.05, 0.07))
+    p.boite("noir", (0, -0.0, -0.02), (0.9, 0.9, 0.02))
     return p
 
 
@@ -329,10 +366,12 @@ def lierre():
 
 
 LISTE = {f.__name__: f for f in (lampadaire, feu, distributeur, etal, abri, garde, poteau, conteneur, barriere, tremplin, quart, table, barre_skate, muret, lierre, lampion)}
-LISTE["arbre_a"] = lambda: arbre("arbre_a", 11, "feuille")
-LISTE["arbre_b"] = lambda: arbre("arbre_b", 7.5, "feuille", 0.62)
-LISTE["arbre_c"] = lambda: arbre("arbre_c", 8, "petale", 0.6)
-LISTE["sapin"] = lambda: arbre("sapin", 9, "aiguille", 0.45)
+LISTE["grille_arbre"] = grille_arbre
+LISTE["arbre_a"] = lambda: arbre("arbre_a", 11, "feuille", 0.5)
+LISTE["arbre_b"] = lambda: arbre("arbre_b", 7.5, "feuille", 0.62, 0.12)
+LISTE["arbre_c"] = lambda: arbre("arbre_c", 8, "petale", 0.62, 0.05, 0.3)
+LISTE["sapin"] = lambda: arbre("sapin", 9, "aiguille", 0.45, 0.2)
+LISTE["arbre_mort"] = lambda: arbre("arbre_mort", 8.5, None, 0.55, 0.0, 0.35)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     for nom, f in LISTE.items():

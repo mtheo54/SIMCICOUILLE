@@ -12,6 +12,7 @@ class Piece:
         s.nom, s.v, s.f, s.uv, s.m, s.lisse = nom, [], [], [], [], []
         s.mats = []
         s.cv, s.cf = [], []
+        s.norm = {}                       # numéro de face : normale imposée (feuillages)
         s.pile = [Matrix.Identity(4)]
 
     # -------------------------------------------------------------- repère courant
@@ -194,6 +195,9 @@ class Piece:
         c = me.uv_layers.new(name="UVMap")
         c.data.foreach_set("uv", [q for p in s.uv for q in p])
         me.update()
+        if s.norm:
+            n = [s.norm.get(i, (0, 0, 0)) for i, f in enumerate(s.f) for _ in f]
+            me.normals_split_custom_set(n)
         o = bpy.data.objects.new(s.nom, me)
         bpy.context.collection.objects.link(o)
         r = [o]

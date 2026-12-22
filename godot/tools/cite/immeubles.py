@@ -26,7 +26,7 @@ class Mur:
             "d": [P(u0, z0, d0), P(u1, z0, d0), P(u1, z0, d1), P(u0, z0, d1)], "g": [P(u0, z0, d0), P(u0, z0, d1), P(u0, z1, d1), P(u0, z1, d0)],
             "x": [P(u1, z0, d1), P(u1, z0, d0), P(u1, z1, d0), P(u1, z1, d1)], "r": [P(u1, z0, d0), P(u0, z0, d0), P(u0, z1, d0), P(u1, z1, d0)]}
         for k, f in F.items():
-            if k not in sans + "r":
+            if k not in sans and (k != "r" or "R" in sans):   # R : le dos aussi
                 s.p.poly(mat, f)
         if dur:
             a, c = Vector(P(u0, z0, d0)), Vector(P(u1, z1, d1))
@@ -73,21 +73,192 @@ class Mur:
             s.b("acier", u + k - 0.02, u + k + 0.02, z - 0.05, z, 0.0, 0.5)
         s.p.tuyau("plastique", [s.P(u + 0.36, z + 0.2, 0.3), s.P(u + 0.52, z + 0.2, 0.3), s.P(u + 0.52, z + 0.2, 0.05), s.P(u + 0.52, z + 1.1, 0.05)], 0.03, 6)
 
-    def balcon(s, u0, u1, z, prof=1.15, plein=False, mat="beton_use"):
-        s.b(mat, u0, u1, z - 0.16, z, 0.0, prof, dur=True)
-        if plein:
-            s.b(mat, u0, u1, z, z + 1.02, prof - 0.08, prof)
-            s.b(mat, u0, u1, z, z + 1.02, prof - 0.081, prof - 0.08)
-            s.p.poly(mat, [s.P(u1, z, prof - 0.08), s.P(u0, z, prof - 0.08), s.P(u0, z + 1.02, prof - 0.08), s.P(u1, z + 1.02, prof - 0.08)])
-        else:
-            n = int((u1 - u0) / 0.14)
+    def balcon(s, u0, u1, z, prof=1.15, plein=False, mat="beton_use", sorte=None):
+        """dalle avec larmier, garde-corps au choix : barreaux, verre, plein, cage (fermé à la sauvage) ; et ce qu'on y range"""
+        sorte = sorte or ("plein" if plein else "barreaux")
+        P = s.P
+        s.b(mat, u0, u1, z - 0.17, z, 0.0, prof, dur=True)
+        s.b(mat, u0, u1, z - 0.23, z - 0.17, prof - 0.07, prof, "h")          # larmier
+        s.b("carrelage", u0 + 0.05, u1 - 0.05, z, z + 0.015, 0.0, prof - 0.12, "ag")
+        for x in (u0 + 0.22, u1 - 0.3):                                          # corbeaux
+            s.p.poly(mat, [P(x, z - 0.17, prof * 0.75), P(x + 0.09, z - 0.17, prof * 0.75), P(x + 0.09, z - 0.45, 0.0), P(x, z - 0.45, 0.0)][::-1])
+            for q, o in ((x, 0), (x + 0.09, 1)):
+                f = [P(q, z - 0.45, 0), P(q, z - 0.17, prof * 0.75), P(q, z - 0.17, 0)]
+                s.p.poly(mat, f if o else f[::-1])
+        s.cyl("plastique", (u1 - 0.12, z - 0.12, prof), (u1 - 0.12, z - 0.14, prof + 0.12), 0.025, n=7)   # trop-plein
+        if sorte == "plein":
+            s.b(mat, u0, u1, z, z + 1.0, prof - 0.1, prof)
+            s.p.poly(mat, [P(u1, z, prof - 0.1), P(u0, z, prof - 0.1), P(u0, z + 1.0, prof - 0.1), P(u1, z + 1.0, prof - 0.1)])
+            s.b("beton", u0 - 0.02, u1 + 0.02, z + 1.0, z + 1.06, prof - 0.13, prof + 0.03, dur=True)
+            for x in (u0, u1 - 0.08):
+                s.b(mat, x, x + 0.08, z, z + 1.0, 0.0, prof)
+                s.p.poly(mat, [P(x + 0.08, z, 0), P(x, z, 0), P(x, z + 1.0, 0), P(x + 0.08, z + 1.0, 0)])
+        elif sorte == "verre":
+            n = max(2, round((u1 - u0) / 0.95))
             for k in range(n + 1):
                 x = u0 + 0.03 + k * (u1 - u0 - 0.06) / n
-                s.b("acier", x - 0.01, x + 0.01, z, z + 1.0, prof - 0.05, prof - 0.03, "h d")
-        s.b("acier", u0, u1, z + 1.0, z + 1.05, prof - 0.09, prof + 0.01, dur=True)
-        for x in (u0, u1 - 0.03):
-            s.b("acier", x, x + 0.03, z + 0.95, z + 1.05, 0.0, prof)
-            s.b("beton_use" if plein else "acier", x, x + 0.03, z + (0 if plein else 0.45), z + (1.0 if plein else 0.5), 0.0, prof)
+                s.b("alu", x - 0.02, x + 0.02, z - 0.12, z + 1.0, prof - 0.03, prof + 0.02)
+            for a, b_ in ((u0 + 0.05, u1 - 0.05),):
+                s.b("verre", a, b_, z + 0.08, z + 0.98, prof - 0.012, prof, "ghdx")
+                s.p.poly("verre", [P(b_, z + 0.08, prof - 0.012), P(a, z + 0.08, prof - 0.012), P(a, z + 0.98, prof - 0.012), P(b_, z + 0.98, prof - 0.012)])
+            for x in (u0 + 0.02, u1 - 0.02):
+                q = [P(x, z + 0.08, 0.05), P(x, z + 0.08, prof - 0.05), P(x, z + 0.98, prof - 0.05), P(x, z + 0.98, 0.05)]
+                s.p.poly("verre", q)
+                s.p.poly("verre", q[::-1])
+            s.p.tuyau("alu", [P(u0, z + 1.03, 0), P(u0, z + 1.03, prof), P(u1, z + 1.03, prof), P(u1, z + 1.03, 0)], 0.028, 5)
+            s.b("neon_c", u0 + 0.1, u1 - 0.1, z - 0.18, z - 0.165, prof - 0.1, prof - 0.07)
+        else:
+            n = int((u1 - u0) / 0.15)
+            for k in range(n + 1):
+                x = u0 + 0.03 + k * (u1 - u0 - 0.06) / n
+                s.b("acier", x - 0.009, x + 0.009, z + 0.09, z + 1.0, prof - 0.05, prof - 0.032, "hdgxR")
+            m_ = max(1, int(prof / 0.19))
+            for x in (u0, u1 - 0.018):
+                for k in range(1, m_):
+                    s.b("acier", x, x + 0.018, z + 0.09, z + 1.0, k * prof / m_ - 0.009, k * prof / m_ + 0.009, "hda")
+                s.b("acier", x - 0.01, x + 0.03, z + 0.06, z + 0.09, 0.0, prof - 0.02)
+            s.b("acier", u0, u1, z + 0.06, z + 0.09, prof - 0.055, prof - 0.025)
+            s.p.tuyau("acier", [P(u0 + 0.01, z + 1.02, 0), P(u0 + 0.01, z + 1.02, prof - 0.04), P(u1 - 0.01, z + 1.02, prof - 0.04), P(u1 - 0.01, z + 1.02, 0)], 0.026, 5)
+            for k in range(0, n, 9):                                              # volutes
+                x = u0 + 0.03 + (k + 3) * (u1 - u0 - 0.06) / n
+                if x < u1 - 0.2:
+                    s.p.tuyau("acier", [P(x + 0.055 * math.cos(t), z + 0.86 + 0.055 * math.sin(t), prof - 0.04) for t in [q * math.tau / 7 for q in range(8)]], 0.007, 3)
+        c = Vector(P((u0 + u1) / 2, z + 0.52, prof - 0.04))
+        e = s.u * (u1 - u0) + s.n * 0.08
+        s.p.col(tuple(c), (abs(e.x), abs(e.y), 1.04))
+        if sorte == "cage":                                                       # fermé avec ce qu'on a trouvé
+            H = 2.45
+            t = R.choice(("tole_r", "tole_b", "tole", "contreplaque"))
+            s.b(t, u0 - 0.05, u1 + 0.05, z + H, z + H + 0.05, 0.0, prof + 0.3)
+            for x in (u0, u1 - 0.04):
+                s.b("acier", x, x + 0.04, z + 1.0, z + H, prof - 0.06, prof - 0.02)
+            if R.random() < 0.5:
+                for k in range(int((u1 - u0) / 0.2)):
+                    x = u0 + 0.1 + k * 0.2
+                    s.b("rouille", x - 0.008, x + 0.008, z + 1.0, z + H, prof - 0.045, prof - 0.03, "h d")
+                for q in (1.45, 1.95):
+                    s.b("rouille", u0, u1, z + q, z + q + 0.02, prof - 0.05, prof - 0.03)
+            else:
+                k = u0
+                while k < u1 - 0.05:
+                    v = min(u1, k + R.uniform(0.5, 0.95))
+                    if R.random() < 0.65:
+                        s.b(R.choice(("tole_r", "tole_b", "contreplaque", "tole_v", "bache")), k, v, z + R.choice((0.0, 0.05, 1.0)), z + R.uniform(1.7, H), prof - 0.02, prof + 0.01)
+                    k = v
+        s.rangement(u0, u1, z, prof, sorte)
+
+    def rangement(s, u0, u1, z, prof, sorte):
+        """objets d'un balcon : pots, chaise, vélo d'appartement, bassines, parabole"""
+        P = s.P
+        x = u0 + 0.25
+        while x < u1 - 0.3:
+            a = R.random()
+            y = R.uniform(0.35, prof - 0.3)
+            if a < 0.3:                          # plante en pot
+                r = R.uniform(0.1, 0.17)
+                s.cyl(R.choice(("tuile", "carrosserie", "beton")), (x, z, y), (x, z + r * 1.8, y), r * 0.75, r2=r, n=6)
+                for k in range(3):
+                    t = R.uniform(0, 3.14)
+                    g = R.uniform(0.2, 0.34)
+                    c, h = math.cos(t) * g, z + r * 1.6
+                    q = [P(x - c, h, y - math.sin(t) * g * 0.6), P(x + c, h, y + math.sin(t) * g * 0.6), P(x + c * 1.1, h + g * 2.1, y + math.sin(t) * g * 0.6), P(x - c * 1.1, h + g * 2.1, y - math.sin(t) * g * 0.6)]
+                    s.p.poly("feuille", q, [(0, 0), (1, 0), (1, 1), (0, 1)])
+            elif a < 0.42:                       # caisses
+                for k in range(R.randint(1, 3)):
+                    s.b(R.choice(("carton", "plastique", "carrosserie")), x - 0.18, x + 0.18, z + k * 0.28, z + 0.27 + k * 0.28, y - 0.13, y + 0.15)
+            elif a < 0.5:                        # chaise
+                s.b("plastique", x - 0.2, x + 0.2, z + 0.42, z + 0.46, y - 0.2, y + 0.2)
+                s.b("plastique", x - 0.2, x + 0.2, z + 0.46, z + 0.88, y - 0.2, y - 0.16)
+                for i in (-0.18, 0.16):
+                    for j in (-0.18, 0.16):
+                        s.b("plastique", x + i, x + i + 0.03, z, z + 0.42, y + j, y + j + 0.03, "h d")
+            elif a < 0.57 and sorte != "verre":  # parabole accrochée au garde-corps
+                n = 10
+                c = z + 1.15
+                l = [[P(x + 0.32 * i / 2 * math.cos(t), c + 0.32 * i / 2 * math.sin(t), prof + 0.12 + 0.12 * (i / 2) ** 2) for t in (k * math.tau / n for k in range(n))] for i in range(3)]
+                s.p.grille("peint", l, ferme=True)
+                s.p.grille("peint", l[::-1], ferme=True)
+                s.cyl("acier", (x, c, prof - 0.05), (x, c, prof + 0.13), 0.025, n=6)
+                s.p.tuyau("acier", [P(x, c - 0.3, prof + 0.24), P(x, c - 0.05, prof + 0.5)], 0.01, 4)
+            x += R.uniform(0.45, 0.95)
+        if R.random() < 0.5:
+            s.b("lampe", (u0 + u1) / 2 - 0.12, (u0 + u1) / 2 + 0.12, z + 2.3, z + 2.38, 0.02, 0.14)
+
+    def breche(s, u, w, z, h, mur, et=1, prof=4.2):
+        """mur éventré : bord déchiqueté dans l'épaisseur, pièces à l'abandon derrière, planchers rompus, ferrailles, suie"""
+        P = s.P
+        c0, c1 = u + w / 2, z + h * et / 2
+        H = h * et
+        ang = sorted([math.atan2(b, a) % math.tau for a in (-w / 2, w / 2) for b in (-H / 2, H / 2)] + [(k + R.uniform(0.1, 0.9)) * math.tau / 22 for k in range(22)])
+        ext, inn = [], []
+        r0 = R.uniform(0.66, 0.8)
+        for t in ang:
+            c, q = math.cos(t), math.sin(t)
+            r = min(w / 2 / max(abs(c), 1e-6), H / 2 / max(abs(q), 1e-6))
+            ext.append((c0 + c * r, c1 + q * r))
+            k = max(0.5, min(0.93, r0 + R.uniform(-0.13, 0.13)))
+            inn.append((c0 + c * r * k, c1 + q * r * k))
+        n = len(ang)
+        for i in range(n):
+            j = (i + 1) % n
+            s.p.poly(mur, [P(*ext[i], 0), P(*ext[j], 0), P(*inn[j], 0), P(*inn[i], 0)])
+            # tranche en deux couches : enduit puis brique, la seconde plus rongée
+            m_ = [((a[0] - c0) * 0.94 + c0, (a[1] - c1) * 0.94 + c1) for a in (inn[i], inn[j])]
+            s.p.poly("beton_use", [P(*inn[i], 0), P(*inn[j], 0), P(*inn[j], -0.09), P(*inn[i], -0.09)])
+            s.p.poly("brique", [P(*inn[i], -0.09), P(*inn[j], -0.09), P(*m_[1], -0.11), P(*m_[0], -0.11)])
+            s.p.poly("brique", [P(*m_[0], -0.11), P(*m_[1], -0.11), P(*m_[1], -0.34), P(*m_[0], -0.34)])
+        for e in range(et):
+            z0 = z + e * h
+            fini = R.choice(("enduit", "carrelage", "beton_use", "enduit"))
+            f = 0.34 if e == 0 else R.uniform(0.5, 1.1)       # les planchers du haut sont rompus plus en arrière
+            s.p.poly("beton_use", [P(u, z0, -f), P(u + w, z0, -f), P(u + w, z0, -prof), P(u, z0, -prof)])
+            if e:
+                s.p.poly("beton_banche", [P(u, z0 - 0.24, -f), P(u + w, z0 - 0.24, -f), P(u + w, z0, -f), P(u, z0, -f)])
+                for k in range(7):
+                    x = u + R.uniform(0.2, w - 0.2)
+                    s.p.tuyau("rouille", [P(x, z0 - 0.12, -f), P(x, z0 - 0.14, -f + 0.3), P(x + R.uniform(-0.2, 0.2), z0 - R.uniform(0.2, 0.7), -f + R.uniform(0.35, 0.6))], 0.011, 4)
+            t_ = z0 + h - (0.24 if e < et - 1 else 0.0)
+            s.p.poly("beton_banche", [P(u, t_, -prof), P(u + w, t_, -prof), P(u + w, t_, -0.3), P(u, t_, -0.3)])
+            s.p.poly(fini, [P(u, z0, -prof), P(u + w, z0, -prof), P(u + w, z0 + h, -prof), P(u, z0 + h, -prof)])
+            s.p.poly(fini, [P(u, z0, -0.3), P(u, z0, -prof), P(u, z0 + h, -prof), P(u, z0 + h, -0.3)])
+            s.p.poly(fini, [P(u + w, z0, -prof), P(u + w, z0, -0.3), P(u + w, z0 + h, -0.3), P(u + w, z0 + h, -prof)])
+            s.b("peint", u + w * 0.3, u + w * 0.3 + 0.85, z0, z0 + 2.05, -prof, -prof + 0.05)
+            for k in range(8):                                # décombres
+                g = R.uniform(0.1, 0.36)
+                x, y = u + R.uniform(0.3, w - 0.3), -R.uniform(f + 0.1, prof * 0.6)
+                s.b(R.choice(("beton_use", "brique", "parpaing", "contreplaque")), x - g / 2, x + g / 2, z0, z0 + g * R.uniform(0.4, 0.9), y - g / 2, y + g / 2)
+            a = R.random()
+            if a < 0.45:                                      # quelqu'un vit là
+                s.b("tissu_sale", u + 0.4, u + min(2.2, w - 0.3), z0, z0 + 0.22, -prof + 0.3, -prof + 1.2)
+                s.b("lampe", u + w - 0.8, u + w - 0.62, z0 + 0.5, z0 + 0.68, -prof + 0.4, -prof + 0.58)
+                s.b("contreplaque", u + w - 1.0, u + w - 0.45, z0, z0 + 0.5, -prof + 0.25, -prof + 0.75)
+            elif a < 0.6:
+                s.b("lampe", u + w / 2 - 0.5, u + w / 2 + 0.5, t_ - 0.06, t_ - 0.02, -prof + 1.0, -prof + 1.12)
+            else:
+                x = u + w * R.uniform(0.3, 0.7)               # plafonnier arraché
+                s.p.tuyau("noir", [P(x, t_, -1.6), P(x + 0.1, t_ - 0.5, -1.5), P(x + 0.02, t_ - 0.9, -1.55)], 0.012, 4)
+        for k in range(9):                                    # fers et gaines qui pendent du haut du trou
+            i = R.randint(0, n - 1)
+            if inn[i][1] > c1:
+                q = inn[i]
+                s.p.tuyau(R.choice(("rouille", "rouille", "noir")), [P(q[0], q[1], -0.2), P(q[0], q[1] - 0.1, 0.05), P(q[0] + R.uniform(-0.2, 0.2), q[1] - R.uniform(0.3, 0.9), R.uniform(0.0, 0.25))], 0.011, 4)
+        l = w * 0.8                                           # traînée de suie au-dessus
+        s.p.poly("crasse", [P(c0 - l / 2, c1 + H * 0.28, 0.012), P(c0 + l / 2, c1 + H * 0.28, 0.012), P(c0 + l / 2, c1 + H * 0.28 + 3.2, 0.012), P(c0 - l / 2, c1 + H * 0.28 + 3.2, 0.012)], [(0.75, 0.5), (1.0, 0.5), (1.0, 0.25), (0.75, 0.25)])
+
+    def rustine(s, u, w, z, h, mur):
+        """fenêtre condamnée ou mur réparé avec des tôles"""
+        s.q(mur, u, u + w, z, z + h)
+        for k in range(R.randint(2, 4)):
+            a, b = R.uniform(0.1, w * 0.45), R.uniform(w * 0.5, w - 0.1)
+            c, d = R.uniform(0.3, h * 0.45), R.uniform(h * 0.5, h - 0.2)
+            s.b(R.choice(("tole_r", "tole_b", "contreplaque", "tole", "tole_v")), u + a, u + b, z + c, z + d, 0.0, 0.03 + k * 0.014)
+
+    def gouttiere(s, u, h, mat="plastique"):
+        s.cyl(mat, (u, -2.0, 0.09), (u, h, 0.09), 0.055, n=8, bouts=False)
+        z = 1.0
+        while z < h:
+            s.b("acier", u - 0.08, u + 0.08, z, z + 0.05, 0.0, 0.16)
+            z += 3.2
 
     def enseigne(s, u, z, h, haut=True, n=None, deport=0.35):
         """caisson en drapeau (haute, 1:3) ou à plat (large, 2:1)"""
@@ -113,13 +284,6 @@ class Mur:
             s.b("acier", u - w / 2 - 0.05, u + w / 2 + 0.05, z - 0.05, z + h + 0.05, 0.0, 0.22)
             s.q("enseigne", u - w / 2, u + w / 2, z, z + h, 0.225, [(c / 4, 0.125 - l * 0.125), ((c + 1) / 4, 0.125 - l * 0.125), ((c + 1) / 4, 0.25 - l * 0.125), (c / 4, 0.25 - l * 0.125)])
 
-    def gouttiere(s, u, h, mat="plastique"):
-        s.cyl(mat, (u, -2.0, 0.09), (u, h, 0.09), 0.055, n=8, bouts=False)
-        z = 1.0
-        while z < h:
-            s.b("acier", u - 0.08, u + 0.08, z, z + 0.05, 0.0, 0.16)
-            z += 3.2
-
 
 # ---------------------------------------------------------------- travées
 
@@ -128,6 +292,9 @@ def baie(m, u, w, z, h, st):
     mur = st["mur"]
     a = R.random()
     t = st.get("fen", "simple")
+    if R.random() < st.get("rustines", 0.0):
+        m.rustine(u, w, z, h, mur)
+        return
     if a < st.get("aveugle", 0.06):
         m.q(mur, u, u + w, z, z + h)
         if R.random() < 0.5:
@@ -146,7 +313,7 @@ def baie(m, u, w, z, h, st):
     m.trou(mur, u, u + w, z, z + h, c - l / 2, c + l / 2, b0, b1, 0.24, st.get("tab"))
     m.chassis(c - l / 2, c + l / 2, b0, b1, -0.15, 2 if l > 1.2 else 1, trav=0.0 if porte or R.random() < 0.6 else (b1 - b0) * 0.7)
     if porte:
-        m.balcon(u + 0.12, u + w - 0.12, z, plein=st.get("plein", False), mat=st.get("dalle", "beton_use"))
+        m.balcon(u + 0.12, u + w - 0.12, z, mat=st.get("dalle", "beton_use"), prof=st.get("prof", 1.15), sorte=st.get("sorte") or ("plein" if st.get("plein") else None))
         if R.random() < 0.35:                 # linge qui sèche
             x = u + 0.4
             while x < u + w - 0.6:
@@ -265,6 +432,20 @@ def immeuble(nom, nx, ny, et, st, bw=3.0, ens=3, secours=False, coursive=False):
     w, d = nx * bw, ny * bw
     h = G + et * E
     p.col((0, 0, (h - SOCLE) / 2), (w, d, h + SOCLE))
+    # brèches : réparties sur les faces, d'une travée à deux travées sur deux étages
+    troues = [set(), set(), set(), set()]
+    F_ = faces(p, w, d)
+    for q in range(st.get("breches", 0)):
+        i = (0, 0, 1, 3, 2)[q % 5]
+        n = nx if i % 2 == 0 else ny
+        l_, e_ = R.choice(((1, 1), (2, 1), (2, 2), (1, 2), (2, 2)))
+        for essai in range(12):
+            k, e = R.randint(0, n - l_), R.randint(0, max(0, et - e_))
+            c = {(k + a, e + b) for a in range(l_) for b in range(e_)}
+            if not c & troues[i] and not (secours and i == 1 and k < 4) and e + e_ <= et:
+                troues[i] |= c
+                F_[i].breche(k * bw, l_ * bw, G + e * E, E, st["mur"], e_)
+                break
     for i, m in enumerate(faces(p, w, d)):
         n = nx if i % 2 == 0 else ny
         for k in range(n):
@@ -275,7 +456,7 @@ def immeuble(nom, nx, ny, et, st, bw=3.0, ens=3, secours=False, coursive=False):
                 s_ = R.choice(("mur", "mur", "rideau", "vitrine") if st.get("cotes", True) else ("mur",))
             rez(m, u, bw, st, s_)
             for e in range(et):
-                if coursive and i == 0:
+                if coursive and i == 0 or (k, e) in troues[i]:
                     continue
                 baie(m, u, bw, G + e * E, E, st)
         # corniches, bandeaux, chaînes d'angle
@@ -715,13 +896,14 @@ def gare():
 V = ("vitrine", "vitrine", "rideau")
 LISTE = {
     "brique": lambda: immeuble("brique", 7, 7, 5, {"mur": "brique", "rdc": "beton_use", "cadre": "beton", "clim": 0.4, "pas_bandeau": 2, "larg": 1.3, "store": 0.1}, secours=True),
-    "carrele": lambda: immeuble("carrele", 7, 7, 6, {"mur": "carrelage", "balcons": 0.85, "aveugle": 0.05, "clim": 0.3}, ens=4),
+    "carrele": lambda: immeuble("carrele", 7, 7, 6, {"mur": "carrelage", "balcons": 0.85, "aveugle": 0.05, "clim": 0.3, "prof": 1.3}, ens=4),
     "beton_a": lambda: immeuble("beton_a", 7, 7, 4, {"mur": "beton_banche", "larg": 2.1, "clim": 0.6, "grille": 0.2, "commerces": V}, ens=5, secours=True),
     "beton_b": lambda: immeuble("beton_b", 7, 7, 8, {"mur": "beton_use", "balcons": 0.6, "plein": True, "clim": 0.4}, ens=4),
     "enduit_a": lambda: immeuble("enduit_a", 7, 7, 3, {"mur": "enduit", "larg": 1.4, "clim": 0.7, "store": 0.35, "grille": 0.3}, ens=4),
     "plaque": lambda: immeuble("plaque", 7, 7, 5, {"mur": "plaque", "rdc": "acier", "fen": "bandeau", "bandeau": "neon_c", "aveugle": 0.03}, ens=5),
     "barre": lambda: immeuble("barre", 15, 7, 8, {"mur": "beton_use", "balcons": 0.7, "clim": 0.5}, ens=4, coursive=True),
     "bureaux": lambda: immeuble("bureaux", 15, 7, 6, {"mur": "peint", "fen": "bandeau", "bandeau": "acier", "aveugle": 0.02}, ens=3),
+    "residence": lambda: immeuble("residence", 7, 7, 8, {"mur": "plaque", "rdc": "dalle", "balcons": 0.9, "sorte": "verre", "prof": 1.6, "aveugle": 0.03, "clim": 0.05, "bandeau": "alu", "commerces": ("vitrine", "vitrine", "entree"), "dalle": "beton"}, ens=2),
     "crayons": crayons, "parking": parking, "halle": halle, "usine": usine, "silo": silo, "gare": gare,
     "maison_a": lambda: maison("maison_a", 11.4, 9.5, 2), "maison_b": lambda: maison("maison_b", 7.6, 7.6, 3), "maison_c": lambda: maison("maison_c", 15.2, 7.6, 1),
     "tour_a": lambda: tour("tour_a", 33, 18, 128, "fac_a", {"mur": "plaque", "fen": "bandeau"}, retraits=((0.7, 0.78),), sommet="mats", ecrans=((0, -12.2, 5, 20, 8),)),
