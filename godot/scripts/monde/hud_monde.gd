@@ -30,6 +30,8 @@ var _ech := 1.0
 var _annonce := ""                      # grande bande (sanctuaire révélé)
 var _annonce_c := OR
 var _annonce_t := 0.0
+var _annonce_2 := ""
+var _retard_boss := 1.0
 var _vie := VIE
 var _mana := MANA
 var _pas := 0                           # frémissement du papier (huit découpes par seconde)
@@ -369,6 +371,10 @@ func _monstres(vp: Vector2) -> void:
 		var m := n as Monstre
 		if m.mort or m.is_queued_for_deletion():
 			continue
+		if m is Boss:
+			if (m as Boss).etat == "combat":
+				_barre_boss(vp, m as Boss)
+			continue
 		if m.espece == "gardien":
 			if heros.global_position.distance_to(m.global_position) > 60.0:
 				continue
@@ -396,6 +402,37 @@ func _monstres(vp: Vector2) -> void:
 
 # ---------------------------------------------------------------- boussole, épreuve, carte
 
+## Grande barre d'un boss : son nom, son titre, un repère à mi-vie (il s'enrage)
+func _barre_boss(vp: Vector2, b: Boss) -> void:
+	var w := 860.0
+	var c: Color = b.fiche.couleur
+	_retard_boss = maxf(b.pv / b.pv_max, _retard_boss - get_process_delta_time() * 0.35) if _retard_boss >= b.pv / b.pv_max else b.pv / b.pv_max
+	draw_set_transform(Vector2(vp.x * 0.5 - w * 0.5, 138) + (Vector2(randf_range(-3, 3), randf_range(-3, 3)) if b._coup > 0.0 else Vector2.ZERO), -0.01)
+	_jauge(w, 24, b.pv / b.pv_max, c, 53, _retard_boss)
+	draw_colored_polygon(Decoupe.biais(Vector2(w * 0.5 - 2, -5), 5, 34, 6), NOIR)
+	var l := Decoupe.etiquette(self, Vector2(-8, -2), String(b.fiche.nom).to_upper(), 46, NOIR, BLANC, 0.0, 55, _pas, c)
+	Decoupe.etiquette(self, Vector2(l + 4, -6), String(b.fiche.titre).to_upper(), 23, BLANC, NOIR, 0.0, 57, 0)
+	Decoupe.etiquette(self, Vector2(w + 6, -6), "NIV %d" % b.niveau, 24, NOIR, c, 1.0, 59, 0)
+	if b.action == "repos":
+		Decoupe.etiquette(self, Vector2(w * 0.5, 62), "ÉPUISÉ : FRAPPE !", 26, NOIR, OR, 0.5, 58, _pas)
+	_droit()
+	_biome_t = 0.0
+
+
+## Tête de mort découpée
+func _crane(p: Vector2, r: float, col: Color, fond := NOIR) -> void:
+	for k in 2:
+		var g := 1.3 if k == 0 else 1.0
+		var c := fond if k == 0 else col
+		draw_circle(p + Vector2(0, -r * 0.15), r * g, c)
+		draw_rect(Rect2(p + Vector2(-r * 0.55 * g, r * 0.4), Vector2(r * 1.1 * g, r * 0.75 * g)), c)
+	draw_circle(p + Vector2(-r * 0.4, -r * 0.05), r * 0.28, fond)
+	draw_circle(p + Vector2(r * 0.4, -r * 0.05), r * 0.28, fond)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(0, r * 0.25), p + Vector2(r * 0.16, r * 0.55), p + Vector2(-r * 0.16, r * 0.55)]), fond)
+	for k in 2:
+		draw_line(p + Vector2(r * (-0.2 + 0.4 * k), r * 0.75), p + Vector2(r * (-0.2 + 0.4 * k), r * 1.12), fond, maxf(r * 0.12, 1.0))
+
+
 func _boussole(vp: Vector2) -> void:
 	var c := Vector2(vp.x * 0.5, 36)
 	var demi := 210.0
@@ -413,6 +450,14 @@ func _boussole(vp: Vector2) -> void:
 		var e := angle_difference(0.0, atan2(-h.x, h.z) + heros.yaw_cam)
 		if absf(e) < 1.15:
 			Decoupe.etiquette(self, c + Vector2(e / 1.15 * demi, 48), "VILLE", 18, BLANC, NOIR, 0.5, 79, 0)
+	# un repaire de boss tout proche
+	for id in monde.repaires.lieux:
+		var r: Vector3 = monde.repaires.lieux[id]
+		var db := r.distance_to(h)
+		if db < 260.0 and monde.repaires.present(id):
+			var eb := angle_difference(0.0, atan2(r.x - h.x, h.z - r.z) + heros.yaw_cam)
+			if absf(eb) < 1.15:
+				_crane(c + Vector2(eb / 1.15 * demi, -3), 9.0, Boss.FICHES[id].couleur)
 	# où mène la quête suivie : une flèche au bord si c'est derrière soi
 	var v: Vector3 = monde.quetes.cible()
 	if v != Vector3.INF:
@@ -442,8 +487,9 @@ func _lieu(vp: Vector2) -> void:
 		_droit()
 
 
-func annoncer(t: String, c: Color) -> void:
+func annoncer(t: String, c: Color, sous := "") -> void:
 	_annonce = t
+	_annonce_2 = sous
 	_annonce_c = c
 	_annonce_t = 4.0
 
@@ -457,6 +503,8 @@ func _quete(vp: Vector2) -> void:
 		var z := pow(maxf(1.0 - _annonce_t / 0.3, 0.0), 2.0)
 		draw_set_transform(Vector2(vp.x * 0.5 - e * e * 1200.0 + z * 1400.0, 300), -0.05)
 		Decoupe.etiquette(self, Vector2.ZERO, _annonce, 84, NOIR, BLANC, 0.5, 91, _pas, _annonce_c)
+		if _annonce_2 != "":
+			Decoupe.etiquette(self, Vector2(30, 52), _annonce_2, 34, BLANC, NOIR, 0.5, 92, _pas)
 		_droit()
 	if q.pres_du_tableau():
 		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.64), -0.02)
@@ -512,6 +560,13 @@ func _carte(vp: Vector2) -> void:
 			_losange(ps, 9, Color(Quetes.COULEURS[i], 0.4) if q.achevee(i) else Quetes.COULEURS[i])
 			if not q.achevee(i):
 				Decoupe.etiquette(self, ps + Vector2(0, 36), "SANCTUAIRE", 18, BLANC, NOIR, 0.5, 85 + i, 0)
+	for id in monde.repaires.lieux:
+		var f: Dictionary = Boss.FICHES[id]
+		var pb: Vector2 = sur.call(monde.repaires.lieux[id])
+		var la: bool = monde.repaires.present(id)
+		_crane(pb, 10.0, f.couleur if la else Color(0.6, 0.6, 0.62))
+		var battu: bool = monde.repaires.vaincu(id)
+		Decoupe.etiquette(self, pb + Vector2(0, 34), String(f.nom).to_upper() if battu else "??? NIV %d" % f.niveau, 16, NOIR if battu else BLANC, OR if battu else NOIR, 0.5, 60 + int(f.niveau), 0)
 	var v := q.cible()
 	if v != Vector3.INF and not (q.suivi >= 0 and q.finie(q.suivi)):
 		var pv: Vector2 = sur.call(v)

@@ -65,6 +65,7 @@ var _boule: MeshInstance3D             # l'astre qui grossit dans la main
 var _boule_l: OmniLight3D
 var _lentille := {}
 var quetes: Quetes
+var boss_vaincus := {}                  # boss déjà battus -> nombre de fois (le premier donne le grappin)
 var _apercu: MeshInstance3D             # zone touchée, au sol
 var _apercu_mat: ShaderMaterial
 var _sauve_t := 0.0
@@ -122,7 +123,7 @@ func sauver() -> void:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
 	Partie.ecrire({"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
-		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}})
+		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus})
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -140,6 +141,8 @@ func _charger_partie(d: Dictionary) -> void:
 	for nom in d.parchemins:
 		maitrise.parchemins[nom] = true
 	choix = clampi(int(d.get("choix", 0)), 0, 5)
+	for id in d.get("boss", {}):
+		boss_vaincus[id] = int(d.boss[id])
 
 
 # ---------------------------------------------------------------- niveaux
@@ -288,7 +291,7 @@ func visee() -> Dictionary:
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	if h.is_empty():
 		return {"point": o + d * 60.0, "collider": null}
-	return {"point": h.position, "collider": h.collider}
+	return {"point": h.position, "collider": Cible.de(h.collider) if h.collider is AnimatableBody3D and Cible.de(h.collider) else h.collider}
 
 
 func main() -> Vector3:
@@ -521,7 +524,7 @@ func _toucher(deg: float, portee: float, fort: bool, n: int) -> void:
 	var touches := 0
 	for c in sorts.dans_sphere(o + av * portee * 0.55, portee * 0.75):
 		if c is Cible and not (c as Cible).mort:
-			var p := (c as Node3D).global_position + Vector3.UP * 0.6
+			var p := (c as Cible).point_proche(o + av * portee * 0.5) if c is Boss else (c as Node3D).global_position + Vector3.UP * 0.6
 			(c as Cible).subir(deg, (av + Vector3.UP * 0.3) * (9.0 if fort else 5.0), p)
 			magie.etoile(p, Color(1, 0.85, 0.5), 1.5 if fort else 0.9, 0.2)
 			touches += 1

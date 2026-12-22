@@ -1,0 +1,158 @@
+class_name Repaires
+extends Node3D
+## Les repaires des sept gros boss : un par biome, toujours au même endroit pour un même monde, signalés par une tête de
+## mort sur la carte. Le boss y dort ; vaincu, il ne revient qu'après un moment. Le premier battu donne le grappin.
+
+const RETOUR := 600.0                    # secondes avant qu'un boss vaincu revienne
+
+var monde: Node
+var lieux := {}                          # boss -> Vector3 (absent si ce monde n'a pas son biome)
+var vivants := {}                        # boss -> Boss
+var _morts := {}                         # boss -> temps avant son retour
+var _t := 0.0
+
+
+## Emplacements : appelé avec les bâtiments, avant la végétation (la clairière reste dégagée)
+func choisir(m: Node) -> void:
+	monde = m
+	lieux.clear()
+	_morts.clear()
+	for id in vivants:
+		if is_instance_valid(vivants[id]):
+			vivants[id].queue_free()
+	vivants.clear()
+	var gen: GenMonde = m.gen
+	var rng := RandomNumberGenerator.new()
+	rng.seed = gen.graine + 913
+	var pris: Array = []
+	for id in Boss.FICHES:
+		var f: Dictionary = Boss.FICHES[id]
+		var mieux := Vector2.INF
+		var note := -INF
+		for essai in 2600:
+			var p := Vector2(rng.randf_range(-640, 640), rng.randf_range(-640, 640))
+			if p.length() < 230.0 or gen.biome_en(p.x, p.y) != f.biome:
+				continue
+			var h := gen.hauteur(p.x, p.y)
+			if h < GenMonde.NIVEAU_EAU + 0.8:
+				continue
+			var ok := true
+			for q in pris:
+				ok = ok and q.distance_to(p) > 110.0
+			for q in m._lieux:
+				ok = ok and q.distance_to(p) > 90.0
+			if not ok:
+				continue
+			# la plus plate des clairières, et toujours dans le bon biome alentour
+			var ecart := 0.0
+			var dedans := 0
+			for k in 8:
+				var a := k * TAU / 8.0
+				var h2 := gen.hauteur(p.x + cos(a) * 13.0, p.y + sin(a) * 13.0)
+				ecart = maxf(ecart, absf(h2 - h) + (12.0 if h2 < GenMonde.NIVEAU_EAU + 0.2 else 0.0))
+				dedans += int(gen.biome_en(p.x + cos(a) * 26.0, p.y + sin(a) * 26.0) == f.biome)
+			var n := dedans * 1.2 - ecart - p.length() * (0.006 if f.niveau < 9 else -0.003)
+			if n > note:
+				note = n
+				mieux = p
+		if mieux != Vector2.INF:
+			pris.append(mieux)
+			lieux[id] = Vector3(mieux.x, gen.hauteur(mieux.x, mieux.y), mieux.y)
+			m._batis.append([mieux, 36.0 if id == "ryu" else 25.0, true])
+
+
+## Décor : le héros sait qu'il entre chez quelqu'un
+func decorer() -> void:
+	for id in lieux:
+		var c: Vector3 = lieux[id]
+		var nom: String = Boss.FICHES[id].decor
+		var vers := Vector2(-c.x, -c.z).normalized()            # l'entrée regarde la ville
+		var a0 := atan2(vers.x, vers.y)
+		if nom.begins_with("torii"):
+			for k in 3:
+				var p := Vector2(c.x, c.z) + vers * (24.0 + k * 6.5)
+				_poser(nom, p, a0, 1.25 - k * 0.1)
+		elif nom == "os_geant":
+			for k in 3:
+				_poser(nom, Vector2(c.x, c.z) + vers.rotated(1.3 + k * 1.7) * 20.0, a0 + k * 2.0, 1.1 + 0.25 * k)
+		else:
+			for k in 6:
+				_poser(nom, Vector2(c.x, c.z) + vers.rotated(0.45 + k * (TAU - 0.9) / 5.0) * 19.0, a0 + PI + 0.45 + k, 0.9 + 0.2 * (k % 3))
+
+
+func _poser(nom: String, p: Vector2, rot: float, ech: float) -> void:
+	var h: float = monde.gen.hauteur(p.x, p.y)
+	if h > GenMonde.NIVEAU_EAU - 0.5:
+		monde.poser(nom, Vector3(p.x, h - 0.25, p.y), rot, ech)
+
+
+func vaincu(id: String) -> bool:
+	return monde.combat.boss_vaincus.has(id)
+
+
+func present(id: String) -> bool:
+	return not _morts.has(id)
+
+
+func _process(dt: float) -> void:
+	for id in _morts.keys():
+		_morts[id] -= dt
+		if _morts[id] <= 0.0:
+			_morts.erase(id)
+	_t -= dt
+	if _t > 0.0 or monde == null or monde.heros == null or not (monde.menaces.actif or not vivants.is_empty()):
+		return
+	_t = 0.5
+	var h: Vector3 = monde.heros.global_position
+	monde.heros.face_boss = vivants.values().any(func(x): return is_instance_valid(x) and x.etat == "combat")
+	for id in lieux:
+		var d: float = (lieux[id] as Vector3).distance_to(h)
+		var b = vivants.get(id)
+		if b != null and not is_instance_valid(b):
+			vivants.erase(id)
+			b = null
+		if b == null and d < 150.0 and not _morts.has(id) and monde.menaces.actif:
+			appeler(id)
+		elif b != null and d > 210.0 and not b.mort:
+			b.queue_free()
+			vivants.erase(id)
+
+
+func appeler(id: String) -> Boss:
+	var b := Boss.creer(id)
+	b.horde = monde.menaces
+	b.monde = monde.gen
+	b.magie = monde.combat.magie
+	b.maison = (lieux[id] as Vector3) + Vector3.UP * 0.1
+	b.set_meta("sanctuaire", true)         # Menaces ne le compte pas et ne l'efface pas
+	# son niveau suit celui du héros s'il l'a dépassé (un boss déjà battu revient plus fort)
+	var niv := int(Boss.FICHES[id].niveau) + int(monde.combat.boss_vaincus.get(id, 0)) * 3
+	monde.menaces.add_child(b)
+	b.global_position = b.maison
+	b.preparer(id, niv, monde.heros)
+	b.vaincu.connect(monde.combat.ennemi_vaincu)
+	b.vaincu.connect(_battu.bind(id))
+	b.reveille.connect(func(x: Boss):
+		monde.interface.annoncer(String(x.fiche.nom).to_upper(), x.fiche.couleur, String(x.fiche.titre).to_upper()))
+	b.enrage.connect(func(x: Boss): monde.ecran.message("%s s'enrage !" % x.fiche.nom, x.fiche.couleur))
+	vivants[id] = b
+	return b
+
+
+func _battu(_c: Cible, id: String) -> void:
+	_morts[id] = RETOUR
+	vivants.erase(id)
+	var f: Dictionary = Boss.FICHES[id]
+	var c: Combat = monde.combat
+	var premier := c.boss_vaincus.is_empty()
+	c.boss_vaincus[id] = int(c.boss_vaincus.get(id, 0)) + 1
+	c.pv = c.pv_max
+	c.mana = c.mana_max
+	c.sauver()
+	monde.ecran.hitstop(0.25)
+	monde.ecran.flash_ecran(0.4)
+	monde.interface.annoncer("BOSS VAINCU", f.couleur, String(f.nom).to_upper())
+	if premier:
+		get_tree().create_timer(4.2).timeout.connect(func():
+			if is_instance_valid(monde):
+				monde.debloquer_grappin())

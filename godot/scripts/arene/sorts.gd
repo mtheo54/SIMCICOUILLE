@@ -72,7 +72,7 @@ func souffle(pos: Vector3, rayon: float, force: float, degats: float, gros := fa
 	var touches := 0
 	var total := 0.0
 	for c in dans_sphere(pos, rayon):
-		var d: Vector3 = c.global_position - pos
+		var d: Vector3 = (c as Cible).point_proche(pos) - pos if c is Cible else c.global_position - pos
 		var dist := d.length()
 		var chute := clampf(1.0 - dist / rayon, 0.15, 1.0)
 		var dirn := (d.normalized() + Vector3.UP * leve).normalized() if force >= 0.0 else (-d.normalized() + Vector3.UP * leve).normalized()
@@ -139,11 +139,8 @@ func dans_sphere(pos: Vector3, rayon: float) -> Array:
 	var res := []
 	for h in get_world_3d().direct_space_state.intersect_shape(q, 128):
 		var c: Object = h.collider
-		if c is PhysicalBone3D:
-			var n: Node = c
-			while n and not (n is Cible):
-				n = n.get_parent()
-			c = n
+		if c is PhysicalBone3D or c is AnimatableBody3D:
+			c = Cible.de(c)                # un os ou un anneau de boss : ramené à son propriétaire
 		if c == null or vus.has(c.get_instance_id()):
 			continue
 		if c is StaticBody3D:
@@ -320,10 +317,7 @@ func _eclair(origine: Vector3, point: Vector3, collider: Object, niv: int, k: fl
 
 
 func _cible_de(o: Object) -> Cible:
-	var n: Node = o as Node
-	while n and not (n is Cible):
-		n = n.get_parent()
-	return n as Cible
+	return Cible.de(o)
 
 
 ## aide à la visée : le personnage le plus proche de la ligne de tir (à moins de max_d mètres d'elle)
@@ -339,7 +333,7 @@ func _pres_du_rayon(a: Vector3, b: Vector3, max_d: float) -> Cible:
 		var ci := c as Cible
 		if ci.mort:
 			continue
-		var p := ci.global_position + Vector3.UP
+		var p := ci.point_proche(a + u * clampf((ci.global_position - a).dot(u), 0.0, l)) + (Vector3.ZERO if ci is Boss else Vector3.UP)
 		var t := (p - a).dot(u)
 		if t < 0.0 or t > l + 3.0:
 			continue
@@ -357,7 +351,7 @@ func _plus_proche(p: Vector3, max_d: float, deja: Dictionary) -> Cible:
 		var ci := c as Cible
 		if deja.has(ci.get_instance_id()) or ci.mort:
 			continue
-		var d := ci.global_position.distance_to(p)
+		var d := ci.point_proche(p).distance_to(p)
 		if d < bd:
 			bd = d
 			best = ci
@@ -534,7 +528,7 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 			var dist := maxf(d.length(), 0.5)
 			if c is Cible:
 				var ci := c as Cible
-				var pres := ci.ragdoll.centre() if ci.ragdoll.actif else ci.global_position + Vector3.UP
+				var pres := ci.milieu()
 				d = centre - pres
 				dist = maxf(d.length(), 0.5)
 				# l'attraction vient du puits ; ici seulement les dégâts

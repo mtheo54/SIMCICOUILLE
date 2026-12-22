@@ -13,6 +13,7 @@ uniform float bord = 0.55;          // reflet de bord (côté éclairé)
 uniform float brillance = 0.35;     // petit reflet brillant
 uniform float grain = 0.09;         // grain de la « peinture »
 
+uniform vec4 lisere : source_color = vec4(0.0, 0.0, 0.0, 1.0);   // liseré lumineux (ryū noir : sinon on ne verrait qu'une tache)
 uniform float recoit_ombres = 1.0;   // 0 pour les bras en vue première personne
 
 // texture « pixel art en 3D » (monstres, armes) : taille d'un pixel en mètres (0 = sans), et quantité de crasse
@@ -82,7 +83,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.2;
-	EMISSION = lueur.rgb * force_lueur;
+	EMISSION = lueur.rgb * force_lueur + lisere.rgb * smoothstep(0.5, 0.85, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0));
 }
 
 void light() {

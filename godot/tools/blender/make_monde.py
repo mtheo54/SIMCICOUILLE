@@ -24,7 +24,7 @@ MONDE = {
     "m_feuille_o": (0.95, 0.52, 0.15), "m_sapin": (0.1, 0.36, 0.24), "m_tronc": (0.4, 0.27, 0.16), "m_tronc_g": (0.5, 0.46, 0.42),
     "m_neige": (0.95, 0.97, 1.0), "m_roche": (0.5, 0.5, 0.52), "m_roche_s": (0.85, 0.62, 0.38), "m_herbe": (0.35, 0.7, 0.25),
     "m_cactus": (0.3, 0.6, 0.3), "m_sable": (0.93, 0.8, 0.52), "m_pied_c": (0.95, 0.9, 0.8), "m_metal": (0.35, 0.36, 0.4),
-    "m_or": (1.0, 0.75, 0.2), "m_eau": (0.3, 0.6, 0.9),
+    "m_noir": (0.03, 0.03, 0.04), "m_os": (0.86, 0.82, 0.7), "m_glace": (0.6, 0.82, 0.96), "m_or": (1.0, 0.75, 0.2), "m_eau": (0.3, 0.6, 0.9),
 }
 LUEURS_M = {"m_cristal": (0.55, 0.4, 1.0), "m_cristal_b": (0.35, 0.9, 1.0), "m_champi_v": (0.7, 0.3, 1.0), "m_champi_t": (0.2, 0.95, 0.85),
     "m_lanterne": (1.0, 0.8, 0.4), "m_vitrail": (0.9, 0.5, 0.95)}
@@ -676,6 +676,71 @@ def arche_ruine():
         lp_boule("lierre", (2.2, -0.3, 3.2), 0.6, "m_feuille", sx=0.8, sy=0.5, sz=1.6, sub=1, bruit=0.25, graine=9)
 
 
+def _torii(poteau, linteau, corde):
+    with Piece("corps", (0, 0, 0)):
+        for s in (-1, 1):
+            lp_cone("socle", (s * 2.3, 0, 0), (s * 2.3, 0, 0.5), 0.55, "m_pierre_f", n=8, r2=0.48)
+            lp_cone("poteau", (s * 2.3, 0, 0.4), (s * 2.12, 0, 5.4), 0.32, poteau, n=8, r2=0.27)
+        lp_bloc("nuki", (0, 0, 4.2), (5.6, 0.28, 0.42), poteau)
+        lp_bloc("plaque", (0, -0.05, 4.8), (0.7, 0.2, 0.75), linteau)
+        lp_bloc("shimaki", (0, 0, 5.5), (6.2, 0.5, 0.36), poteau)
+        for s in (-1, 1):
+            lp_bloc("kasagi", (s * 1.85, 0, 5.92), (3.9, 0.72, 0.36), linteau, rot=(0, s * -0.11, 0))
+        for k in range(7):
+            x = -1.8 + k * 0.6
+            z = 3.85 - math.cos(x * 0.75) * 0.35
+            lp_boule("corde", (x, -0.2, z), 0.2, corde, sx=1.8, sub=1)
+            if k % 2:
+                lp_bloc("papier", (x, -0.3, z - 0.45), (0.2, 0.03, 0.6), "m_tissu_bl", rot=(0, 0.2, 0))
+
+
+def torii_noir():
+    _torii("m_noir", "m_noir", "m_tissu_r")
+
+
+def torii_rouge():
+    _torii("m_tissu_r", "m_noir", "m_tissu_bl")
+
+
+def os_geant():
+    """cage thoracique d'une bête immense, à demi enterrée"""
+    with Piece("corps", (0, 0, 0)):
+        for k in range(8):
+            lp_boule("vertebre", (0, -3.6 + k * 1.0, 3.3 - abs(k - 3) * 0.28), 0.42, "m_os", sx=1.3, sub=1, bruit=0.08, graine=k)
+        for k in range(6):
+            y, h = -3.0 + k * 1.1, 3.2 - abs(k - 2.5) * 0.3
+            for s in (-1, 1):
+                p0 = V((s * 0.3, y, h))
+                for (x, z, r) in ((1.7, h - 0.2, 0.2), (2.5, h * 0.5, 0.17), (2.1, -0.2, 0.09)):
+                    p1 = V((s * x, y + 0.15, z))
+                    lp_cone("cote", p0, p1, r + 0.03, "m_os", n=5, r2=r)
+                    p0 = p1
+
+
+def totem_gobelin():
+    """totem de bois peint, crânes et fanions : territoire des gobelins"""
+    with Piece("corps", (0, 0, 0)):
+        for k, m in enumerate(("m_bois", "m_tissu_r", "m_bois_c")):
+            z = 0.8 + k * 1.5
+            lp_cone("bloc", (0, 0, z - 0.75), (0, 0, z + 0.72), 0.62 - k * 0.05, m, n=7, r2=0.56 - k * 0.05)
+            for s in (-1, 1):
+                lp_bloc("oeil", (s * 0.24, -0.55, z + 0.25), (0.2, 0.14, 0.14), "m_tissu_j", rot=(0, s * -0.4, 0))
+                lp_cone("oreille", (s * 0.5, 0, z + 0.2), (s * 1.25, 0.1, z + 0.55), 0.2, m, n=4)
+            lp_bloc("bouche", (0, -0.56, z - 0.2), (0.6, 0.14, 0.22), "m_noir")
+            for j in range(4):
+                lp_cone("dent", (-0.2 + j * 0.13, -0.62, z - 0.12), (-0.2 + j * 0.13, -0.64, z - 0.32), 0.06, "m_os", n=3)
+        lp_boule("crane", (0, -0.05, 4.95), 0.42, "m_os", sub=1)
+        for s in (-1, 1):
+            lp_boule("orbite", (s * 0.16, -0.4, 5.0), 0.1, "m_noir", sub=0)
+            lp_cone("corne", (s * 0.3, 0, 5.15), (s * 0.85, 0, 5.75), 0.12, "m_os", n=5)
+
+
+def pic_glace():
+    with Piece("corps", (0, 0, 0)):
+        for x, y, h, r in ((0, 0, 5.2, 0.9), (1.0, 0.4, 3.2, 0.6), (-0.9, 0.5, 3.8, 0.65), (0.3, -0.9, 2.4, 0.5), (-0.6, -0.8, 1.7, 0.4)):
+            lp_cone("pic", (x, y, -0.3), (x * 1.5, y * 1.5, h), r, "m_glace", n=6)
+
+
 def parchemin():
     with Piece("corps", (0, 0, 0)):
         lp_tube("rouleau", (-0.32, 0, 0.32), (0.32, 0, 0.32), 0.075, "m_enduit", n=8)
@@ -691,7 +756,8 @@ def parchemin():
 
 TAU_ = math.tau
 OBJETS_FLORE = [chene_geant, bouleau, saule, cerisier, arbre_magique, fougere, souche, tronc_couche, champignons, pierres,
-                nenuphar, herbe_haute, buisson_fleuri, autel, pilier_ruine, arche_ruine, parchemin]
+                nenuphar, herbe_haute, buisson_fleuri, autel, pilier_ruine, arche_ruine, parchemin,
+                torii_noir, torii_rouge, os_geant, totem_gobelin, pic_glace]
 
 OBJETS = [maison_a, maison_b, maison_c, maison_pierre, tour, rempart, porte_ville, donjon, eglise, puits, moulin,
           echoppe_r, echoppe_b, tableau_quetes, tonneau, caisse, charrette, lanterne,

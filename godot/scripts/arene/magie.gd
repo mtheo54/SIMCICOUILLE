@@ -124,8 +124,8 @@ func impact(pos: Vector3, r: Dictionary, k: float, petit := false, ami := true, 
 		chaine = m.chaine
 	if chaine > 0:
 		var c := sorts._plus_proche(pos, 9.0, {})
-		if c and c.global_position.distance_to(pos) > 1.2:
-			var vise := c.ragdoll.centre() if c.ragdoll.actif else c.global_position + Vector3.UP
+		if c and c.point_proche(pos).distance_to(pos) > 1.2:
+			var vise := c.milieu()
 			Vfx.eclair(self, pos + Vector3.UP * 0.5, vise, r.couleur, 0.06, 0.3)
 			get_tree().create_timer(0.12).timeout.connect(func(): impact(vise, r, k * 0.8, true, ami, chaine - 1))
 	if r.get("singularite", false) and not petit:
@@ -165,7 +165,7 @@ func _element(e: String, pos: Vector3, R: float, f: float, deg: float, ami: bool
 				if c == null:
 					break
 				deja[c.get_instance_id()] = true
-				var vise := c.ragdoll.centre() if c.ragdoll.actif else c.global_position + Vector3.UP * 1.1
+				var vise := c.milieu()
 				Vfx.eclair(self, depuis, vise, col, 0.07, 0.3)
 				Vfx.eclair(self, depuis, vise, Color(0.9, 0.97, 1.0), 0.025, 0.2)
 				c.subir(deg * 0.8, (vise - depuis).normalized() * f * 0.5 + Vector3.UP * 2.0, vise)
@@ -420,7 +420,7 @@ class Orbe extends Node3D:
 		if cible == null or not is_instance_valid(cible) or cible.mort:
 			cible = magie.sorts._plus_proche(global_position, 30.0, {})
 		if cible and _t > 0.25:
-			var vise := cible.ragdoll.centre() if cible.ragdoll.actif else cible.global_position + Vector3.UP * 1.1
+			var vise := cible.milieu()
 			var voulu := (vise - global_position).normalized() * vitesse
 			vel = vel.lerp(voulu, minf(dt * (2.5 + _t * 2.0), 1.0))
 		var a := global_position

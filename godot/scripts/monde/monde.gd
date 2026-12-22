@@ -95,6 +95,7 @@ var fiche: Fiche
 var sanctuaires: Array[Sanctuaire] = []
 var tableau: Node3D                    # panneau des quêtes, place du marché
 var quetes: Quetes
+var repaires: Repaires
 var journal: Journal
 var _lieux: Array[Vector2] = []        # emplacements des sanctuaires
 var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
@@ -156,6 +157,10 @@ func construire(graine: int) -> void:
 	_ville()
 	_campagne()
 	_choisir_sanctuaires()
+	if repaires == null:
+		repaires = Repaires.new()
+		add_child(repaires)
+	repaires.choisir(self)
 	_cascades()
 	_vegetation()
 	_iles_flottantes()
@@ -188,6 +193,7 @@ func construire(graine: int) -> void:
 		_decor.add_child(s)
 		s.preparer(self, Runes.PARCHEMINS[i], _lieux[i])
 		sanctuaires.append(s)
+	repaires.decorer()
 	quetes.preparer(self)
 	print("monde construit en %d ms" % (Time.get_ticks_msec() - t0))
 	_carte()
@@ -1130,7 +1136,7 @@ func _carte() -> void:
 			img.set_pixel(i, j, c)
 	for b in _batis:
 		var p: Vector2 = b[0]
-		if _lieux.has(p):
+		if _lieux.has(p) or b.size() > 2:
 			continue                       # les sanctuaires restent secrets : seule leur quête les révèle
 		var ii := int((p.x + GenMonde.TAILLE * 0.5) / GenMonde.PAS)
 		var jj := int((p.y + GenMonde.TAILLE * 0.5) / GenMonde.PAS)
@@ -1148,6 +1154,11 @@ func _placer_camera(pos: Vector3, cible: Vector3) -> void:
 	_yaw = atan2(-d.x, -d.z)
 	_pitch = atan2(d.y, Vector2(d.x, d.z).length())
 	cam.rotation = Vector3(_pitch, _yaw, 0)
+
+
+## Le premier gros boss vaincu laisse un grappin
+func debloquer_grappin() -> void:
+	pass
 
 
 func _unhandled_input(e: InputEvent) -> void:

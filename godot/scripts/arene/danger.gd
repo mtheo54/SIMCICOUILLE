@@ -26,6 +26,7 @@ static func zone(parent: Node, p: Vector3, rayon: float, delai: float, degats: f
 	z.degats = degats
 	z.joueur = joueur
 	z.fin = fin
+	z.auteur = fin.get_object() if fin.is_valid() else null
 	z.haut = haut
 	z.couleur = couleur
 	parent.add_child(z)
@@ -43,6 +44,7 @@ static func tir(parent: Node, p: Vector3, v: Vector3, degats: float, joueur: Nod
 	t.couleur = couleur
 	for k in o:
 		t.set(k, o[k])
+	t.auteur = t.fin.get_object() if t.fin.is_valid() else null
 	parent.add_child(t)
 	t.global_position = p
 	return t
@@ -93,6 +95,7 @@ class Zone extends Node3D:
 	var haut := 1.5
 	var joueur: Node3D
 	var fin: Callable
+	var auteur                             # celui qui a annoncé le coup : s'il disparaît, plus de suite à appeler
 	var couleur := Danger.ROUGE
 	var _t := 0.0
 	var _m: ShaderMaterial
@@ -150,7 +153,7 @@ void fragment(){
 			e.y = 0.0
 			if e.length() < rayon + 0.25 and h < haut:
 				joueur.subir(degats, e.normalized() * 6.0 + Vector3.UP * 6.0)
-		if fin.is_valid():
+		if is_instance_valid(auteur):
 			fin.call(global_position)
 		var tw := create_tween()
 		tw.tween_method(func(x: float): _m.set_shader_parameter("a", x), 1.0, 0.0, 0.22)
@@ -172,6 +175,8 @@ class Tir extends Node3D:
 	var tourne := 9.0
 	var trainee := true
 	var fin: Callable
+	var auteur
+	var coeur := Color(0, 0, 0, 0)         # teinte du centre (sinon : presque blanc)
 	var _p := 0.0
 
 	func _ready() -> void:
@@ -187,7 +192,11 @@ class Tir extends Node3D:
 			s.rings = 5
 			mi.mesh = s
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.material_override = Vfx.mat_lumiere(couleur.lightened(0.55) if k == 0 else couleur, 1.0 if k == 0 else 0.4)
+			var mat := Vfx.mat_lumiere((coeur if coeur.a > 0.0 else couleur.lightened(0.55)) if k == 0 else couleur, 1.0 if k == 0 else 0.4)
+			mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # jamais d'écran blanc quand une bille frôle la caméra
+			mat.distance_fade_min_distance = 2.5
+			mat.distance_fade_max_distance = 7.0
+			mi.material_override = mat
 			add_child(mi)
 
 	func _physics_process(dt: float) -> void:
@@ -216,6 +225,6 @@ class Tir extends Node3D:
 	func _finir() -> void:
 		set_physics_process(false)
 		Vfx.gerbe(get_parent(), global_position, "magie", 12, taille * 2.5, couleur)
-		if fin.is_valid():
+		if is_instance_valid(auteur):
 			fin.call(global_position)
 		queue_free()

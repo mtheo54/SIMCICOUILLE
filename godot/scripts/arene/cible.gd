@@ -104,6 +104,23 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		velocity += impulsion * 0.4
 
 
+## Où viser, et point du corps le plus proche de p (les boss, longs ou très grands, répondent autrement)
+func milieu() -> Vector3:
+	return ragdoll.centre() if ragdoll and ragdoll.actif else global_position + Vector3.UP
+
+
+func point_proche(_p: Vector3) -> Vector3:
+	return global_position
+
+
+## À qui appartient ce corps physique ? (os de ragdoll, anneau de dragon…)
+static func de(o: Object) -> Cible:
+	var n: Node = o as Node
+	while n and not (n is Cible):
+		n = n.get_parent()
+	return n as Cible
+
+
 ## Une force extérieure (trou noir…) l'entraîne, même debout
 func attirer(v: Vector3) -> void:
 	if not ragdoll.actif:

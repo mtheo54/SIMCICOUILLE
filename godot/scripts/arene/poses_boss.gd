@@ -1,0 +1,206 @@
+class_name PosesBoss
+extends RefCounted
+## Jeu d'acteur des boss à pattes : lourds, lents à armer, brusques à frapper.
+
+
+static func _c(a: float, b: float, c: float, d: float, x: float) -> float:
+	return smoothstep(a, b, x) * (1.0 - smoothstep(c, d, x))
+
+
+static func animer(b: Boss, vit: float) -> void:
+	var p := b.pantin
+	p.tour = Vector3.ZERO
+	p.leve = Vector3.ZERO
+	p.pivot = 0.0
+	p.penche_cible = Vector3.ZERO
+	if b.espece == "kitsune":
+		_kitsune(b, p, vit)
+	else:
+		_titan(b, p, vit)
+
+
+static func _titan(b: Boss, p: Pantin, vit: float) -> void:
+	var t := b._t
+	var a := b._at
+	var pas := sin(t * (1.6 + vit * 0.75))
+	var marche := clampf(vit / 2.5, 0.0, 1.0)
+	var arbre := 1.0 if b.espece == "chene" else 0.0
+	# marche pesante : tout le poids passe d'une jambe à l'autre
+	var cr := Vector3(0.08 * marche, pas * 0.12 * marche, pas * 0.13 * marche)
+	var cd := Vector3(0, absf(cos(t * (1.6 + vit * 0.75))) * 0.18 * marche + sin(t * 1.5) * 0.04, 0)
+	var tete := Vector3(sin(t * 1.5) * 0.04, -pas * 0.12 * marche, 0)
+	var bg := Vector3(pas * 0.5 * marche, 0, -0.06 + sin(t * 1.5) * 0.04)
+	var bd := Vector3(-pas * 0.5 * marche, 0, 0.06 - sin(t * 1.5) * 0.04)
+	var pg := Vector3(-pas * 0.6 * marche, 0, 0)
+	var pd := Vector3(pas * 0.6 * marche, 0, 0)
+	var ce := Vector3(1.0, 1.0 + sin(t * 1.5) * 0.015, 1.0)
+	var arme := 0.0
+	var frappe := 0.0
+	if b.etat == "dort":
+		# assis, tête basse, il ronfle
+		var r := sin(t * 1.1)
+		cr = Vector3(0.28 + r * 0.03, 0, 0)
+		cd = Vector3(0, -0.75 * (1.0 - arbre * 0.8), 0)
+		tete = Vector3(0.5 + r * 0.05, 0, 0.12)
+		ce = Vector3(1.0 + r * 0.02, 1.0 + r * 0.03, 1.0 + r * 0.02)
+		bg = Vector3(-0.3, 0, 0.05)
+		bd = Vector3(-0.3, 0, -0.05)
+		pg = Vector3(-1.2 * (1.0 - arbre), 0, -0.2)
+		pd = Vector3(-1.2 * (1.0 - arbre), 0, 0.2)
+	elif b.etat == "agonie":
+		var k := smoothstep(0.0, 1.0, b._fin_t)
+		p.tour = Vector3(-0.5 * k, 0, sin(t * 30.0) * 0.05)
+		tete = Vector3(-0.6 * k, sin(t * 24.0) * 0.2, 0)
+		bg = Vector3(-1.5 * k, 0, -1.2 * k)
+		bd = Vector3(-1.5 * k, 0, 1.2 * k)
+	elif b._cri > 0.0:
+		# rugissement : il gonfle le torse, bras écartés, tout tremble
+		var k := smoothstep(0.0, 0.3, 1.6 - b._cri) * smoothstep(0.0, 0.3, b._cri)
+		cr = Vector3(-0.3 * k, 0, sin(t * 40.0) * 0.02 * k)
+		tete = Vector3(-0.45 * k, sin(t * 34.0) * 0.06 * k, 0)
+		bg = Vector3(-0.5 * k, 0, -0.95 * k)
+		bd = Vector3(-0.5 * k, 0, 0.95 * k)
+		ce = Vector3.ONE * (1.0 + 0.07 * k)
+	else:
+		match b.action:
+			"massue":
+				arme = _c(0.05, 0.5, 0.8, 0.92, a)
+				frappe = _c(0.82, 0.93, 1.35, 1.9, a)
+			"poing":
+				arme = _c(0.05, 0.6, 0.9, 1.02, a)
+				frappe = _c(0.92, 1.03, 1.4, 1.9, a)
+			"poings":
+				var k := fmod(maxf(a - 0.1, 0.0), 0.5) / 0.5
+				var gauche := int(maxf(a - 0.1, 0.0) / 0.5) % 2 == 0
+				var e := _c(0.0, 0.5, 0.75, 0.9, k) if a < 1.8 else 0.0
+				var f := 1.0 - smoothstep(0.0, 0.45, k) if a > 0.6 and a < 1.8 else 0.0
+				bg = Vector3(-2.7 * (e if gauche else 0.0) - 0.9 * (f if not gauche else 0.0), 0, -0.2)
+				bd = Vector3(-2.7 * (e if not gauche else 0.0) - 0.9 * (f if gauche else 0.0), 0, 0.2)
+				cr = Vector3(0.35 * f - 0.15 * e, (0.3 if gauche else -0.3) * (e - f), 0)
+			"saut":
+				var plie := _c(0.0, 0.35, 0.5, 0.6, a)
+				var vole := _c(0.5, 0.65, 1.25, 1.42, a)
+				var ecrase := _c(1.4, 1.46, 1.65, 2.0, a)
+				cr = Vector3(0.35 * plie - 0.25 * vole + 0.3 * ecrase, 0, 0)
+				cd = Vector3(0, -0.55 * plie - 0.5 * ecrase, 0)
+				ce = Vector3(1.0 + 0.12 * (plie + ecrase), 1.0 - 0.16 * (plie + ecrase) + 0.08 * vole, 1.0 + 0.12 * (plie + ecrase))
+				bg = Vector3(0.8 * plie - 2.8 * vole - 0.6 * ecrase, 0, -0.5 * ecrase)
+				bd = Vector3(0.8 * plie - 2.8 * vole - 0.6 * ecrase, 0, 0.5 * ecrase)
+				pg = Vector3(-0.6 * plie - 1.0 * vole - 0.5 * ecrase, 0, 0)
+				pd = Vector3(-0.6 * plie - 0.5 * vole - 0.5 * ecrase, 0, 0)
+			"horde", "pics", "racines", "ronces":
+				# il lève les bras, puis martèle le sol des deux poings
+				var leve := _c(0.0, 0.4, 0.5, 0.62, a)
+				var tape := _c(0.5, 0.64, b._ad - 0.7, b._ad - 0.1, a)
+				cr = Vector3(-0.25 * leve + 0.5 * tape, 0, sin(t * 30.0) * 0.015 * tape)
+				cd = Vector3(0, -0.35 * tape, 0)
+				tete = Vector3(-0.4 * leve - 0.3 * tape, 0, 0)
+				bg = Vector3(-2.9 * leve - 0.75 * tape, 0, 0.1 * tape)
+				bd = Vector3(-2.9 * leve - 0.75 * tape, 0, -0.1 * tape)
+				if b.action == "horde":
+					tete = Vector3(-0.6 * tape, sin(t * 16.0) * 0.12 * tape, 0)
+			"toupie":
+				var vise := _c(0.0, 0.4, 0.65, 0.75, a)
+				var file := _c(0.65, 0.85, 2.8, 3.1, a)
+				p.tour.y = -vise * 1.2 + smoothstep(0.65, 3.0, a) * TAU * 5.0
+				p.tour.z = sin(t * 5.0) * 0.1 * file
+				bg = Vector3(-1.3 * file, 0, -1.2 * file)
+				bd = Vector3(-1.3 * file, 0, 1.2 * file)
+				cr = Vector3(0, 0, 0)
+			"rocher", "glands":
+				var leve := _c(0.0, 0.6, 0.85, 0.98, a) if b.action == "rocher" else _c(0.0, 0.4, 1.9, 2.3, a)
+				var lance := _c(0.88, 1.0, 1.25, 1.7, a) if b.action == "rocher" else 0.0
+				bg = Vector3(-3.0 * leve - 1.2 * lance, 0, 0.25 * leve)
+				bd = Vector3(-3.0 * leve - 1.2 * lance, 0, -0.25 * leve)
+				cr = Vector3(-0.3 * leve + 0.5 * lance, 0, sin(t * 26.0) * 0.07 * leve * arbre)
+				tete = Vector3(-0.3 * leve, 0, sin(t * 26.0 + 1.0) * 0.12 * leve * arbre)
+			"souffle":
+				var gonfle := _c(0.0, 0.6, 0.75, 0.9, a)
+				var crache := _c(0.75, 0.95, 2.9, 3.2, a)
+				cr = Vector3(-0.35 * gonfle + 0.3 * crache, 0, sin(t * 40.0) * 0.015 * crache)
+				ce = Vector3(1.0 + 0.12 * gonfle, 1.0 + 0.05 * gonfle, 1.0 + 0.15 * gonfle)
+				tete = Vector3(-0.5 * gonfle + 0.15 * crache, sin(t * 3.0) * 0.12 * crache, 0)
+				bg = Vector3(0.6 * crache, 0, -0.8 * crache - 0.3 * gonfle)
+				bd = Vector3(0.6 * crache, 0, 0.8 * crache + 0.3 * gonfle)
+	if arme > 0.0 or frappe > 0.0:
+		cr = Vector3(-0.35 * arme + 0.55 * frappe, 0.35 * arme - 0.2 * frappe, 0)
+		cd = Vector3(0, 0.1 * arme - 0.25 * frappe, 0)
+		bd = Vector3(-3.0 * arme - 0.75 * frappe, 0, 0.15 * arme)
+		bg = Vector3(-0.5 * arme + 0.5 * frappe, 0, -0.5 * arme)
+		tete = Vector3(-0.1 * arme - 0.2 * frappe, 0, 0)
+	p.poser("corps", cr, cd, ce)
+	p.poser("tete", tete + cr * 0.4, cd + Vector3(sin(cr.z) * -2.0, 0, sin(cr.x) * 2.1))
+	var ep := cd + Vector3(sin(cr.z) * -1.6, 0, sin(cr.x) * 1.7)
+	p.poser("bras_g", bg, ep)
+	p.poser("bras_d", bd, ep)
+	p.poser("echarpe", Vector3(0.12 * marche + sin(t * 2.0) * 0.05 + cr.x * 0.5, 0, sin(t * 1.4) * 0.03), ep)
+	p.poser("pied_g", pg, Vector3(0, maxf(pas, 0.0) * 0.4 * marche, 0))
+	p.poser("pied_d", pd, Vector3(0, maxf(-pas, 0.0) * 0.4 * marche, 0))
+
+
+static func _kitsune(b: Boss, p: Pantin, vit: float) -> void:
+	var t := b._t
+	var a := b._at
+	var g := t * (3.2 + vit * 0.75)
+	var marche := clampf(vit / 4.0, 0.0, 1.0)
+	var pas := sin(g)
+	var cr := Vector3(cos(g) * 0.06 * marche, 0, 0)
+	var cd := Vector3(0, absf(pas) * 0.14 * marche + sin(t * 1.4) * 0.04, 0)
+	var tete := Vector3(sin(t * 1.2) * 0.05, sin(t * 0.7) * 0.2 * (1.0 - marche), sin(t * 0.9) * 0.1)
+	var av := Vector2(-pas, pas) * 0.6 * marche
+	var ar := Vector2(pas, -pas) * 0.6 * marche
+	var ouvre := 0.0
+	if b.etat == "dort":
+		# couchée en rond, queues rabattues
+		cd = Vector3(0, -0.95, 0)
+		cr = Vector3(0, 0, sin(t * 1.0) * 0.02)
+		tete = Vector3(0.45, 0.5, 0.1)
+		av = Vector2.ONE * -1.4
+		ar = Vector2.ONE * 1.4
+		ouvre = 0.7
+	elif b.etat == "agonie":
+		var k := smoothstep(0.0, 1.2, b._fin_t)
+		cd = Vector3(0, -0.9 * k, 0)
+		p.tour.z = 0.8 * k
+		tete = Vector3(-0.7 * k, sin(t * 26.0) * 0.15, 0)
+	elif b._cri > 0.0:
+		var k := smoothstep(0.0, 0.3, 1.6 - b._cri) * smoothstep(0.0, 0.3, b._cri)
+		cr = Vector3(-0.22 * k, 0, 0)
+		tete = Vector3(-0.75 * k, 0, sin(t * 30.0) * 0.05 * k)
+		ouvre = -0.35 * k
+	else:
+		match b.action:
+			"ruee":
+				var k := fmod(maxf(a - 0.1, 0.0), 0.62) / 0.62
+				var tasse := _c(0.0, 0.2, 0.5, 0.58, k)
+				var file := _c(0.55, 0.6, 0.92, 1.0, k)
+				cr = Vector3(0.18 * tasse - 0.05 * file, 0, 0)
+				cd = Vector3(0, -0.45 * tasse - 0.2 * file, 0)
+				tete = Vector3(0.2 * tasse - 0.1 * file, 0, 0)
+				av = Vector2.ONE * (0.5 * tasse - 1.2 * file)
+				ar = Vector2.ONE * (-0.5 * tasse + 1.2 * file)
+				ouvre = 0.75 * file
+			"feux", "pluie":
+				var k := _c(0.0, 0.5, b._ad - 0.6, b._ad, a)
+				cr = Vector3(-0.3 * k, 0, 0)
+				cd = Vector3(0, 0.1 * k, 0)
+				tete = Vector3(-0.35 * k, sin(t * 2.0) * 0.15, 0)
+				av = Vector2(-0.9 * k, -0.35 * k)
+				ouvre = -0.4 * k + sin(t * 9.0) * 0.08 * k
+			"mirage":
+				var k := _c(0.0, 0.3, 0.35, 0.5, a)
+				cd = Vector3(0, -0.3 * k, 0)
+				p.tour.y = smoothstep(0.0, 0.35, a) * TAU
+				ouvre = -0.4 * k
+	p.poser("corps", cr, cd, Vector3.ONE)
+	p.poser("tete", tete, cd + Vector3(0, -sin(cr.x) * 1.4, 0))
+	# les trois éventails de queues ondulent l'un après l'autre
+	var qd := cd + Vector3(0, sin(cr.x) * 1.5, 0)
+	p.poser("aile_g", Vector3(ouvre * -1.2 + sin(t * 1.8) * 0.1, sin(t * 1.5) * 0.12, 0), qd)
+	p.poser("queue", Vector3(ouvre * -1.2 + sin(t * 1.8 - 0.8) * 0.1, sin(t * 1.5 - 0.8) * 0.12, 0), qd)
+	p.poser("aile_d", Vector3(ouvre * -1.2 + sin(t * 1.8 - 1.6) * 0.1, sin(t * 1.5 - 1.6) * 0.12, 0), qd)
+	var y := cd.y * 0.75
+	p.poser("patte_ag", Vector3(av.x, 0, 0), Vector3(0, y, 0))
+	p.poser("patte_ad", Vector3(av.y, 0, 0), Vector3(0, y, 0))
+	p.poser("patte_arg", Vector3(ar.x, 0, 0), Vector3(0, y, 0))
+	p.poser("patte_ard", Vector3(ar.y, 0, 0), Vector3(0, y, 0))

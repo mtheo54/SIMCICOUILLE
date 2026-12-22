@@ -1,0 +1,585 @@
+class_name Boss
+extends Monstre
+## Les gros boss du monde, un par biome. Chacun dort dans son repaire (scripts/monde/repaires.gd), se réveille quand le
+## héros approche, enchaîne des attaques annoncées au sol, s'enrage à mi-vie. Ici : le socle commun et les boss à pattes
+## (roi gobelin, Vieux Chêne, yéti, kitsune). Le ryū et le ver sont dans boss_chaine.gd, l'hydre dans boss_hydre.gd.
+
+signal reveille(b: Boss)
+signal enrage(b: Boss)
+
+const B := GenMonde.B
+## taille : [rayon, hauteur] du corps ; niveau conseillé et niveau du boss dans son repaire
+const FICHES := {
+	"roi_gobelin": {"nom": "Grosh", "titre": "Roi des gobelins", "biome": B.PRAIRIE, "niveau": 4, "pv": 950.0, "vitesse": 4.4, "degats": 17.0, "taille": [1.5, 5.4], "xp": 320.0,
+		"couleur": Color(0.4, 0.85, 0.25), "decor": "totem_gobelin", "attaques": {"massue": 2.0, "saut": 2.1, "horde": 1.8, "toupie": 3.4}},
+	"chene": {"nom": "Vieux Chêne", "titre": "Colère de la forêt", "biome": B.FORET, "niveau": 6, "pv": 1250.0, "vitesse": 2.6, "degats": 19.0, "taille": [1.6, 7.5], "xp": 480.0,
+		"couleur": Color(0.95, 0.5, 0.1), "decor": "arbre_mort", "attaques": {"poing": 2.0, "racines": 2.6, "glands": 2.4, "ronces": 2.8}},
+	"hydre": {"nom": "Hydre", "titre": "Celle qui repousse", "biome": B.MARAIS, "niveau": 8, "pv": 1500.0, "vitesse": 1.6, "degats": 18.0, "taille": [2.6, 3.4], "xp": 700.0,
+		"couleur": Color(0.6, 0.95, 0.15), "decor": "os_geant", "attaques": {}},
+	"ver": {"nom": "Gueule-des-sables", "titre": "L'appétit du désert", "biome": B.DESERT, "niveau": 10, "pv": 1650.0, "vitesse": 11.0, "degats": 22.0, "taille": [1.6, 3.0], "xp": 950.0,
+		"couleur": Color(0.95, 0.7, 0.3), "decor": "os_geant", "attaques": {}},
+	"yeti": {"nom": "Yéti", "titre": "Le blizzard qui marche", "biome": B.TOUNDRA, "niveau": 12, "pv": 1650.0, "vitesse": 4.8, "degats": 23.0, "taille": [1.5, 4.8], "xp": 1200.0,
+		"couleur": Color(0.45, 0.85, 1.0), "decor": "pic_glace", "attaques": {"poings": 1.9, "saut": 2.1, "rocher": 2.0, "souffle": 3.4, "pics": 2.2}},
+	"kitsune": {"nom": "Kitsune", "titre": "Les neuf feux", "biome": B.ENCHANTEE, "niveau": 14, "pv": 1500.0, "vitesse": 7.5, "degats": 22.0, "taille": [1.2, 3.6], "xp": 1500.0,
+		"couleur": Color(0.3, 0.95, 0.85), "decor": "torii_rouge", "attaques": {"ruee": 2.6, "feux": 3.6, "mirage": 2.2, "pluie": 3.2}},
+	"ryu": {"nom": "Kokuryū", "titre": "Le dragon noir", "biome": B.MONTAGNE, "niveau": 18, "pv": 2400.0, "vitesse": 15.0, "degats": 26.0, "taille": [1.4, 3.0], "xp": 3000.0,
+		"couleur": Color(1.0, 0.1, 0.14), "decor": "torii_noir", "attaques": {}},
+}
+const VUE := 42.0                        # distance à laquelle il se réveille
+const LAISSE := 115.0                    # au-delà il renonce, rentre et récupère
+
+var fiche := {}
+var etat := "dort"                       # dort, combat, agonie
+var fureur := false
+var action := ""
+var _at := 0.0                           # temps dans l'action
+var _ad := 1.0
+var _attente := 1.5                      # avant la prochaine attaque
+var _derniere := ""
+var _marques := {}                       # événements déjà déclenchés dans l'action
+var _but := Vector3.ZERO
+var _orbes: Array = []
+var _fin_t := 0.0
+
+
+static func creer(esp: String) -> Boss:
+	match esp:
+		"ryu", "ver":
+			return BossChaine.new()
+		"hydre":
+			return BossHydre.new()
+	return Boss.new()
+
+
+func preparer(esp: String, niv: int, j: Node3D) -> void:
+	espece = esp
+	fiche = FICHES[esp]
+	joueur = j
+	hostile = true
+	niveau = niv
+	specialite = "batisseur"
+	pv_max = round(float(fiche.pv) * (1.0 + 0.25 * (niv - 1)))
+	pv = pv_max
+	_vitesse = fiche.vitesse
+	_degats = float(fiche.degats) * (1.0 + 0.1 * (niv - 1))
+	_xp = float(fiche.xp)
+	collision_layer = COUCHE
+	collision_mask = 1
+	floor_max_angle = deg_to_rad(65.0)
+	floor_snap_length = 1.0
+	ragdoll = Ragdoll.new(null, self)
+	_monter()
+	_t = randf() * 10.0
+	add_to_group("cibles")
+	add_to_group("monstres")
+
+
+## Le corps : ici un pantin et une capsule
+func _monter() -> void:
+	var r: float = fiche.taille[0]
+	var h: float = fiche.taille[1]
+	_forme = CollisionShape3D.new()
+	var c := CapsuleShape3D.new()
+	c.radius = r
+	c.height = maxf(h, r * 2.0)
+	_forme.shape = c
+	_forme.position.y = c.height * 0.5
+	add_child(_forme)
+	pantin = Pantin.new()
+	add_child(pantin)
+	pantin.charger(espece, true, "res://assets/arsenal/lowpoly/boss", 0.075)
+
+
+# ---------------------------------------------------------------- coups reçus
+
+func milieu() -> Vector3:
+	return global_position + Vector3.UP * float(fiche.taille[1]) * 0.5
+
+
+## La surface du corps, au plus près de p
+func point_proche(p: Vector3) -> Vector3:
+	var r: float = fiche.taille[0]
+	var h: float = fiche.taille[1]
+	var a := global_position + Vector3.UP * clampf(p.y - global_position.y, r, maxf(h - r, r))
+	return a + (p - a).limit_length(r)
+
+
+func subir(degats: float, _impulsion: Vector3, point := Vector3.INF) -> void:
+	if mort or degats <= 0.0:
+		return
+	if etat == "dort":
+		_reveil()
+	degats *= _fragilite()
+	if degats <= 0.0:
+		return
+	pv -= degats
+	touche.emit(self, degats)
+	get_tree().call_group("joueur", "credit_degats", minf(degats, maxf(pv + degats, 0.0)))
+	_cumul += degats
+	if _t_chiffre <= 0.0 or degats >= 60.0:
+		var ou := milieu()
+		if point != Vector3.INF:
+			ou = point_proche(point)
+		Vfx.nombre(get_parent(), ou + Vector3.UP * 0.8, _cumul)
+		_cumul = 0.0
+		_t_chiffre = 0.3
+	_clignoter()
+	if pv <= 0.0:
+		mort = true
+		etat = "agonie"
+		_fin_t = 0.0
+		action = ""
+		_lacher_orbes()
+		vaincu.emit(self)
+		_cri_boss(0.8)
+	elif not fureur and pv < pv_max * 0.5:
+		fureur = true
+		_attente = 1.6
+		_cri = 1.4
+		action = ""
+		_lacher_orbes()
+		enrage.emit(self)
+		_cri_boss(1.25)
+		Vfx.onde(get_parent(), global_position + Vector3.UP * 0.5, fiche.couleur, 16.0, 0.6)
+
+
+func _fragilite() -> float:
+	return 1.0
+
+
+func _clignoter() -> void:
+	pantin.flash(0.06)
+	_coup = 0.2
+
+
+func projeter(_i: Vector3) -> void:
+	pass
+
+
+func attirer(v: Vector3) -> void:
+	_poussee += v * 0.08
+
+
+func geler(t: float) -> void:
+	_gel = maxf(_gel, t * 0.18)
+
+
+func _rayon() -> float:
+	return fiche.taille[0]
+
+
+# ---------------------------------------------------------------- vie du boss
+
+func _reveil() -> void:
+	etat = "combat"
+	alerte = true
+	_attente = 2.0
+	_cri = 1.6
+	reveille.emit(self)
+	_cri_boss(1.0)
+
+
+func _cri_boss(h: float) -> void:
+	if not is_inside_tree():
+		return
+	Bruits.jouer(self, "rugit", milieu(), h * float({"roi_gobelin": 1.5, "chene": 0.8, "yeti": 1.2, "kitsune": 2.2, "ryu": 0.75, "ver": 0.65, "hydre": 1.1}[espece]))
+	_trembler(0.6)
+
+
+func _trembler(k: float, p := Vector3.INF) -> void:
+	if magie and magie.arene:
+		magie.arene.secousse(k, p if p != Vector3.INF else global_position)
+
+
+func _dormir() -> void:
+	etat = "dort"
+	alerte = false
+	fureur = false
+	action = ""
+	pv = pv_max
+	_lacher_orbes()
+	global_position = maison
+
+
+## Vrai une seule fois dans l'action, dès que t est atteint
+func _passe(t: float) -> bool:
+	if _at < t or _marques.has(t):
+		return false
+	_marques[t] = true
+	return true
+
+
+func _physics_process(dt: float) -> void:
+	_t += dt
+	_t_chiffre -= dt
+	_coup = maxf(_coup - dt, 0.0)
+	if etat == "agonie":
+		_agonie(dt)
+		return
+	if joueur == null:
+		return
+	var e := joueur.global_position - global_position
+	var plat := Vector2(e.x, e.z).length()
+	if etat == "dort":
+		_sommeil(dt)
+		if plat < VUE and absf(e.y) < 30.0:
+			_reveil()
+		return
+	if joueur.global_position.distance_to(maison) > LAISSE:
+		_dormir()
+		return
+	_cri = maxf(_cri - dt, 0.0)
+	if _gel > 0.0:
+		_gel -= dt
+		dt *= 0.3                           # le gel ne fait que le ralentir
+	_vivre(dt, e, plat)
+
+
+func _sommeil(dt: float) -> void:
+	_physique(dt, Vector3.ZERO)
+	pantin.tic(dt)
+	PosesBoss.animer(self, 0.0)
+
+
+func _choisir(l: Array) -> String:
+	var c := l.filter(func(x): return x != _derniere)
+	return c[randi() % c.size()] if not c.is_empty() else l[0]
+
+
+func _commencer(a: String, d := 0.0) -> void:
+	action = a
+	_derniere = a
+	_at = 0.0
+	_ad = d if d > 0.0 else float(fiche.attaques.get(a, 2.0))
+	_marques.clear()
+	_a_touche = false
+	_but = joueur.global_position
+	_dir = Vector3(_but.x - global_position.x, 0, _but.z - global_position.z).normalized()
+
+
+func _vivre(dt: float, e: Vector3, plat: float) -> void:
+	var vers := Vector3(e.x, 0, e.z).normalized() if plat > 0.05 else Vector3.ZERO
+	var v := Vector3.ZERO
+	var allure := dt * (1.2 if fureur else 1.0)
+	if _cri > 0.0:
+		_dir = vers
+	elif action != "":
+		_at += allure
+		v = call("_" + espece, vers, plat)
+		if _at >= _ad:
+			action = ""
+			_attente = randf_range(0.5, 1.1) * (0.6 if fureur else 1.0)
+	else:
+		_attente -= dt
+		_dir = vers
+		v = vers * _vitesse * (1.25 if fureur else 1.0) if plat > _rayon() + 2.2 else Vector3.ZERO
+		if espece == "kitsune" and plat < 14.0:
+			v = (vers.cross(Vector3.UP) * (1.0 if fmod(_t, 9.0) < 4.5 else -1.0) + vers * clampf((plat - 9.0) * 0.3, -1.0, 1.0)).normalized() * _vitesse
+		if _attente <= 0.0:
+			var l: Array = fiche.attaques.keys()
+			if plat > 9.0:
+				l = l.filter(func(x): return not x in ["massue", "poing", "poings", "souffle"])
+			_commencer(_choisir(l))
+	# il ne quitte pas son repaire et ne va pas dans l'eau
+	var pas := global_position + v.normalized() * 2.5
+	if monde and v != Vector3.ZERO and (monde.hauteur(pas.x, pas.z) < GenMonde.NIVEAU_EAU + 0.2 or Vector2(pas.x - maison.x, pas.z - maison.z).length() > 48.0):
+		v = Vector3.ZERO
+	_physique(dt, v)
+	if _dir != Vector3.ZERO:
+		pantin.rotation.y = lerp_angle(pantin.rotation.y, atan2(_dir.x, _dir.z), 1.0 - exp(-dt * 6.0))
+	pantin.tic(dt)
+	PosesBoss.animer(self, Vector2(velocity.x, velocity.z).length())
+
+
+func _physique(dt: float, v: Vector3) -> void:
+	_poussee = _poussee.move_toward(Vector3.ZERO, 12.0 * dt)
+	velocity.x = v.x + _poussee.x
+	velocity.z = v.z + _poussee.z
+	if _vol_plane:
+		return
+	velocity.y = -1.0 if is_on_floor() else velocity.y - 24.0 * dt
+	move_and_slide()
+
+
+func _agonie(dt: float) -> void:
+	_fin_t += dt
+	PosesBoss.animer(self, 0.0)
+	if fmod(_fin_t, 0.3) < dt:
+		var q := milieu() + Vector3(randf_range(-1.5, 1.5), randf_range(-2, 2), randf_range(-1.5, 1.5))
+		Vfx.boule(get_parent(), q, fiche.couleur, 1.4, 0.3)
+		Bruits.jouer(self, "impact", q, randf_range(0.8, 1.3))
+	if _fin_t > 2.2:
+		_exploser()
+
+
+func _exploser() -> void:
+	set_physics_process(false)
+	pantin.eclater(get_parent(), Vector3.UP * 4.0)
+	_butin()
+	queue_free()
+
+
+func _butin() -> void:
+	var p := milieu()
+	Vfx.boule(get_parent(), p, fiche.couleur, 7.0, 0.6)
+	Vfx.gerbe(get_parent(), p, "etincelles", 70, 2.5, fiche.couleur)
+	Vfx.onde(get_parent(), global_position + Vector3.UP * 0.4, fiche.couleur, 18.0, 0.8)
+	Bruits.jouer(get_parent(), "boum", p)
+	_trembler(1.0)
+	if horde and horde.has_method("gemme"):
+		for k in 12:
+			var a := k * TAU / 12.0
+			horde.gemme(Danger.au_sol(global_position + Vector3(cos(a), 0, sin(a)) * 2.0) + Vector3.UP, _xp / 36.0)      # une gemme vaut trois fois son nombre
+
+
+# ---------------------------------------------------------------- briques d'attaque
+
+func _zone(p: Vector3, r: float, delai: float, k: float, fin := Callable(), haut := 1.5) -> void:
+	Danger.zone(get_parent(), p, r, delai / (1.15 if fureur else 1.0), _degats * k, joueur, fin, haut)
+
+
+## Onde de choc au sol : poussière, tremblement, bruit
+func _choc_sol(p: Vector3, r: float) -> void:
+	Vfx.onde(get_parent(), p + Vector3.UP * 0.3, fiche.couleur, r * 1.3, 0.4)
+	Vfx.gerbe(get_parent(), p + Vector3.UP * 0.3, "poussiere", 40, r * 0.45)
+	Bruits.jouer(self, "choc", p, 0.6, 5.0)
+	_trembler(0.5, p)
+
+
+## Il saute sur le héros : t0 = départ, duree = temps de vol. Renvoie la vitesse au sol.
+func _bondir(t0: float, duree: float, haut: float, rayon: float, k: float) -> Vector3:
+	if _passe(t0):
+		_but = Danger.au_sol(joueur.global_position)
+		_bras = null
+		_vol_plane = true
+		_dir = Vector3(_but.x - global_position.x, 0, _but.z - global_position.z).normalized()
+		_glisse = global_position
+		_zone(_but, rayon, duree * (0.95 if fureur else 1.0) * 0.97, k, func(q: Vector3): _choc_sol(q, rayon))
+		Bruits.jouer(self, "dash", global_position, 0.5, 4.0)
+	if _vol_plane:
+		var u := clampf((_at - t0) / duree, 0.0, 1.0)
+		var p := _glisse.lerp(_but, u)
+		p.y = lerpf(_glisse.y, _but.y, u) + sin(u * PI) * haut
+		global_position = p
+		if u >= 1.0:
+			_vol_plane = false
+			velocity = Vector3.ZERO
+			pantin.impact(-0.6)
+	return Vector3.ZERO
+
+
+func _lacher_orbes() -> void:
+	_vol_plane = false
+	for o in _orbes:
+		if is_instance_valid(o):
+			o.queue_free()
+	_orbes.clear()
+
+
+# ---------------------------------------------------------------- roi des gobelins
+
+func _roi_gobelin(vers: Vector3, plat: float) -> Vector3:
+	match action:
+		"massue":
+			if _passe(0.1):
+				_zone(global_position + _dir * minf(plat, 4.2), 3.3, 0.85, 1.3, func(q: Vector3): _choc_sol(q, 3.0))
+				if fureur:
+					get_tree().create_timer(0.5).timeout.connect(func():
+						if is_instance_valid(self) and not mort:
+							_zone(joueur.global_position, 3.0, 0.8, 1.2, func(q: Vector3): _choc_sol(q, 3.0)))
+		"saut":
+			return _bondir(0.55, 0.95, 7.0, 5.0, 1.5)
+		"horde":
+			if _passe(0.7):
+				Bruits.jouer(self, "rire", global_position, 0.6, 4.0)
+				var deja := 0
+				for m in get_tree().get_nodes_in_group("monstres"):
+					if m.has_meta("sbire") and not m.mort:
+						deja += 1
+				for i in clampi((5 if fureur else 3), 0, 6 - deja):
+					var a := i * TAU / 5.0
+					var g: Monstre = horde.apparaitre("gobelin", global_position + Vector3(cos(a), 0, sin(a)) * 4.5, maxi(niveau - 2, 1), 0.0) if horde and horde.has_method("apparaitre") else null
+					if g:
+						g.set_meta("sanctuaire", true)
+						g.set_meta("sbire", true)
+						Vfx.gerbe(get_parent(), g.global_position, "poussiere", 14, 0.8)
+		"toupie":
+			if _at > 0.7 and _at < 2.9:
+				if fmod(_at, 0.55) < 0.05:
+					_a_touche = false
+				_heurter(0.9, 4.2, 10.0, global_position + Vector3.UP * 1.2)
+				if fmod(_at, 0.3) < 0.02:
+					Bruits.jouer(self, "lame", global_position, 0.45, 5.0)
+				_dir = vers
+				return vers * _vitesse * 1.5 if plat > 1.0 else Vector3.ZERO
+	return Vector3.ZERO
+
+
+# ---------------------------------------------------------------- Vieux Chêne
+
+func _chene(_vers: Vector3, plat: float) -> Vector3:
+	var brun := Color(0.3, 0.19, 0.1)
+	match action:
+		"poing":
+			if _passe(0.1):
+				_zone(global_position + _dir * minf(plat, 4.8), 3.4, 0.95, 1.4, func(q: Vector3): _choc_sol(q, 3.2))
+		"racines":
+			# trois lignes de racines courent vers le héros
+			if _passe(0.6):
+				Bruits.jouer(self, "craque", global_position, 0.5, 6.0)
+				for l in ([-0.5, 0.0, 0.5] if not fureur else [-0.9, -0.45, 0.0, 0.45, 0.9]):
+					for k in 7:
+						var d := _dir.rotated(Vector3.UP, l)
+						var p := global_position + d * (3.5 + k * 2.9)
+						_zone(p, 1.6, 0.6 + k * 0.13, 1.1, func(q: Vector3): Danger.piques(get_parent(), q, 1.4, brun, 6, 2.0))
+		"glands":
+			for k in (6 if not fureur else 10):
+				if _passe(0.5 + k * 0.15):
+					var p0 := global_position + Vector3(randf_range(-2, 2), 7.0, randf_range(-2, 2))
+					var but := Danger.au_sol(joueur.global_position + (Vector3(randf_range(-5, 5), 0, randf_range(-5, 5)) if k % 3 else Vector3.ZERO))
+					_zone(but, 1.8, 1.3, 0.9, func(q: Vector3): _choc_sol(q, 1.5))
+					Danger.tir(get_parent(), p0, Danger.cloche(p0, but, 1.13 if fureur else 1.3), 0.0, null, Color(0.95, 0.55, 0.15), {"gravite": 18.0, "taille": 0.4, "vie": 1.35})
+		"ronces":
+			# une cage de ronces se referme : il faut sortir par la brèche
+			if _passe(0.5):
+				var c := joueur.global_position
+				var breche := randf() * TAU
+				for k in 9:
+					var a := breche + (k + 1) * TAU / 10.5
+					_zone(c + Vector3(cos(a), 0, sin(a)) * 5.0, 1.7, 0.75, 0.9, func(q: Vector3): Danger.piques(get_parent(), q, 1.5, brun, 7, 2.6, 1.4))
+				_zone(c, 4.4, 1.9, 1.5, func(q: Vector3):
+					Danger.piques(get_parent(), q, 4.0, brun, 22, 2.8)
+					_choc_sol(q, 4.0))
+	return Vector3.ZERO
+
+
+# ---------------------------------------------------------------- yéti
+
+func _yeti(_vers: Vector3, plat: float) -> Vector3:
+	var glace := Color(0.65, 0.9, 1.0)
+	match action:
+		"poings":
+			for k in (3 if fureur else 2):
+				if _passe(0.1 + k * 0.5):
+					_dir = Vector3(joueur.global_position.x - global_position.x, 0, joueur.global_position.z - global_position.z).normalized()
+					_zone(global_position + _dir * minf(plat, 3.8), 2.9, 0.7, 1.1, func(q: Vector3): _choc_sol(q, 2.6))
+		"saut":
+			return _bondir(0.5, 0.9, 8.0, 5.4, 1.5)
+		"rocher":
+			if _passe(0.95):
+				var p0 := global_position + Vector3.UP * 5.6 + _dir * 1.0
+				var but := Danger.au_sol(joueur.global_position)
+				_zone(but, 3.2, 1.0, 1.4, func(q: Vector3):
+					_choc_sol(q, 3.0)
+					Vfx.gerbe(get_parent(), q, "glace", 50, 1.6, glace)
+					for i in (8 if fureur else 5):
+						var a := i * TAU / (8.0 if fureur else 5.0)
+						Danger.tir(get_parent(), q + Vector3.UP * 0.9, Vector3(cos(a), 0, sin(a)) * 9.0, _degats * 0.5, joueur, glace, {"vie": 1.4, "taille": 0.2}))
+				var bloc := MeshInstance3D.new()
+				var s := SphereMesh.new()
+				s.radius = 1.0
+				s.height = 2.0
+				s.radial_segments = 6
+				s.rings = 3
+				bloc.mesh = s
+				var m := StandardMaterial3D.new()
+				m.albedo_color = glace
+				m.roughness = 0.2
+				bloc.material_override = m
+				Danger.tir(get_parent(), p0, Danger.cloche(p0, but, 1.0 / (1.15 if fureur else 1.0)), 0.0, null, glace, {"gravite": 18.0, "taille": 0.9, "vie": 1.1, "modele": bloc, "tourne": 6.0})
+		"souffle":
+			# cône de blizzard qui suit le héros avec retard
+			if _at > 0.8 and _at < 3.0:
+				var but := joueur.global_position - global_position
+				but.y = 0.0
+				_dir = _dir.slerp(but.normalized(), 0.02).normalized()
+				var bouche := global_position + Vector3.UP * 3.6 + _dir * 1.4
+				if fmod(_at, 0.1) < 0.034:
+					for i in 2:
+						var d := (_dir.rotated(Vector3.UP, randf_range(-0.28, 0.28)) * 10.0 + Vector3.DOWN * 3.0).normalized()
+						Danger.tir(get_parent(), bouche, d * 17.0, _degats * 0.28, joueur, glace, {"vie": 0.85, "taille": 0.3, "force": 2.0, "trainee": false})
+				if _passe(0.8) or _passe(1.7):
+					Bruits.jouer(self, "souffle_feu", bouche, 1.7)
+		"pics":
+			# des pics de glace en cercles qui s'éloignent
+			if _passe(0.6):
+				_choc_sol(global_position, 3.0)
+				for c in 3:
+					var n := 6 + c * 5
+					for i in n:
+						var a := i * TAU / n + c * 0.4
+						_zone(global_position + Vector3(cos(a), 0, sin(a)) * (4.0 + c * 3.8), 1.45, 0.5 + c * 0.4, 1.0, func(q: Vector3): Danger.piques(get_parent(), q, 1.1, glace, 5, 2.2))
+	return Vector3.ZERO
+
+
+# ---------------------------------------------------------------- kitsune
+
+func _kitsune(vers: Vector3, _plat: float) -> Vector3:
+	var feu: Color = fiche.couleur
+	match action:
+		"ruee":
+			# trois traits de lumière d'affilée
+			for k in (4 if fureur else 3):
+				var t0 := 0.45 + k * 0.62
+				if _passe(t0 - 0.35):
+					_dir = Vector3(joueur.global_position.x - global_position.x, 0, joueur.global_position.z - global_position.z).normalized()
+					_a_touche = false
+					for i in 5:
+						_zone(global_position + _dir * (2.0 + i * 3.0), 1.2, 0.35, 0.0)
+					Bruits.jouer(self, "dash", global_position, 1.5, 3.0)
+				if _at > t0 and _at < t0 + 0.26:
+					_heurter(1.2, 1.9, 9.0, global_position + Vector3.UP * 1.0)
+					Vfx.gerbe(get_parent(), global_position + Vector3.UP * 1.4, "magie", 5, 0.8, feu)
+					return _dir * 52.0
+			if fureur:
+				_ad = 3.1
+		"feux":
+			# neuf feux tournent autour d'elle puis fusent l'un après l'autre
+			if _passe(0.1):
+				_lacher_orbes()
+				for i in 9:
+					var o := Danger.tir(get_parent(), global_position, Vector3.ZERO, _degats * 0.7, joueur, feu, {"vie": 9.0, "taille": 0.26, "trainee": false})
+					o.set_physics_process(false)
+					_orbes.append(o)
+			for i in _orbes.size():
+				var o = _orbes[i]
+				if not is_instance_valid(o) or o.is_physics_processing():
+					continue
+				var a := i * TAU / 9.0 + _t * 2.2
+				o.global_position = global_position + Vector3(cos(a) * 3.0, 3.0 + sin(a * 2.0) * 0.5, sin(a) * 3.0) * Vector3(smoothstep(0.0, 0.7, _at), 1, smoothstep(0.0, 0.7, _at))
+				if _at > 1.0 + i * (0.16 if fureur else 0.24):
+					o.v = (joueur.global_position + Vector3.UP - o.global_position).normalized() * 15.0
+					o.guide = 0.9
+					o.vie = 2.4
+					o.trainee = true
+					o.set_physics_process(true)
+					Bruits.jouer(self, "tir", o.global_position, 1.5)
+		"mirage":
+			if _passe(0.35):
+				Vfx.gerbe(get_parent(), milieu(), "magie", 60, 1.8, feu)
+				pantin.visible = false
+				Bruits.jouer(self, "murmure", global_position, 0.8, 5.0)
+			if _passe(0.8):
+				var p := Danger.au_sol(joueur.global_position + vers.rotated(Vector3.UP, randf_range(-1.0, 1.0)) * 6.5)
+				if p.y > GenMonde.NIVEAU_EAU + 0.2 or monde == null:
+					global_position = p + Vector3.UP * 0.2
+				pantin.visible = true
+				pantin.impact(0.5)
+				Vfx.gerbe(get_parent(), milieu(), "magie", 60, 1.8, feu)
+				_zone(global_position, 6.5, 0.8, 1.4, func(q: Vector3):
+					Vfx.onde(get_parent(), q + Vector3.UP * 0.5, feu, 8.0, 0.5)
+					for i in 14:
+						var a := i * TAU / 14.0
+						Vfx.gerbe(get_parent(), q + Vector3(cos(a), 0.3, sin(a)) * 5.0, "magie", 6, 1.0, feu)
+					Bruits.jouer(self, "impact", q, 1.3))
+				_dir = -vers
+		"pluie":
+			for k in (9 if not fureur else 14):
+				if _passe(0.5 + k * (0.22 if not fureur else 0.15)):
+					var but := joueur.global_position + (Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)) if k % 2 else Vector3.ZERO)
+					_zone(but, 1.9, 0.85, 0.9, func(q: Vector3):
+						if magie:
+							magie.faisceau(q + Vector3.UP * 16.0, q, 0.9, feu, 0.3, 3.0)
+						Vfx.gerbe(get_parent(), q, "magie", 20, 1.0, feu)
+						Bruits.jouer(self, "impact", q, 1.6), 30.0)
+	return Vector3.ZERO

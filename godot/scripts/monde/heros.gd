@@ -622,7 +622,7 @@ func _lancer_frappe() -> void:
 		Vfx.boule(get_parent(), p, col, 2.2, 0.35)
 		Vfx.gerbe(get_parent(), p + Vector3.UP * 0.3, "magie", 40, 1.2, col)
 		for c in get_tree().get_nodes_in_group("cibles"):
-			if c is Node3D and (c as Node3D).global_position.distance_to(p) < 4.5 and c.has_method("subir"):
+			if c is Cible and (c as Cible).point_proche(p).distance_to(p) < 4.5 and c.has_method("subir"):
 				c.subir(12.0 * mult_saut, ((c as Node3D).global_position - p).normalized() * 8.0 + Vector3.UP * 4.0))
 
 
@@ -645,7 +645,7 @@ func _mitrailler(dt: float) -> void:
 			if randf() < 0.35:
 				Vfx.gerbe(get_parent(), fin, "poussiere", 2, 0.4)
 			for c in get_tree().get_nodes_in_group("cibles"):
-				if c is Node3D and (c as Node3D).global_position.distance_to(fin) < 1.6 and c.has_method("subir"):
+				if c is Cible and (c as Cible).point_proche(fin).distance_to(fin) < 1.6 and c.has_method("subir"):
 					c.subir(3.0 * mult_saut, d * 2.0)
 		impact_sol.emit(fin, 0.1)
 	_secousse = maxf(_secousse, 0.05)
@@ -695,7 +695,7 @@ func _atterrir(chute: float) -> void:
 		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.2, "etincelles", 16, 0.8)
 		impact_sol.emit(global_position, r)
 		for c in get_tree().get_nodes_in_group("cibles"):
-			if c is Node3D and (c as Node3D).global_position.distance_to(global_position) < r * 1.6 and c.has_method("subir"):
+			if c is Cible and (c as Cible).point_proche(global_position).distance_to(global_position) < r * 1.6 and c.has_method("subir"):
 				c.subir((10.0 + _ecrase_h) * mult_ecrasement, ((c as Node3D).global_position - global_position).normalized() * 9.0 + Vector3.UP * 5.0)
 	elif chute < -6.0:
 		_atterri = clampf(-chute / 20.0, 0.2, 1.0)
@@ -793,8 +793,9 @@ func tirer(point: Vector3, degats: float) -> void:
 		_traceur(o, fin)
 		if not h.is_empty():
 			Vfx.gerbe(get_parent(), fin, "etincelles", 4, 0.3)
-			if h.collider is Cible:
-				(h.collider as Cible).subir(degats, d * 1.5, fin)
+			var ci := Cible.de(h.collider)
+			if ci:
+				ci.subir(degats, d * 1.5, fin)
 
 
 func subir(degats: float, impulsion: Vector3, propre := false) -> void:
@@ -1304,17 +1305,23 @@ func _genoux(k: float) -> void:
 	_bassin_cible = -0.24 * k
 
 
+var face_boss := false
+var _champ_boss := 0.0
+
+
 func _camera(dt: float) -> void:
 	if cam == null or cam.get_parent() != bras_cam:
 		return
 	if actif:
 		_tourner(Touches.regard() * 3.4 * float(Qualite.o.sens_manette) * dt)
-	var cible := global_position + Vector3.UP * 1.55
+	# face à un gros boss, la caméra prend du champ et un peu de hauteur
+	_champ_boss = move_toward(_champ_boss, 1.0 if face_boss else 0.0, dt * 0.8)
+	var cible := global_position + Vector3.UP * (1.55 + 0.7 * _champ_boss)
 	pivot_cam.global_position = pivot_cam.global_position.lerp(cible, 1.0 - exp(-dt * 14.0))
 	pivot_cam.rotation = Vector3(pitch_cam, yaw_cam, 0)
 	# en combat, la caméra passe à l'épaule (le viseur est dégagé) et recule pendant les grands sorts
 	var recul := 0.28 * _geste_rang * _geste_u if _geste != "" and not _geste_lache else 0.0
-	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * 0.08, 1.0 - exp(-dt * 3.0))
+	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + 3.2 * _champ_boss + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * 0.08, 1.0 - exp(-dt * 3.0))
 	cam.fov = lerpf(cam.fov, float(Qualite.o.champ_vision) + (clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6 if Qualite.o.fov_vitesse else 0.0), 1.0 - exp(-dt * 5.0))
 	_secousse = maxf(_secousse - dt * 1.5, 0.0)
 	var sx := _secousse * _secousse
