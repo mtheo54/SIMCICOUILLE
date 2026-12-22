@@ -58,16 +58,17 @@ func _ready() -> void:
 		["FORGE", "forge", Color(1.0, 0.5, 0.1), "Fabriquer et choisir tes six sorts", _ouvrir_forge, 578, 176, 296, 216],
 		["FICHE", "fiche", Color(0.56, 0.28, 1.0), "Tes deux classes, leurs niveaux et leur avantage commun", _ouvrir_fiche, 888, 176, 296, 216],
 		["CARTE", "carte", Color(0.1, 0.72, 0.42), "Voir tout le monde du dessus", _ouvrir_carte, 1198, 176, 296, 216],
-		["PARAMÈTRES", "reglages", Color(0.2, 0.45, 1.0), "Graphismes, écran, son, touches, jeu et confort", _voir_reglages, 578, 408, 606, 222],
+		["PARAMÈTRES", "reglages", Color(0.2, 0.45, 1.0), "Graphismes, écran, son, touches, jeu et confort", _voir_reglages, 578, 408, 296, 222],
+		["QUÊTES", "quetes", Color(0.93, 0.66, 0.05), "Tes quêtes en cours et les avis de la place du marché", _ouvrir_journal, 888, 408, 296, 222],
 		["NOUVEAU MONDE", "monde", Color(0.0, 0.68, 0.75), "Partir dans un autre monde généré, avec tes sorts et tes niveaux", _nouveau_monde, 1198, 408, 296, 222],
-		["BANC D'ESSAI", "banc", Color(0.93, 0.66, 0.05), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 296, 160],
+		["BANC D'ESSAI", "banc", Color(0.42, 0.5, 0.62), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 296, 160],
 		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 888, 646, 296, 160],
 		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 1198, 646, 296, 160],
 	]:
 		var t := Tuile.new(d[0], d[1], d[2], d[3], d[4])
 		t.position = Vector2(d[5] + (BAS - d[6] - d[8]) * PENTE, d[6])
 		t.size = Vector2(d[7] + d[8] * PENTE, d[8])
-		t.venue = Vector2(-700, 0) if _tuiles.is_empty() else [Vector2(0, -500), Vector2(900, 0), Vector2(0, 500)][(_tuiles.size() - 1) / 3 if _tuiles.size() != 5 else 1]
+		t.venue = Vector2(-700, 0) if _tuiles.is_empty() else [Vector2(0, -500), Vector2(900, 0), Vector2(0, 500)][(_tuiles.size() - 1) / 3]
 		_toile.add_child(t)
 		_tuiles.append(t)
 	_tuiles[0].image = _photo.get_texture()
@@ -201,7 +202,7 @@ func _input(e: InputEvent) -> void:
 	var start: bool = e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START
 	var rond: bool = visible and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B
 	if echap or start or rond:
-		if monde and (monde.forge.visible or monde.fiche.visible):
+		if monde and (monde.forge.visible or monde.fiche.visible or monde.journal.visible):
 			return                     # Échap ferme d'abord la Forge ou la fiche
 		if _reglages._choisie and is_instance_valid(_reglages._choisie) and _reglages._choisie._ecoute:
 			return                     # Échap annule d'abord la touche qu'on redéfinit
@@ -234,6 +235,12 @@ func _ouvrir_fiche() -> void:
 	fermer()
 	if monde and not monde.libre:
 		monde.fiche.ouvrir()
+
+
+func _ouvrir_journal() -> void:
+	fermer()
+	if monde and not monde.libre:
+		monde.journal.ouvrir(monde.quetes.pres_du_tableau())
 
 
 func _ouvrir_carte() -> void:

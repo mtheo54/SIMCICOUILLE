@@ -27,6 +27,9 @@ var _choix := -1
 var _biome := -1
 var _biome_t := 0.0
 var _ech := 1.0
+var _annonce := ""                      # grande bande (sanctuaire révélé)
+var _annonce_c := OR
+var _annonce_t := 0.0
 var _vie := VIE
 var _mana := MANA
 var _pas := 0                           # frémissement du papier (huit découpes par seconde)
@@ -116,7 +119,8 @@ func _process(dt: float) -> void:
 		if b != _biome:
 			_biome = b
 			_biome_t = 3.5
-	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible
+	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible
+	_annonce_t = maxf(_annonce_t - dt, 0.0)
 	queue_redraw()
 
 
@@ -163,6 +167,7 @@ func _draw() -> void:
 		_boussole(vp)
 	_lieu(vp)
 	_epreuve(vp)
+	_quete(vp)
 
 
 # ---------------------------------------------------------------- héros
@@ -408,6 +413,23 @@ func _boussole(vp: Vector2) -> void:
 		var e := angle_difference(0.0, atan2(-h.x, h.z) + heros.yaw_cam)
 		if absf(e) < 1.15:
 			Decoupe.etiquette(self, c + Vector2(e / 1.15 * demi, 48), "VILLE", 18, BLANC, NOIR, 0.5, 79, 0)
+	# où mène la quête suivie : une flèche au bord si c'est derrière soi
+	var v: Vector3 = monde.quetes.cible()
+	if v != Vector3.INF:
+		var col: Color = OR if monde.quetes.suivi < 0 else Quetes.COULEURS[monde.quetes.suivi]
+		var ang := angle_difference(0.0, atan2(v.x - h.x, h.z - v.z) + heros.yaw_cam)
+		var x := clampf(ang / 1.15, -1.0, 1.0) * demi
+		var bord := absf(ang) > 1.15
+		var p := c + Vector2(x, -3)
+		if bord:
+			var s := signf(ang)
+			p.x += s * 44.0
+			draw_colored_polygon(PackedVector2Array([p + Vector2(s * 15, 0), p + Vector2(-s * 7, -13), p + Vector2(-s * 7, 13)]), col)
+		else:
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -15), p + Vector2(12, 0), p + Vector2(0, 15), p + Vector2(-12, 0)]), NOIR)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -11), p + Vector2(8, 0), p + Vector2(0, 11), p + Vector2(-8, 0)]), col)
+			var ville := absf(angle_difference(ang, angle_difference(0.0, atan2(-h.x, h.z) + heros.yaw_cam))) < 0.35 and Vector2(h.x, h.z).length() > GenMonde.R_VILLE + 30.0
+			Decoupe.etiquette(self, c + Vector2(x, 74 if ville else 48), "%d M" % roundi(h.distance_to(v)), 18, NOIR, col, 0.5, 78, 0)
 
 
 ## Nouveau lieu : une grande bande traverse l'écran
@@ -418,6 +440,45 @@ func _lieu(vp: Vector2) -> void:
 		draw_set_transform(Vector2(vp.x * 0.5 - e * e * 900.0 + z * 1200.0, 190), -0.045)
 		Decoupe.etiquette(self, Vector2.ZERO, String(GenMonde.NOMS[_biome]).to_upper(), 62, NOIR, BLANC, 0.5, 67 + _biome, _pas, COULEURS_BIOME[_biome % COULEURS_BIOME.size()])
 		_droit()
+
+
+func annoncer(t: String, c: Color) -> void:
+	_annonce = t
+	_annonce_c = c
+	_annonce_t = 4.0
+
+
+## La quête suivie, en haut à gauche : titre, étape, compte ; et ce qu'on peut faire ici
+func _quete(vp: Vector2) -> void:
+	var q: Quetes = monde.quetes
+	if _annonce_t > 0.0:
+		_biome_t = 0.0
+		var e := 1.0 - minf((4.0 - _annonce_t) / 0.28, 1.0)
+		var z := pow(maxf(1.0 - _annonce_t / 0.3, 0.0), 2.0)
+		draw_set_transform(Vector2(vp.x * 0.5 - e * e * 1200.0 + z * 1400.0, 300), -0.05)
+		Decoupe.etiquette(self, Vector2.ZERO, _annonce, 84, NOIR, BLANC, 0.5, 91, _pas, _annonce_c)
+		_droit()
+	if q.pres_du_tableau():
+		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.64), -0.02)
+		Decoupe.etiquette(self, Vector2.ZERO, "%s : LIRE LES AVIS" % Touches.nom("agir"), 32, NOIR, BLANC, 0.5, 93, _pas, OR)
+		_droit()
+	var i := q.suivi
+	if i < 0 or not q.acceptee(i):
+		return
+	var c: Color = Quetes.COULEURS[i]
+	var d: Dictionary = Quetes.LISTE[i]
+	draw_set_transform(Vector2(30, 62), -0.03)
+	Decoupe.etiquette(self, Vector2.ZERO, String(d.titre).to_upper(), 31, NOIR, BLANC, 0.0, 95 + i, _pas, c)
+	var t := "Le sceau est brisé : trouve le sanctuaire"
+	var n := 0
+	if not q.finie(i):
+		var et: Array = d.etapes[q.etape(i)]
+		t = et[3]
+		n = int(et[2])
+	var l := Decoupe.etiquette(self, Vector2(6, 36), t, 21, BLANC, Color(NOIR, 0.9), 0.0, 97 + i, 0)
+	if n > 1:
+		Decoupe.etiquette(self, Vector2(6 + l + 4, 36), "%d/%d" % [q.compte(i), n], 21, NOIR, c, 0.0, 99 + i, 0)
+	_droit()
 
 
 func _epreuve(vp: Vector2) -> void:
@@ -442,6 +503,20 @@ func _carte(vp: Vector2) -> void:
 	var sur := func(p: Vector3) -> Vector2:
 		return r.position + (Vector2(p.x, p.z) / GenMonde.TAILLE + Vector2(0.5, 0.5)) * c
 	Decoupe.etiquette(self, sur.call(Vector3.ZERO) + Vector2(0, 12), "VILLE", 22, BLANC, NOIR, 0.5, 77, 0)
+	# seulement ce que les quêtes ont révélé
+	var q: Quetes = monde.quetes
+	for i in Quetes.LISTE.size():
+		if q.finie(i):
+			var ps: Vector2 = sur.call(monde.sanctuaires[i].global_position)
+			_losange(ps, 13, NOIR)
+			_losange(ps, 9, Color(Quetes.COULEURS[i], 0.4) if q.achevee(i) else Quetes.COULEURS[i])
+			if not q.achevee(i):
+				Decoupe.etiquette(self, ps + Vector2(0, 36), "SANCTUAIRE", 18, BLANC, NOIR, 0.5, 85 + i, 0)
+	var v := q.cible()
+	if v != Vector3.INF and not (q.suivi >= 0 and q.finie(q.suivi)):
+		var pv: Vector2 = sur.call(v)
+		draw_circle(pv, 9.0 + absf(sin(_t * 3.0)) * 5.0, NOIR)
+		draw_circle(pv, 6.0 + absf(sin(_t * 3.0)) * 5.0, OR if q.suivi < 0 else Quetes.COULEURS[q.suivi])
 	var h: Vector2 = sur.call(heros.global_position)
 	var av := Vector2(-sin(heros.yaw_cam), -cos(heros.yaw_cam))
 	var dr := Vector2(-av.y, av.x)

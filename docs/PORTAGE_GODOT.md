@@ -48,7 +48,7 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 - **Écran d'accueil** (`scenes/accueil.tscn`, scène de lancement) : les quatre héros sur une île flottante, mer de
   nuages au couchant. Jouer mène au **choix du héros** (la caméra va vers lui, il montre son double saut) et à la
   graine du monde, transmises par `Partie`. Options, arène, ancienne ville, quitter.
-- **Pause** (Échap ou Start, `menu_jeu.gd`, `tuile.gd`) : jeu figé et flouté, mosaïque de neuf grandes tuiles penchées ;
+- **Pause** (Échap ou Start, `menu_jeu.gd`, `tuile.gd`) : jeu figé et flouté, mosaïque de dix grandes tuiles penchées ;
   la plus grande montre le héros dans la pose où la pause l'a surpris. Pictogrammes : `tools/icones/make_menus.js`.
 - **Paramètres** (`ecran_reglages.gd`, `ligne_reglage.gd`), les mêmes à l'accueil et en pause : graphismes, écran, son,
   commandes, jeu, confort. Chaque ligne a son explication ; la carte « Ta machine » dit ce que l'ordinateur accepte.
@@ -147,6 +147,32 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 - **Essais** : les lancer comme des scènes, pas avec `--script` (les autoloads manqueraient).
 
 Captures : [`docs/captures/godot/combat/`](captures/godot/combat/).
+
+### Jeu d'acteur des monstres (`scripts/arene/poses_monstres.gd`, `monstre.gd`)
+Chaque espèce a une démarche, un comportement au repos, une réaction quand elle voit le héros (« ! ») et une attaque
+signature (`NUMEROS` : durée, repos, distances). Captures : `docs/captures/godot/monstres/`.
+
+| Monstre | On le reconnaît à… | Attaque signature |
+|---|---|---|
+| Gobelin | sautille, se gratte, ricane ; ameute les siens | toupie au gourdin, puis il a le tournis |
+| Champignon | danse, pirouette à chaque bond | gonfle son chapeau et crache un nuage de spores |
+| Œil volant | cligne, fait des loopings | recule, fixe, fonce en vrille |
+| Golem de cristal | dort en tas de rochers, se déplie | se roule en boule ; sonné s'il heurte un obstacle |
+| Gelée | rampe en accordéon | flaque qui glisse, salto, s'écrase |
+| Loup | s'assoit, hurle pour appeler la meute, tourne autour | se tapit puis bondit |
+| Scorpion | pianote, court en crabe par à-coups | s'enterre (seul le dard dépasse), jaillit |
+| Squelette | saccadé comme une marionnette, perd sa tête | lance son bras, qui revient ; se relève une fois de son tas d'os |
+| Épouvantail | se fige quand on le regarde (1,6 s au plus) | tournoie sur son piquet, faux tendue |
+| Gardien | se relève et se martèle la poitrine | onde de choc |
+
+Un monstre sonné rate son attaque ; golem en boule et scorpion enterré encaissent 60 % de dégâts en moins.
+
+### Quêtes et sanctuaires (`scripts/monde/quetes.gd`, `scripts/ui/journal.gd`)
+- **Tableau** sur la place du marché (E pour lire) : cinq quêtes de trois ou quatre étapes, à partir des niveaux 1, 3, 5, 7
+  et 10. Étapes : vaincre, lancer un élément, ramasser des éclats, atteindre un lieu, battre un gardien.
+- **Journal** (J, ou la pause) ; quête suivie en haut à gauche, direction et distance sur la boussole.
+- Un sanctuaire reste **scellé et absent de la carte** jusqu'à la fin de sa quête ; ensuite colonne de lumière, boussole, carte.
+- Tout est dans `Quetes.LISTE` (données) ; progression enregistrée dans `user://partie.json`.
 
 ### Rangs, maîtrise et déblocage des sorts (`scripts/arene/maitrise.gd`)
 - **Rang (1 à 10)** = complexité du sort (nombre de runes dans la Forge) : 1 Débutant, 2 Apprenti, 3 Initié, 4 Adepte,

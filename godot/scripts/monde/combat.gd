@@ -64,6 +64,7 @@ var _adrenaline := 0.0
 var _boule: MeshInstance3D             # l'astre qui grossit dans la main
 var _boule_l: OmniLight3D
 var _lentille := {}
+var quetes: Quetes
 var _apercu: MeshInstance3D             # zone touchée, au sol
 var _apercu_mat: ShaderMaterial
 var _sauve_t := 0.0
@@ -121,7 +122,7 @@ func sauver() -> void:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
 	Partie.ecrire({"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
-		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix})
+		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}})
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -394,6 +395,9 @@ func _declencher() -> void:
 	heros.secouer(0.12 + 0.05 * int(base.niveau))
 	_dernier = String(base.nom)
 	_dernier_t = 5.0
+	if quetes:
+		for el in base.elements:
+			quetes.compter("lancer", el)
 	_xp_sort(_dernier, 10.0 + 2.0 * int(base.niveau) + 4.0 * minf(dc, 6.0), base.elements)
 	surcharge += float(c.surcharge) * (0.75 if a("scientifique") else 1.0)
 	if c.sang > 0.0:
@@ -455,8 +459,10 @@ func credit_degats(d: float) -> void:
 			_xp_sort(_dernier, d * 0.15)
 
 
-func ennemi_vaincu(_c: Cible) -> void:
+func ennemi_vaincu(c: Cible) -> void:
 	tues += 1
+	if quetes and c is Monstre and not (c as Monstre).petit:
+		quetes.compter("tuer", (c as Monstre).espece)
 	if syn("corps+savoir"):
 		soigner(pv_max * 0.08)
 		_adrenaline = 4.0

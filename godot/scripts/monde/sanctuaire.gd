@@ -11,20 +11,21 @@ var heros: Heros
 var combat: Combat
 var menaces: Menaces
 var ecran: EffetsEcran
+var revele := false                      # sa quête est finie : le sceau est levé
 var etat := "dort"                      # dort, epreuve, parchemin, fini
 var vague := 0
 var gardien: Monstre
-var flou := Vector2.ZERO                # décalage du « ? » sur la carte : on cherche un peu
 var _vivants: Array = []
 var _pause := 0.0
 var _parchemin: Node3D
 var _lum: OmniLight3D
 var _t := 0.0
+var _dit := 0.0
+var _colonne: MeshInstance3D            # lumière visible de loin quand il est révélé
 
 
 func preparer(monde: Node, nom: String, p: Vector2) -> void:
 	sort = nom
-	flou = Vector2.from_angle(p.x * 0.7 + p.y) * 13.0
 	gen = monde.gen
 	heros = monde.heros
 	combat = monde.combat
@@ -59,6 +60,26 @@ func preparer(monde: Node, nom: String, p: Vector2) -> void:
 		_lum.light_energy = 0.4
 
 
+## La quête est accomplie : le sceau se brise, une colonne de lumière monte dans le ciel
+func reveler() -> void:
+	revele = true
+	if _colonne or etat == "fini":
+		return
+	_colonne = MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 1.6
+	cy.bottom_radius = 0.9
+	cy.height = 160.0
+	cy.radial_segments = 12
+	cy.cap_top = false
+	cy.cap_bottom = false
+	_colonne.mesh = cy
+	_colonne.position.y = 80.0
+	_colonne.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_colonne.material_override = Quetes.lumiere(_lum.light_color, 0.34)
+	add_child(_colonne)
+
+
 func texte() -> String:
 	match etat:
 		"epreuve":
@@ -73,6 +94,13 @@ func _process(dt: float) -> void:
 	var d := Vector2(heros.global_position.x - global_position.x, heros.global_position.z - global_position.z).length()
 	match etat:
 		"dort":
+			if not revele:
+				_lum.light_energy = 0.25
+				_dit -= dt
+				if d < 3.5 and _dit <= 0.0:
+					_dit = 8.0
+					ecran.message("Un sceau ferme ce lieu. Les avis de la place du marché en parlent.", _lum.light_color)
+				return
 			_lum.light_energy = 2.0 + sin(_t * 2.0) * 0.8
 			if d < 2.6 and heros.au_sol:
 				etat = "epreuve"
@@ -149,6 +177,9 @@ func _gagner() -> void:
 
 func _prendre() -> void:
 	etat = "fini"
+	if _colonne:
+		_colonne.queue_free()
+		_colonne = null
 	_parchemin.queue_free()
 	_lum.light_energy = 0.4
 	combat.maitrise.parchemins[sort] = true
@@ -159,6 +190,8 @@ func _prendre() -> void:
 			combat.grilles[i] = Runes.grille_de(sort)
 			break
 	combat.recompiler()
+	if combat.quetes:
+		combat.quetes.parchemin_pris(sort)
 	combat.sauver()
 	ecran.message("Parchemin : %s (%s). Il t'attend dans la Forge." % [sort, Maitrise.nom_rang(int(r.niveau))], _lum.light_color)
 	Vfx.gerbe(menaces, heros.global_position + Vector3.UP, "magie", 90, 1.8, _lum.light_color)

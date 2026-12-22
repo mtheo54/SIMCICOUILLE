@@ -93,6 +93,9 @@ var messages: HudMonde.Messages
 var forge: Forge
 var fiche: Fiche
 var sanctuaires: Array[Sanctuaire] = []
+var tableau: Node3D                    # panneau des quêtes, place du marché
+var quetes: Quetes
+var journal: Journal
 var _lieux: Array[Vector2] = []        # emplacements des sanctuaires
 var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
 var cam_cote: Camera3D                 # captures : vue de côté sur le héros
@@ -185,6 +188,7 @@ func construire(graine: int) -> void:
 		_decor.add_child(s)
 		s.preparer(self, Runes.PARCHEMINS[i], _lieux[i])
 		sanctuaires.append(s)
+	quetes.preparer(self)
 	print("monde construit en %d ms" % (Time.get_ticks_msec() - t0))
 	_carte()
 
@@ -210,6 +214,10 @@ func _combat() -> void:
 	heros.combat = combat
 	menaces = Menaces.new()
 	add_child(menaces)
+	quetes = Quetes.new()
+	add_child(quetes)
+	quetes.charger(Partie.reprise.get("quetes", {}))
+	combat.quetes = quetes
 	var cl := CanvasLayer.new()
 	cl.layer = 6
 	add_child(cl)
@@ -228,6 +236,9 @@ func _combat() -> void:
 		p.joueur = combat
 		p.monde = true
 		cl2.add_child(p)
+	journal = Journal.new()
+	journal.monde = self
+	cl2.add_child(journal)
 	messages = HudMonde.Messages.new()
 	cl2.add_child(messages)
 	Partie.reprise = {}
@@ -566,6 +577,7 @@ func _ville() -> void:
 	_batis.append([pe, 12.0])
 	_batis.append([place, 20.0])
 	poser("puits", _sol(place, 0.1), 0.3)
+	tableau = poser("tableau_quetes", _sol(place + Vector2(4.6, 6.5), 0.1), 0.45)
 	for k in 7:
 		var a := k * TAU / 7 + 0.2
 		var q := place + Vector2(sin(a), cos(a)) * 13.0
@@ -1118,6 +1130,8 @@ func _carte() -> void:
 			img.set_pixel(i, j, c)
 	for b in _batis:
 		var p: Vector2 = b[0]
+		if _lieux.has(p):
+			continue                       # les sanctuaires restent secrets : seule leur quête les révèle
 		var ii := int((p.x + GenMonde.TAILLE * 0.5) / GenMonde.PAS)
 		var jj := int((p.y + GenMonde.TAILLE * 0.5) / GenMonde.PAS)
 		img.fill_rect(Rect2i(ii - 1, jj - 1, 2, 2), Color(0.55, 0.25, 0.18))
@@ -1154,6 +1168,12 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif not libre and Touches.appui(e, "forge"):
 		combat.relacher()
 		forge.ouvrir()
+	elif not libre and Touches.appui(e, "journal"):
+		combat.relacher()
+		journal.ouvrir(quetes.pres_du_tableau())
+	elif not libre and Touches.appui(e, "agir") and quetes.pres_du_tableau():
+		combat.relacher()
+		journal.ouvrir(true)
 	elif not libre and Touches.appui(e, "fiche"):
 		combat.relacher()
 		fiche.ouvrir()

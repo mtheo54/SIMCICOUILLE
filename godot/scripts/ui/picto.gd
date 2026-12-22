@@ -2,7 +2,7 @@ class_name Picto
 extends RefCounted
 ## Pictogrammes des menus (assets/ui/menus.png, fabriqués par tools/icones/make_menus.js)
 
-const NOMS := ["reprendre", "forge", "fiche", "carte", "reglages", "monde", "banc", "accueil", "quitter", "image", "ecran", "son", "commandes", "jeu", "acces", "puce"]
+const NOMS := ["reprendre", "forge", "fiche", "carte", "reglages", "monde", "banc", "accueil", "quitter", "image", "ecran", "son", "commandes", "jeu", "acces", "puce", "quetes"]
 
 static var _planche: Texture2D
 

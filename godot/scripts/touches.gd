@@ -16,6 +16,7 @@ const ACTIONS := [
 	["sort_suivant", "Sort suivant", M_BAS, JOY_BUTTON_RIGHT_SHOULDER], ["sort_precedent", "Sort précédent", M_HAUT, JOY_BUTTON_LEFT_SHOULDER],
 	["sort1", "Sort 1", KEY_1, -1], ["sort2", "Sort 2", KEY_2, -1], ["sort3", "Sort 3", KEY_3, -1], ["sort4", "Sort 4", KEY_4, -1], ["sort5", "Sort 5", KEY_5, -1], ["sort6", "Sort 6", KEY_6, -1],
 	["classes", "Échanger les deux classes", KEY_K, JOY_BUTTON_DPAD_LEFT], ["forge", "Forge de sorts", KEY_TAB, JOY_BUTTON_DPAD_UP], ["fiche", "Fiche du héros", KEY_I, JOY_BUTTON_DPAD_RIGHT],
+	["agir", "Lire, agir", KEY_E, JOY_BUTTON_Y], ["journal", "Journal de quêtes", KEY_J, JOY_BUTTON_DPAD_DOWN],
 	["carte", "Carte", KEY_M, JOY_BUTTON_BACK], ["libre", "Caméra libre", KEY_F1, -1],
 ]
 const SOURIS := {1: "CLIC GAUCHE", 2: "CLIC DROIT", 3: "CLIC MOLETTE", 4: "MOLETTE HAUT", 5: "MOLETTE BAS", 8: "SOURIS 4", 9: "SOURIS 5"}

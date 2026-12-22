@@ -321,6 +321,25 @@ def lanterne():
         lp_cone("chapeau", (0.7, 0, 3.05), (0.7, 0, 3.3), 0.25, "m_metal", n=4)
 
 
+def tableau_quetes():
+    """panneau d'annonces : deux poteaux, toit de tuiles, avis épinglés de travers, lanterne"""
+    with Piece("corps", (0, 0, 0)):
+        for s in (-1, 1):
+            lp_bloc("poteau", (s * 1.35, 0, 1.35), (0.2, 0.2, 2.7), "m_bois")
+            lp_bloc("pied", (s * 1.35, 0, 0.12), (0.4, 0.7, 0.24), "m_pierre")
+        lp_bloc("planche", (0, 0, 1.65), (2.55, 0.12, 1.5), "m_bois_c")
+        lp_bloc("cadre_b", (0, -0.05, 0.9), (2.7, 0.2, 0.14), "m_bois")
+        lp_bloc("cadre_h", (0, -0.05, 2.42), (2.7, 0.2, 0.14), "m_bois")
+        toit("toit", (0, 0, 2.62), 3.3, 1.1, 0.6, "m_tuile", 0.2)
+        # avis : papiers de tailles et couleurs différentes, sceau de cire
+        for x, z, l, h, m in ((-0.85, 1.85, 0.5, 0.66, "m_tissu_bl"), (-0.25, 1.45, 0.55, 0.5, "m_tissu_j"), (0.3, 1.95, 0.45, 0.55, "m_tissu_bl"),
+                              (0.9, 1.6, 0.55, 0.75, "m_tissu_bl"), (-0.85, 1.2, 0.42, 0.34, "m_pied_c"), (0.32, 1.25, 0.4, 0.36, "m_tissu_bl")):
+            lp_bloc("avis", (x, -0.085, z), (l, 0.03, h), m)
+            lp_boule("sceau", (x + 0.02, -0.12, z - h * 0.32), 0.06, "m_tissu_r", sub=1)
+        lp_bloc("potence", (1.6, -0.1, 2.35), (0.5, 0.08, 0.08), "m_metal")
+        lp_bloc("lanterne", (1.8, -0.1, 2.08), (0.26, 0.26, 0.36), "m_lanterne")
+
+
 # ----------------------------------------------------------------------------- nature
 
 def _feuillu(r_couronne, h_tronc, mat, graine, boules=4):
@@ -675,7 +694,7 @@ OBJETS_FLORE = [chene_geant, bouleau, saule, cerisier, arbre_magique, fougere, s
                 nenuphar, herbe_haute, buisson_fleuri, autel, pilier_ruine, arche_ruine, parchemin]
 
 OBJETS = [maison_a, maison_b, maison_c, maison_pierre, tour, rempart, porte_ville, donjon, eglise, puits, moulin,
-          echoppe_r, echoppe_b, tonneau, caisse, charrette, lanterne,
+          echoppe_r, echoppe_b, tableau_quetes, tonneau, caisse, charrette, lanterne,
           arbre_rond, arbre_haut, arbre_automne, arbre_sombre, sapin, sapin_neige, arbre_mort, cactus, palmier, buisson,
           rocher, rocher_grand, rocher_desert, rocher_neige, roseaux, fleurs, herbe, champi_geant, champi_geant_t, cristaux,
           ile_flottante] + OBJETS_FLORE

@@ -21,6 +21,7 @@ F5 ouvre l'accueil. **Continuer / Nouvelle partie** mènent au monde du dessus ;
 | Clic gauche (tenir : charger) | sort choisi, 1 à 6 ou molette |
 | Clic droit | arme |
 | Tab / I / K / M | Forge / fiche / échanger les classes / carte |
+| E / J | lire le tableau des quêtes / journal |
 | Échap / F1 | pause et paramètres / caméra libre |
 
 Toutes ces touches se changent dans Paramètres, Commandes. Manette acceptée. Musiques : voir `assets/musique/LISEZMOI.md`.
