@@ -380,6 +380,8 @@ func _monstres(vp: Vector2) -> void:
 			continue
 		var p := cam.unproject_position(tete) / _ech
 		var a := clampf((32.0 - d) / 8.0, 0.0, 1.0)
+		if m._cri > 0.0 and m.espece != "epouvantail":
+			Decoupe.gros(self, p + Vector2(-9, -34), "!", 58, Color(1.0, 0.85, 0.1), NOIR, 16)      # il t'a vu
 		draw_colored_polygon(Decoupe.biais(p + Vector2(-40, -3), 80, 15, 5), Color(BLANC, a))
 		draw_colored_polygon(Decoupe.biais(p + Vector2(-37, -1), 75, 11, 4), Color(NOIR, a))
 		draw_colored_polygon(Decoupe.biais(p + Vector2(-36, 0), 73.0 * clampf(m.pv / m.pv_max, 0.02, 1.0), 9, 3), Color(VIE, a))

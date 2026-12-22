@@ -27,6 +27,9 @@ var _vs := 0.0
 var _base_scale := Vector3.ONE
 var _penche := Vector3.ZERO
 var _vpenche := Vector3.ZERO
+var tour := Vector3.ZERO             # rotation du corps entier (toupie, roulade…), sans ressort
+var leve := Vector3.ZERO             # déplacement du corps entier
+var pivot := 0.5                     # hauteur du centre de rotation
 var penche_cible := Vector3.ZERO     # inclinaison globale (vitesse, coup reçu)
 
 
@@ -137,8 +140,10 @@ func _physics_process(dt: float) -> void:
 	for ch in get_children():
 		if ch is Node3D and ch.get_child_count() > 0 and not (ch is Timer):
 			var n3 := ch as Node3D
+			var b := Basis.from_euler(tour)
+			var c := Vector3.UP * pivot
+			n3.transform = Transform3D(Basis.from_euler(Vector3(_penche.x, 0.0, _penche.z)), Vector3.ZERO) * Transform3D(b, leve + c - b * c)
 			n3.scale = Vector3(1.0 - _s * 0.5, 1.0 + _s, 1.0 - _s * 0.5)
-			n3.rotation = Vector3(_penche.x, 0.0, _penche.z)
 			break
 
 

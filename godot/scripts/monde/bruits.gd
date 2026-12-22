@@ -19,9 +19,20 @@ const SONS := {
 	"choc": [0.4, 0.9, 0.2, 0.02, 95.0, 38.0, 0.9, 11.0, 0.002],
 	"eau": [0.6, 0.9, 0.5, 0.05, 0.0, 0.0, 0.0, 6.0, 0.02],
 	"gemme": [0.35, 0.0, 0.1, 0.1, 1320.0, 1320.0, 0.5, 13.0, 0.002],
+	"rire": [0.8, 0.25, 0.4, 0.2, 520.0, 300.0, 0.7, 1.6, 0.01],
+	"hurle": [1.5, 0.12, 0.1, 0.1, 260.0, 520.0, 0.75, 0.5, 0.15],
+	"bloup": [0.3, 0.1, 0.1, 0.3, 130.0, 560.0, 0.8, 7.0, 0.02],
+	"cristal": [0.6, 0.15, 0.9, 0.5, 1500.0, 2300.0, 0.35, 6.0, 0.005],
+	"os": [0.7, 0.8, 0.9, 0.5, 900.0, 620.0, 0.4, 2.0, 0.002],
+	"crisse": [0.6, 0.9, 0.95, 0.8, 0.0, 0.0, 0.0, 2.0, 0.05],
+	"roule": [1.1, 1.0, 0.03, 0.05, 48.0, 62.0, 0.7, 1.2, 0.1],
+	"murmure": [0.8, 0.8, 0.25, 0.6, 0.0, 0.0, 0.0, 1.5, 0.3],
+	"spores": [0.7, 0.9, 0.7, 0.05, 110.0, 60.0, 0.5, 5.0, 0.005],
 	"niveau": [1.1, 0.0, 0.1, 0.1, 0.0, 0.0, 0.6, 3.0, 0.005],
 }
-const VOLUME := {"pas": -20.0, "saut": -12.0, "dash": -11.0, "lame": -9.0, "gemme": -15.0, "boum": 2.0, "impact": -3.0, "incante": -9.0, "niveau": -7.0}
+## sons hachés : nombre d'éclats par seconde (rire, claquement d'os, crissement)
+const HACHES := {"rire": 8.0, "os": 13.0, "crisse": 21.0}
+const VOLUME := {"rire": -8.0, "hurle": -6.0, "bloup": -9.0, "cristal": -13.0, "os": -10.0, "crisse": -13.0, "murmure": -9.0, "spores": -8.0, "pas": -20.0, "saut": -12.0, "dash": -11.0, "lame": -9.0, "gemme": -15.0, "boum": 2.0, "impact": -3.0, "incante": -9.0, "niveau": -7.0}
 
 static var _flux := {}
 static var _dernier := {}
@@ -44,9 +55,12 @@ static func _fabriquer(nom: String) -> AudioStreamWAV:
 			var note: float = [523.25, 659.25, 783.99, 1046.5][mini(int(t / 0.11), 3)]
 			ton = sin(TAU * note * t) + 0.35 * sin(TAU * note * 2.0 * t)
 		elif s[4] > 0.0:
-			phase += TAU * lerpf(s[4], s[5], sqrt(u)) / HZ
+			# le hurlement monte, tient, puis redescend un peu
+			phase += TAU * lerpf(s[4], s[5], sin(minf(u * 1.6, 1.25) * PI * 0.5) if nom == "hurle" else sqrt(u)) / HZ
 			ton = sin(phase) + 0.25 * sin(phase * 2.01)
 		var env := exp(-t * float(s[7])) * minf(t / float(s[8]), 1.0) * minf((1.0 - u) * 12.0, 1.0)
+		if HACHES.has(nom):
+			env *= pow(maxf(sin(TAU * float(HACHES[nom]) * t), 0.0), 2.0)
 		var souffle := passe * (1.0 + 1.6 * (1.0 - lerpf(s[2], s[3], u)))
 		d.encode_s16(i * 2, int(clampf((souffle * float(s[1]) + ton * float(s[6]) * 0.6) * env, -1.0, 1.0) * 30000.0))
 	var w := AudioStreamWAV.new()
