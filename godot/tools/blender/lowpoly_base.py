@@ -11,8 +11,14 @@ COULEURS = {
     "lp_violet": (0.5, 0.22, 0.75), "lp_rose": (0.95, 0.5, 0.65), "lp_jaune": (1.0, 0.8, 0.15), "lp_blanc": (0.95, 0.95, 0.95),
     "lp_noir": (0.04, 0.04, 0.05), "lp_gris": (0.45, 0.47, 0.52), "lp_peau": (0.95, 0.72, 0.55), "lp_orange": (1.0, 0.5, 0.1),
     "lp_cyan": (0.3, 0.9, 1.0),
+    "lp_encre": (0.012, 0.012, 0.016), "lp_encre_c": (0.05, 0.05, 0.065), "lp_sable": (0.82, 0.62, 0.36), "lp_glace": (0.62, 0.82, 0.95),
+    "lp_ecorce": (0.3, 0.19, 0.11), "lp_ecorce_f": (0.16, 0.1, 0.07), "lp_feuille": (0.2, 0.55, 0.16), "lp_automne": (0.85, 0.36, 0.08),
+    "lp_boue": (0.36, 0.42, 0.16), "lp_os": (0.86, 0.82, 0.68), "lp_or": (0.95, 0.66, 0.12),
 }
-LUEURS = {"lp_oeil": (1.0, 0.95, 0.4), "lp_magie": (0.4, 0.85, 1.0), "lp_cristal": (0.65, 0.4, 1.0), "lp_braise": (1.0, 0.4, 0.1)}
+LUEURS = {"lp_oeil": (1.0, 0.95, 0.4), "lp_magie": (0.4, 0.85, 1.0), "lp_cristal": (0.65, 0.4, 1.0), "lp_braise": (1.0, 0.4, 0.1),
+          "lp_rubis": (1.0, 0.05, 0.08), "lp_lave": (1.0, 0.28, 0.02), "lp_follet": (0.25, 0.95, 0.85), "lp_acide": (0.6, 1.0, 0.1)}
+
+FORCE = {"lp_follet": 0.55, "lp_lave": 0.8, "lp_rubis": 1.6, "lp_acide": 0.5}
 
 
 def mats_lp():
@@ -30,7 +36,7 @@ def mats_lp():
         b = m.node_tree.nodes.get("Principled BSDF")
         b.inputs["Base Color"].default_value = (*c, 1)
         b.inputs["Emission Color"].default_value = (*c, 1)
-        b.inputs["Emission Strength"].default_value = 3.0
+        b.inputs["Emission Strength"].default_value = FORCE.get(k, 3.0)
         M[k] = m
 
 
@@ -135,3 +141,26 @@ class Piece:
         PIECES[self.nom] = o
 
 
+
+
+def produire(creatures, dossier, rendus="", sans_rendu=()):
+    """fabrique chaque créature (variable SEUL : seulement celles-là), l'exporte et, au besoin, en fait un rendu"""
+    os.makedirs(dossier, exist_ok=True)
+    for fn in creatures:
+        if os.environ.get("SEUL") and fn.__name__ not in os.environ["SEUL"].split(","):
+            continue
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        mats_lp()
+        PARTS.clear()
+        PIECES.clear()
+        fn()
+        objs = list(PIECES.values())
+        exporter(objs, os.path.join(dossier, fn.__name__ + ".glb"))
+        print("LOWPOLY", fn.__name__, len(objs), "pièces", sum(len(o.data.polygons) for o in objs), "faces")
+        if rendus and fn.__name__ not in sans_rendu:
+            os.makedirs(rendus, exist_ok=True)
+            mn, mx = boite_englobante(objs)
+            studio(taille=(500, 500), echantillons=8)
+            centre = (mn + mx) * 0.5
+            camera(centre, max((mx - mn).length, 0.5) * 2.1, (mx - mn).z * 0.35, angle_deg=-30.0, focale=50)
+            rendre(os.path.join(rendus, "lowpoly_" + fn.__name__ + ".png"))

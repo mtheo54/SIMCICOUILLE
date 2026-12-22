@@ -28,11 +28,19 @@ const SONS := {
 	"roule": [1.1, 1.0, 0.03, 0.05, 48.0, 62.0, 0.7, 1.2, 0.1],
 	"murmure": [0.8, 0.8, 0.25, 0.6, 0.0, 0.0, 0.0, 1.5, 0.3],
 	"spores": [0.7, 0.9, 0.7, 0.05, 110.0, 60.0, 0.5, 5.0, 0.005],
+	"grogne": [0.7, 0.7, 0.1, 0.04, 110.0, 66.0, 0.8, 2.2, 0.03],
+	"craque": [0.7, 0.9, 0.45, 0.15, 150.0, 90.0, 0.4, 2.2, 0.004],
+	"coasse": [0.55, 0.2, 0.15, 0.1, 150.0, 118.0, 0.95, 2.0, 0.02],
+	"maracas": [0.6, 0.9, 0.9, 0.95, 0.0, 0.0, 0.0, 1.2, 0.01],
+	"croa": [0.6, 0.5, 0.45, 0.25, 440.0, 330.0, 0.6, 2.2, 0.01],
+	"rugit": [2.4, 0.9, 0.05, 0.12, 62.0, 96.0, 0.95, 0.7, 0.18],
+	"souffle_feu": [1.6, 1.0, 0.1, 0.3, 48.0, 40.0, 0.3, 0.5, 0.2],
+	"tonnerre": [1.6, 1.0, 0.7, 0.01, 70.0, 28.0, 0.9, 3.0, 0.002],
 	"niveau": [1.1, 0.0, 0.1, 0.1, 0.0, 0.0, 0.6, 3.0, 0.005],
 }
 ## sons hachés : nombre d'éclats par seconde (rire, claquement d'os, crissement)
-const HACHES := {"rire": 8.0, "os": 13.0, "crisse": 21.0}
-const VOLUME := {"rire": -8.0, "hurle": -6.0, "bloup": -9.0, "cristal": -13.0, "os": -10.0, "crisse": -13.0, "murmure": -9.0, "spores": -8.0, "pas": -20.0, "saut": -12.0, "dash": -11.0, "lame": -9.0, "gemme": -15.0, "boum": 2.0, "impact": -3.0, "incante": -9.0, "niveau": -7.0}
+const HACHES := {"rire": 8.0, "os": 13.0, "crisse": 21.0, "craque": 17.0, "coasse": 24.0, "maracas": 6.0, "grogne": 30.0, "croa": 3.4}
+const VOLUME := {"rire": -8.0, "hurle": -6.0, "bloup": -9.0, "cristal": -13.0, "os": -10.0, "crisse": -13.0, "murmure": -9.0, "spores": -8.0, "pas": -20.0, "saut": -12.0, "dash": -11.0, "lame": -9.0, "gemme": -15.0, "boum": 2.0, "grogne": -7.0, "craque": -9.0, "coasse": -8.0, "maracas": -13.0, "croa": -9.0, "rugit": 4.0, "souffle_feu": -2.0, "tonnerre": 0.0, "impact": -3.0, "incante": -9.0, "niveau": -7.0}
 
 static var _flux := {}
 static var _dernier := {}

@@ -4,13 +4,13 @@ extends Node3D
 ## et attaquent quand le héros approche. Plus on s'éloigne de la ville, plus ils sont forts. Gemmes d'expérience.
 
 const TABLE := {
-	GenMonde.B.PRAIRIE: [["gobelin", 3.0, 2, 4], ["slime", 1.5, 1, 3], ["loup", 1.0, 1, 2]],
-	GenMonde.B.FORET: [["loup", 3.0, 2, 4], ["champignon", 2.0, 2, 4], ["gobelin", 1.5, 2, 3]],
-	GenMonde.B.MARAIS: [["slime", 3.0, 2, 4], ["oeil_volant", 1.5, 1, 3], ["champignon", 1.0, 2, 3]],
-	GenMonde.B.DESERT: [["scorpion", 3.0, 1, 3], ["oeil_volant", 1.0, 1, 2]],
-	GenMonde.B.TOUNDRA: [["squelette", 3.0, 2, 4], ["loup", 1.5, 2, 3]],
-	GenMonde.B.MONTAGNE: [["cristallin", 1.5, 1, 1], ["squelette", 1.5, 1, 3], ["oeil_volant", 1.5, 2, 3]],
-	GenMonde.B.ENCHANTEE: [["champignon", 2.0, 3, 5], ["cristallin", 1.0, 1, 2], ["oeil_volant", 2.0, 2, 4]],
+	GenMonde.B.PRAIRIE: [["gobelin", 3.0, 2, 4], ["slime", 1.5, 1, 3], ["loup", 1.0, 1, 2], ["sanglier", 2.0, 1, 2]],
+	GenMonde.B.FORET: [["loup", 3.0, 2, 4], ["champignon", 2.0, 2, 4], ["gobelin", 1.0, 2, 3], ["souche", 2.2, 1, 3], ["sanglier", 0.8, 1, 2]],
+	GenMonde.B.MARAIS: [["slime", 3.0, 2, 4], ["oeil_volant", 1.5, 1, 3], ["champignon", 0.8, 2, 3], ["crapaud", 3.0, 1, 3], ["feu_follet", 0.8, 1, 1]],
+	GenMonde.B.DESERT: [["scorpion", 3.0, 1, 3], ["oeil_volant", 0.8, 1, 2], ["cactus", 2.6, 1, 3]],
+	GenMonde.B.TOUNDRA: [["squelette", 3.0, 2, 4], ["loup", 1.2, 2, 3], ["bonhomme", 2.8, 1, 3]],
+	GenMonde.B.MONTAGNE: [["cristallin", 1.5, 1, 1], ["squelette", 1.5, 1, 3], ["oeil_volant", 1.0, 2, 3], ["tortue", 1.8, 1, 1]],
+	GenMonde.B.ENCHANTEE: [["champignon", 2.0, 3, 5], ["cristallin", 1.0, 1, 2], ["oeil_volant", 1.3, 2, 3], ["feu_follet", 2.6, 1, 3]],
 }
 
 var gen: GenMonde
@@ -25,6 +25,7 @@ var _modele_gemme: PackedScene
 
 func preparer(g: GenMonde, h: Heros, c: Combat, m: Magie) -> void:
 	gen = g
+	Danger.relief = g
 	heros = h
 	combat = c
 	magie = m
@@ -105,6 +106,8 @@ func _physics_process(dt: float) -> void:
 		if gen.marque[gen.idx(p.x, p.z)] == 4:
 			if randf() < 0.5:
 				_groupe("epouvantail", p, 1)
+				if randf() < 0.6:
+					_groupe("corbeau", p, randi_range(2, 3))
 				return
 		var table: Array = TABLE[gen.biome_en(p.x, p.z)]
 		var tot := 0.0
