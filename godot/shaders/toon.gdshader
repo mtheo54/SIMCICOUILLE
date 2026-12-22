@@ -90,16 +90,16 @@ void fragment() {
 void light() {
 	float d = dot(NORMAL, LIGHT);
 	float ombre_portee = mix(1.0, smoothstep(0.35, 0.55, ATTENUATION), v_ombres);
-	if (cite_pluie > 0.5 && !LIGHT_IS_DIRECTIONAL) ombre_portee = 1.0;
+	if (!LIGHT_IS_DIRECTIONAL) ombre_portee = 1.0;
 	// deux aplats : ombre colorée / lumière, avec une frontière nette
 	float clair = smoothstep(0.0, 0.06, d) * ombre_portee;
 	float plein = smoothstep(0.5, 0.56, d) * ombre_portee;
 	float bande = clair * 0.75 + plein * 0.25;
 	vec3 l = LIGHT_COLOR / PI;
-	if (cite_pluie > 0.5 && !LIGHT_IS_DIRECTIONAL) {
-		// dans la ville du dessous, des centaines de lampes : chacune s'éteint avec la distance et ne brûle pas le dessin
+	if (!LIGHT_IS_DIRECTIONAL) {
+		// chaque lampe s'éteint avec la distance (sinon son carré de calcul se voit sur les murs) et ne brûle pas le dessin
 		l *= ATTENUATION;
-		l /= 1.0 + 1.6 * max(l.r, max(l.g, l.b));
+		l /= 1.0 + mix(0.7, 1.6, step(0.5, cite_pluie)) * max(l.r, max(l.g, l.b));
 	}
 	DIFFUSE_LIGHT += l * mix(teinte_ombre.rgb * 0.6 + 0.08, vec3(1.0), bande);
 	// reflet de bord, seulement du côté éclairé

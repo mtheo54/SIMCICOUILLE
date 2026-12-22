@@ -150,6 +150,7 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	if not alerte and eveil > 0.0 and degats < pv:
 		_crier()
 	alerte = true
+	degats = _reveil_coup(degats)
 	# à l'abri sous le sable ou roulé en boule ; sonné, il encaisse plus
 	if _en_numero and ((espece == "scorpion" and _nt > 0.4 and _nt < 1.7) or (espece == "cristallin" and _nt > 0.4)):
 		degats *= 0.4
@@ -616,6 +617,10 @@ func _physics_process(dt: float) -> void:
 			Bruits.jouer(self, "os", global_position, 1.2)
 	_gel = maxf(_gel - dt, 0.0)
 	_etourdi = maxf(_etourdi - dt, 0.0)
+	if _dodeliner(dt):
+		_armer = 0.0
+		if _en_numero:
+			_arreter_numero()
 	_frappe = maxf(_frappe - dt, 0.0)
 	var vers := Vector3.ZERO
 	var dist := 99.0

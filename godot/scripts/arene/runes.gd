@@ -16,6 +16,7 @@ const ELEMENTS := {
 	"vide": {"nom": "Vide", "couleur": Color(0.58, 0.25, 1.0), "desc": "Gravité : aspire puis relâche."},
 	"arcane": {"nom": "Arcane", "couleur": Color(1.0, 0.4, 0.85), "desc": "Éclats de cristal et lames."},
 	"sang": {"nom": "Sang", "couleur": Color(1.0, 0.1, 0.16), "desc": "Vole la vie des cibles touchées."},
+	"lune": {"nom": "Lune", "couleur": Color(0.72, 0.8, 1.0), "desc": "Endort. Le coup qui réveille fait double."},
 }
 
 const FORMES := {
@@ -85,10 +86,17 @@ const RECETTES := [
 	{"nom": "Cœur de singularité", "chemin": [[Vector2i(1, -2), "sang"], [Vector2i(1, -1), "vide"], [Vector2i(1, 0), "rayon"], [Vector2i(0, 0), "multi"], [Vector2i(2, -1), "multi"], [Vector2i(0, 1), "puissance"], [Vector2i(1, 1), "puissance"], [Vector2i(2, 0), "gravite"], [Vector2i(-1, 1), "ampleur"]]},
 	{"nom": "Jugement dernier", "chemin": [[Vector2i(1, -2), "lumiere"], [Vector2i(1, -1), "cercle"], [Vector2i(1, 0), "puissance"], [Vector2i(0, 0), "puissance"], [Vector2i(2, -1), "puissance"], [Vector2i(0, 1), "duree"], [Vector2i(1, 1), "ampleur"], [Vector2i(2, 0), "ampleur"], [Vector2i(-1, 1), "echo"], [Vector2i(-1, 2), "multi"]]},
 	{"nom": "Fusion nucléaire", "chemin": [[Vector2i(1, -2), "feu"], [Vector2i(1, -1), "lumiere"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "puissance"], [Vector2i(2, -1), "puissance"], [Vector2i(0, 1), "puissance"], [Vector2i(1, 1), "ampleur"], [Vector2i(2, 0), "ampleur"], [Vector2i(-1, 1), "duree"], [Vector2i(-1, 2), "echo"]]},
+	# la rune Lune (premier service de Monsieur Lune), et le parchemin qu'il laisse en s'endormant
+	{"nom": "Croissant de lune", "chemin": [[Vector2i(1, -2), "lune"]]},
+	{"nom": "Berceuse", "chemin": [[Vector2i(1, -2), "lune"], [Vector2i(1, -1), "cercle"], [Vector2i(1, 0), "duree"], [Vector2i(0, 0), "ampleur"]]},
+	{"nom": "Marée haute", "chemin": [[Vector2i(1, -2), "lune"], [Vector2i(1, -1), "glace"], [Vector2i(1, 0), "nova"], [Vector2i(0, 0), "ampleur"], [Vector2i(2, -1), "puissance"]]},
+	{"nom": "Clair de lune", "chemin": [[Vector2i(1, -2), "lune"], [Vector2i(1, -1), "lumiere"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "puissance"], [Vector2i(2, -1), "puissance"], [Vector2i(0, 1), "ampleur"], [Vector2i(1, 1), "ampleur"], [Vector2i(2, 0), "duree"], [Vector2i(-1, 1), "echo"]]},
 ]
 
 ## Les 6 emplacements de départ (touches 1 à 6)
 const PARCHEMINS := ["Éclipse éternelle", "Ouragan primordial", "Cœur de singularité", "Jugement dernier", "Fusion nucléaire"]
+## Parchemin de rang Légende laissé par Monsieur Lune : aucun sanctuaire ne le garde
+const PARCHEMIN_LUNE := "Clair de lune"
 const DEPART := ["Boule de feu", "Éclat de givre", "Étincelle", "Rafale", "Missile arcanique", "Pulsion du vide"]
 
 
@@ -291,6 +299,12 @@ static func rayon_apercu(r: Dictionary) -> float:
 			return 1.4
 		"Singularité":
 			return 6.0 * z
+		"Berceuse":
+			return 5.0 * z
+		"Marée haute":
+			return 0.0
+		"Clair de lune":
+			return 8.0 * z
 	match String(r.forme):
 		"cercle":
 			return 4.0 * z
@@ -312,6 +326,10 @@ static func _combo(el: Array, forme: String, m: Dictionary) -> String:
 		return "Bouclier de " + ELEMENTS[el[0]].nom.to_lower()
 	if _a(el, "feu", "lumiere") and forme == "cercle" and m.puissance >= 3:
 		return "Fusion nucléaire"
+	if _a(el, "lune", "lumiere"):
+		return "Clair de lune"
+	if _a(el, "lune", "glace"):
+		return "Marée haute"
 	if _a(el, "vide", "lumiere"):
 		return "Éclipse"
 	if _a(el, "sang", "vide"):
@@ -348,6 +366,8 @@ static func _combo(el: Array, forme: String, m: Dictionary) -> String:
 				return "Colère du ciel"
 			"sang":
 				return "Singularité"
+			"lune":
+				return "Berceuse"
 	if forme == "rayon" and el[0] == "sang":
 		return "Rayon écarlate"
 	if forme == "orbes" and el[0] == "arcane":

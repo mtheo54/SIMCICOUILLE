@@ -13,7 +13,7 @@ const NIVEAU_MAX := 20
 
 ## pv / mana : gain par niveau ; vitesse : multiplicateur de course ; affinites : éléments des runes
 const LISTE := {
-	"magicien": {"nom": "Magicien", "pv": 3.0, "mana": 12.0, "couleur": Color(0.62, 0.42, 1.0), "affinites": ["feu", "glace", "terre", "vent", "lumiere", "vide", "arcane"], "passif": "+50 % de mana"},
+	"magicien": {"nom": "Magicien", "pv": 3.0, "mana": 12.0, "couleur": Color(0.62, 0.42, 1.0), "affinites": ["feu", "glace", "terre", "vent", "lumiere", "vide", "arcane", "lune"], "passif": "+50 % de mana"},
 	"scientifique": {"nom": "Scientifique", "pv": 4.0, "mana": 9.0, "couleur": Color(0.3, 0.85, 1.0), "affinites": ["foudre", "sang"], "passif": "surcharge −25 %"},
 	"ingenieur": {"nom": "Ingénieur", "pv": 5.0, "mana": 5.0, "couleur": Color(1.0, 0.62, 0.2), "affinites": ["foudre"], "passif": "incantations −15 %"},
 	"batisseur": {"nom": "Bâtisseur", "pv": 7.0, "mana": 3.0, "couleur": Color(0.82, 0.62, 0.38), "affinites": ["terre"], "passif": "dégâts reçus −12 %"},
@@ -24,7 +24,7 @@ const LISTE := {
 	"policier": {"nom": "Policier", "pv": 8.0, "mana": 3.0, "couleur": Color(0.3, 0.5, 1.0), "affinites": ["lumiere", "foudre"], "passif": "recul et étourdissement −60 %"},
 	"entrepreneur": {"nom": "Entrepreneur", "pv": 4.0, "mana": 4.0, "couleur": Color(1.0, 0.85, 0.3), "affinites": [], "passif": "+25 % d'expérience"},
 	"survivaliste": {"nom": "Survivaliste", "pv": 9.0, "mana": 3.0, "couleur": Color(0.45, 0.7, 0.3), "affinites": ["terre", "glace"], "passif": "soin après 6 s sans être touché"},
-	"artiste": {"nom": "Artiste", "pv": 4.0, "mana": 8.0, "couleur": Color(1.0, 0.45, 0.8), "affinites": ["lumiere", "arcane"], "passif": "maîtrise des sorts +25 %"},
+	"artiste": {"nom": "Artiste", "pv": 4.0, "mana": 8.0, "couleur": Color(1.0, 0.45, 0.8), "affinites": ["lumiere", "arcane", "lune"], "passif": "maîtrise des sorts +25 %"},
 	"athlete": {"nom": "Athlète", "pv": 8.0, "mana": 2.0, "couleur": Color(0.3, 1.0, 0.85), "affinites": ["vent"], "passif": "+25 % de vitesse"},
 }
 

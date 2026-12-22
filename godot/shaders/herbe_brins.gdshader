@@ -25,8 +25,8 @@ void fragment() {
 
 void light() {
 	float d = dot(NORMAL, LIGHT);
-	float ombre = smoothstep(0.35, 0.55, ATTENUATION);
+	float ombre = LIGHT_IS_DIRECTIONAL ? smoothstep(0.35, 0.55, ATTENUATION) : 1.0;
 	float clair = smoothstep(0.0, 0.08, d) * ombre;
-	vec3 l = LIGHT_COLOR / PI;
+	vec3 l = LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);
 	DIFFUSE_LIGHT += l * mix(vec3(0.38, 0.36, 0.55), vec3(1.0), clair);
 }

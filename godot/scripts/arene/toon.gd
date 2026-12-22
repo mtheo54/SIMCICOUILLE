@@ -7,7 +7,7 @@ extends RefCounted
 static var _cache := {}
 static var _lisses := {}
 ## yeux, joues, bouche : un contour les ferait ressembler à des taches
-const SANS_CONTOUR := ["lp_blanc", "lp_rose", "lp_noir"]
+const SANS_CONTOUR := ["lp_blanc", "lp_rose", "lp_noir", "v_joue", "v_cerne", "v_fil", "v_sourcil", "v_sang"]
 
 
 ## « pixels » : taille des pixels de la texture sale (monstres, armes) ; « seulement » : noms des matériaux concernés

@@ -71,6 +71,13 @@ var _apercu_mat: ShaderMaterial
 var _sauve_t := 0.0
 
 
+var tournee: Tournee
+var dons := {}                          # techniques données par la tournée de Monsieur Lune : nuit_blanche, courrier, reste, veilleuse
+var _gratuit := 0.0                     # après une esquive parfaite : le prochain sort est offert, et plus fort
+var _nb_t := 0.0                        # repos entre deux esquives parfaites
+var reste_t := 0.0                      # « Je reste là » : temps avant qu'elle puisse resservir
+const RESTE_REPOS := 120.0
+const VITE := 13.5                      # au-delà (glissade, élan, skate), le courrier de nuit
 var envers: Envers
 var record_descente := 0.0
 var eclats_cite: Array = []
@@ -128,7 +135,7 @@ func sauver() -> void:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
 	Partie.ecrire({"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
-		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_10": envers.record if envers else record_descente, "eclats_cite_2": envers.pris.keys() if envers else eclats_cite})
+		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_10": envers.record if envers else record_descente, "eclats_cite_2": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}})
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -359,6 +366,11 @@ func lancer() -> void:
 		return
 	var e := maitrise.appliquer(r)
 	var cout := cout_sort(r)
+	var court := en_courrier()
+	if court:
+		cout *= 0.7
+	if _gratuit > 0.0:
+		cout = 0.0
 	if not mana_illimitee:
 		if mana < cout:
 			arene.message("Pas assez de mana", Color(0.55, 0.7, 1.0))
@@ -366,7 +378,9 @@ func lancer() -> void:
 		mana -= cout
 	_cout_charge = maxf(cout * 0.3, 2.0)
 	_en_cours = {"r": r, "c": e.contreparties, "charge_ok": e.charge_ok}
-	incante_total = maxf(duree_incantation(r, e), 0.12)
+	incante_total = maxf(duree_incantation(r, e) * (0.5 if court else 1.0), 0.12)
+	if court:
+		Vfx.onde(sorts, heros.global_position + Vector3.UP * 0.9, Color(1.0, 0.85, 0.5), 1.8, 0.25)
 	incante = incante_total
 	heros.incanter(geste(r), int(r.niveau))
 	if int(r.niveau) >= 4:
@@ -396,6 +410,9 @@ func _declencher() -> void:
 	if _pacte > 0.0:
 		r.puissance = float(r.puissance) * 1.6
 		_pacte = 0.0
+	if _gratuit > 0.0:
+		_gratuit = 0.0
+		r.puissance = float(r.puissance) * 1.5
 	var v := visee()
 	heros.regarder(v.point)
 	heros.lacher_sort()
@@ -557,6 +574,8 @@ func _toucher(deg: float, portee: float, fort: bool, n: int) -> void:
 
 func subir(degats: float, _impulsion: Vector3, propre := false) -> bool:
 	if not propre and (_invuln > 0.0 or heros.intouchable()):
+		if degats > 0.0 and heros.intouchable():
+			_nuit_blanche()
 		return false
 	if not propre and degats > 0.0:
 		_invuln = 0.5
@@ -576,10 +595,38 @@ func subir(degats: float, _impulsion: Vector3, propre := false) -> bool:
 		arene.blessure(clampf(degats / pv_max * 3.0, 0.15, 0.7))
 	if not propre and degats >= pv_max * 0.12:
 		_interrompre()                  # un gros coup casse l'incantation
+	if pv <= 0.0 and dons.has("reste") and reste_t <= 0.0:
+		# « Je reste là » : appris au chevet du vieux Baptiste
+		reste_t = RESTE_REPOS
+		pv = pv_max * 0.3
+		_invuln = 3.0
+		arene.message("JE RESTE LÀ", Color(0.75, 0.83, 1.0))
+		arene.flash_ecran(0.5)
+		magie.cercle_runes(heros.global_position, 4.0, Color(0.72, 0.8, 1.0), 2.4)
+		magie.maree({"zone": 0.7, "puissance": 1.0 + niveau_heros() * 0.08, "couleur": Color(0.72, 0.8, 1.0)}, 1.0)
+		Bruits.jouer(heros, "sonnette", heros.global_position, 0.6)
 	if pv <= 0.0:
 		_tomber()
 	change.emit()
 	return true
+
+
+## Esquive au dernier moment : le temps ralentit, le prochain sort est offert
+func _nuit_blanche() -> void:
+	if not dons.has("nuit_blanche") or _nb_t > 0.0:
+		return
+	_nb_t = 3.0
+	_gratuit = 4.0
+	arene.ralentir(1.1)
+	arene.teinte(Color(0.62, 0.72, 1.0), 0.7)
+	arene.message("NUIT BLANCHE     Prochain sort offert, ×1,5", Color(0.75, 0.83, 1.0))
+	Bruits.jouer(heros, "sonnette", heros.global_position, 1.5, -4.0)
+	magie.eclats_visuels(heros.global_position + Vector3.UP, Color(0.75, 0.83, 1.0), 12, 2.5)
+
+
+## Courrier de nuit : à pleine vitesse, les sorts partent deux fois plus vite et coûtent moins
+func en_courrier() -> bool:
+	return dons.has("courrier") and Vector2(heros.velocity.x, heros.velocity.z).length() > VITE
 
 
 func _tomber() -> void:
@@ -648,6 +695,9 @@ func _process(dt: float) -> void:
 	_dernier_t = maxf(_dernier_t - dt, 0.0)
 	_pacte = maxf(_pacte - dt, 0.0)
 	_adrenaline = maxf(_adrenaline - dt, 0.0)
+	_gratuit = maxf(_gratuit - dt, 0.0)
+	_nb_t = maxf(_nb_t - dt, 0.0)
+	reste_t = maxf(reste_t - dt, 0.0)
 	_sans_coup += dt
 	surcharge = maxf(surcharge - dt * 7.0, 0.0)
 	mana = minf(mana + Specialites.regen_mana(mana_max) * (1.4 if syn("arcane+savoir") else 1.0) * dt, mana_max)

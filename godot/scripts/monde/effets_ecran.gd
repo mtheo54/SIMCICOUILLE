@@ -18,6 +18,7 @@ var _teinte: ColorRect
 var _t := -1.0
 var _force := 1
 var _stop := 0.0
+var _lent := 0.0                        # ralenti de l'esquive parfaite (secondes réelles)
 var _tw_ombre: Tween
 
 
@@ -108,6 +109,12 @@ func hitstop(d: float) -> void:
 		_stop = maxf(_stop, d)
 
 
+## Le temps traîne un moment
+func ralentir(d: float) -> void:
+	_lent = maxf(_lent, d)
+	Engine.time_scale = 0.35
+
+
 func secousse(a: float, pos := Vector3.INF) -> void:
 	if pos != Vector3.INF:
 		_entendre(pos, a)
@@ -157,7 +164,10 @@ func _process(dt: float) -> void:
 	var reel := dt / maxf(Engine.time_scale, 0.001)
 	if _stop > 0.0:
 		_stop -= reel
-		Engine.time_scale = 0.05 if _stop > 0.0 else 1.0
+		Engine.time_scale = 0.05 if _stop > 0.0 else (0.35 if _lent > 0.0 else 1.0)
+	elif _lent > 0.0:
+		_lent -= reel
+		Engine.time_scale = 0.35 if _lent > 0.0 else 1.0
 	if _t >= 0.0:
 		_t += reel
 		var duree := 0.12 if _force == 1 else 0.36

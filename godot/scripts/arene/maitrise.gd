@@ -26,7 +26,7 @@ const COULEURS_RANG := [Color(0.75, 0.75, 0.75), Color(0.55, 0.9, 0.55), Color(0
 ## sort de base de chaque élément (une seule rune : rang 1)
 const BASES := {
 	"feu": "Boule de feu", "glace": "Éclat de givre", "foudre": "Étincelle", "vent": "Rafale", "terre": "Caillou",
-	"lumiere": "Trait de lumière", "vide": "Pulsion du vide", "arcane": "Missile arcanique", "sang": "Saignée",
+	"lumiere": "Trait de lumière", "vide": "Pulsion du vide", "arcane": "Missile arcanique", "sang": "Saignée", "lune": "Croissant de lune",
 }
 
 const PALIERS := {
@@ -47,6 +47,7 @@ var sorts := {}               # nom -> {"niv": int, "xp": float}
 const NIVEAU_RANG := [0, 1, 2, 4, 6, 9, 12, 16, 20]
 var niveau_heros := -1
 var parchemins := {}
+var lune := false                      # la rune Lune a été donnée (Tournee) ; l'arène l'ignore
 var tout_debloque := false    # essai : tout est permis (touche N)
 
 
@@ -99,6 +100,8 @@ func manque(r: Dictionary) -> Array:
 		return res
 	var rang: int = r.niveau
 	if niveau_heros >= 0:
+		if not lune and (r.elements as Array).has("lune"):
+			return [["La rune Lune", 0, 0]]
 		if parchemins.has(String(r.nom)) and rang >= 9:
 			return res
 		if rang >= 9:

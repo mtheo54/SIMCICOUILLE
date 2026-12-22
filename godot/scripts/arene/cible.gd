@@ -29,6 +29,9 @@ var _t_chiffre := 0.0
 var _gel := 0.0
 var _poussee := Vector3.ZERO      # traction extérieure (gravité d'un sort)
 var _glacon: MeshInstance3D
+var dodo := 0.0                  # secondes de sommeil restantes (rune Lune, veilleuse)
+var _somnole := 0.0              # 0 à 1 : à 1 il s'endort
+var _zzz: Label3D
 
 
 func setup(look: Dictionary, est_hostile := false, spe := "combattant", niv := 1) -> void:
@@ -77,6 +80,7 @@ func au_sol() -> bool:
 func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	if mort and not ragdoll.actif:
 		return
+	degats = _reveil_coup(degats)
 	pv -= degats
 	touche.emit(self, degats)
 	get_tree().call_group("joueur", "credit_degats", minf(degats, maxf(pv + degats, 0.0)))
@@ -125,6 +129,53 @@ static func de(o: Object) -> Cible:
 func attirer(v: Vector3) -> void:
 	if not ragdoll.actif:
 		_poussee += v
+
+
+## Une dose de sommeil ; à 1 il s'endort. Le prochain coup le réveille, et fait le double.
+func endormir(dose: float) -> void:
+	if mort or dodo > 0.0:
+		return
+	_somnole += dose
+	if _somnole >= 1.0:
+		_somnole = 0.0
+		dodo = 4.0
+		if _zzz == null:
+			_zzz = Label3D.new()
+			_zzz.text = "Z z z"
+			_zzz.font = load("res://assets/fonts/bc-800.woff2")
+			_zzz.font_size = 72
+			_zzz.outline_size = 22
+			_zzz.pixel_size = 0.006
+			_zzz.modulate = Color(0.8, 0.87, 1.0)
+			_zzz.outline_modulate = Color(0.06, 0.07, 0.2)
+			_zzz.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			_zzz.top_level = true
+			add_child(_zzz)
+
+
+## À chaque image, chez tous ceux qui peuvent dormir ; vrai s'il dort
+func _dodeliner(dt: float) -> bool:
+	_somnole = maxf(_somnole - dt * 0.08, 0.0)
+	if dodo <= 0.0:
+		return false
+	dodo -= dt
+	_etourdi = maxf(_etourdi, 0.15)
+	if _zzz:
+		_zzz.visible = dodo > 0.0
+		_zzz.global_position = milieu() + Vector3(sin(dodo * 2.0) * 0.15, 1.3 + fmod(4.0 - dodo, 1.3) * 0.5, 0)
+	return dodo > 0.0
+
+
+## Le coup qui réveille
+func _reveil_coup(degats: float) -> float:
+	if dodo <= 0.0 or degats <= 0.0:
+		return degats
+	dodo = 0.0
+	_etourdi = 0.0
+	if _zzz:
+		_zzz.visible = false
+	Vfx.onde(get_parent(), milieu(), Color(0.75, 0.82, 1.0), 2.2, 0.3)
+	return degats * 2.0
 
 
 ## Gelé : ne bouge plus pendant t secondes, pris dans un bloc de glace
@@ -205,6 +256,7 @@ func _physics_process(dt: float) -> void:
 		velocity = Vector3.ZERO
 	var cible_v := Vector3.ZERO
 	_etourdi = maxf(_etourdi - dt, 0.0)
+	_dodeliner(dt)
 	_t_coup -= dt
 	if hostile and joueur and _etourdi <= 0.0:
 		var d := joueur.global_position - global_position

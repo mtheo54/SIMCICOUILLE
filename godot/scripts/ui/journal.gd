@@ -1,7 +1,7 @@
 class_name Journal
 extends Control
 ## Le journal de quêtes (J), aussi ouvert par le tableau de la place du marché, où l'on accepte les quêtes.
-## Cinq avis à gauche, l'avis choisi à droite : histoire, étapes, récompense.
+## Cinq avis à gauche (et le carnet de Monsieur Lune), l'avis choisi à droite : histoire, étapes, récompense.
 
 const NOIR := Decoupe.NOIR
 const BLANC := Decoupe.BLANC
@@ -12,6 +12,7 @@ var au_tableau := false
 var _t := 0.0
 var _avis: Array[Button] = []
 var _bouton: Button
+var _carnet: Button
 
 
 func _ready() -> void:
@@ -21,8 +22,8 @@ func _ready() -> void:
 	visible = false
 	for i in Quetes.LISTE.size():
 		var b := _vide()
-		b.position = Vector2(56 + (i % 2) * 18, 178 + i * 124)
-		b.size = Vector2(520, 112)
+		b.position = Vector2(56 + (i % 2) * 18, 172 + i * 112)
+		b.size = Vector2(520, 104)
 		b.focus_entered.connect(func():
 			choix = i
 			ThemeOnirique.son(self, 560.0 + 50.0 * i))
@@ -31,6 +32,14 @@ func _ready() -> void:
 		b.draw.connect(_dessiner_avis.bind(b, i))
 		add_child(b)
 		_avis.append(b)
+	_carnet = _vide()
+	_carnet.position = Vector2(56, 740)
+	_carnet.size = Vector2(520, 96)
+	_carnet.focus_entered.connect(func(): ThemeOnirique.son(self, 820.0))
+	_carnet.mouse_entered.connect(_carnet.grab_focus)
+	_carnet.pressed.connect(_ouvrir_carnet)
+	_carnet.draw.connect(_dessiner_carnet)
+	add_child(_carnet)
 	_bouton = _vide()
 	_bouton.position = Vector2(1010, 742)
 	_bouton.size = Vector2(500, 74)
@@ -38,6 +47,30 @@ func _ready() -> void:
 	_bouton.pressed.connect(_agir)
 	_bouton.draw.connect(_dessiner_bouton)
 	add_child(_bouton)
+
+
+## Le sixième avis n'est pas punaisé par quelqu'un du village
+func _ouvrir_carnet() -> void:
+	if not monde.tournee.commence:
+		ThemeOnirique.son(self, 240.0)
+		return
+	fermer()
+	monde.carnet.ouvrir()
+
+
+func _dessiner_carnet() -> void:
+	var t: Tournee = monde.tournee
+	var on := _carnet.has_focus()
+	var c := Tournee.BLEU
+	var arrive := 1.0 - pow(1.0 - clampf(_t * 4.0 - 0.6, 0.0, 1.0), 3.0)
+	_carnet.draw_set_transform(Vector2((1.0 - arrive) * -700.0 + (22.0 if on else 0.0), 0), 0.008)
+	Decoupe.piece(_carnet, Decoupe.froisser(Decoupe.biais(Vector2.ZERO, 500, 90, 16), 47, 4.0, _pas() if on else 0), BLANC if on else Color(0.07, 0.1, 0.3), NOIR if on else c, 4.0 if on else 2.5, c if on else Color.TRANSPARENT, Vector2(12, 11))
+	Logos.sort(_carnet, {"nom": "Croissant de lune", "elements": [], "forme": ""}, Vector2(64, 46), 36.0)
+	_carnet.draw_string(ThemeOnirique.gras(), Vector2(130, 42), "CARNET DE MONSIEUR LUNE" if t.commence else "UN AVIS BLEU, SANS NOM", HORIZONTAL_ALIGNMENT_LEFT, 350, 29, NOIR if on else BLANC)
+	var etat := "« FRAPPEZ, JE NE DORS PAS. » PORTE BLEUE, PLACE DU MARCHÉ"
+	if t.commence:
+		etat = "%d SERVICE%s SUR 5   (%s : LIRE)" % [t.n, "S" if t.n > 1 else "", Touches.nom("agir")] if on else "%d SERVICE%s SUR 5" % [t.n, "S" if t.n > 1 else ""]
+	Decoupe.etiquette(_carnet, Vector2(124, 76), etat, 20 if t.commence else 16, BLANC if on else NOIR, NOIR if on else c, 0.0, 6)
 
 
 func _vide() -> Button:
@@ -102,7 +135,10 @@ func _input(e: InputEvent) -> void:
 		fermer()
 		get_viewport().set_input_as_handled()
 	elif Touches.appui(e, "agir"):
-		_agir()
+		if _carnet.has_focus():
+			_ouvrir_carnet()
+		else:
+			_agir()
 		get_viewport().set_input_as_handled()
 
 
@@ -115,6 +151,7 @@ func _process(dt: float) -> void:
 	for b in _avis:
 		b.queue_redraw()
 	_bouton.queue_redraw()
+	_carnet.queue_redraw()
 
 
 func _pas() -> int:

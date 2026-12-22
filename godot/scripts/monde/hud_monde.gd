@@ -123,7 +123,7 @@ func _process(dt: float) -> void:
 		if b != _biome and not monde.en_bas:
 			_biome = b
 			_biome_t = 3.5
-	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible
+	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible and not monde.carnet.visible
 	_annonce_t = maxf(_annonce_t - dt, 0.0)
 	queue_redraw()
 
@@ -178,6 +178,7 @@ func _draw() -> void:
 		_lieu(vp)
 	_epreuve(vp)
 	_quete(vp)
+	_tournee(vp)
 	_skate(vp)
 
 
@@ -424,6 +425,8 @@ func _barre_boss(vp: Vector2, b: Boss) -> void:
 	var l := Decoupe.etiquette(self, Vector2(-8, -2), String(b.fiche.nom).to_upper(), 46, NOIR, BLANC, 0.0, 55, _pas, c)
 	Decoupe.etiquette(self, Vector2(l + 4, -6), String(b.fiche.titre).to_upper(), 23, BLANC, NOIR, 0.0, 57, 0)
 	Decoupe.etiquette(self, Vector2(w + 6, -6), "NIV %d" % b.niveau, 24, NOIR, c, 1.0, 59, 0)
+	if b is BossLune and (b as BossLune).berce > 0.0:
+		Decoupe.etiquette(self, Vector2(w * 0.5, 62), "IL S'ASSOUPIT : FRAPPE !", 26, NOIR, OR, 0.5, 58, _pas)
 	if b.action == "repos":
 		Decoupe.etiquette(self, Vector2(w * 0.5, 62), "ÉPUISÉ : FRAPPE !", 26, NOIR, OR, 0.5, 58, _pas)
 	_droit()
@@ -494,6 +497,20 @@ func _boussole(vp: Vector2) -> void:
 			var ville := absf(angle_difference(ang, angle_difference(0.0, atan2(-h.x, h.z) + heros.yaw_cam))) < 0.35 and Vector2(h.x, h.z).length() > GenMonde.R_VILLE + 30.0
 			Decoupe.etiquette(self, c + Vector2(x, 74 if ville else 48), "%d M" % roundi(h.distance_to(v)), 18, NOIR, col, 0.5, 78, 0)
 
+	var tn: Vector3 = monde.tournee.cible()
+	if tn != Vector3.INF:
+		var at := angle_difference(0.0, atan2(tn.x - h.x, h.z - tn.z) + heros.yaw_cam)
+		var pt := c + Vector2(clampf(at / 1.15, -1.0, 1.0) * demi, -3)
+		if absf(at) > 1.15:
+			var st := signf(at)
+			pt.x += st * 66.0
+			draw_colored_polygon(PackedVector2Array([pt + Vector2(st * 15, 0), pt + Vector2(-st * 7, -13), pt + Vector2(-st * 7, 13)]), Tournee.BLEU)
+		else:
+			draw_circle(pt, 12, NOIR)
+			draw_circle(pt, 9, Tournee.BLEU)
+			draw_circle(pt + Vector2(4, -2), 6.5, NOIR)
+			Decoupe.etiquette(self, c + Vector2(at / 1.15 * demi, 74 if v == Vector3.INF else 100), "%d M" % roundi(h.distance_to(tn)), 18, NOIR, Tournee.BLEU, 0.5, 107, 0)
+
 
 ## Nouveau lieu : une grande bande traverse l'écran
 func _lieu(vp: Vector2) -> void:
@@ -549,6 +566,66 @@ func _quete(vp: Vector2) -> void:
 	if n > 1:
 		Decoupe.etiquette(self, Vector2(6 + l + 4, 36), "%d/%d" % [q.compte(i), n], 21, NOIR, c, 0.0, 99 + i, 0)
 	_droit()
+
+
+## La tournée de Monsieur Lune, sous la quête suivie ; la lanterne, à côté de la vie ; où aller, dans la ville du dessous
+func _tournee(vp: Vector2) -> void:
+	var t: Tournee = monde.tournee
+	var c := Tournee.BLEU
+	var l := t.ligne()
+	if not l.is_empty():
+		var q: Quetes = monde.quetes
+		var bas: bool = not monde.en_bas and q.suivi >= 0 and q.acceptee(q.suivi)
+		draw_set_transform(Vector2(30, 148 if bas else 62), -0.03)
+		Decoupe.etiquette(self, Vector2.ZERO, String(l[0]).to_upper(), 31, BLANC, Color(0.1, 0.15, 0.42), 0.0, 101, _pas, c)
+		var w := Decoupe.etiquette(self, Vector2(6, 36), l[1], 21, BLANC, Color(NOIR, 0.9), 0.0, 102, 0)
+		if l[2] != "":
+			Decoupe.etiquette(self, Vector2(10 + w, 36), l[2], 21, NOIR, c, 0.0, 103, 0)
+		if l[3] >= 0.0:
+			var urgent: bool = t.n == 2 and float(l[3]) < 0.25 and fmod(_t * 4.0, 1.0) < 0.5
+			draw_set_transform(Vector2(36, 208 if bas else 122), -0.03)
+			_jauge(300, 14, l[3], BLANC if urgent else Tournee.OR, 104)
+		_droit()
+	if combat.dons.has("veilleuse"):
+		_lanterne(Vector2(600, vp.y - 88), t)
+	if combat.dons.has("reste") and combat.reste_t <= 0.0:
+		draw_circle(Vector2(560, vp.y - 128), 6.0, NOIR)
+		draw_circle(Vector2(560, vp.y - 128), 4.0, c)
+	if monde.en_bas and not monde.envers.chez_lune:
+		var v := t.cible()
+		var cam := get_viewport().get_camera_3d()
+		if v != Vector3.INF and cam and not cam.is_position_behind(v):
+			var p := (cam.unproject_position(v) / _ech).clamp(Vector2(60, 120), vp - Vector2(60, 200))
+			_losange(p, 15, NOIR)
+			_losange(p, 11, c)
+			Decoupe.etiquette(self, p + Vector2(0, 40), "%d M" % roundi(v.distance_to(heros.global_position)), 19, NOIR, c, 0.5, 105, 0)
+
+
+## La lanterne se remplit : avec le temps, ou contre lui avec ce qu'il laisse tomber
+func _lanterne(p: Vector2, t: Tournee) -> void:
+	var lui: bool = monde.envers.chez_lune
+	var k := t.souvenirs / 3.0 if lui else 1.0 - t.recharge / Tournee.REPOS_LANTERNE
+	var plein := t.pleine()
+	var r := 30.0 + (3.0 * sin(_t * 7.0) if plein and lui else 0.0)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-12, -r), p + Vector2(-7, -r - 15), p + Vector2(7, -r - 15), p + Vector2(12, -r)]), NOIR)
+	draw_arc(p + Vector2(0, -r - 20), 7, 0, TAU, 16, NOIR, 4.0, true)
+	draw_circle(p, r + 5, NOIR)
+	draw_circle(p, r, Color(0.16, 0.2, 0.42))
+	if k > 0.02:
+		var pts := PackedVector2Array()
+		var h := 1.0 - 2.0 * minf(k, 0.999)
+		var a0 := asin(h)
+		for i in 25:
+			var a := lerpf(a0, PI - a0, i / 24.0)
+			pts.append(p + Vector2(cos(a), sin(a)) * r)
+		draw_colored_polygon(pts, Color(1.0, 0.9, 0.6) if plein else Color(0.75, 0.62, 0.4))
+	if lui:
+		for i in 2:
+			var y := r * (1.0 - 2.0 * (i + 1) / 3.0)
+			var x := sqrt(r * r - y * y)
+			draw_line(p + Vector2(-x, y), p + Vector2(x, y), NOIR, 3.0)
+	if plein:
+		Decoupe.etiquette(self, p + Vector2(0, 62), Touches.nom("veilleuse"), 24, NOIR, Tournee.OR, 0.5, 106, _pas if lui else 0)
 
 
 var invite := ""                       # ce que l'on peut faire ici (ascenseur)
@@ -684,6 +761,12 @@ func _carte(vp: Vector2) -> void:
 		_crane(pb, 10.0, f.couleur if la else Color(0.6, 0.6, 0.62))
 		var battu: bool = monde.repaires.vaincu(id)
 		Decoupe.etiquette(self, pb + Vector2(0, 34), String(f.nom).to_upper() if battu else "??? NIV %d" % f.niveau, 16, NOIR if battu else BLANC, OR if battu else NOIR, 0.5, 60 + int(f.niveau), 0)
+	var tn: Vector3 = monde.tournee.cible()
+	if tn != Vector3.INF:
+		var pt: Vector2 = sur.call(tn)
+		draw_circle(pt, 14, NOIR)
+		draw_circle(pt, 10, Tournee.BLEU)
+		draw_circle(pt + Vector2(5, -3), 7.5, NOIR)
 	var v := q.cible()
 	if v != Vector3.INF and not (q.suivi >= 0 and q.finie(q.suivi)):
 		var pv: Vector2 = sur.call(v)

@@ -1,7 +1,7 @@
 class_name Lune
 extends Node3D
 ## Monsieur Lune. Très loin au bout du ciel, ce n'est qu'un croissant pâle : on l'a cloué là-haut et on lui a cousu la bouche.
-## Il dort. À chaque boss vaincu, dans un monde ou dans l'autre, il s'éveille un peu plus : un fil lâche, un cratère s'ouvre,
+## Il fait semblant de dormir. À chaque service de sa tournée qu'on reprend (Tournee), il s'éveille un peu plus : un fil lâche, un cratère s'ouvre,
 ## l'œil cherche le héros. Il ne descend jamais en ville ; c'est nous qui allons chez lui (FaceCachee), et BossLune prend les commandes.
 ## Modèle de rayon 1, tourné vers +Z, creux du croissant vers +X (tools/cite/lune.py).
 
@@ -9,7 +9,7 @@ const DIR := Vector3(-0.02, 0.42, -0.9)  # au bout de l'avenue, comme dans ciel.
 const LOIN := 2550.0
 const PETIT := 76.0                      # rayon au ciel quand il dort : trois degrés et demi d'un bout à l'autre
 const GRAND := 118.0                     # quand il est tout à fait réveillé : il s'est rapproché, un peu
-const TOUS := 9                          # boss à vaincre avant qu'il n'ouvre l'œil
+const TOUS := 9                          # crans avant qu'il n'ouvre l'œil
 
 var pilote: Node3D                       # le boss, pendant le combat
 var gueule := 0.0                        # 0 sourire serré, 1 grande ouverte
@@ -18,7 +18,8 @@ var eveil := 0.0                         # yeux des cratères
 var regard := Vector3.INF                # ce qu'il fixe (monde)
 var pieces := {}
 var sommeil := 0.0                       # secondes à dormir après une défaite
-var progres := 0                         # boss vaincus, 0 à TOUS
+var progres := 0                         # avancée de la tournée, 0 à TOUS
+var apaise := false                      # on l'a endormi : il dort pour de vrai
 var force := false                       # la lunette le réveille
 var _t := 0.0
 var _peau: ShaderMaterial
@@ -67,7 +68,7 @@ func suivre(cam: Camera3D, cible: Vector3, dt: float) -> void:
 		global_transform = place_au_ciel(cam.global_position, progres)
 		regard = cible
 		sommeil = maxf(sommeil - dt, 0.0)
-		var u := float(progres) / TOUS if sommeil <= 0.0 else 0.0
+		var u := float(progres) / TOUS if sommeil <= 0.0 and not apaise else 0.0
 		if force:
 			u = 1.0
 		ferme = move_toward(ferme, 1.0 - u, dt * (5.0 if force else 0.3))

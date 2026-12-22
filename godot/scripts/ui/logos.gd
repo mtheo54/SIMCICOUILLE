@@ -5,7 +5,7 @@ extends RefCounted
 
 const CASE := 192.0
 const COLONNES := 12
-const ELEMENTS := ["feu", "glace", "foudre", "vent", "terre", "lumiere", "vide", "arcane", "sang"]
+const ELEMENTS := ["feu", "glace", "foudre", "vent", "terre", "lumiere", "vide", "arcane", "sang", "lune"]
 const FORMES := ["projectile", "rayon", "cercle", "nova", "pluie", "orbes", "mur", "bouclier", "faille"]
 
 static var _planche: Texture2D         # gardée : dessiner n'empêche pas la texture d'être libérée

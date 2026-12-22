@@ -2,9 +2,11 @@ class_name Lunette
 extends CanvasLayer
 ## Ce qu'on voit dans la lunette de l'observatoire : un rond de ciel tremblant, du noir autour, et une phrase écrite à la main.
 
-const TEXTES := ["Il dort. Quelqu'un lui a cousu la bouche.", "Un fil a lâché.", "Il a bougé pendant que tu clignais des yeux.",
+const TEXTES := ["Il dort. On lui a cousu la bouche. Sur la lunette, une adresse gravée : « la porte bleue, place du marché ».", "Un fil a lâché.", "Il a bougé pendant que tu clignais des yeux.",
 	"Ces cratères n'étaient pas là hier.", "Ce ne sont pas des cratères.", "Il sourit. Ne souris pas.",
 	"Il ne regarde pas la ville. Il te regarde, toi.", "Tu entends les clous grincer ?", "Encore un. Il compte avec toi.", "Il t'attend."]
+const PAIX := "Il dort. Pour de vrai, cette fois. Ne fais pas de bruit."
+const CAUCHEMAR := "Il fait un cauchemar. Il a besoin de sa lanterne."
 const REPOS := "Il a fermé l'œil. Il fait semblant."
 
 var noir := 1.0                          # 1 : rien, 0 : on voit

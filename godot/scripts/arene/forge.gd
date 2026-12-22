@@ -9,7 +9,8 @@ extends Control
 signal ferme
 
 const TAILLE_HEX := 44.0
-const PAS_RECETTE := 21.0
+const PAS_RUNE := 48.0
+const PAS_RECETTE := 19.0
 
 var joueur: Node3D            # Combattant (arène) ou Combat (monde)
 var monde := false            # dans le monde : niveaux gagnés seulement, parchemins cachés
@@ -90,13 +91,16 @@ func _gui_input(e: InputEvent) -> void:
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			for id in _zones_runes:
 				if (_zones_runes[id] as Rect2).has_point(p):
+					if _voilee(id):
+						joueur.arene.message("Une rune que personne ne sait plus tracer.", Color(0.72, 0.8, 1.0))
+						return
 					rune_choisie = id
 					Sfx.ui()
 					return
 			for z in _zones_recettes:
 				if (z[0] as Rect2).has_point(p):
 					if monde and _cache(z[1]):
-						joueur.arene.message("Ce sort dort dans un sanctuaire. Une quête t'y mènera.", Color(1, 0.8, 0.5))
+						joueur.arene.message("Ce sort dort dans un sanctuaire. Une quête t'y mènera." if Runes.PARCHEMINS.has(z[1]) else "Ce sort est oublié depuis longtemps.", Color(1, 0.8, 0.5))
 						return
 					joueur.grilles[emplacement] = Runes.grille_de(z[1])
 					joueur.recompiler()
@@ -208,7 +212,16 @@ func _draw() -> void:
 
 ## Un sort de parchemin pas encore trouvé reste un mystère
 func _cache(nom: String) -> bool:
-	return monde and Runes.PARCHEMINS.has(nom) and not joueur.maitrise.parchemins.has(nom)
+	if not monde:
+		return false
+	if Runes.PARCHEMINS.has(nom) or nom == Runes.PARCHEMIN_LUNE:
+		return not joueur.maitrise.parchemins.has(nom)
+	return not joueur.maitrise.lune and Runes.grille_de(nom)[Runes.SOURCE] == "lune"
+
+
+## La rune Lune reste un mystère tant que Monsieur Lune ne l'a pas donnée
+func _voilee(id: String) -> bool:
+	return monde and id == "lune" and not joueur.maitrise.lune
 
 
 func _emplacements(vp: Vector2) -> void:
@@ -236,20 +249,25 @@ func _palette(vp: Vector2) -> void:
 		var i := 0
 		for id in groupe[1]:
 			var col := i % 3
-			var cell := Rect2(r.position.x + 12 + col * 104, y + int(i / 3) * 54, 100, 50)
+			var cell := Rect2(r.position.x + 12 + col * 104, y + int(i / 3) * PAS_RUNE, 100, 47)
 			var choisi: bool = id == rune_choisie
 			if choisi or id == _survol_rune:
 				draw_rect(cell, Color(1, 1, 1, 0.12 if choisi else 0.06))
 			if choisi:
 				draw_rect(cell, Runes.couleur_de(id), false, 1.5)
 			draw_circle(cell.position + Vector2(50, 18), 16, Color(0.08, 0.09, 0.16, 0.95))
-			Runes.icone(self, id, cell.position + Vector2(50, 18), 13.0)
-			_texte(cell.position + Vector2(0, 46), Runes.nom_de(id), 12, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 100)
+			if _voilee(id):
+				_texte(cell.position + Vector2(0, 25), "?", 20, Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 100)
+			else:
+				Runes.icone(self, id, cell.position + Vector2(50, 18), 13.0)
+			_texte(cell.position + Vector2(0, 45), "? ? ?" if _voilee(id) else Runes.nom_de(id), 12, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 100)
 			_zones_runes[id] = cell
 			i += 1
-		y += ceili(i / 3.0) * 54 + 26
+		y += ceili(i / 3.0) * PAS_RUNE + 26
 	# info de la rune survolée
 	var info := _survol_rune if _survol_rune != "" else rune_choisie
+	if _voilee(info):
+		return
 	_texte(Vector2(r.position.x + 16, r.end.y - 34), Runes.nom_de(info), 15, Runes.couleur_de(info))
 	_texte(Vector2(r.position.x + 16, r.end.y - 14), Runes.desc_de(info), 12, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30)
 

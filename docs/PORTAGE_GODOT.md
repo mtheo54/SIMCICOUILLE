@@ -244,17 +244,30 @@ Une vraie ville réaliste, de nuit, bâtie sur une pente : on y circule libremen
   quelques attaques il surchauffe et encaisse 1,7 fois plus. TETSURYŪ, dragon d'acier, sur le belvédère (`boss_chaine.gd`,
   forme `dragon`) : rayon continu, missiles, charge. Marqués d'un crâne sur la jauge de descente ; retour après 10 min.
 - **Monsieur Lune, le boss secret** (rien ne le signale : pas de crâne sur la jauge, pas de quête) :
-  - *Au ciel* (`envers/lune.gd`) : un croissant pâle, minuscule (3,5°), au bout de l'avenue. `Envers.progres()` compte les neuf autres
-    boss vaincus (sept en haut, deux en bas) ; à chacun il s'éveille un peu, grossit un peu, un disque du cadran de l'observatoire s'allume.
+  - *Au ciel* (`envers/lune.gd`) : un croissant pâle, minuscule (3,5°), au bout de l'avenue. `Envers.progres()` suit la tournée
+    (deux crans par service, le neuvième avec la lanterne) ; il s'éveille un peu, grossit un peu, un disque du cadran de l'observatoire s'allume.
   - *La lunette* (`Envers.regarder()`, `envers/lunette.gd`) : « agir » derrière la lunette de l'observatoire (`Cite.LUNE`, au bout de la
-    15e rue). On le voit de près, avec une phrase différente à chaque étape (`Lunette.TEXTES`). À neuf sur neuf, il nous emporte.
+    15e rue). On le voit de près, avec une phrase différente à chaque étape (`Lunette.TEXTES`). À neuf sur neuf, il nous emporte. Sans la lanterne, il ne se passe rien.
   - *La face cachée* (`envers/face_cachee.gd`) : son arène, à 6 km de la ville (`FaceCachee.CENTRE`). Cratère bordé de dents, pesanteur
     0,55 (`Heros.pesanteur`), sept dents de pierre pour se cacher, yeux enterrés, statues qui se tournent et avancent quand elles sont
     hors champ. `Danger.face` : le sol est celui du cratère. `noir` éteint tout, `rage` rougit tout.
   - *Le combat* (`robots/boss_lune.gd`, niveau 25) : rai brûlant, regard entier (se mettre à l'ombre d'une dent), larmes noires et flaques,
-    mains qui sortent de terre (`robots/main_lune.gd`), morsure (coincé, il encaisse 1,8 fois plus), marée et vagues, croissants ; enragé :
+    mains qui sortent de terre (`robots/main_lune.gd`), morsure (coincé, il encaisse plus), marée et vagues, croissants ; enragé :
     yeux du sol qui crachent, et la nuit, où tout s'éteint avant qu'il morde par derrière.
-  - Mort : on se réveille à l'observatoire. Victoire : le « pas de lune » (saut tenu, on flotte), dans tous les mondes ; il se rendort 10 min.
+  - *La lanterne* : éveillé, il a la peau dure (0,55). Après ses attaques tombent des lumières (`_semer`) ; trois remplissent la lanterne ;
+    levée (`bercer`), il s'assoupit 7,5 s (1,7 ; 2,6 s'il est coincé) et demande des nouvelles de ceux qu'il aidait. Il ne meurt pas : à 1 PV,
+    il faut la lever une dernière fois. Puis l'adieu (`_adieu`).
+  - Mort : on se réveille à l'observatoire. Victoire : le « pas de lune » (saut tenu, on flotte) et le parchemin « Clair de lune ». Il dort
+    pour de bon au ciel (`Lune.apaise`) ; après 10 min, la lunette permet de le refaire (« il fait un cauchemar »).
+- **La tournée de Monsieur Lune** (`monde/tournee.gd`, histoire dans [`HISTOIRE.md`](HISTOIRE.md)) : le moyen d'arriver jusqu'à lui. Une loge à la
+  porte bleue près de la place, un carnet (`ui/carnet.gd`, aussi dans le journal), cinq services de nuit (`Tournee.SERVICES`). Il fait nuit
+  pendant un service (`_faire_nuit`). Accompli, un service montre un souvenir (`souvenir.gd`, `veilleur.gd` : même modèle, visage par stades).
+  - Niveau 1, raccompagner Tom : **rune Lune** (endort ; le coup qui réveille fait double ; `Cible.endormir`). Sorts : Croissant de lune, Berceuse, Marée haute.
+  - Niveau 3, rallumer cinq réverbères (sort de feu, foudre, lumière ou lune) : **Nuit blanche** (`Combat._nuit_blanche` : esquive au dernier moment).
+  - Niveau 6, porter une lettre avant la fin de la bougie : **Courrier de nuit** (`en_courrier` : sorts plus rapides et moins chers en vitesse).
+  - Niveau 10, veiller Baptiste 45 s dans un rond : **Je reste là** (un coup mortel laisse debout, toutes les 2 min).
+  - Niveau 14, reprendre la lanterne au chantier de KAITAÏ-09 : **la Veilleuse** (V : endort autour, rend 20 % de vie, 25 s).
+  - Modèles : `veilleur`, `veilleuse`, `porte_bleue`, `reverbere` (`make_monde.py`). Captures : `captures/godot/tournee/`.
 - `Danger.ville` : vrai en bas ; zones et projectiles se posent alors sur le sol de la ville.
 - Musique : `assets/musique/envers.ogg` (ou mp3, wav).
 - **Sources** : `tools/cite/*.py` (Blender : immeubles, bas_fonds, rue, mobilier, vehicules, robots, lune, face_cachee, observatoire ; planches :

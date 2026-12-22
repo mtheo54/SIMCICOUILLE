@@ -10,6 +10,8 @@ extends Boss
 ##   maree       il attire tout vers lui ; des vagues parcourent le sol, il faut sauter
 ##   croissants  des lames en croissant partent et reviennent
 ##   nuit        (enragé) tout s'éteint, on ne voit plus que ses yeux ; puis plus rien ; puis il est derrière
+## On ne peut pas le tuer : il a la peau dure tant qu'il veille, et il ne meurt pas. Ce qu'il laisse tomber entre deux attaques (_semer)
+## remplit la lanterne (Tournee) ; levée, elle l'assoupit (bercer) et il redevient fragile. Au bout, il faut l'endormir.
 ## À mi-vie il se fend et les yeux du sol s'ouvrent eux aussi.
 
 const R := 37.0                          # rayon du croissant : plus de 70 m d'une corne à l'autre
@@ -18,6 +20,13 @@ const BOUCHE := Vector3(-0.6, -0.02, 0.3)  # le milieu des dents, repère du mod
 const LEVER := 7.0                       # durée de son entrée
 const DUREE := {"regard": 5.6, "vu": 5.2, "larmes": 5.0, "mains": 5.4, "morsure": 7.0, "maree": 6.4, "croissants": 5.0, "nuit": 9.0}
 
+const BERCE := 7.5                       # secondes d'assoupissement
+const PAROLES := ["« … Tom est bien rentré ? »", "« … les réverbères … ils sont tous allumés ? »", "« … la lettre … elle l'a lue ? »", "« … Baptiste dort ? »", "« … et moi, qui me raccompagne ? »"]
+
+var berce := 0.0                         # il s'assoupit
+var _paroles := 0
+var _bout := false                       # plus rien ne le blesse : il faut l'endormir
+var _lueurs: Array = []                  # [nœud, vie] : les souvenirs tombés
 var lune: Lune
 var face: FaceCachee
 var _corps: Array[AnimatableBody3D] = []
@@ -151,7 +160,119 @@ func point_proche(p: Vector3) -> Vector3:
 func _fragilite() -> float:
 	if _descente < 1.0:
 		return 0.0                           # on ne le touche pas tant qu'il descend
-	return 1.8 if _coince else 1.0
+	if berce > 0.0:
+		return 2.6 if _coince else 1.7
+	return 1.6 if _coince else 0.55
+
+
+## Rien ne le tue
+func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
+	if etat == "combat" and not mort:
+		var f := _fragilite()
+		if f > 0.0 and degats * f >= pv - 1.0:
+			degats = maxf(pv - 1.0, 0.0) / f
+			if not _bout:
+				_bout = true
+				magie.arene.message("RIEN NE LE TUE. IL FAUT L'ENDORMIR.", Color(1.0, 0.9, 0.6))
+				Bruits.jouer(self, "murmure", joueur.global_position, 0.4, 8.0)
+				horde.envers.monde.tournee.souvenirs = 2
+				horde.envers.monde.tournee.ramasser()
+	super(degats, impulsion, point)
+
+
+## La lanterne levée : il se tait, il penche la tête, il demande des nouvelles. Faux : trop tôt.
+func bercer() -> bool:
+	if etat != "combat" or _descente < 1.0 or mort:
+		return false
+	action = ""
+	_nettoyer()
+	_embusque = false
+	for l in _lueurs:
+		(l[0] as Node3D).queue_free()
+	_lueurs.clear()
+	Bruits.jouer(self, "sonnette", joueur.global_position, 0.35, 6.0)
+	if _bout:
+		pv = 0.0
+		mort = true
+		etat = "agonie"
+		_fin_t = 0.0
+		_marques.clear()
+		vaincu.emit(self)
+		return true
+	berce = BERCE
+	_attente = 1.4
+	magie.arene.message(PAROLES[_paroles % PAROLES.size()], Color(0.8, 0.87, 1.0))
+	_paroles += 1
+	return true
+
+
+## Ce qu'il laisse tomber : la peur de quelqu'un, qu'il gardait depuis des années
+func _semer(k: int) -> void:
+	if _lueurs.size() > 5:
+		return
+	for i in k:
+		var h := joueur.global_position
+		var p := _dans(h + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(6.0, 13.0)) + Vector3.UP * 1.1
+		var n := Node3D.new()
+		for d in [[0.2, Color(1.7, 1.5, 1.0), 1.0], [0.42, Color(1.0, 0.85, 0.5), 0.3]]:
+			var m := MeshInstance3D.new()
+			var s := SphereMesh.new()
+			s.radius = d[0]
+			s.height = float(d[0]) * 2.0
+			s.radial_segments = 14
+			s.rings = 7
+			m.mesh = s
+			m.material_override = Vfx.mat_lumiere(d[1], d[2])
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.add_child(m)
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.85, 0.55)
+		l.omni_range = 7.0
+		l.light_energy = 3.0
+		n.add_child(l)
+		get_parent().add_child(n)
+		n.global_position = milieu()
+		n.create_tween().tween_property(n, "global_position", p, 1.3 + i * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_lueurs.append([n, 16.0])
+
+
+func _glaner(dt: float) -> void:
+	for l in _lueurs.duplicate():
+		l[1] -= dt
+		var n: Node3D = l[0]
+		var d := n.global_position.distance_to(joueur.global_position + Vector3.UP)
+		n.get_child(1).scale = Vector3.ONE * (1.0 + 0.2 * sin(_t * 6.0))
+		if d < 2.4:
+			horde.envers.monde.tournee.ramasser()
+			Vfx.gerbe(get_parent(), n.global_position, "magie", 18, 0.7, Color(1.0, 0.85, 0.5))
+		if d < 2.4 or l[1] <= 0.0:
+			n.queue_free()
+			_lueurs.erase(l)
+
+
+## Il s'assoupit : il descend, la tête penche, l'œil tombe
+func _somnoler(dt: float) -> void:
+	berce -= dt
+	_coince = false
+	face.rage = move_toward(face.rage, 0.0, dt * 0.8)
+	face.noir = move_toward(face.noir, 0.0, dt * 3.0)
+	face.eveil = move_toward(face.eveil, 0.0, dt)
+	lune.reglage("rage", face.rage)
+	lune.reglage("dilate", 0.0)
+	lune.reglage("charge", 0.0)
+	var u := clampf(berce / BERCE, 0.0, 1.0)
+	lune.ferme = lerpf(lune.ferme, 0.62 + 0.2 * sin(_t * 1.7), 1.0 - exp(-dt * 3.0))
+	lune.eveil = move_toward(lune.eveil, 0.15, dt)
+	lune.gueule = lerpf(lune.gueule, 0.12, 1.0 - exp(-dt * 3.0))
+	_peau = lerpf(_peau, 0.3, 1.0 - exp(-dt * 2.0))
+	var k := 1.0 - exp(-dt * 1.3)
+	_pos = _pos.lerp(_poste() + Vector3.DOWN * 9.0 + (maison - _poste()).slide(Vector3.UP).normalized() * 9.0, k)
+	_penche = lerpf(_penche, 0.38, k)
+	_tangue = lerpf(_tangue, 0.22 + 0.05 * sin(_t * 0.9), k)
+	_poser()
+	if berce <= 0.0 and u <= 0.0:
+		_cri_boss(1.1)
+		Vfx.onde(get_parent(), maison + Vector3.UP * 0.8, Color(1.0, 0.3, 0.3) if fureur else Color(0.6, 0.7, 1.0), PLACE, 0.8)
 
 
 func _clignoter() -> void:
@@ -185,6 +306,8 @@ func _reveil() -> void:
 	lune.eveil = 0.0
 	lune.gueule = 0.0
 	_suite = 0
+	berce = 0.0
+	_bout = false
 	_marques.clear()
 	_ranger()
 
@@ -207,6 +330,9 @@ func _nettoyer() -> void:
 	for f in _flaques:
 		(f[0] as Node3D).queue_free()
 	_flaques.clear()
+	for l in _lueurs:
+		(l[0] as Node3D).queue_free()
+	_lueurs.clear()
 	for v in _vagues:
 		(v[0] as Node3D).queue_free()
 	for l in _lames:
@@ -239,9 +365,13 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 	if _descente < 1.0:
 		_se_lever(dt)
 		return
+	_glaner(dt)
 	_vaguer(dt)
 	_lancer(dt)
 	_bruler(dt)
+	if berce > 0.0:
+		_somnoler(dt)
+		return
 	if fureur:
 		_yeux_du_sol(dt)
 	face.rage = move_toward(face.rage, 1.0 if fureur else 0.0, dt * 0.5)
@@ -305,6 +435,7 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 			action = ""
 			_coince = false
 			_embusque = false
+			_semer(2 if fureur or _bout else 1)
 			_attente = randf_range(0.7, 1.3) * (0.55 if fureur else 1.0)
 	face.noir = move_toward(face.noir, 1.0 if noir else 0.0, dt * (1.6 if noir else 5.0))
 	_peau = lerpf(0.24, 0.012, face.noir)
@@ -758,36 +889,49 @@ func _lancer(dt: float) -> void:
 
 # ---------------------------------------------------------------- fin
 
+## On ne le tue pas. La lanterne est levée une dernière fois : les yeux se ferment un par un, il descend, et il redevient quelqu'un.
 func _agonie(dt: float) -> void:
 	if _fin_t == 0.0:
 		_nettoyer()
-		_cri_boss(1.5)
+		joueur.velocity = Vector3.ZERO
+		Bruits.jouer(self, "sonnette", joueur.global_position, 0.4, 6.0)
 	_fin_t += dt
 	var t := _fin_t
 	face.noir = move_toward(face.noir, 0.0, dt * 3.0)
-	face.rage = clampf(1.0 - (t - 2.0) * 0.4, 0.0, 1.0)
-	face.eveil = 1.0 - smoothstep(1.0, 4.0, t)
-	lune.reglage("rage", clampf(1.4 - t * 0.35 + 0.5 * sin(t * 31.0), 0.0, 1.0))
+	face.rage = move_toward(face.rage, 0.0, dt * 0.6)
+	face.eveil = move_toward(face.eveil, 0.0, dt * 0.3)
+	lune.reglage("rage", face.rage)
 	lune.reglage("charge", 0.0)
-	lune.reglage("dilate", sin(t * 23.0) * (1.0 - smoothstep(2.0, 4.0, t)))
-	lune.regard = _pos + Vector3(sin(t * 7.0), cos(t * 9.0), 0) * 60.0 if t < 3.6 else joueur.global_position
-	lune.eveil = 1.0 - smoothstep(0.8, 3.8, t)
-	lune.gueule = lerpf(1.35, 0.0, smoothstep(4.6, 5.2, t))
-	_peau = lerpf(0.24, 0.0, smoothstep(3.0, 5.0, t))
+	lune.reglage("coup", 0.0)
+	lune.reglage("dilate", 0.0)
+	lune.regard = joueur.global_position + Vector3.UP
+	lune.eveil = 1.0 - smoothstep(0.6, 3.6, t)
+	# l'œil lutte encore deux fois, puis cède
+	lune.ferme = clampf(smoothstep(1.0, 5.6, t) + 0.25 * sin(t * 2.4) * (1.0 - smoothstep(3.0, 5.6, t)), 0.0, 1.0)
+	lune.gueule = lerpf(lune.gueule, 0.0, 1.0 - exp(-dt * 1.5))
+	_peau = lerpf(_peau, 0.16, 1.0 - exp(-dt))
 	lune.peau(_peau)
-	# il s'enfonce derrière l'horizon ; il ne reste que l'œil, qui te fixe, et qui se ferme en dernier
-	lune.ferme = smoothstep(5.9, 6.3, t)
-	_pos += Vector3(sin(t * 40.0) * (3.0 if t < 3.0 else 0.0), -2.0 - 3.0 * smoothstep(2.0, 5.0, t), 0) * dt
-	_tangue = lerpf(_tangue, 0.35, dt * 0.6)
+	lune.reglage("eclat", _peau)
+	_pos = _pos.lerp(_poste() + Vector3.DOWN * 13.0, 1.0 - exp(-dt * 0.5))
+	_penche = lerpf(_penche, 0.42, 1.0 - exp(-dt * 0.5))
+	_tangue = lerpf(_tangue, 0.24, 1.0 - exp(-dt * 0.4))
 	_poser()
-	if t < 3.4 and fmod(t, 0.24) < dt:
-		var p := lune.to_global(Lune.arc(randf_range(-1.8, 1.8)))
-		Vfx.gerbe(get_parent(), p, "poussiere", 40, 6.0)
-		Vfx.flash(get_parent(), p, Color(1.0, 0.2, 0.15), 8.0, 40.0, 0.3)
-		Bruits.jouer(self, "craque", p, 0.4, 6.0)
-	if t < 6.6:
+	if t < 6.4 or _marques.has("adieu"):
+		return
+	_marques["adieu"] = true
+	_adieu()
+
+
+func _adieu() -> void:
+	var tour: Tournee = horde.envers.monde.tournee
+	var env: Envers = horde.envers
+	var h := joueur.global_position
+	var v := (h - _pos).slide(Vector3.UP).normalized()
+	var p := Danger.au_sol(h - v * 1.2)
+	await tour.montrer("DERNIER SERVICE", 5, p, atan2(v.x, v.z), ["Tu as fait ma tournée ? Toute ma tournée ?", "Alors… je peux dormir ?", "Bonne nuit."], false)
+	if not is_instance_valid(env) or not is_inside_tree():
 		return
 	lune.sommeil = Rondes.RETOUR_BOSS
 	_rendre()
-	horde.envers.lune_vaincue()
+	env.lune_vaincue()
 	queue_free()

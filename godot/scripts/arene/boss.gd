@@ -32,7 +32,7 @@ const FICHES_BAS := {
 		"couleur": Color(1.0, 0.55, 0.12), "attaques": {"poing": 2.6, "foreuse": 3.2, "fournaise": 4.4, "missiles": 3.2, "pietine": 2.0}},
 	"dragon": {"geant": 3.2, "lourd": 1.35, "nom": "Tetsuryū", "titre": "Le dragon d'acier", "niveau": 20, "pv": 2700.0, "vitesse": 16.0, "degats": 27.0, "taille": [1.4, 3.0], "xp": 3600.0,
 		"couleur": Color(0.5, 0.35, 1.0), "attaques": {}},
-	# le boss secret : chez lui, une fois les neuf autres vaincus (Envers.regarder)
+	# le boss secret : chez lui, quand on porte sa lanterne (Tournee, Envers.regarder)
 	"lune": {"geant": 3.2, "lourd": 1.0, "nom": "Monsieur Lune", "titre": "Il ne dormait pas", "niveau": 25, "pv": 3000.0, "vitesse": 12.0, "degats": 26.0, "taille": [2.0, 6.0], "xp": 6000.0,
 		"couleur": Color(0.82, 0.86, 0.98), "attaques": {}},
 }
@@ -189,6 +189,11 @@ func projeter(_i: Vector3) -> void:
 
 func attirer(v: Vector3) -> void:
 	_poussee += v * 0.08
+
+
+## Un boss ne s'endort pas : il somnole un instant
+func endormir(dose: float) -> void:
+	geler(dose * 1.6)
 
 
 func geler(t: float) -> void:

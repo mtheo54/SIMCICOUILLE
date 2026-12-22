@@ -12,6 +12,7 @@ const COUCHE_FAILLE := 1 << 19      # couche de rendu 20 : la faille n'est pas v
 var sorts: Sorts
 var arene: Node3D
 var lanceur: Node3D
+var ecoute := Callable()             # prévenu de chaque impact (la tournée : rallumer un réverbère)
 
 static var _tex_flamme: Texture2D
 static var _mat_flamme: StandardMaterial3D
@@ -65,6 +66,12 @@ func _une(r: Dictionary, depart: Vector3, point: Vector3, collider: Object, k: f
 		"Pluie de météores":
 			cercle_runes(point, 6.0 * r.zone, Color(1, 0.4, 0.1), 2.5)
 			sorts._meteores(point, int(r.niveau), float(r.puissance) * k)
+		"Berceuse":
+			berceuse(point, r, k)
+		"Marée haute":
+			maree(r, k)
+		"Clair de lune":
+			clair_de_lune(point, r, k)
 		"Rayon écarlate":
 			rayons(depart, dir, r, k, 0.55)
 		_:
@@ -102,6 +109,8 @@ func _forme(r: Dictionary, depart: Vector3, dir: Vector3, point: Vector3, k: flo
 
 ## L'impact d'un sort : chaque élément fait son effet (le 2e à 60 %), puis les modificateurs.
 func impact(pos: Vector3, r: Dictionary, k: float, petit := false, ami := true, chaine := -1) -> void:
+	if ecoute.is_valid():
+		ecoute.call(pos, r.elements)
 	var p: float = float(r.puissance) * k
 	var R: float = (1.6 if petit else 2.8) * float(r.zone)
 	var deg := (8.0 if petit else 18.0) * p
@@ -215,7 +224,169 @@ func _element(e: String, pos: Vector3, R: float, f: float, deg: float, ami: bool
 			Vfx.gerbe(self, pos, "magie", 40, R * 0.5, col)
 			Vfx.onde(self, pos + Vector3.UP * 0.15, col, R * 1.3, 0.35)
 			return sorts.souffle(pos, R, f * 0.8, deg, false, 0.5, ami)
+		"lune":
+			Vfx.flash(self, pos + Vector3.UP, col, 6.0, R * 3.5, 0.6)
+			Vfx.onde(self, pos + Vector3.UP * 0.2, col, R * 1.5, 0.6)
+			Vfx.gerbe(self, pos + Vector3.UP * 0.5, "magie", 30, R * 0.4, col)
+			for i in 4:
+				_petale(pos + Vector3.UP * 0.8, col, R)
+			var tot := sorts.souffle(pos, R, f * 0.35, deg * 0.85, false, 0.3, ami)
+			endormir(pos, R * 1.15, 0.55)
+			return tot
 	return 0.0
+
+
+# ================================================================ la lune : endormir
+
+## Tout ce qui respire dans la zone s'assoupit (une dose de 1 : il dort)
+func endormir(pos: Vector3, rayon: float, dose: float) -> void:
+	for c in sorts.dans_sphere(pos, rayon):
+		if c is Cible and c != lanceur:
+			(c as Cible).endormir(dose)
+
+
+static var _m_croissant: ArrayMesh
+
+
+## Un croissant plat à deux faces, creux vers +X, de rayon 1
+static func croissant() -> ArrayMesh:
+	if _m_croissant:
+		return _m_croissant
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 26
+	for e in [0.1, -0.1]:
+		for i in n:
+			var q := []
+			for j in 2:
+				var u := float(i + j) / n
+				var a := PI + (u - 0.5) * 4.3
+				var w := 0.5 * pow(maxf(sin(u * PI), 0.0), 0.8)
+				var d := Vector3(cos(a), sin(a), 0.0)
+				q.append([d, d * (1.0 - w * 0.5) + Vector3(0, 0, e), d * (1.0 - w)])
+			for v in [q[0][0], q[1][0], q[1][1], q[0][0], q[1][1], q[0][1], q[0][1], q[1][1], q[1][2], q[0][1], q[1][2], q[0][2]]:
+				st.add_vertex(v)
+	_m_croissant = st.commit()
+	return _m_croissant
+
+
+func _lame_lune(col: Color, taille: float, parent: Node3D) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = croissant()
+	var ma := Vfx.mat_lumiere(Color(col.r * 1.12, col.g * 1.1, col.b * 1.05))
+	ma.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.material_override = ma
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.scale = Vector3.ONE * taille
+	parent.add_child(m)
+	return m
+
+
+## Petit croissant qui retombe en tournant, comme une plume
+func _petale(pos: Vector3, col: Color, R: float) -> void:
+	var m := _lame_lune(col, randf_range(0.12, 0.26), self)
+	m.global_position = pos
+	m.rotation = Vector3(randf(), randf(), randf()) * TAU
+	var va := pos + Vector3(randf_range(-1, 1), randf_range(0.3, 1.0), randf_range(-1, 1)) * R * 0.8
+	var t := m.create_tween()
+	t.tween_property(m, "global_position", va, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_property(m, "global_position", va + Vector3(randf_range(-0.5, 0.5), -1.2, randf_range(-0.5, 0.5)), 0.9)
+	t.parallel().tween_property(m, "scale", Vector3.ONE * 0.01, 0.9)
+	t.tween_callback(m.queue_free)
+	m.create_tween().tween_property(m, "rotation", m.rotation + Vector3(2, 5, 1), 1.2)
+
+
+## Berceuse : un rond de clair de lune où tout s'endort
+func berceuse(point: Vector3, r: Dictionary, k: float) -> void:
+	var R := 5.0 * float(r.zone)
+	var duree := 2.4 * float(r.duree)
+	var col: Color = r.couleur
+	cercle_runes(point, R, col, duree)
+	faisceau(point + Vector3.UP * 22.0, point, R * 0.8, col.darkened(0.3), duree, 0.14)
+	var grand := _lame_lune(col, R * 0.42, self)
+	grand.global_position = point + Vector3.UP * 7.0
+	grand.create_tween().tween_property(grand, "rotation:y", TAU * 1.5, duree)
+	var n := int(duree / 0.6)
+	for i in n:
+		get_tree().create_timer(0.35 + i * 0.6).timeout.connect(func():
+			Vfx.onde(self, point + Vector3.UP * 0.2, col, R, 0.9)
+			for j in 3:
+				_petale(point + Vector3(randf_range(-1, 1) * R * 0.6, 2.5, randf_range(-1, 1) * R * 0.6), col, 1.5)
+			endormir(point, R, 0.45))
+	get_tree().create_timer(duree).timeout.connect(func():
+		grand.create_tween().tween_property(grand, "scale", Vector3.ONE * 0.01, 0.4)
+		get_tree().create_timer(0.45).timeout.connect(grand.queue_free)
+		var e := r.duplicate(true)
+		e.zone = float(r.zone) * 1.5
+		impact(point, e, k * 1.4))
+
+
+## Marée haute : une vague pâle part du lanceur, emporte et assoupit
+func maree(r: Dictionary, k: float) -> void:
+	var c: Vector3 = lanceur.global_position + Vector3.UP * 0.3
+	var R := 9.0 * float(r.zone)
+	var p: float = float(r.puissance) * k
+	var col: Color = r.couleur
+	Vfx.onde(self, c, col, R, 0.75)
+	Vfx.onde(self, c + Vector3.UP * 0.7, Runes.ELEMENTS.glace.couleur, R * 0.92, 0.8)
+	Vfx.onde(self, c + Vector3.UP * 1.4, col, R * 0.8, 0.85)
+	var deja := {}
+	for i in 8:
+		get_tree().create_timer(i * 0.09).timeout.connect(func():
+			var ici := R * (i + 1) / 8.0
+			for j in 7:
+				var a := j * TAU / 7.0 + i
+				Vfx.gerbe(self, sorts.sol(c + Vector3(cos(a), 0, sin(a)) * ici) + Vector3.UP * 0.3, "glace", 7, 0.8, col)
+			for x in sorts.dans_sphere(c, ici):
+				if x is Cible and x != lanceur and not deja.has(x.get_instance_id()):
+					deja[x.get_instance_id()] = true
+					var ci := x as Cible
+					ci.subir(20.0 * p, ((ci.global_position - c).slide(Vector3.UP).normalized() + Vector3.UP * 0.4) * 9.0 * sqrt(p), ci.point_proche(c))
+					if is_instance_valid(ci) and not ci.mort:
+						ci.endormir(0.7))
+
+
+## Clair de lune (Légende) : un croissant grand comme une maison se lève au-dessus du champ, tout s'endort, puis il se couche dessus
+func clair_de_lune(point: Vector3, r: Dictionary, k: float) -> void:
+	var R := 8.0 * float(r.zone)
+	var col: Color = r.couleur
+	if arene:
+		arene.assombrir(0.12, 0.4, 3.4)
+	cercle_runes(point, R, col, 4.2)
+	var m := _lame_lune(col, R * 0.75, self)
+	var haut := point + Vector3.UP * (R * 0.75 + 3.0)
+	m.global_position = point + Vector3.UP * 0.5
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var d := (cam.global_position - point).slide(Vector3.UP)
+		m.rotation.y = atan2(d.x, d.z)
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.omni_range = R * 4.0
+	l.light_energy = 5.0
+	add_child(l)
+	l.global_position = haut
+	m.scale = Vector3.ONE * 0.1
+	var t := m.create_tween()
+	t.tween_property(m, "global_position", haut, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(m, "scale", Vector3.ONE * R * 0.75, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(m, "rotation:z", 0.35, 1.7)
+	t.tween_property(m, "global_position", point, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	for i in 4:
+		get_tree().create_timer(0.8 + i * 0.45).timeout.connect(func():
+			faisceau(haut, sorts.sol(point + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * R * 0.6), R * 0.09, col.darkened(0.25), 0.5, 0.5)
+			endormir(point, R * 1.3, 0.5))
+	get_tree().create_timer(2.9).timeout.connect(func():
+		m.queue_free()
+		l.queue_free()
+		var e := r.duplicate(true)
+		e.zone = float(r.zone) * 2.2
+		impact(point, e, k * 2.2)
+		faisceau(point, point + Vector3.UP * 60.0, R * 0.4, col, 0.9, 2.5)
+		Vfx.onde(self, point + Vector3.UP * 0.4, col, R * 2.2, 0.9)
+		if arene:
+			arene.impact(point, 2)
+			arene.secousse(1.1, point))
 
 
 # ================================================================ formes
@@ -226,10 +397,18 @@ func projectile(depart: Vector3, dir: Vector3, r: Dictionary, k: float, taille :
 	p.vitesse = dir * 38.0 * float(r.vitesse)
 	if lanceur is CollisionObject3D:
 		p.exclu = [(lanceur as CollisionObject3D).get_rid()]
-	p.sur_impact = func(pos: Vector3): impact(pos, r, k)
+	# le croissant ricoche : il lui faut toujours une seconde proie
+	var bond := maxi(int(r.m.chaine), 1) if String(r.element) == "lune" else -1
+	p.sur_impact = func(pos: Vector3): impact(pos, r, k, false, true, bond)
 	var rayon := 0.28 * sqrt(float(r.zone)) * taille
 	var m := _sphere(Vector3.ZERO, rayon, Vfx.mat_lumiere(Color(col.r * 3.0, col.g * 3.0, col.b * 3.0)), p)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if String(r.element) == "lune":
+		m.visible = false
+		var lame := _lame_lune(col, rayon * 2.6, p)
+		lame.rotation.x = PI * 0.5
+		var tour := lame.create_tween().set_loops()
+		tour.tween_property(lame, "rotation:y", TAU, 0.22).from(0.0)
 	var l := OmniLight3D.new()
 	l.light_color = col
 	l.light_energy = 2.5

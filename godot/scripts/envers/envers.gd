@@ -22,7 +22,7 @@ var circulation: Circulation
 var lune: Lune                           # Monsieur Lune, au ciel ou chez lui
 var face: FaceCachee                     # son arène
 var chez_lune := false                   # le héros est sur la face cachée
-var _phases: Array = []                  # les neuf disques du cadran : un s'allume par boss vaincu
+var _phases: Array = []                  # les neuf disques du cadran : un ou deux s'allument par service rendu
 var rondes: Rondes                       # robots et boss
 var env: Environment
 var construit := false
@@ -387,7 +387,7 @@ static func temps(v: float) -> String:
 
 
 func _invites() -> void:
-	var t := ""
+	var t: String = monde.tournee.invite()
 	for a in [cab_depart, cab_village, cab_retour]:
 		if a.pret():
 			t = "%s : %s" % [Touches.nom("agir"), "REMONTER AU VILLAGE" if a.vers == "village" else "RETOURNER EN HAUT DE LA VILLE"]
@@ -428,19 +428,16 @@ func relever() -> void:
 const OEILLETON := Vector3(15.1, 0.4, 28.6)   # derrière la lunette, depuis le centre de l'observatoire
 
 
-## Boss vaincus, dans les deux mondes, sans compter Monsieur Lune
+## La tournée le réveille : deux crans par service, le dernier quand on a repris sa lanterne
 func progres() -> int:
-	var n := 0
-	for l in [Boss.FICHES, Boss.FICHES_BAS]:
-		for id in l:
-			if id != "lune" and monde.combat.boss_vaincus.has(id):
-				n += 1
-	return mini(n, Lune.TOUS)
+	var n: int = monde.tournee.n
+	return Lune.TOUS if n >= Tournee.SERVICES.size() else mini(n * 2, Lune.TOUS - 1)
 
 
-## Un boss de moins : là-haut, quelque chose remue
+## Un service de plus : là-haut, quelque chose remue. S'il dort pour de bon, plus rien ne bouge.
 func compter() -> void:
 	lune.progres = progres()
+	lune.apaise = monde.combat.boss_vaincus.has("lune")
 	_cadran()
 
 
@@ -474,7 +471,7 @@ func _cadran() -> void:
 		(_phases[k] as StandardMaterial3D).emission_energy_multiplier = 3.0 if k < lune.progres else 0.0
 
 
-## L'œil collé à la lunette. Il n'y a rien à voir, d'abord. Quand les neuf autres boss sont tombés, c'est lui qui regarde.
+## L'œil collé à la lunette. Il n'y a rien à voir, d'abord. Quand on a fait toute sa tournée et qu'on porte sa lanterne, c'est lui qui regarde.
 func regarder() -> void:
 	occupe = true
 	_passer = false
@@ -512,7 +509,12 @@ func regarder() -> void:
 		cam.basis = Basis.looking_at(vers, Vector3.UP) * Basis.from_euler(Vector3(sin(t * 1.1) * 0.0016, cos(t * 0.8) * 0.0022, 0.0))
 		if t > 2.4 and not dit:
 			dit = true
-			vue.dire(Lunette.REPOS if n >= Lune.TOUS and not pret else Lunette.TEXTES[n])
+			var mot: String = Lunette.TEXTES[n]
+			if lune.apaise:
+				mot = Lunette.CAUCHEMAR if pret else Lunette.PAIX
+			elif n >= Lune.TOUS and not pret:
+				mot = Lunette.REPOS
+			vue.dire(mot)
 			Bruits.jouer(heros, "murmure", heros.global_position + Vector3(0, 3, 0), 0.45, 2.0)
 		if pret and t > 4.6 and not lune.force:
 			lune.force = true
@@ -579,6 +581,7 @@ func entrer_face() -> void:
 	Qualite.appliquer(get_viewport(), face.env, monde._soleil, monde.cam)
 	get_viewport().use_occlusion_culling = false
 	face.eclairer()
+	monde.tournee.souvenirs = 0
 	lune.force = false
 	lune.global_position = FaceCachee.CENTRE + Vector3.DOWN * 400.0
 	heros.pesanteur = FaceCachee.PESANTEUR
@@ -614,7 +617,7 @@ func _quitter_face() -> void:
 	_sur = Cite.LUNE + OEILLETON
 
 
-## Il s'est refermé. Le silence, puis la ville.
+## Il dort. Le silence, puis la ville.
 func lune_vaincue() -> void:
 	await _attendre(1.5)
 	if not chez_lune:
@@ -624,17 +627,23 @@ func lune_vaincue() -> void:
 	relever()
 	heros.yaw_cam = 0.0
 	occupe = false
+	compter()
+	monde.tournee._habiter()
 	await _attendre(0.3)
 	voile.aller(2.0, 0.6)
 	if int(monde.combat.boss_vaincus.get("lune", 0)) == 1:
 		await _attendre(1.2)
+		monde.combat.maitrise.parchemins[Runes.PARCHEMIN_LUNE] = true
+		monde.combat.sauver()
+		monde.interface.annoncer("CLAIR DE LUNE", Color(0.72, 0.8, 1.0), "SORT DE RANG LÉGENDE : IL T'ATTEND DANS LA FORGE")
+		await _attendre(4.3)
 		monde.interface.annoncer("LE PAS DE LUNE", Color(0.82, 0.86, 0.98), "GARDE LE SAUT APPUYÉ POUR FLOTTER, DANS TOUS LES MONDES")
 
 
 # ================================================================ trajets
 
 func agir() -> bool:
-	if occupe:
+	if occupe or not is_inside_tree():
 		return false
 	if _a_la_lunette():
 		regarder()
@@ -722,8 +731,7 @@ func entrer() -> void:
 	if _soleil.is_empty():
 		_soleil = [monde._soleil.rotation, monde._soleil.light_color, monde._soleil.light_energy]
 	_clair_de_ville()
-	lune.progres = progres()
-	_cadran()
+	compter()
 	regler()
 	_ambiance(0.0)
 

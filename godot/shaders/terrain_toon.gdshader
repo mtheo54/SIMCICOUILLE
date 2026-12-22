@@ -31,5 +31,6 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += lumiere_sol(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR);
+	// une lampe s'éteint avec la distance ; le soleil a son ombre franche
+	DIFFUSE_LIGHT += LIGHT_IS_DIRECTIONAL ? lumiere_sol(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR) : lumiere_sol(NORMAL, LIGHT, 1.0, LIGHT_COLOR) * ATTENUATION;
 }

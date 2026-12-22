@@ -11,6 +11,7 @@ const P = {
   feu: ['#ff5a1f', '#b3122a', '#ffd23f'], glace: ['#5cc8ff', '#2358c9', '#eafcff'], foudre: ['#ffe03a', '#ff8a00', '#ffffff'],
   vent: ['#3fe0a0', '#0c8577', '#e6fff2'], terre: ['#c98a4b', '#6d3f22', '#ffe0b0'], lumiere: ['#ffd76a', '#f08c1a', '#ffffff'],
   vide: ['#8a3dff', '#3a0f9c', '#e3c8ff'], arcane: ['#ff4fc8', '#8a1aa8', '#ffe0fa'], sang: ['#ff2440', '#8a0626', '#ffc2c2'],
+  lune: ['#b9c8ff', '#4a58c4', '#ffffff'],
 };
 const N = '#0b0716';
 const rad = a => a * Math.PI / 180;
@@ -46,7 +47,10 @@ const vide = (c) => { let s = ''; for (let i = 0; i < 4; i++) s += g(`rotate(${i
 const goutte = (c) => d('M0 -94C20 -50 62 -20 62 28C62 64 34 88 0 88C-34 88 -62 64 -62 28C-62 -20 -20 -50 0 -94Z', c[0])
   + d('M0 -94C20 -50 62 -20 62 28C62 64 34 88 0 88C30 66 40 40 34 10C28 -24 8 -56 0 -94Z', c[1], N, 0) + d('M-40 20C-42 44 -30 60 -14 66C-22 50 -26 36 -24 16Z', '#fff', N, 0);
 const gemme = (c) => cristal(c, 92, 50) + etoile(4, 26, 7, '#fff', -90, 0).replace('<path', '<path transform="translate(58 -62)"') + etoile(4, 18, 5, '#fff', -90, 0).replace('<path', '<path transform="translate(-60 54)"');
-const EL = { feu: flamme, glace: flocon, foudre: eclairF, vent: helice, terre: rocher, lumiere: soleil, vide, arcane: gemme, sang: goutte };
+const lune = (c) => d('M34 -90C-40 -96 -92 -46 -88 14C-84 66 -36 98 20 90C52 86 76 66 86 44C40 62 -8 42 -20 2C-32 -38 -8 -74 34 -90Z', c[0])
+  + d('M34 -90C-40 -96 -92 -46 -88 14C-84 66 -36 98 20 90C-30 80 -62 44 -60 2C-58 -40 -22 -80 34 -90Z', c[2], N, 0) + d('M20 90C52 86 76 66 86 44C62 54 36 54 16 44C22 62 24 76 20 90Z', c[1], N, 0)
+  + `<path d="M-62 6C-54 16 -40 16 -32 6" fill="none" stroke="${N}" stroke-width="8" stroke-linecap="round"/>` + etoile(4, 26, 7, '#fff', -90, 7).replace('<path', '<path transform="translate(44 -26)"');
+const EL = { feu: flamme, glace: flocon, foudre: eclairF, vent: helice, terre: rocher, lumiere: soleil, vide, arcane: gemme, sang: goutte, lune };
 const el = (id) => EL[id](P[id]);
 
 // ---------------------------------------------------------------- cercles, tornades, traînées…
@@ -66,7 +70,8 @@ const debris = (c) => poly([[-84, -10], [-62, -20], [-56, 0], [-74, 10]], c[0], 
 const nuage = d('M-70 -8C-96 -12 -94 -52 -64 -52C-58 -88 -10 -96 6 -68C30 -88 66 -70 62 -42C90 -40 92 -6 66 -4Z', '#eef2ff') + d('M-70 -8C-96 -12 -94 -52 -64 -52C-74 -30 -50 -20 -30 -24C0 -10 40 -14 62 -42C90 -40 92 -6 66 -4Z', '#7f8cc9', N, 0);
 
 // ---------------------------------------------------------------- un logo par recette (même ordre que Runes.RECETTES)
-const { feu: F, glace: G, foudre: E, vent: V, terre: T, lumiere: L, vide: D, arcane: A, sang: S } = P;
+const { feu: F, glace: G, foudre: E, vent: V, terre: T, lumiere: L, vide: D, arcane: A, sang: S, lune: U } = P;
+const zed = (x, y, s) => petit(x, y, s, -8, trait('M-40 -44H40L-40 44H40', '#ffffff', 26));
 const R = {
   'Boule de feu': comete(F, cercle(0, 0, 46, F[0]) + d('M-30 -20C-6 -44 34 -30 38 4C20 -16 -4 -16 -14 4C-24 0 -30 -8 -30 -20Z', F[2], N, 0) + cercle(6, 10, 15, '#fff', 0)),
   'Éclat de givre': g('rotate(45)', cristal(G, 96, 30)) + petit(-52, -34, .3, 20, cristal(G)) + petit(40, 58, .26, 60, cristal(G)),
@@ -102,6 +107,10 @@ const R = {
   'Cœur de singularité': g('rotate(-18)', `<ellipse rx="98" ry="28" fill="none" stroke="${N}" stroke-width="22"/><ellipse rx="98" ry="28" fill="none" stroke="${D[0]}" stroke-width="12"/>`) + d('M0 84C-46 48 -76 16 -70 -26C-64 -68 -18 -74 0 -38C18 -74 64 -68 70 -26C76 16 46 48 0 84Z', S[0]) + d('M0 84C46 48 76 16 70 -26C66 -56 42 -66 24 -58C50 -40 44 20 0 84Z', S[1], N, 0) + poly([[2, -38], [-14, -10], [8, 4], [-10, 34], [2, 62], [24, 30], [14, 24], [30, -2], [8, -14]], N, N, 0) + d('M-54 -30C-52 -50 -38 -54 -28 -52C-40 -44 -46 -34 -46 -18Z', '#fff', N, 0) + g('rotate(-18)', `<path d="M-98 0A98 28 0 0 0 98 0" fill="none" stroke="${N}" stroke-width="22"/><path d="M-98 0A98 28 0 0 0 98 0" fill="none" stroke="${D[2]}" stroke-width="11"/>`),
   'Jugement dernier': `<ellipse cy="-70" rx="54" ry="15" fill="none" stroke="${N}" stroke-width="20"/><ellipse cy="-70" rx="54" ry="15" fill="none" stroke="${L[0]}" stroke-width="10"/>` + d('M-8 -6C-40 -58 -78 -52 -98 -28C-82 -24 -78 -18 -92 -4C-72 -4 -66 6 -74 20C-48 20 -24 18 -8 6Z', '#fff') + d('M8 -6C40 -58 78 -52 98 -28C82 -24 78 -18 92 -4C72 -4 66 6 74 20C48 20 24 18 8 6Z', '#fff') + petit(0, 6, .9, 0, epee(L)) + petit(-46, 52, .42, 14, epee(L)) + petit(46, 52, .42, -14, epee(L)),
   'Fusion nucléaire': d('M-22 74C-12 40 -14 20 -20 0H20C14 20 12 40 22 74Z', F[2]) + d('M-52 82C-46 60 -28 66 -20 70C-8 56 10 56 20 70C30 64 48 62 52 82Z', F[0]) + `<ellipse cy="14" rx="46" ry="11" fill="${F[0]}" stroke="${N}" stroke-width="9" paint-order="stroke"/>` + d('M-60 2C-98 0 -98 -48 -62 -50C-56 -90 -8 -104 8 -80C42 -100 72 -70 64 -46C98 -40 94 2 58 2Z', F[0]) + d('M-60 2C-98 0 -98 -48 -62 -50C-66 -28 -40 -14 -20 -22C10 -4 48 -12 64 -46C98 -40 94 2 58 2Z', F[1], N, 0) + d('M-38 -52C-30 -76 -8 -82 4 -66C-12 -66 -24 -60 -30 -46Z', '#fff', N, 0),
+  'Croissant de lune': lame(-30, 40, 138, 84, 16, U[1]) + lame(-52, 6, 138, 58, 12, U[2]) + lame(14, 60, 138, 58, 12, U[2]) + petit(18, -16, .78, -30, lune(U)),
+  'Berceuse': anneau(U, 62, 88, 22) + petit(-14, -8, .74, 0, lune(U)) + zed(44, -52, .34) + zed(72, -84, .2) + zed(38, 4, .22),
+  'Marée haute': d('M-96 40C-78 -30 -20 -84 52 -66C92 -54 98 -8 66 4C44 10 26 -6 34 -26C0 -22 -6 20 30 44C52 58 80 56 98 50C92 84 40 96 -10 90C-52 86 -90 74 -96 40Z', U[1]) + d('M-96 40C-78 -30 -20 -84 52 -66C70 -60 82 -46 82 -30C60 -56 10 -44 -14 -6C-34 26 -14 66 20 90C-40 92 -92 76 -96 40Z', U[0], N, 0) + d('M52 -66C92 -54 98 -8 66 4C82 -14 78 -44 40 -50C10 -54 -30 -36 -52 6C-44 -40 0 -80 52 -66Z', '#fff', N, 0) + petit(62, -14, .3, 0, lune(U)),
+  'Clair de lune': [0, 1, 2, 3, 4, 5, 6, 7].map(i => g(`rotate(${i * 45 + 22})`, poly([[-9, -52], [0, -100], [9, -52]], i % 2 ? L[0] : U[2]))).join('') + cercle(0, 0, 62, U[1]) + petit(0, 0, .6, 0, lune(['#ffffff', U[0], '#ffffff'])),
 };
 
 // ---------------------------------------------------------------- élément × forme

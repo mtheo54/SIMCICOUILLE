@@ -101,6 +101,11 @@ var quetes: Quetes
 var repaires: Repaires
 var rails: Array = []                  # [a, b] : barres à glisser en skate
 var journal: Journal
+var tournee: Tournee                    # les services de nuit de Monsieur Lune
+var carnet: Carnet
+var porte_bleue: Node3D
+var reverberes: Array[Node3D] = []
+var lieux_nuit := {}                   # tom, rosalie, baptiste (et leur façade)
 var _lieux: Array[Vector2] = []        # emplacements des sanctuaires
 var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
 var cam_cote: Camera3D                 # captures : vue de côté sur le héros
@@ -150,6 +155,8 @@ func construire(graine: int) -> void:
 	_pales.clear()
 	_batis.clear()
 	rails.clear()
+	reverberes.clear()
+	lieux_nuit = {}
 	_animaux.clear()
 	_nuees.clear()
 	_troncs.clear()
@@ -212,6 +219,7 @@ func construire(graine: int) -> void:
 		heros.refuge = envers.relever
 	elif en_bas:
 		envers.sortir()
+	tournee.preparer()
 	envers.gare = _poste
 	_poste.preparer(heros, "envers", true)
 	print("monde construit en %d ms" % (Time.get_ticks_msec() - t0))
@@ -264,8 +272,15 @@ func _combat() -> void:
 	journal = Journal.new()
 	journal.monde = self
 	cl2.add_child(journal)
+	carnet = Carnet.new()
+	carnet.monde = self
+	cl2.add_child(carnet)
 	messages = HudMonde.Messages.new()
 	cl2.add_child(messages)
+	tournee = Tournee.new()
+	add_child(tournee)
+	tournee.carnet = carnet
+	tournee.preparer_partie(self, Partie.reprise.get("tournee", {}))
 	Partie.reprise = {}
 
 
@@ -614,6 +629,7 @@ func _ville() -> void:
 		var a := k * TAU / 4 + 0.6
 		poser("lanterne", _sol(place + Vector2(sin(a), cos(a)) * 19.0, 0.1), a, 1.0, false)
 	_skatepark()
+	_porte_bleue(place)
 	poser("charrette", _sol(place + Vector2(-6, -15), 0.1), 1.2, 1.0, true)
 	# maisons le long des rues, façade vers la rue
 	for r in gen.rues:
@@ -641,7 +657,68 @@ func _ville() -> void:
 			continue
 		var vers := (place - p).normalized()
 		_maison(p, atan2(vers.x, vers.y) + rng.randf_range(-0.5, 0.5), rng)
+	_reverberes()
 	print("ville : %d bâtiments" % _batis.size())
+
+
+## La loge de Monsieur Lune : dans un coin de la ville, façade vers la place, à l'écart des rues
+func _porte_bleue(place: Vector2) -> void:
+	for d in [33.0, 37.0, 41.0, 46.0, 52.0]:
+		for g in [0.0, 0.22, -0.22, 0.4, -0.4, PI * 0.5, -PI * 0.5, 2.6, -2.6]:
+			var p: Vector2 = place + Vector2(sin(g), cos(g)) * float(d)
+			if p.length() > GenMonde.R_VILLE - 14.0 or not _libre(p, 4.6) or gen.marque[gen.idx(p.x, p.y)] >= 2 or gen.pente(p.x, p.y) > 0.3:
+				continue
+			var v := (place - p).normalized()
+			porte_bleue = poser("porte_bleue", _sol(p, 0.12), atan2(v.x, v.y))
+			_batis.append([p, 4.6])
+			_batis.append([p + v * 5.0, 2.5])      # le seuil reste dégagé
+			return
+
+
+## Cinq réverbères éteints, un par rue. Personne ne les a rallumés depuis longtemps.
+func _reverberes() -> void:
+	for i in mini(gen.rues.size(), 5):
+		var a: Vector2 = gen.rues[i][0]
+		var b: Vector2 = gen.rues[i][1]
+		var d := (b - a).normalized()
+		var n := Vector2(-d.y, d.x) * (1.0 if i % 2 else -1.0)
+		var p := a.lerp(b, 0.52) + n * 4.3
+		reverberes.append(poser("reverbere", _sol(p, 0.1), atan2(n.y, -n.x), 1.0, true))
+
+
+## Hors des murs : l'endroit où l'enfant s'est perdu, la maison de Rosalie au bout d'une route, celle de Baptiste près d'une autre
+func _lieux_de_nuit() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = gen.graine + 4000
+	for l in [["tom", 0, 9, 7.0, 3.0], ["baptiste", 1, 14, 16.0, 11.0], ["rosalie", 2, 40, 14.0, 6.0]]:
+		var route: Array = gen.routes[int(l[1]) % gen.routes.size()]
+		var mieux := Vector2.INF
+		var bord := Vector2.INF
+		var i0 := mini(int(l[2]), route.size() - 3)
+		for pas in route.size():
+			var i := i0 + (pas / 2 if pas % 2 else -pas / 2)
+			if i < 4 or i >= route.size() - 1 or mieux != Vector2.INF:
+				continue
+			var o: Vector2 = route[i]
+			var n := ((route[i + 1] as Vector2) - o).normalized().orthogonal()
+			for c in [1.0, -1.0]:
+				var p := o + n * float(l[3]) * float(c)
+				if gen.hauteur(p.x, p.y) > GenMonde.NIVEAU_EAU + 1.0 and gen.pente(p.x, p.y) < 0.45 and _libre(p, float(l[4])):
+					mieux = p
+					bord = o
+					break
+		if mieux == Vector2.INF:
+			mieux = route[i0]
+			bord = route[i0 - 1]
+		var v := (bord - mieux).normalized()
+		var devant := mieux
+		if l[0] != "tom":
+			_maison(mieux, atan2(v.x, v.y), rng)
+			devant = mieux + v * 6.5
+			poser("lanterne", _sol(devant + v.orthogonal() * 3.5, 0.1), 0.0, 1.0, false)
+		_batis.append([devant, 3.0])
+		lieux_nuit[l[0]] = _sol(devant, 0.0)
+		lieux_nuit[l[0] + "_face"] = atan2(v.x, v.y)
 
 
 ## L'ascenseur du monde à l'envers, en bordure de la place du marché
@@ -801,6 +878,7 @@ func _campagne() -> void:
 		if _libre(pp, 2.0):
 			poser("puits", _sol(pp, 0.1), 0.0)
 			_batis.append([pp, 2.0])
+	_lieux_de_nuit()
 	# lanternes le long des routes près de la ville
 	for route in gen.routes:
 		for i in range(2, mini(route.size(), 26), 4):
@@ -1309,9 +1387,13 @@ func _unhandled_input(e: InputEvent) -> void:
 		journal.ouvrir(quetes.pres_du_tableau())
 	elif not libre and Touches.appui(e, "agir") and envers.agir():
 		pass
+	elif not libre and Touches.appui(e, "agir") and tournee.agir():
+		pass
 	elif not libre and Touches.appui(e, "agir") and quetes.pres_du_tableau():
 		combat.relacher()
 		journal.ouvrir(true)
+	elif not libre and (Touches.appui(e, "veilleuse") or (e is InputEventJoypadButton and Touches.appui(e, "agir"))) and combat.dons.has("veilleuse"):
+		tournee.veilleuse()
 	elif not libre and Touches.appui(e, "fiche"):
 		combat.relacher()
 		fiche.ouvrir()
@@ -1370,7 +1452,7 @@ func _process(dt: float) -> void:
 			_suivre_sol(heros.global_position)
 			_faune(dt)
 			if not envers.occupe:
-				interface.invite = "%s : DESCENDRE" % Touches.nom("agir") if _poste.pret() else ""
+				interface.invite = "%s : DESCENDRE" % Touches.nom("agir") if _poste.pret() else tournee.invite()
 		_ambiance_musique(dt)
 		hud.text = ""
 		return

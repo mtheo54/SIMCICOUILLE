@@ -127,6 +127,7 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	if not alerte and degats < pv:
 		_crier()
 	alerte = true
+	degats = _reveil_coup(degats)
 	# le bouclier du milicien arrête la moitié des coups de face, sauf quand il tire
 	if espece == "milicien" and action == "" and impulsion.length() > 0.1 and impulsion.normalized().dot(corps.global_basis.z) < -0.3:
 		degats *= 0.55
@@ -218,6 +219,8 @@ func _physics_process(dt: float) -> void:
 	_cri = maxf(_cri - dt, 0.0)
 	_coup = maxf(_coup - dt, 0.0)
 	_etourdi = maxf(_etourdi - dt, 0.0)
+	if _dodeliner(dt):
+		_gel = maxf(_gel, 0.05)                # en veille
 	if _gel > 0.0:
 		_gel -= dt
 		velocity = Vector3(0, velocity.y - 24.0 * dt if espece != "guetteur" else 0.0, 0)

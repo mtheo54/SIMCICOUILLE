@@ -840,6 +840,257 @@ def bloc_skate():
             lp_bloc("bande", (s * 2.21, 0, 0.5), (0.05, 3.6, 0.3), "m_tissu_b" if s < 0 else "m_cristal")
 
 
+# ----------------------------------------------------------------------------- Monsieur Lune, avant (services de nuit)
+
+VEILLEUR = {"v_manteau": (0.085, 0.12, 0.3), "v_revers": (0.2, 0.26, 0.55), "v_visage": (0.93, 0.92, 0.85), "v_joue": (0.96, 0.66, 0.62), "v_echarpe": (0.93, 0.7, 0.2),
+            "v_porte": (0.12, 0.32, 0.78), "v_cerne": (0.4, 0.36, 0.5), "v_fil": (0.03, 0.02, 0.03), "v_sang": (0.75, 0.1, 0.1), "v_chat": (0.16, 0.15, 0.2), "v_cuir": (0.4, 0.23, 0.12), "v_sourcil": (0.16, 0.2, 0.42)}
+LUNE = (1.0, 0.93, 0.7)
+
+
+def mats_veilleur():
+    for k, c in list(VEILLEUR.items()) + [("m_lune", LUNE), ("m_globe", (0.3, 0.33, 0.42))]:
+        m = bpy.data.materials.new(k)
+        m.use_nodes = True
+        b = m.node_tree.nodes.get("Principled BSDF")
+        b.inputs["Base Color"].default_value = (*c, 1)
+        b.inputs["Roughness"].default_value = 0.8
+        if k == "m_lune":
+            b.inputs["Emission Color"].default_value = (*c, 1)
+            b.inputs["Emission Strength"].default_value = 1.4
+        M[k] = m
+
+
+def _trait(nom, pts, r, mat, n=5):
+    for a, b in zip(pts, pts[1:]):
+        lp_tube(nom, a, b, r, mat, n=n)
+        lp_boule(nom, b, r * 1.02, mat)
+    lp_boule(nom, pts[0], r * 1.02, mat)
+
+
+def _croissant(nom, c, r, mat, ep=0.06, creux=0.45, n=14, ouvert=2.45):
+    """croissant plat, creux vers +X, dans le plan XZ"""
+    bm = bmesh.new()
+    ext, inn = [], []
+    for k in range(n + 1):
+        a = math.pi + (-1 + 2 * k / n) * ouvert * 0.75
+        e = V((math.cos(a), 0, math.sin(a))) * r
+        w = creux * r * max(math.cos((k / n - 0.5) * math.pi), 0.0) ** 0.8 + 0.015 * r
+        ext.append(e)
+        inn.append(e * (1 - w / r))
+    for y in (-ep, ep):
+        for l in (ext, inn):
+            for q in l:
+                bm.verts.new(V(c) + q + V((0, y, 0)))
+    bm.verts.ensure_lookup_table()
+    m = n + 1
+    v = bm.verts
+    for k in range(n):
+        bm.faces.new((v[k], v[k + 1], v[m + k + 1], v[m + k]))
+        bm.faces.new((v[2 * m + k], v[3 * m + k], v[3 * m + k + 1], v[2 * m + k + 1]))
+        bm.faces.new((v[k], v[2 * m + k], v[2 * m + k + 1], v[k + 1]))
+        bm.faces.new((v[m + k], v[m + k + 1], v[3 * m + k + 1], v[3 * m + k]))
+    for k in (0, n):
+        bm.faces.new((v[k], v[m + k], v[3 * m + k], v[2 * m + k]))
+    return _fin(nom, bm, mat)
+
+
+def _lanterne_ronde(c, r):
+    x, y, z = c
+    lp_boule("globe", (x, y, z), r, "m_lune", sub=2)
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        pts = [(x + math.cos(a) * r * 1.06 * math.sin(t), y + math.sin(a) * r * 1.06 * math.sin(t), z + r * 1.06 * math.cos(t)) for t in (0.35, 0.95, 1.57, 2.2, 2.8)]
+        _trait("cage", pts, r * 0.055, "m_metal", n=4)
+    lp_cone("haut", (x, y, z + r * 0.92), (x, y, z + r * 1.4), r * 0.5, "v_porte", n=8, r2=r * 0.16)
+    lp_cone("bas", (x, y, z - r * 1.16), (x, y, z - r * 0.9), r * 0.4, "v_porte", n=8, r2=r * 0.5)
+    _trait("anse", [(x + r * 0.26 * math.cos(t), y, z + r * 1.5 + r * 0.26 * math.sin(t)) for t in (0, 0.8, 1.57, 2.34, 3.14, 4.0, 4.7, 5.5, 6.28)], r * 0.05, "m_metal", n=4)
+
+
+def veilleur():
+    """Monsieur Lune quand il était un homme : grand manteau de nuit, écharpe jaune, visage rond et pâle. Les pièces du visage
+    s'échangent au fil des souvenirs : yeux, cernes, œil qui ne se ferme plus, bouche, fil."""
+    mats_veilleur()
+    with Piece("corps", (0, 0, 0)):
+        for s in (-1, 1):
+            lp_bloc("botte", (s * 0.17, -0.05, 0.1), (0.2, 0.4, 0.2), "v_cuir")
+            lp_tube("jambe", (s * 0.17, 0, 0.15), (s * 0.15, 0, 0.6), 0.09, "lp_noir")
+        lp_cone("jupe", (0, 0, 0.34), (0, 0, 1.05), 0.5, "v_manteau", n=10, r2=0.31)
+        lp_cone("buste", (0, 0, 1.03), (0, 0, 1.52), 0.32, "v_manteau", n=10, r2=0.24)
+        lp_cone("ourlet", (0, 0, 0.32), (0, 0, 0.4), 0.52, "v_revers", n=10, r2=0.5)
+        lp_bloc("pan", (0, -0.385, 0.72), (0.06, 0.05, 0.7), "v_revers", rot=(-0.27, 0, 0))
+        for k in range(4):
+            lp_boule("bouton", (0.1, -0.31 - 0.045 * max(1.12 - (0.62 + k * 0.2), 0) * 8, 0.62 + k * 0.2), 0.032, "m_or")
+        for s in (-1, 1):
+            lp_bloc("revers", (s * 0.12, -0.27, 1.38), (0.14, 0.05, 0.26), "v_revers", rot=(-0.15, s * 0.45, 0))
+        # écharpe
+        for k in range(9):
+            a = k * math.tau / 9
+            lp_boule("echarpe", (math.cos(a) * 0.23, math.sin(a) * 0.21, 1.56 + 0.02 * math.sin(a * 2)), 0.13, "v_echarpe", sz=0.8)
+        lp_bloc("pan_e", (-0.2, -0.27, 1.3), (0.16, 0.06, 0.46), "v_echarpe", rot=(-0.1, 0.12, 0))
+        # sacoche à lettres
+        lp_bloc("sacoche", (-0.44, -0.03, 0.78), (0.16, 0.42, 0.34), "v_cuir", rot=(0, -0.2, 0))
+        lp_bloc("rabat", (-0.5, -0.03, 0.88), (0.1, 0.44, 0.16), "lp_brun", rot=(0, -0.2, 0))
+        for k in range(3):
+            lp_bloc("lettre", (-0.42, -0.12 + k * 0.1, 1.0), (0.02, 0.2, 0.16), "m_tissu_bl", rot=(0.2 * (k - 1), 0, 0))
+        _trait("sangle", [(-0.4, -0.12, 0.95), (-0.2, -0.33, 1.15), (0.1, -0.31, 1.38), (0.27, -0.1, 1.52)], 0.025, "v_cuir", n=4)
+    with Piece("tete", (0, 0, 1.62)):
+        # tout rond, un peu en croissant : le menton et le front avancent
+        o = lp_boule("tete", (0, 0, 2.02), 0.44, "v_visage", sx=0.96, sy=0.8, sz=1.06, sub=3)
+        for v in o.data.vertices:
+            h = (v.co.z - 2.02) / 0.46
+            if v.co.y < 0:
+                v.co.y -= 0.1 * abs(h) ** 2.2
+        lp_cone("nez", (0, -0.33, 2.02), (0, -0.46, 1.99), 0.055, "v_joue", n=6, r2=0.025)
+        for s in (-1, 1):
+            lp_boule("oreille", (s * 0.42, 0.02, 2.0), 0.09, "v_visage", sx=0.5)
+            lp_boule("joue", (s * 0.24, -0.325, 1.93), 0.065, "v_joue", sy=0.3)
+        for k, (x, h, r) in enumerate(((-0.12, 0.16, 0.1), (0.0, 0.24, 0.11), (0.12, 0.17, 0.1), (0.05, 0.12, 0.14))):
+            lp_cone("meche", (x * 0.8, 0.02, 2.4), (x * 1.7 + 0.05, -0.05 + 0.03 * k, 2.44 + h), r, "v_revers", n=5)
+    def face(x, z):
+        """point du visage : y de la surface"""
+        d = max(1 - (x / 0.42) ** 2 - ((z - 2.02) / 0.466) ** 2, 0.02)
+        return -0.352 * math.sqrt(d) - 0.1 * abs((z - 2.02) / 0.46) ** 2.2
+    def arc(nom, x0, z0, l, f, r, mat, dy=0.012, n=6):
+        pts = []
+        for k in range(n + 1):
+            u = -1 + 2 * k / n
+            x, z = x0 + u * l, z0 + f * (1 - u * u)
+            pts.append((x, face(x, z) - dy, z))
+        _trait(nom, pts, r, mat, n=5)
+    pv = (0, 0, 1.62)
+    with Piece("yeux", pv):
+        for s in (-1, 1):
+            y = face(s * 0.15, 2.09)
+            lp_boule("oeil", (s * 0.15, y + 0.01, 2.09), 0.07, "lp_noir", sx=0.8, sy=0.4, sz=1.15, sub=2)
+            lp_boule("reflet", (s * 0.15 + 0.02, y - 0.022, 2.125), 0.02, "lp_blanc", sub=1)
+    with Piece("yeux_doux", pv):
+        for s in (-1, 1):
+            arc("oeil", s * 0.15, 2.07, 0.075, 0.05, 0.018, "lp_noir")
+    with Piece("sourcils", pv):
+        for s in (-1, 1):
+            arc("sourcil", s * 0.16, 2.21, 0.075, 0.025, 0.019, "v_sourcil")
+    with Piece("cernes", pv):
+        for s in (-1, 1):
+            arc("cerne", s * 0.15, 2.0, 0.085, -0.035, 0.02, "v_cerne", dy=0.0)
+            arc("cerne2", s * 0.155, 1.965, 0.06, -0.025, 0.012, "v_cerne", dy=0.0)
+    with Piece("oeil_g", pv):
+        # l'œil qui ne se ferme plus (à sa gauche)
+        y = face(0.16, 2.09)
+        lp_boule("bord", (0.16, y + 0.035, 2.09), 0.155, "v_cerne", sy=0.45, sub=2)
+        lp_boule("blanc", (0.16, y - 0.005, 2.09), 0.132, "m_tissu_bl", sy=0.55, sub=2)
+        lp_boule("iris", (0.155, y - 0.068, 2.085), 0.042, "v_sang", sy=0.35, sub=2)
+        lp_boule("pupille", (0.155, y - 0.082, 2.085), 0.018, "lp_noir", sy=0.4, sub=1)
+        for k in range(7):
+            a = k * 0.9 + 0.4
+            u = V((math.cos(a), 0, math.sin(a)))
+            p0, p1 = V((0.16, y - 0.052, 2.09)) + u * 0.066, V((0.16, y - 0.012, 2.09)) + u * 0.118
+            lp_tube("veine", p0, p1, 0.004, "v_sang", n=3)
+    with Piece("oeil_d", pv):
+        y = face(-0.15, 2.09)
+        lp_boule("oeil", (-0.15, y + 0.01, 2.09), 0.06, "lp_noir", sx=0.8, sy=0.4, sz=1.1, sub=2)
+    with Piece("sourire", pv):
+        arc("bouche", 0, 1.87, 0.17, -0.075, 0.016, "lp_noir", n=8)
+    with Piece("bouche", pv):
+        arc("bouche", 0, 1.8, 0.12, -0.012, 0.015, "lp_noir", n=6)
+    with Piece("rictus", pv):
+        arc("bouche", 0, 1.86, 0.25, -0.1, 0.018, "lp_noir", n=10)
+    with Piece("fils", pv):
+        for k in range(8):
+            u = -1 + 2 * k / 7
+            x, z = u * 0.23, 1.86 - 0.1 * (1 - u * u)
+            lp_tube("fil", (x - 0.012, face(x, z + 0.05) - 0.02, z + 0.05), (x + 0.012, face(x, z - 0.05) - 0.02, z - 0.05), 0.0095, "v_fil", n=4)
+        z = 1.86
+        lp_tube("bout", (0.24, face(0.24, z) - 0.02, z), (0.3, -0.42, z - 0.24), 0.007, "v_fil", n=4)
+        lp_tube("aiguille", (0.3, -0.42, z - 0.24), (0.33, -0.4, z - 0.4), 0.009, "m_metal", n=4)
+    with Piece("bras_g", (0.27, 0, 1.44)):
+        lp_boule("epaule", (0.28, 0, 1.42), 0.13, "v_manteau")
+        lp_tube("manche", (0.29, 0, 1.42), (0.44, -0.04, 0.98), 0.1, "v_manteau", n=8)
+        lp_cone("revers", (0.42, -0.035, 1.04), (0.45, -0.045, 0.93), 0.115, "v_revers", n=8, r2=0.13)
+        lp_boule("main", (0.46, -0.05, 0.86), 0.09, "v_visage", sub=2)
+    with Piece("bras_d", (-0.27, 0, 1.44)):
+        # le bras levé, la lanterne au bout de la perche
+        lp_boule("epaule", (-0.28, 0, 1.42), 0.13, "v_manteau")
+        lp_tube("bras", (-0.29, 0, 1.42), (-0.52, -0.08, 1.16), 0.1, "v_manteau", n=8)
+        lp_boule("coude", (-0.52, -0.08, 1.16), 0.105, "v_manteau")
+        lp_tube("avant", (-0.52, -0.08, 1.16), (-0.6, -0.36, 1.34), 0.095, "v_manteau", n=8)
+        lp_cone("revers", (-0.585, -0.3, 1.3), (-0.61, -0.4, 1.365), 0.11, "v_revers", n=8, r2=0.125)
+        lp_boule("main", (-0.62, -0.45, 1.4), 0.09, "v_visage", sub=2)
+        lp_tube("perche", (-0.6, -0.42, 0.5), (-0.66, -0.52, 2.5), 0.03, "m_bois", n=6)
+        _trait("crochet", [(-0.66, -0.52, 2.5), (-0.68, -0.6, 2.62), (-0.7, -0.74, 2.62), (-0.71, -0.82, 2.52)], 0.022, "m_metal", n=4)
+    with Piece("lanterne", (-0.71, -0.82, 2.5)):
+        _lanterne_ronde((-0.71, -0.82, 2.13), 0.22)
+
+
+def veilleuse():
+    """la lanterne de Monsieur Lune, seule"""
+    mats_veilleur()
+    with Piece("corps", (0, 0, 0)):
+        _lanterne_ronde((0, 0, 0), 0.22)
+
+
+def porte_bleue():
+    """la loge de Monsieur Lune : une porte ronde et bleue, une enseigne en croissant, le courrier que personne n'a ouvert"""
+    mats_veilleur()
+    with Piece("corps", (0, 0, 0)):
+        lp_bloc("socle", (0, 0.1, 0.12), (3.7, 3.3, 0.36), "m_pierre_f")
+        lp_bloc("murs", (0, 0.2, 1.65), (3.2, 2.8, 2.8), "m_enduit_b", effile=0.96)
+        for s in (-1, 1):
+            lp_bloc("angle", (s * 1.56, -1.18, 1.65), (0.2, 0.2, 2.85), "m_bois", rot=(0, -s * 0.02, 0))
+        lp_bloc("poutre", (0, -1.2, 2.95), (3.3, 0.2, 0.2), "m_bois")
+        toit("toit", (0, 0.2, 3.0), 3.3, 2.9, 2.3, "m_ardoise", 0.4, 0.25)
+        lp_bloc("cheminee", (1.0, 0.9, 4.5), (0.5, 0.5, 1.6), "m_pierre", rot=(0, 0.06, 0))
+        # la porte ronde
+        lp_cone("cadre", (-0.45, -1.1, 1.42), (-0.45, -1.36, 1.42), 1.08, "m_bois", n=16, r2=1.08)
+        lp_cone("porte", (-0.45, -1.2, 1.42), (-0.45, -1.42, 1.42), 0.92, "v_porte", n=16, r2=0.92)
+        for x in (-0.95, -0.62, -0.28, 0.05):
+            lp_bloc("planche", (x, -1.425, 1.42), (0.03, 0.03, 1.5 if abs(x + 0.45) < 0.3 else 1.1), "v_manteau")
+        lp_bloc("seuil", (-0.45, -1.55, 0.3), (1.7, 0.7, 0.24), "m_pierre_c")
+        lp_boule("poignee", (0.18, -1.5, 1.36), 0.075, "m_or", sub=2)
+        _croissant("judas", (-0.43, -1.45, 1.86), 0.24, "m_lune", ep=0.03)
+        lp_bloc("mot", (-0.5, -1.45, 1.22), (0.5, 0.03, 0.62), "m_tissu_bl", rot=(0, 0.07, 0))
+        for k in range(5):
+            lp_bloc("ligne", (-0.5 + 0.03 * math.sin(k * 2.0), -1.47, 1.4 - k * 0.085), (0.34 - 0.05 * (k % 2), 0.012, 0.018), "lp_noir", rot=(0, 0.07, 0))
+        lp_tube("clou", (-0.47, -1.44, 1.5), (-0.47, -1.55, 1.52), 0.025, "m_metal", n=5)
+        # fenêtre éteinte et sa jardinière
+        fenetre((1.0, -1.18, 1.75), (0, -1), "v_porte", 0.6, 0.8)
+        # l'enseigne : un croissant qui pend
+        lp_tube("potence", (1.62, -1.0, 3.0), (1.62, -2.3, 3.05), 0.05, "m_metal", n=5)
+        lp_tube("chaine", (1.62, -2.15, 3.03), (1.62, -2.15, 2.72), 0.02, "m_metal", n=4)
+    with Piece("pales_enseigne", (1.62, -2.15, 2.75)):
+        _croissant("enseigne", (1.67, -2.15, 2.2), 0.52, "m_lune", ep=0.05)
+        lp_boule("oeil", (1.3, -2.22, 2.32), 0.045, "lp_noir")
+    with Piece("courrier", (0, 0, 0)):
+        r = random.Random(4)
+        for k in range(46):
+            a, d = r.uniform(0, math.tau), r.uniform(0, 1) ** 0.6 * 0.95
+            h = (1 - d) * 0.75
+            lp_bloc("lettre", (0.75 + math.cos(a) * d * 0.75, -1.85 + math.sin(a) * d * 0.5, 0.08 + h * r.uniform(0.3, 1.0)), (0.34, 0.24, 0.03), r.choice(["m_tissu_bl", "m_pied_c", "m_tissu_j", "m_tissu_bl"]),
+                    rot=(r.uniform(-0.5, 0.5), r.uniform(-0.5, 0.5), r.uniform(0, 3)))
+        # le chat attend toujours
+        lp_boule("chat", (-1.55, -1.75, 0.3), 0.26, "v_chat", sx=1.25, sz=0.75, sub=2)
+        lp_boule("chat_t", (-1.27, -1.95, 0.32), 0.155, "v_chat", sub=2)
+        for s in (-1, 1):
+            lp_cone("oreille", (-1.27 + s * 0.08, -1.95, 0.42), (-1.27 + s * 0.11, -1.96, 0.56), 0.06, "v_chat", n=4)
+        _trait("queue", [(-1.85, -1.7, 0.2), (-1.8, -2.0, 0.14), (-1.55, -2.08, 0.13), (-1.4, -2.05, 0.15)], 0.055, "v_chat", n=5)
+
+
+def reverbere():
+    """réverbère de la tournée : col de cygne et globe rond, éteint (la pièce « globe » s'allume en jeu)"""
+    mats_veilleur()
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("socle", (0, 0, 0), (0, 0, 0.5), 0.3, "m_metal", n=8, r2=0.16)
+        lp_tube("fut", (0, 0, 0.4), (0, 0, 3.3), 0.075, "v_manteau", n=8)
+        for z in (0.55, 1.9, 3.2):
+            lp_tube("bague", (0, 0, z), (0, 0, z + 0.1), 0.115, "m_metal", n=8)
+        _trait("col", [(0, 0, 3.3), (0.02, 0, 3.7), (0.2, 0, 4.0), (0.5, 0, 4.06), (0.74, 0, 3.86), (0.78, 0, 3.62)], 0.05, "v_manteau", n=6)
+        _croissant("lune", (0.3, 0, 3.5), 0.26, "m_metal", ep=0.03)
+        lp_cone("capot", (0.78, 0, 3.44), (0.78, 0, 3.66), 0.3, "m_metal", n=8, r2=0.08)
+    with Piece("globe", (0.78, 0, 3.2)):
+        lp_boule("globe", (0.78, 0, 3.2), 0.27, "m_globe", sub=2)
+
+
+OBJETS_VEILLEUR = [veilleur, veilleuse, porte_bleue, reverbere]
+
 OBJETS_FLORE = [chene_geant, bouleau, saule, cerisier, arbre_magique, fougere, souche, tronc_couche, champignons, pierres,
                 nenuphar, herbe_haute, buisson_fleuri, autel, pilier_ruine, arche_ruine, parchemin,
                 torii_noir, torii_rouge, os_geant, totem_gobelin, pic_glace,
@@ -849,7 +1100,7 @@ OBJETS = [maison_a, maison_b, maison_c, maison_pierre, tour, rempart, porte_vill
           echoppe_r, echoppe_b, tableau_quetes, tonneau, caisse, charrette, lanterne,
           arbre_rond, arbre_haut, arbre_automne, arbre_sombre, sapin, sapin_neige, arbre_mort, cactus, palmier, buisson,
           rocher, rocher_grand, rocher_desert, rocher_neige, roseaux, fleurs, herbe, champi_geant, champi_geant_t, cristaux,
-          ile_flottante] + OBJETS_FLORE
+          ile_flottante] + OBJETS_FLORE + OBJETS_VEILLEUR
 
 ## objets qui ont une version simplifiée pour le lointain
 LOD_POUR = {"arbre_rond", "arbre_haut", "arbre_automne", "arbre_sombre", "sapin", "sapin_neige", "arbre_mort", "cactus", "palmier",
