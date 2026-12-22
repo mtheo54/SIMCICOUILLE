@@ -1,0 +1,903 @@
+class_name Heros
+extends CharacterBody3D
+## Le héros jouable du monde du dessus, en TROISIÈME PERSONNE (tools/blender/make_heros.py, squelette de 16 os).
+##
+## Déplacements repris de Twisted (sans glisser le long des murs) :
+##   course rapide permanente · Maj : dash (3 charges qui se rechargent, une fois en l'air) · Espace : saut
+##   (tampon et marge au bord du vide), dash-saut, glissade-saut, sauts muraux (3 par saut) ·
+##   C ou Ctrl : glissade au sol / écrasement en l'air ; sauter juste après un écrasement fait rebondir très haut.
+## Double saut selon la classe :
+##   athlète : salto arrière · magicien : un sort frappe le sol là où l'on vise (dégâts, onde de choc, recul) ·
+##   scientifique : réacteur dorsal et mini-mitrailleuses qui tirent vers le bas tant qu'on tient Espace ·
+##   autres classes : petite vrille.
+## Animation : les os sont tournés par code ; chaque os suit sa pose par un ressort (mouvement fluide de
+## dessin animé, léger dépassement), plus un écrasement-étirement de tout le corps.
+
+const MARCHE := 11.0
+const GLISSE := 17.0
+const ACCEL := 110.0
+const ACCEL_AIR := 40.0
+const FREIN_EXCES := 14.0
+const SAUT := 9.6
+const DOUBLE := 9.0
+const GRAVITE := 27.0
+const MUR_HAUT := 10.0
+const MUR_POUSSE := 10.0
+const SAUTS_MUR := 3
+const PIQUE := 55.0
+const REBOND := 0.55
+const DASH_SAUT := 0.8
+const DASH_DIST := 7.0
+const DASH_DUREE := 0.18
+const DASH_CHARGES := 3
+const DASH_RECHARGE := 0.9
+const CARBURANT := 1.3                    # secondes de réacteur (scientifique)
+const CLASSES := ["aventurier", "athlete", "magicien", "scientifique"]
+
+var classe := "aventurier"
+var gen: GenMonde
+var cam: Camera3D
+var pivot_cam: Node3D
+var bras_cam: SpringArm3D
+var modele: Node3D                         # tourné vers la direction de course
+var salto: Node3D                          # pivot des saltos (au bassin)
+var corps: Node3D                          # le .glb
+var squelette: Skeleton3D
+var actif := true
+var yaw_cam := 0.0
+var pitch_cam := -0.25
+
+# entrées forcées (captures automatiques)
+var force_entree := Vector2.ZERO
+var force_saut := false                    # appui (une image)
+var force_saut_tenu := false
+var force_dash := false
+var force_c := false
+var force_c_tenu := false
+
+# état du mouvement
+var au_sol := true
+var _coyote := 0.0
+var _tampon := 0.0
+var _sauts_air := 1
+var _sauts_mur := 0
+var _verrou_air := 0.0
+var _dash_air := 1
+var dash_charges := float(DASH_CHARGES)
+var _dash_t := 0.0
+var _dash_vit := Vector3.ZERO
+var _dash_en_l_air := false
+var glisse := false
+var _glisse_dir := Vector3.FORWARD
+var _glisse_vit := 0.0
+var pique := false
+var _pique_depuis := 0.0
+var _ecrase_t := -9.0
+var _ecrase_h := 0.0
+var _mur_n := Vector3.ZERO
+var _vitesse_plate := 0.0
+var _cap := 0.0                            # direction du corps
+var carburant := CARBURANT
+var reacteur := false
+var _t := 0.0
+var _anim := "repos"
+var _anim_t := 0.0
+var _salto_t := -1.0
+var _salto_duree := 0.45
+var _salto_tours := -1.0
+var _atterri := 0.0
+var _frappe := 0.0
+var _cadence := 0.0
+var _secousse := 0.0
+var _clic_saut := false
+var _clic_dash := false
+var _clic_c := false
+
+# os et poses
+var _idx := {}
+var _rest_g := {}
+var _rest_l := {}
+var _rest_pos := {}
+var _etat := {}                            # os -> {r, v, c}
+var _bassin_y := 0.0
+var _bassin_vy := 0.0
+var _bassin_cible := 0.0
+var _s := 0.0                              # écrasement global
+var _vs := 0.0
+var _flammes: Array[GPUParticles3D] = []
+var _canons: Array[Node3D] = []
+
+signal impact_sol(pos: Vector3, force: float)
+
+
+func preparer(g: GenMonde, camera: Camera3D) -> void:
+	gen = g
+	cam = camera
+	collision_layer = 2
+	collision_mask = 1
+	floor_max_angle = deg_to_rad(50.0)
+	floor_snap_length = 0.4
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.35
+	cap.height = 1.7
+	cs.shape = cap
+	cs.position.y = 0.85
+	add_child(cs)
+	modele = Node3D.new()
+	add_child(modele)
+	salto = Node3D.new()
+	salto.position.y = 0.85
+	modele.add_child(salto)
+	pivot_cam = Node3D.new()
+	pivot_cam.top_level = true
+	add_child(pivot_cam)
+	bras_cam = SpringArm3D.new()
+	bras_cam.spring_length = 4.6
+	bras_cam.margin = 0.3
+	bras_cam.collision_mask = 1
+	var sph := SphereShape3D.new()
+	sph.radius = 0.25
+	bras_cam.shape = sph
+	pivot_cam.add_child(bras_cam)
+	cam.reparent(bras_cam, false)
+	cam.transform = Transform3D.IDENTITY
+	changer_classe(classe)
+
+
+func changer_classe(c: String) -> void:
+	classe = c
+	if corps:
+		corps.queue_free()
+	_flammes.clear()
+	_canons.clear()
+	corps = (load("res://assets/heros/heros_%s.glb" % c) as PackedScene).instantiate()
+	salto.add_child(corps)
+	corps.position.y = -0.85
+	Toon.appliquer(corps, 0.012, false)
+	for mi in corps.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	squelette = corps.find_children("*", "Skeleton3D", true, false)[0]
+	_idx.clear()
+	_rest_g.clear()
+	_rest_l.clear()
+	_etat.clear()
+	for i in squelette.get_bone_count():
+		var n := squelette.get_bone_name(i)
+		_idx[n] = i
+		_rest_g[n] = squelette.get_bone_global_rest(i).basis.orthonormalized()
+		_rest_l[n] = squelette.get_bone_rest(i).basis
+		_rest_pos[n] = squelette.get_bone_rest(i).origin
+		_etat[n] = {"r": Vector3.ZERO, "v": Vector3.ZERO, "c": Vector3.ZERO}
+	if c == "scientifique":
+		# flammes du réacteur et bouches des mitrailleuses, accrochées au torse
+		var ba := BoneAttachment3D.new()
+		squelette.add_child(ba)
+		ba.bone_name = "torse"
+		for s in [-1.0, 1.0]:
+			var f := _flamme()
+			ba.add_child(f)
+			f.position = Vector3(s * 0.1, 0.82 - 0.98, -0.28)
+			_flammes.append(f)
+			var b := Node3D.new()
+			ba.add_child(b)
+			b.position = Vector3(s * 0.24, 0.68 - 0.98, -0.24)
+			_canons.append(b)
+
+
+func _flamme() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, -1, 0)
+	pm.spread = 10.0
+	pm.initial_velocity_min = 6.0
+	pm.initial_velocity_max = 9.0
+	pm.gravity = Vector3.ZERO
+	pm.damping_min = 8.0
+	pm.damping_max = 10.0
+	pm.scale_min = 0.6
+	pm.scale_max = 1.1
+	var g := Gradient.new()
+	g.set_color(0, Color(3.0, 2.4, 1.2, 1.0))
+	g.add_point(0.35, Color(2.5, 0.9, 0.2, 0.9))
+	g.set_color(g.get_point_count() - 1, Color(0.3, 0.3, 0.3, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	pm.color_ramp = gt
+	var cv := Curve.new()
+	cv.add_point(Vector2(0, 0.6))
+	cv.add_point(Vector2(0.3, 1.0))
+	cv.add_point(Vector2(1, 0.1))
+	var ct := CurveTexture.new()
+	ct.curve = cv
+	pm.scale_curve = ct
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.22, 0.22)
+	q.material = Vfx.mat_particule(true)
+	p.draw_pass_1 = q
+	p.amount = 40
+	p.lifetime = 0.25
+	p.local_coords = false
+	p.emitting = false
+	return p
+
+
+# ---------------------------------------------------------------------------------------------- entrées
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not actif:
+		return
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		yaw_cam -= e.relative.x * 0.0025
+		pitch_cam = clampf(pitch_cam - e.relative.y * 0.0025, -1.2, 0.7)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		match e.physical_keycode:
+			KEY_SPACE:
+				_clic_saut = true
+			KEY_SHIFT:
+				_clic_dash = true
+			KEY_C, KEY_CTRL:
+				_clic_c = true
+			KEY_K:
+				changer_classe(CLASSES[(CLASSES.find(classe) + 1) % CLASSES.size()])
+
+
+func _souhait() -> Vector3:
+	var v := force_entree
+	if actif:
+		if Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			v.y += 1
+		if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			v.y -= 1
+		if Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			v.x -= 1
+		if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			v.x += 1
+	if v.length() > 1.0:
+		v = v.normalized()
+	var avant := Vector3(-sin(yaw_cam), 0, -cos(yaw_cam))
+	var droite := Vector3(cos(yaw_cam), 0, -sin(yaw_cam))
+	return avant * v.y + droite * v.x
+
+
+func _tenu_saut() -> bool:
+	return force_saut_tenu or (actif and Input.is_physical_key_pressed(KEY_SPACE))
+
+
+func _tenu_c() -> bool:
+	return force_c_tenu or (actif and (Input.is_physical_key_pressed(KEY_C) or Input.is_physical_key_pressed(KEY_CTRL)))
+
+
+# ---------------------------------------------------------------------------------------------- physique
+
+func _physics_process(dt: float) -> void:
+	_t += dt
+	_anim_t += dt
+	var souhait := _souhait()
+	var bouge := souhait.length() > 0.1
+	var appui_saut := _clic_saut or force_saut
+	var appui_dash := _clic_dash or force_dash
+	var appui_c := _clic_c or force_c
+	_clic_saut = false
+	_clic_dash = false
+	_clic_c = false
+	force_saut = false
+	force_dash = false
+	force_c = false
+	dash_charges = minf(float(DASH_CHARGES), dash_charges + dt / DASH_RECHARGE)
+	var hauteur_sol := position.y - _sol_sous()
+
+	# écrasement (en l'air) et glissade (au sol)
+	if appui_c and not au_sol and not pique and hauteur_sol > 0.8:
+		pique = true
+		_pique_depuis = position.y
+		_anim_en("ecrasement")
+		_dash_t = 0.0
+		velocity = Vector3(0, -PIQUE, 0)
+	var veut_glisser := _tenu_c() and au_sol and not pique and _dash_t <= 0.0
+	if veut_glisser and not glisse:
+		var v2 := Vector3(velocity.x, 0, velocity.z)
+		_glisse_dir = v2.normalized() if v2.length() > 3.0 else (souhait.normalized() if bouge else _avant())
+		glisse = true
+		_glisse_vit = maxf(GLISSE, v2.length())
+		impact(-0.25)
+		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.1, "poussiere", 10, 0.6)
+	if glisse and not veut_glisser:
+		glisse = false
+
+	# dash
+	if appui_dash and dash_charges >= 1.0 and not pique and (au_sol or _dash_air > 0):
+		var d := souhait.normalized() if bouge else _avant()
+		dash_charges -= 1.0
+		_dash_t = DASH_DUREE
+		_dash_vit = d * (DASH_DIST / DASH_DUREE)
+		_dash_en_l_air = not au_sol
+		if not au_sol:
+			_dash_air -= 1
+		glisse = false
+		_cap = atan2(d.x, d.z)
+		_anim_en("dash")
+		impact(0.25)
+		_secousse = maxf(_secousse, 0.15)
+		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.9, "magie", 18, 0.7, Color(0.55, 0.9, 1.0))
+
+	if appui_saut:
+		_tampon = 0.12
+	_tampon = maxf(_tampon - dt, 0.0)
+	_coyote = 0.1 if au_sol else maxf(_coyote - dt, 0.0)
+	_verrou_air = maxf(_verrou_air - dt, 0.0)
+	_mur_n = Vector3.ZERO if au_sol else _sonder_mur()
+
+	if not (_dash_t > 0.0 and _dash_en_l_air) and not reacteur:
+		velocity.y -= GRAVITE * dt
+	if glisse:
+		var vise := souhait.normalized() if bouge else _glisse_dir
+		var ang := _glisse_dir.signed_angle_to(vise, Vector3.UP)
+		_glisse_dir = _glisse_dir.rotated(Vector3.UP, clampf(ang, -1.6 * dt, 1.6 * dt)).normalized()
+		_glisse_vit += (GLISSE - _glisse_vit) * minf(1.0, dt * 1.2)
+		velocity.x = _glisse_dir.x * _glisse_vit
+		velocity.z = _glisse_dir.z * _glisse_vit
+		_cap = atan2(_glisse_dir.x, _glisse_dir.z)
+		if int(_t * 25.0) % 2 == 0:
+			Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.05, "poussiere", 2, 0.4)
+	elif _dash_t > 0.0:
+		_dash_t -= dt
+		velocity.x = _dash_vit.x
+		velocity.z = _dash_vit.z
+		if _dash_en_l_air:
+			velocity.y = 0.0
+		if _dash_t <= 0.0:
+			var d := _dash_vit.normalized()
+			var v := 16.0 if _dash_en_l_air else MARCHE * 1.3
+			velocity.x = d.x * v
+			velocity.z = d.z * v
+	elif not pique:
+		# au sol : accélération franche, l'excès de vitesse retombe doucement ; en l'air : l'élan est conservé
+		var cur := Vector2(velocity.x, velocity.z).length()
+		var trop := cur > MARCHE + 0.5
+		var acc: float
+		var maxi := MARCHE
+		if au_sol:
+			acc = FREIN_EXCES if trop else ACCEL
+		else:
+			acc = ACCEL_AIR * (0.15 if _verrou_air > 0.0 else 1.0)
+			maxi = maxf(MARCHE, cur)
+		var tx := souhait.x * maxi
+		var tz := souhait.z * maxi
+		if not au_sol and not bouge:
+			tx = velocity.x * (1.0 - 0.25 * dt)
+			tz = velocity.z * (1.0 - 0.25 * dt)
+		elif au_sol and trop and bouge:
+			tx = souhait.x * (cur - FREIN_EXCES * dt)
+			tz = souhait.z * (cur - FREIN_EXCES * dt)
+			acc = ACCEL
+		acc *= dt
+		var dv := Vector2(tx - velocity.x, tz - velocity.z)
+		if dv.length() <= acc:
+			velocity.x = tx
+			velocity.z = tz
+		else:
+			dv = dv.normalized() * acc
+			velocity.x += dv.x
+			velocity.z += dv.y
+		if bouge:
+			_cap = lerp_angle(_cap, atan2(souhait.x, souhait.z), 1.0 - exp(-dt * (14.0 if au_sol else 6.0)))
+
+	# sauts
+	if _tampon > 0.0 and _dash_t > 0.0 and not _dash_en_l_air:
+		# dash-saut : on garde presque toute la vitesse du dash
+		_dash_t = 0.0
+		velocity.x = _dash_vit.x * DASH_SAUT
+		velocity.z = _dash_vit.z * DASH_SAUT
+		velocity.y = SAUT * 0.9
+		_decoller()
+		_anim_en("saut")
+		impact(0.4)
+	if _tampon > 0.0 and _dash_t <= 0.0 and not pique:
+		if au_sol or _coyote > 0.0:
+			var rebond := 0.0
+			if _t - _ecrase_t < 0.25:
+				rebond = minf(20.0, _ecrase_h * REBOND + 6.0)
+				Vfx.onde(get_parent(), global_position + Vector3.UP * 0.2, Color(1.0, 0.45, 0.25), 4.0, 0.4)
+			velocity.y = SAUT + rebond
+			_decoller()
+			glisse = false
+			_anim_en("saut")
+			impact(0.35)
+			Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.1, "poussiere", 6, 0.5)
+		elif _mur_n != Vector3.ZERO and _sauts_mur < SAUTS_MUR:
+			velocity = Vector3(_mur_n.x * MUR_POUSSE, MUR_HAUT, _mur_n.z * MUR_POUSSE)
+			_sauts_mur += 1
+			_verrou_air = 0.22
+			_tampon = 0.0
+			_cap = atan2(_mur_n.x, _mur_n.z)
+			_anim_en("mur")
+			impact(-0.3)
+			Vfx.gerbe(get_parent(), global_position - _mur_n * 0.35 + Vector3.UP * 0.9, "poussiere", 8, 0.6)
+		elif _sauts_air > 0:
+			_sauts_air -= 1
+			_tampon = 0.0
+			_double_saut()
+	# réacteur du scientifique : tant qu'on tient Espace et qu'il reste du carburant
+	if reacteur:
+		if _tenu_saut() and carburant > 0.0 and not au_sol:
+			carburant -= dt
+			velocity.y = move_toward(velocity.y, 7.5, 60.0 * dt)
+			_mitrailler(dt)
+		else:
+			_couper_reacteur()
+
+	var avant_sol := au_sol
+	var chute := velocity.y
+	move_and_slide()
+	au_sol = is_on_floor()
+	if au_sol and not avant_sol:
+		_atterrir(chute)
+	if au_sol:
+		_sauts_air = 1
+		_sauts_mur = 0
+		_dash_air = 1
+		carburant = minf(CARBURANT, carburant + dt * 2.0)
+	_vitesse_plate = Vector2(velocity.x, velocity.z).length()
+	if position.y < GenMonde.NIVEAU_EAU - 3.0 and gen:
+		# tombé à l'eau : on ressort sur la berge la plus proche
+		velocity = Vector3.ZERO
+		position.y = gen.hauteur(position.x, position.z) + 2.0
+	_animer(dt, souhait)
+	_camera(dt)
+
+
+func _decoller() -> void:
+	au_sol = false
+	_coyote = 0.0
+	_tampon = 0.0
+	_sauts_air = 1
+	_sauts_mur = 0
+
+
+func _avant() -> Vector3:
+	return Vector3(sin(_cap), 0, cos(_cap))
+
+
+func _sol_sous() -> float:
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 60.0, 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return (r.position as Vector3).y if not r.is_empty() else position.y - 60.0
+
+
+func _sonder_mur() -> Vector3:
+	var esp := get_world_3d().direct_space_state
+	var meilleur := Vector3.ZERO
+	var dmin := INF
+	for k in 8:
+		var a := k * TAU / 8.0
+		var d := Vector3(cos(a), 0, sin(a))
+		var o := global_position + Vector3.UP * 0.9
+		var q := PhysicsRayQueryParameters3D.create(o, o + d * 0.75, 1)
+		var r := esp.intersect_ray(q)
+		if r.is_empty():
+			continue
+		var n: Vector3 = r.normal
+		if absf(n.y) > 0.55:
+			continue
+		var dist := o.distance_to(r.position)
+		if dist < dmin:
+			dmin = dist
+			meilleur = Vector3(n.x, 0, n.z).normalized()
+	return meilleur
+
+
+func _double_saut() -> void:
+	match classe:
+		"athlete":
+			velocity.y = DOUBLE + 1.5
+			_salto_t = 0.0
+			_salto_duree = 0.5
+			_salto_tours = -1.0               # salto arrière
+			_anim_en("salto")
+			impact(0.4)
+			Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.6, "magie", 14, 0.6, Color(0.4, 1.0, 0.85))
+		"magicien":
+			velocity.y = DOUBLE + 0.5
+			_anim_en("frappe")
+			_frappe = 0.45
+			_lancer_frappe()
+		"scientifique":
+			velocity.y = maxf(velocity.y, 4.0)
+			reacteur = true
+			_anim_en("reacteur")
+			for f in _flammes:
+				f.emitting = true
+		_:
+			velocity.y = DOUBLE
+			_salto_t = 0.0
+			_salto_duree = 0.38
+			_salto_tours = 1.0
+			_anim_en("salto")
+			impact(0.3)
+
+
+func _couper_reacteur() -> void:
+	reacteur = false
+	for f in _flammes:
+		f.emitting = false
+
+
+## Magicien : le sort part du bâton vers le sol, là où l'on vise (sinon droit devant, en bas)
+func _lancer_frappe() -> void:
+	var depart := global_position + Vector3.UP * 1.6 + _avant() * 0.3
+	var cible := global_position + _avant() * 5.0 + Vector3.DOWN * 2.0
+	if cam:
+		var o := cam.global_position
+		var d := -cam.global_basis.z
+		var q := PhysicsRayQueryParameters3D.create(o, o + d * 40.0, 1)
+		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		if not r.is_empty() and (r.position as Vector3).y < global_position.y:
+			cible = r.position
+		else:
+			var s := Vector3(d.x, 0, d.z).normalized()
+			var sol := global_position + s * 7.0
+			sol.y = _sol_sous() if gen == null else gen.hauteur(sol.x, sol.z)
+			cible = sol
+	var boule := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.28
+	sm.height = 0.56
+	boule.mesh = sm
+	boule.material_override = Vfx.mat_lumiere(Color(0.75, 0.45, 1.0), 1.0)
+	get_parent().add_child(boule)
+	boule.global_position = depart
+	Vfx.flash(get_parent(), depart, Color(0.7, 0.4, 1.0), 4.0, 6.0, 0.25)
+	var duree := clampf(depart.distance_to(cible) / 45.0, 0.08, 0.6)
+	var tw := boule.create_tween()
+	tw.tween_property(boule, "global_position", cible, duree).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		var p: Vector3 = boule.global_position
+		boule.queue_free()
+		Vfx.onde(get_parent(), p + Vector3.UP * 0.15, Color(0.7, 0.4, 1.0), 7.0, 0.45)
+		Vfx.boule(get_parent(), p, Color(0.8, 0.5, 1.0), 2.2, 0.35)
+		Vfx.gerbe(get_parent(), p + Vector3.UP * 0.3, "magie", 40, 1.2, Color(0.75, 0.45, 1.0))
+		Vfx.gerbe(get_parent(), p, "poussiere", 16, 1.0)
+		Vfx.flash(get_parent(), p + Vector3.UP, Color(0.8, 0.5, 1.0), 8.0, 12.0, 0.35)
+		_secousse = maxf(_secousse, 0.35)
+		impact_sol.emit(p, 1.0)
+		for c in get_tree().get_nodes_in_group("cibles"):
+			if c is Node3D and (c as Node3D).global_position.distance_to(p) < 5.0 and c.has_method("subir"):
+				c.subir(25.0, ((c as Node3D).global_position - p).normalized() * 8.0 + Vector3.UP * 4.0))
+
+
+## Scientifique : rafales des deux mini-mitrailleuses vers le bas et l'avant
+func _mitrailler(dt: float) -> void:
+	_cadence -= dt
+	if _cadence > 0.0:
+		return
+	_cadence = 0.045
+	var esp := get_world_3d().direct_space_state
+	for b in _canons:
+		var o := b.global_position
+		var d := (Vector3.DOWN * 1.0 + _avant() * 0.35 + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12))).normalized()
+		var q := PhysicsRayQueryParameters3D.create(o, o + d * 60.0, 1)
+		var r := esp.intersect_ray(q)
+		var fin: Vector3 = r.position if not r.is_empty() else o + d * 60.0
+		_traceur(o, fin)
+		if not r.is_empty():
+			Vfx.gerbe(get_parent(), fin + Vector3.UP * 0.05, "etincelles", 4, 0.35)
+			if randf() < 0.35:
+				Vfx.gerbe(get_parent(), fin, "poussiere", 2, 0.4)
+			for c in get_tree().get_nodes_in_group("cibles"):
+				if c is Node3D and (c as Node3D).global_position.distance_to(fin) < 1.6 and c.has_method("subir"):
+					c.subir(3.0, d * 2.0)
+		impact_sol.emit(fin, 0.1)
+	_secousse = maxf(_secousse, 0.05)
+
+
+func _traceur(a: Vector3, b: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	var L := minf(a.distance_to(b), 6.0)
+	bm.size = Vector3(0.04, 0.04, L)
+	mi.mesh = bm
+	mi.material_override = Vfx.mat_lumiere(Color(1.0, 0.85, 0.4), 1.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(mi)
+	var d := (b - a).normalized()
+	mi.global_position = a + d * L * 0.5
+	mi.look_at(mi.global_position + d, Vector3.UP if absf(d.y) < 0.99 else Vector3.FORWARD)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "global_position", b - d * L * 0.5, 0.06)
+	tw.tween_callback(mi.queue_free)
+
+
+func _atterrir(chute: float) -> void:
+	_couper_reacteur()
+	_salto_t = -1.0
+	salto.rotation = Vector3.ZERO
+	if pique:
+		pique = false
+		_ecrase_t = _t
+		_ecrase_h = maxf(0.0, _pique_depuis - position.y)
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_anim_en("impact")
+		impact(-0.6)
+		_secousse = maxf(_secousse, 0.25 + minf(_ecrase_h / 40.0, 0.4))
+		var r := 1.5 + minf(2.5, _ecrase_h / 5.0)
+		Vfx.onde(get_parent(), global_position + Vector3.UP * 0.15, Color(1.0, 0.45, 0.25), r * 2.0, 0.45)
+		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.2, "poussiere", 24, 1.0 + r * 0.3)
+		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.2, "etincelles", 16, 0.8)
+		impact_sol.emit(global_position, r)
+		for c in get_tree().get_nodes_in_group("cibles"):
+			if c is Node3D and (c as Node3D).global_position.distance_to(global_position) < r * 1.6 and c.has_method("subir"):
+				c.subir(10.0 + _ecrase_h, ((c as Node3D).global_position - global_position).normalized() * 9.0 + Vector3.UP * 5.0)
+	elif chute < -6.0:
+		_atterri = clampf(-chute / 20.0, 0.2, 1.0)
+		impact(-minf(0.5, -chute * 0.02))
+		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.1, "poussiere", 10 if chute < -12.0 else 5, 0.7)
+		if chute < -11.0:
+			_anim_en("atterrissage")
+
+
+func impact(force: float) -> void:
+	_vs += force * 9.0
+
+
+# ---------------------------------------------------------------------------------------------- animation
+
+func _anim_en(n: String) -> void:
+	_anim = n
+	_anim_t = 0.0
+
+
+## Pose cible d'un os : rotation (axes du personnage : x avant/arrière, y torsion, z côté)
+func _p(os: String, r: Vector3) -> void:
+	if _etat.has(os):
+		_etat[os].c = r
+
+
+func _animer(dt: float, souhait: Vector3) -> void:
+	if squelette == null:
+		return
+	var vit := _vitesse_plate
+	var k := clampf(vit / MARCHE, 0.0, 1.4)
+	var phase := _t * (7.0 + vit * 0.55)
+	var s := sin(phase)
+	var c := cos(phase)
+	_bassin_cible = 0.0
+	# fin des animations ponctuelles
+	match _anim:
+		"dash":
+			if _dash_t <= 0.0:
+				_anim = ""
+		"ecrasement":
+			if not pique:
+				_anim = ""
+		"impact", "atterrissage":
+			if _anim_t > 0.3:
+				_anim = ""
+		"mur", "saut":
+			if _anim_t > 0.35 or au_sol:
+				_anim = ""
+		"salto":
+			if _salto_t < 0.0:
+				_anim = ""
+		"frappe":
+			if _anim_t > 0.5:
+				_anim = ""
+		"reacteur":
+			if not reacteur:
+				_anim = ""
+	var etat := _anim
+	if etat == "":
+		if glisse:
+			etat = "glissade"
+		elif not au_sol:
+			etat = "monte" if velocity.y > 1.0 else "chute"
+		elif vit > 1.0:
+			etat = "course"
+		else:
+			etat = "repos"
+	for n in _etat:
+		_etat[n].c = Vector3.ZERO
+	match etat:
+		"repos":
+			var r := sin(_t * 2.2)
+			_p("torse", Vector3(0.04 + r * 0.025, sin(_t * 0.5) * 0.1, 0))
+			_p("tete", Vector3(-0.05, sin(_t * 0.7) * 0.35, sin(_t * 0.9) * 0.05))
+			_p("bras_g", Vector3(0.05, 0, -0.25 + r * 0.04))
+			_p("bras_d", Vector3(0.05, 0, 0.25 - r * 0.04))
+			_p("avbras_g", Vector3(-0.25, 0, 0))
+			_p("avbras_d", Vector3(-0.25, 0, 0))
+			_p("echarpe", Vector3(-0.2 + r * 0.05, 0, sin(_t * 1.3) * 0.15))
+			_bassin_cible = r * 0.01
+		"course":
+			_p("cuisse_g", Vector3(-s * 0.95 * k, 0, 0))
+			_p("cuisse_d", Vector3(s * 0.95 * k, 0, 0))
+			_p("jambe_g", Vector3((0.15 + maxf(0.0, c) * 1.5) * k, 0, 0))
+			_p("jambe_d", Vector3((0.15 + maxf(0.0, -c) * 1.5) * k, 0, 0))
+			_p("pied_g", Vector3(-maxf(0.0, c) * 0.4 * k, 0, 0))
+			_p("pied_d", Vector3(-maxf(0.0, -c) * 0.4 * k, 0, 0))
+			_p("bras_g", Vector3(s * 0.9 * k, 0, -0.35))
+			_p("bras_d", Vector3(-s * 0.9 * k, 0, 0.35))
+			_p("avbras_g", Vector3(-1.2, 0, 0))
+			_p("avbras_d", Vector3(-1.2, 0, 0))
+			_p("torse", Vector3(0.28 * k, s * 0.25 * k, 0))
+			_p("hanches", Vector3(0, -s * 0.2 * k, 0))
+			_p("tete", Vector3(-0.2 * k, -s * 0.1, 0))
+			_p("echarpe", Vector3(-0.9 * k + sin(_t * 14.0) * 0.18, 0, sin(_t * 9.0) * 0.2))
+			_bassin_cible = absf(c) * 0.07 * k - 0.03 * k
+		"glissade":
+			_p("hanches", Vector3(-0.45, 0, 0))
+			_p("torse", Vector3(-0.15, 0.2, 0))
+			_p("cuisse_g", Vector3(-1.1, 0, 0.1))
+			_p("jambe_g", Vector3(0.1, 0, 0))
+			_p("cuisse_d", Vector3(0.2, 0, -0.1))
+			_p("jambe_d", Vector3(1.9, 0, 0))
+			_p("bras_g", Vector3(0.6, 0, -0.9))
+			_p("bras_d", Vector3(-1.0, 0, 0.4))
+			_p("avbras_d", Vector3(-0.5, 0, 0))
+			_p("tete", Vector3(0.25, -0.2, 0))
+			_p("echarpe", Vector3(-1.3 + sin(_t * 16.0) * 0.15, 0, 0))
+			_bassin_cible = -0.42
+		"monte", "saut":
+			_p("cuisse_g", Vector3(-1.1, 0, 0))
+			_p("jambe_g", Vector3(1.5, 0, 0))
+			_p("cuisse_d", Vector3(0.35, 0, 0))
+			_p("jambe_d", Vector3(0.7, 0, 0))
+			_p("bras_g", Vector3(-0.6, 0, -1.2))
+			_p("bras_d", Vector3(0.5, 0, 1.0))
+			_p("avbras_g", Vector3(-0.6, 0, 0))
+			_p("torse", Vector3(-0.1, 0, 0))
+			_p("tete", Vector3(-0.2, 0, 0))
+			_p("echarpe", Vector3(0.4, 0, 0))
+		"chute":
+			var f := sin(_t * 10.0) * 0.1
+			_p("cuisse_g", Vector3(-0.5, 0, 0.1))
+			_p("jambe_g", Vector3(0.6, 0, 0))
+			_p("cuisse_d", Vector3(-0.2, 0, -0.1))
+			_p("jambe_d", Vector3(0.4, 0, 0))
+			_p("bras_g", Vector3(-0.2, 0, 1.3 + f))
+			_p("bras_d", Vector3(-0.2, 0, -1.3 - f))
+			_p("avbras_g", Vector3(-0.4, 0, 0))
+			_p("avbras_d", Vector3(-0.4, 0, 0))
+			_p("tete", Vector3(0.25, 0, 0))
+			_p("echarpe", Vector3(1.2 + f, 0, f))
+		"dash":
+			_p("torse", Vector3(0.75, 0, 0))
+			_p("tete", Vector3(-0.5, 0, 0))
+			_p("bras_g", Vector3(1.1, 0, -0.2))
+			_p("bras_d", Vector3(1.1, 0, 0.2))
+			_p("cuisse_g", Vector3(-0.7, 0, 0))
+			_p("jambe_g", Vector3(1.0, 0, 0))
+			_p("cuisse_d", Vector3(0.6, 0, 0))
+			_p("jambe_d", Vector3(0.8, 0, 0))
+			_p("echarpe", Vector3(-1.5, 0, 0))
+		"ecrasement":
+			# boulet de canon, poing tendu vers le sol
+			_p("torse", Vector3(0.5, 0, 0))
+			_p("cuisse_g", Vector3(-1.6, 0, 0))
+			_p("cuisse_d", Vector3(-1.4, 0, 0))
+			_p("jambe_g", Vector3(2.1, 0, 0))
+			_p("jambe_d", Vector3(2.0, 0, 0))
+			_p("bras_d", Vector3(-0.6, 0, 0.1))
+			_p("avbras_d", Vector3(0.0, 0, 0))
+			_p("bras_g", Vector3(0.3, 0, -1.1))
+			_p("tete", Vector3(0.4, 0, 0))
+			_p("echarpe", Vector3(2.2, 0, 0))
+		"impact":
+			_p("torse", Vector3(0.7, 0, 0))
+			_p("cuisse_g", Vector3(-1.3, 0, 0.3))
+			_p("cuisse_d", Vector3(-0.6, 0, -0.3))
+			_p("jambe_g", Vector3(2.0, 0, 0))
+			_p("jambe_d", Vector3(1.8, 0, 0))
+			_p("bras_d", Vector3(-1.5, 0, 0.2))
+			_p("avbras_d", Vector3(0.0, 0, 0))
+			_p("bras_g", Vector3(-0.2, 0, -1.3))
+			_p("tete", Vector3(-0.3, 0, 0))
+			_bassin_cible = -0.4
+		"atterrissage":
+			_p("torse", Vector3(0.45 * _atterri, 0, 0))
+			_p("cuisse_g", Vector3(-0.9 * _atterri, 0, 0))
+			_p("cuisse_d", Vector3(-0.9 * _atterri, 0, 0))
+			_p("jambe_g", Vector3(1.5 * _atterri, 0, 0))
+			_p("jambe_d", Vector3(1.5 * _atterri, 0, 0))
+			_p("bras_g", Vector3(0, 0, -1.0 * _atterri))
+			_p("bras_d", Vector3(0, 0, 1.0 * _atterri))
+			_bassin_cible = -0.32 * _atterri
+		"mur":
+			_p("cuisse_g", Vector3(0.9, 0, 0))
+			_p("jambe_g", Vector3(0.2, 0, 0))
+			_p("cuisse_d", Vector3(-1.2, 0, 0))
+			_p("jambe_d", Vector3(1.6, 0, 0))
+			_p("bras_g", Vector3(-0.4, 0, -1.6))
+			_p("bras_d", Vector3(-0.4, 0, 1.6))
+			_p("torse", Vector3(-0.2, 0, 0))
+		"salto":
+			# en boule, les bras autour des genoux
+			_p("cuisse_g", Vector3(-2.1, 0, 0.1))
+			_p("cuisse_d", Vector3(-2.1, 0, -0.1))
+			_p("jambe_g", Vector3(2.4, 0, 0))
+			_p("jambe_d", Vector3(2.4, 0, 0))
+			_p("torse", Vector3(0.55, 0, 0))
+			_p("bras_g", Vector3(-1.2, 0, -0.5))
+			_p("bras_d", Vector3(-1.2, 0, 0.5))
+			_p("avbras_g", Vector3(-1.0, 0, 0))
+			_p("avbras_d", Vector3(-1.0, 0, 0))
+			_p("tete", Vector3(0.4, 0, 0))
+			_p("echarpe", Vector3(1.0, 0, 0))
+		"frappe":
+			# le bâton plonge vers le sol, l'autre main ouverte vers le haut, la robe se soulève
+			var a := clampf(_anim_t / 0.12, 0.0, 1.0)
+			_p("bras_d", Vector3(lerpf(-2.6, -0.3, a), 0, 0.2))
+			_p("avbras_d", Vector3(lerpf(-0.6, 0.0, a), 0, 0))
+			_p("bras_g", Vector3(0.3, 0, -1.6))
+			_p("torse", Vector3(lerpf(-0.3, 0.6, a), 0, 0))
+			_p("tete", Vector3(0.4, 0, 0))
+			_p("cuisse_g", Vector3(-0.6, 0, 0.2))
+			_p("cuisse_d", Vector3(-0.2, 0, -0.2))
+			_p("jambe_g", Vector3(1.2, 0, 0))
+			_p("jambe_d", Vector3(0.8, 0, 0))
+			_p("echarpe", Vector3(1.5, 0, 0))
+		"reacteur":
+			var f := sin(_t * 30.0) * 0.04
+			_p("torse", Vector3(0.25 + f, 0, 0))
+			_p("cuisse_g", Vector3(0.15, 0, 0.1))
+			_p("cuisse_d", Vector3(0.3, 0, -0.1))
+			_p("jambe_g", Vector3(0.5, 0, 0))
+			_p("jambe_d", Vector3(0.7, 0, 0))
+			_p("bras_g", Vector3(-0.9, 0, -0.3))
+			_p("bras_d", Vector3(-0.9, 0, 0.3))
+			_p("avbras_g", Vector3(-0.7, 0, 0))
+			_p("avbras_d", Vector3(-0.7, 0, 0))
+			_p("tete", Vector3(0.3, sin(_t * 3.0) * 0.2, 0))
+			_p("echarpe", Vector3(1.4 + f * 4.0, 0, 0))
+	# inclinaison du corps dans les virages et l'accélération
+	var lat := 0.0
+	if souhait.length() > 0.1 and au_sol:
+		lat = clampf(_avant().cross(souhait.normalized()).y, -1.0, 1.0) * k * 0.25
+	modele.rotation.y = lerp_angle(modele.rotation.y, _cap, 1.0 - exp(-dt * 16.0))
+	modele.rotation.z = lerpf(modele.rotation.z, -lat, 1.0 - exp(-dt * 8.0))
+	# salto
+	if _salto_t >= 0.0:
+		_salto_t += dt
+		var u := clampf(_salto_t / _salto_duree, 0.0, 1.0)
+		var e := 1.0 - pow(1.0 - u, 2.0)
+		salto.rotation.x = e * TAU * _salto_tours
+		if u >= 1.0:
+			_salto_t = -1.0
+			salto.rotation.x = 0.0
+	# ressorts des os
+	dt = minf(dt, 1.0 / 30.0)
+	for n in _etat:
+		var st: Dictionary = _etat[n]
+		var kk := 120.0 if n == "echarpe" else (180.0 if n == "tete" else 320.0)
+		var cc := 2.0 * sqrt(kk) * (0.35 if n == "echarpe" else 0.55)
+		st.v += ((st.c - st.r) * kk - st.v * cc) * dt
+		st.r += st.v * dt
+		var g: Basis = _rest_g[n]
+		var q := Basis.from_euler(st.r)
+		var loc: Basis = _rest_l[n] * (g.inverse() * q * g)
+		squelette.set_bone_pose_rotation(_idx[n], loc.get_rotation_quaternion())
+	# bassin (monte, descend) et écrasement-étirement de tout le corps
+	var kb := 300.0
+	_bassin_vy += ((_bassin_cible - _bassin_y) * kb - _bassin_vy * 2.0 * sqrt(kb) * 0.5) * dt
+	_bassin_y += _bassin_vy * dt
+	squelette.set_bone_pose_position(_idx["hanches"], _rest_pos["hanches"] + Vector3(0, _bassin_y, 0))
+	var ks := 220.0
+	_vs += (-_s * ks - _vs * 2.0 * sqrt(ks) * 0.3) * dt
+	_s = clampf(_s + _vs * dt, -0.4, 0.45)
+	corps.scale = Vector3(1.0 - _s * 0.45, 1.0 + _s, 1.0 - _s * 0.45)
+
+
+func _camera(dt: float) -> void:
+	if cam == null or cam.get_parent() != bras_cam:
+		return
+	var cible := global_position + Vector3.UP * 1.55
+	pivot_cam.global_position = pivot_cam.global_position.lerp(cible, 1.0 - exp(-dt * 14.0))
+	pivot_cam.rotation = Vector3(pitch_cam, yaw_cam, 0)
+	bras_cam.spring_length = lerpf(bras_cam.spring_length, 4.6 + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * 0.08, 1.0 - exp(-dt * 3.0))
+	cam.fov = lerpf(cam.fov, 72.0 + clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6, 1.0 - exp(-dt * 5.0))
+	_secousse = maxf(_secousse - dt * 1.5, 0.0)
+	var sx := _secousse * _secousse
+	cam.h_offset = randf_range(-1, 1) * sx * 0.5
+	cam.v_offset = randf_range(-1, 1) * sx * 0.5

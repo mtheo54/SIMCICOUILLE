@@ -44,6 +44,27 @@ L'Arène (`index.html`, `js/`) sert de maquette jouable. Ce document dit comment
 ## Où on en est
 Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour la lancer : ouvrir la scène dans l'éditeur et faire F6, ou `godot --path godot res://scenes/arene.tscn`.
 
+### Héros en troisième personne (`scripts/monde/heros.gd`, `tools/blender/make_heros.py`)
+- **Héros low poly avec squelette** (16 os : hanches, torse, tête, écharpe, bras / avant-bras / mains, cuisses /
+  jambes / pieds) fait dans Blender ; chaque morceau est attaché à un os (peau rigide, facettes nettes). Quatre
+  tenues : aventurier (toutes les autres classes), magicien (chapeau, robe, bâton à cristal), athlète (bandeau,
+  baskets), scientifique (blouse, lunettes, réacteur dorsal et deux mini-mitrailleuses).
+- **Animation par les os, en code** : poses de repos, course, glissade, saut, chute, dash, écrasement, impact,
+  atterrissage, saut mural, salto, frappe magique, réacteur ; chaque os suit sa pose par un ressort (fluide, léger
+  dépassement ; l'écharpe et la tête traînent) ; bassin qui monte et descend, écrasement-étirement de tout le corps,
+  inclinaison dans les virages.
+- **Déplacements de Twisted** (sans glisser le long des murs) : course rapide permanente (11 m/s), Maj : dash
+  (3 charges, 7 m en 0,18 s, une fois en l'air), Espace : saut avec tampon et marge au bord du vide, dash-saut,
+  glissade-saut, jusqu'à 3 sauts muraux ; C / Ctrl : glissade au sol (17 m/s, on peut tourner) ou écrasement en l'air
+  (55 m/s, onde de choc) ; sauter dans le quart de seconde après un écrasement fait rebondir d'autant plus haut que
+  la chute était haute.
+- **Double saut selon la classe** : athlète, salto arrière groupé ; magicien, un sort part du bâton et frappe le sol
+  là où l'on vise (onde de choc, dégâts aux cibles proches) ; scientifique, réacteur dorsal tant qu'on tient Espace
+  (1,3 s de carburant, rechargé au sol) avec les mini-mitrailleuses qui arrosent le sol ; autres classes, vrille.
+- Caméra orbitale à la souris (bras à ressort qui évite les murs, champ de vision qui s'élargit avec la vitesse,
+  secousses aux impacts). Troncs et rochers solides. K : changer de classe (essai), F1 : caméra libre.
+- Captures : `-- --graine=1234 --captures=<dossier> --heros`.
+
 ### Monde du dessus (médiéval, généré) — `scenes/monde.tscn`, `scripts/monde/`
 - **Généré par une graine** (`GenMonde`) : la même graine redonne le même monde ; R en crée un nouveau.
   1,6 km de côté, facettes de 4 m (rendu low poly dessin animé, une couleur par triangle). Génération en ~2 s.

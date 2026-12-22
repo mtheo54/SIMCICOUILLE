@@ -220,6 +220,12 @@ blender -b --factory-startup --python godot/tools/blender/make_monde.py -- godot
 blender -b --factory-startup --python godot/tools/blender/make_faune.py -- godot/assets/faune [<dossier des rendus>]
 ```
 
+**Héros jouable avec squelette** (4 tenues selon la classe) :
+
+```
+blender -b --factory-startup --python godot/tools/blender/make_heros.py -- godot/assets/heros [<dossier des rendus>]
+```
+
 **Bestiaire low poly** (designs originaux, en pièces détachées animées par code dans le jeu) :
 
 ```

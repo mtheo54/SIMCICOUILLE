@@ -53,6 +53,11 @@ const FAUNE := {
 	GenMonde.B.MONTAGNE: [["cerf", 1.5, 1, 3], ["ours", 1.0, 1, 1], ["lapin", 1.0, 1, 2]],
 	GenMonde.B.ENCHANTEE: [["lapin", 2.0, 2, 3], ["cerf", 2.0, 1, 3]],
 }
+## objets solides (rayon de collision à l'échelle 1)
+const SOLIDES := {"arbre_rond": 0.3, "arbre_haut": 0.3, "arbre_automne": 0.3, "arbre_sombre": 0.35, "chene_geant": 0.8, "bouleau": 0.2,
+	"saule": 0.45, "cerisier": 0.3, "arbre_magique": 0.35, "sapin": 0.3, "sapin_neige": 0.3, "arbre_mort": 0.25, "cactus": 0.35,
+	"palmier": 0.25, "rocher": 1.1, "rocher_grand": 2.6, "rocher_desert": 1.7, "rocher_neige": 1.9, "champi_geant": 0.5,
+	"champi_geant_t": 0.4, "cristaux": 0.6, "souche": 0.5, "tronc_couche": 0.4}
 const NB_ANIMAUX := 55
 const NB_NUEES := 7
 const MAISONS := ["maison_a", "maison_b", "maison_c", "maison_a", "maison_b", "maison_c", "maison_pierre"]
@@ -71,6 +76,10 @@ var _pitch := -0.3
 var _t := 0.0
 var _batis: Array = []                 # [position Vector2, rayon] des bâtiments déjà posés
 var herbe: Herbe
+var heros: Heros
+var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
+var cam_cote: Camera3D                 # captures : vue de côté sur le héros
+var _troncs: Array = []                # [x, z, rayon] des troncs et rochers (collisions)
 var _animaux: Array[Animal] = []
 var _nuees: Array = []                 # [centre Vector3, Array[Animal]]
 var _t_faune := 0.0
@@ -111,6 +120,7 @@ func construire(graine: int) -> void:
 	_batis.clear()
 	_animaux.clear()
 	_nuees.clear()
+	_troncs.clear()
 	gen = GenMonde.new(graine)
 	gen.generer()
 	var t0 := Time.get_ticks_msec()
@@ -126,9 +136,20 @@ func construire(graine: int) -> void:
 		add_child(herbe)
 	herbe.preparer(gen)
 	_rng_faune.seed = graine + 99
+	_collisions_vegetation()
+	# le héros apparaît sur la place du marché
+	if heros == null:
+		heros = Heros.new()
+		add_child(heros)
+		heros.preparer(gen, cam)
+	else:
+		heros.gen = gen
+	heros.global_position = Vector3(0, gen.hauteur(0, 32) + 1.0, 32)
+	heros.velocity = Vector3.ZERO
+	heros.yaw_cam = 0.0
+	libre = false
 	print("monde construit en %d ms" % (Time.get_ticks_msec() - t0))
 	_carte()
-	_placer_camera(Vector3(170, gen.h_ville + 90, 210), Vector3(0, gen.h_ville, 0))
 
 
 func _terrain() -> void:
@@ -522,6 +543,25 @@ func _vegetation() -> void:
 	print("végétation : %d objets en %d lots" % [total, lots.size()])
 
 
+## Troncs et rochers solides : un corps statique par région, des cylindres
+func _collisions_vegetation() -> void:
+	var corps := {}
+	for t in _troncs:
+		var cle := Vector2i(int(floor(float(t[0]) / REGION)), int(floor(float(t[1]) / REGION)))
+		if not corps.has(cle):
+			var sb := StaticBody3D.new()
+			_decor.add_child(sb)
+			corps[cle] = sb
+		var cs := CollisionShape3D.new()
+		var cy := CylinderShape3D.new()
+		cy.radius = float(t[2])
+		cy.height = 3.0
+		cs.shape = cy
+		cs.position = Vector3(float(t[0]), float(t[3]) + 1.2, float(t[1]))
+		(corps[cle] as StaticBody3D).add_child(cs)
+	print("collisions végétation : %d" % _troncs.size())
+
+
 func _ajouter(lots: Dictionary, nom: String, x: float, z: float, hh: float, rng: RandomNumberGenerator, e0: float, e1: float) -> void:
 	var reg := "%d_%d" % [int(floor(x / REGION)), int(floor(z / REGION))]
 	var cle := reg + ":" + nom
@@ -532,6 +572,8 @@ func _ajouter(lots: Dictionary, nom: String, x: float, z: float, hh: float, rng:
 	# légère inclinaison (rien n'est parfaitement droit dans un dessin animé)
 	b = Basis(Vector3(1, 0, 0), rng.randf_range(-0.06, 0.06)) * b
 	(lots[cle][0] as Array).append(Transform3D(b, Vector3(x, hh - 0.15 * s, z)))
+	if SOLIDES.has(nom):
+		_troncs.append([x, z, float(SOLIDES[nom]) * s, hh])
 	# chaque plante a sa teinte : un peu plus claire, plus sombre, plus jaune ou plus bleue
 	var t := Color.from_hsv(rng.randf_range(0.08, 0.3), rng.randf_range(0.0, 0.18), rng.randf_range(0.86, 1.12))
 	(lots[cle][1] as Array).append(t)
@@ -877,8 +919,25 @@ func _unhandled_input(e: InputEvent) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_R:
 				construire(randi() % 100000)
+			KEY_F1:
+				basculer_libre()
 			KEY_M:
 				carte.visible = not carte.visible
+
+
+func basculer_libre() -> void:
+	libre = not libre
+	if libre:
+		var g := cam.global_transform
+		cam.reparent(self, false)
+		cam.global_transform = g
+		_yaw = cam.rotation.y
+		_pitch = cam.rotation.x
+		heros.actif = false
+	else:
+		cam.reparent(heros.bras_cam, false)
+		cam.transform = Transform3D.IDENTITY
+		heros.actif = true
 
 
 func _process(dt: float) -> void:
@@ -891,6 +950,14 @@ func _process(dt: float) -> void:
 	for p in _pales:
 		if is_instance_valid(p):
 			p.rotate_object_local(Vector3(0, 0, 1), dt * 0.9)
+	if heros and not libre:
+		herbe.suivre(heros.global_position)
+		_faune(dt)
+		var b := gen.biome_en(heros.global_position.x, heros.global_position.z)
+		hud.text = "MONDE DU DESSUS · graine %d · %s · %s · %d m/s · dash %d/3%s · %d img/s\nZQSD courir · Espace sauter (2× : double saut de classe, contre un mur : saut mural) · Maj dash · C glissade / écrasement · K classe · F1 caméra libre · M carte · R nouveau monde" % [
+			gen.graine, GenMonde.NOMS[b], heros.classe, int(heros._vitesse_plate), int(heros.dash_charges),
+			(" · réacteur %d %%" % int(heros.carburant / Heros.CARBURANT * 100.0)) if heros.classe == "scientifique" else "", Engine.get_frames_per_second()]
+		return
 	var v := Vector3.ZERO
 	if Input.is_physical_key_pressed(KEY_W):
 		v.z -= 1
@@ -922,12 +989,13 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------------------------------------- captures
 
-func _photo(dossier: String, nom: String) -> void:
-	herbe.suivre(cam.position, true)
+func _photo(dossier: String, nom: String, attente := 0.6) -> void:
+	herbe.suivre(heros.global_position if not libre else cam.global_position, true)
 	_faune(0.0, true)
 	for i in 3:
 		await get_tree().process_frame
-	await get_tree().create_timer(0.6).timeout
+	if attente > 0.0:
+		await get_tree().create_timer(attente).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dossier.path_join(nom + ".png"))
 	print("capture : ", nom)
@@ -962,6 +1030,12 @@ func _trouver(b: int) -> Vector2:
 
 func _captures(dossier: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dossier)
+	if not "--heros" in OS.get_cmdline_user_args() and not libre:
+		basculer_libre()
+	if "--heros" in OS.get_cmdline_user_args():
+		await _captures_heros(dossier)
+		get_tree().quit()
+		return
 	if "--animaux" in OS.get_cmdline_user_args():
 		await _capture_animaux(dossier)
 		get_tree().quit()
@@ -1050,3 +1124,190 @@ func _capture_animaux(dossier: String) -> void:
 				a._duree = 10.0
 			_animaux.append(a)
 		await _photo(dossier, "f_animaux")
+
+
+
+# ---------------------------------------------------------------------------------------------- captures du héros
+
+func _attendre(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+## Vue de côté sur le héros (pour bien voir les animations)
+func _cote(dist := 6.0, haut := 1.2) -> void:
+	if cam_cote == null:
+		cam_cote = Camera3D.new()
+		cam_cote.fov = 55.0
+		add_child(cam_cote)
+	var h := heros.global_position
+	var av := Vector3(sin(heros._cap), 0, cos(heros._cap))
+	var dr := av.cross(Vector3.UP)
+	cam_cote.global_position = h + dr * dist + Vector3.UP * haut + av * 1.0
+	cam_cote.look_at(h + Vector3.UP * 0.9, Vector3.UP)
+	cam_cote.make_current()
+
+
+func _vue_heros() -> void:
+	cam.make_current()
+
+
+func _photo_vite(dossier: String, nom: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dossier.path_join(nom + ".png"))
+	print("capture : ", nom)
+
+
+## Un pré dégagé et plat (pour courir et sauter)
+func _pre() -> Vector2:
+	var meilleur := Vector2(0, 40)
+	var score_max := -INF
+	for essai in 1500:
+		var q := Vector2(randf_range(-520, 520), randf_range(-520, 520))
+		if q.length() < 160.0:
+			continue
+		var ok := true
+		for dj in range(-3, 4):
+			for di in range(-3, 4):
+				var r := q + Vector2(di, dj) * 6.0
+				if gen.hauteur(r.x, r.y) < GenMonde.NIVEAU_EAU + 1.0 or gen.pente(r.x, r.y) > 0.35:
+					ok = false
+		if not ok:
+			continue
+		# le plus dégagé : loin des troncs et des rochers
+		var dmin := INF
+		for t in _troncs:
+			dmin = minf(dmin, Vector2(float(t[0]), float(t[1])).distance_to(q))
+		if dmin > score_max:
+			score_max = dmin
+			meilleur = q
+		if dmin > 22.0:
+			break
+	print("pré : ", meilleur, " dégagé sur %.0f m" % score_max)
+	return meilleur
+
+
+func _poser_heros(p: Vector2, yaw: float, classe: String) -> void:
+	if heros.classe != classe:
+		heros.changer_classe(classe)
+	heros.global_position = Vector3(p.x, gen.hauteur(p.x, p.y) + 0.3, p.y)
+	heros.velocity = Vector3.ZERO
+	heros.yaw_cam = yaw
+	heros._cap = yaw + PI
+	heros.force_entree = Vector2.ZERO
+	heros.force_saut_tenu = false
+	heros.force_c_tenu = false
+	_vue_heros()
+
+
+func _captures_heros(dossier: String) -> void:
+	var p := _pre()
+	# on se place : la caméra regarde vers −Z (yaw 0) ; le héros court vers l'avant
+	_poser_heros(p, 0.0, "aventurier")
+	herbe.suivre(heros.global_position, true)
+	await _attendre(1.5)
+	await _photo(dossier, "h01_repos", 0.2)
+	heros.force_entree = Vector2(0, 1)
+	await _attendre(1.0)
+	await _photo_vite(dossier, "h02_course")
+	_cote(5.5)
+	await _attendre(0.05)
+	await _photo_vite(dossier, "h03_course_cote")
+	heros.force_c_tenu = true
+	await _attendre(0.25)
+	await _photo_vite(dossier, "h04_glissade")
+	heros.force_c_tenu = false
+	await _attendre(0.2)
+	heros.force_saut = true
+	await _attendre(0.18)
+	_cote(5.5)
+	await _photo_vite(dossier, "h05_saut")
+	await _attendre(0.8)
+	heros.force_dash = true
+	await _attendre(0.07)
+	_cote(5.5)
+	await _photo_vite(dossier, "h06_dash")
+	await _attendre(0.6)
+	# athlète : salto arrière au double saut
+	_poser_heros(p, 0.0, "athlete")
+	await _attendre(0.6)
+	heros.force_entree = Vector2(0, 1)
+	await _attendre(0.5)
+	heros.force_saut = true
+	await _attendre(0.3)
+	heros.force_saut = true
+	await _attendre(0.2)
+	_cote(5.0)
+	await _photo_vite(dossier, "h07_salto")
+	await _attendre(0.12)
+	_cote(5.0)
+	await _photo_vite(dossier, "h08_salto_b")
+	await _attendre(1.0)
+	# magicien : le sort frappe le sol
+	_poser_heros(p, 0.0, "magicien")
+	heros.pitch_cam = -0.5
+	await _attendre(0.6)
+	heros.force_saut = true
+	await _attendre(0.35)
+	heros.force_saut = true
+	await _attendre(0.06)
+	_cote(6.0, 1.8)
+	await _photo_vite(dossier, "h09_frappe")
+	_vue_heros()
+	await _attendre(0.12)
+	await _photo_vite(dossier, "h10_frappe_impact")
+	await _attendre(1.2)
+	# scientifique : réacteur et mitrailleuses
+	_poser_heros(p, 0.0, "scientifique")
+	await _attendre(0.6)
+	heros.force_entree = Vector2(0, 0.4)
+	heros.force_saut = true
+	await _attendre(0.3)
+	heros.force_saut = true
+	heros.force_saut_tenu = true
+	await _attendre(0.55)
+	_cote(6.5, 0.5)
+	await _photo_vite(dossier, "h11_reacteur")
+	_vue_heros()
+	await _attendre(0.1)
+	await _photo_vite(dossier, "h12_reacteur_dos")
+	heros.force_saut_tenu = false
+	await _attendre(1.6)
+	# écrasement depuis un grand saut
+	_poser_heros(p, 0.0, "aventurier")
+	await _attendre(0.5)
+	heros.force_saut = true
+	await _attendre(0.3)
+	heros.force_saut = true
+	await _attendre(0.35)
+	heros.force_c = true
+	await _attendre(0.04)
+	_cote(6.0, 0.5)
+	await _photo_vite(dossier, "h13_ecrasement")
+	_vue_heros()
+	for i in 30:
+		await get_tree().physics_frame
+		if heros.au_sol:
+			break
+	await _attendre(0.05)
+	await _photo_vite(dossier, "h14_impact")
+	# saut mural contre le rempart
+	var a := 3.0 * PI / 8.0
+	var mur := Vector2(sin(a), cos(a)) * (GenMonde.R_VILLE + 2.2)
+	var depart := Vector2(sin(a), cos(a)) * (GenMonde.R_VILLE + 12.0)
+	var vers := (mur - depart).normalized()
+	_poser_heros(depart, atan2(-vers.x, -vers.y), "athlete")
+	await _attendre(0.5)
+	heros.force_entree = Vector2(0, 1)
+	await _attendre(0.55)
+	heros.force_saut = true
+	await _attendre(0.3)
+	heros.force_entree = Vector2.ZERO
+	for i in 40:
+		await get_tree().physics_frame
+		if heros._mur_n != Vector3.ZERO:
+			break
+	heros.force_saut = true
+	await _attendre(0.12)
+	_cote(7.0, 1.0)
+	await _photo_vite(dossier, "h15_saut_mural")
+	print("sauts muraux : %d" % heros._sauts_mur)
