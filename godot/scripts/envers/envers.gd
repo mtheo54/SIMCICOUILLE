@@ -297,12 +297,12 @@ func _quartier(p: Vector3) -> void:
 	var q := Cite.quartier(p.z)
 	if q != quartier:
 		quartier = q
-		if not visites.has(q):
-			visites[q] = true
-			var l: Array = Cite.QUARTIERS[q]
-			if not heros.face_boss:
-				Bruits.jouer(heros, "gemme", heros.global_position, 0.75, 4.0)
-				monde.interface.annoncer(l[1], l[3], l[2])
+	# pendant un combat de boss, le nom du quartier attend : il ne couvre pas celui du boss
+	if not visites.has(q) and not heros.face_boss and _decale == 0.0:
+		visites[q] = true
+		var l: Array = Cite.QUARTIERS[q]
+		Bruits.jouer(heros, "gemme", heros.global_position, 0.75, 4.0)
+		monde.interface.annoncer(l[1], l[3], l[2])
 	var actifs: Array = [["pluie"], ["pluie", "petales"], ["pluie", "pollen"], ["braises"], ["neige"], ["pluie"]][q]
 	var o := heros.global_position + Vector3(0, 5.0, 0) + heros.velocity.limit_length(40.0) * 0.5
 	for k in _chutes:
