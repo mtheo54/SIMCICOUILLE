@@ -29,13 +29,14 @@ const TAILLES := {"brique": [21, 21, 20], "carrele": [21, 21, 23], "beton_a": [2
 	"pauvre_a": [21, 21, 24], "pauvre_b": [21, 21, 17], "pauvre_c": [21, 21, 30], "barre_p": [45, 21, 26], "crayons": [21, 18, 18], "parking": [45, 21, 14], "halle": [45, 21, 10], "usine": [45, 21, 13], "silo": [21, 21, 12], "maison_a": [11.4, 9.5, 6], "maison_b": [7.6, 7.6, 9], "maison_c": [15.2, 7.6, 3],
 	"tour_a": [33, 18, 128], "tour_b": [21, 18, 96], "tour_c": [23, 14, 168], "tour_d": [36, 15, 84], "tour_e": [15, 15, 140], "tour_f": [30, 18, 110]}
 const CHANTIER := Vector3(38.0, -115.0 + 0.16, -648.0)   # cour plate du colosse, à cheval sur la 11e rue
-const PORTEES := {"lampadaire": 260.0, "feu": 200.0, "poteau": 260.0, "garde": 220.0, "arbre_a": 320.0, "arbre_b": 300.0, "arbre_c": 300.0, "sapin": 300.0, "lierre": 260.0, "conteneur": 320.0, "arbre_mort": 300.0, "epave": 200.0, "cabane_a": 280.0, "cabane_b": 280.0, "cabane_c": 280.0, "egout": 80.0, "avaloir": 60.0, "vapeur": 110.0, "tache_0": 70.0, "tache_1": 70.0, "papiers_0": 70.0, "papiers_1": 70.0, "terrasse": 90.0, "caddie": 90.0, "cable_sol": 60.0, "grille_arbre": 80.0, "velo": 90.0, "cone": 100.0}
+const PORTEES := {"observatoire": 1600.0, "lampadaire": 260.0, "feu": 200.0, "poteau": 260.0, "garde": 220.0, "arbre_a": 320.0, "arbre_b": 300.0, "arbre_c": 300.0, "sapin": 300.0, "lierre": 260.0, "conteneur": 320.0, "arbre_mort": 300.0, "epave": 200.0, "cabane_a": 280.0, "cabane_b": 280.0, "cabane_c": 280.0, "egout": 80.0, "avaloir": 60.0, "vapeur": 110.0, "tache_0": 70.0, "tache_1": 70.0, "papiers_0": 70.0, "papiers_1": 70.0, "terrasse": 90.0, "caddie": 90.0, "cable_sol": 60.0, "grille_arbre": 80.0, "velo": 90.0, "cone": 100.0}
 ## immeubles ouverts à tous les vents : on voit au travers
 const PERCES := ["parking", "ruine_a", "ruine_b", "ruine_c", "taudis_a", "taudis_b", "taudis_c"]
 ## immeubles avec des boutiques au pied : le trottoir devant leur appartient
 const BOUTIQUES := ["brique", "carrele", "beton_a", "beton_b", "enduit_a", "barre", "crayons", "residence", "pauvre_a", "pauvre_b", "pauvre_c", "barre_p"]
 ## saleté de chaque quartier
 const SALE := [0.4, 0.55, 0.3, 0.7, 1.0, 0.25, 0.1]
+const RANG_LUNE := 14
 const LUNE := Vector3(-292.0, -164.0 + 0.16, -904.0)   # jetée de Monsieur Lune, au bout de la 15e rue
 
 static var niv := PackedFloat32Array()
@@ -86,6 +87,8 @@ static func pente(z: float) -> float:
 
 ## Altitude du sol en un point quelconque : avenue, rue ou lot
 static func sol(x: float, z: float) -> float:
+	if x < -208.4:
+		return LUNE.y                        # l'observatoire de Monsieur Lune
 	for a in AVENUES:
 		if absf(x - float(a[0])) < float(a[1]) * 0.5:
 			return pente(z)
@@ -101,6 +104,8 @@ static func sol(x: float, z: float) -> float:
 
 ## Le même, trottoirs et terrasses compris (zones d'attaque, débris, gemmes)
 static func sol_net(x: float, z: float) -> float:
+	if x < -208.4:
+		return LUNE.y
 	for a in AVENUES:
 		var d := absf(x - float(a[0]))
 		if d < float(a[1]) * 0.5:
@@ -131,6 +136,7 @@ func construire() -> void:
 	_depart()
 	_belvedere()
 	_bords()
+	_observatoire()
 	_poser_lots()
 	_horizon()
 	_cables.generate_normals()
@@ -1030,6 +1036,22 @@ func _belvedere() -> void:
 	places.append([Vector3(0, y, z0 - 62.0), 40.0, RANGS])
 
 
+## La jetée et la plate-forme d'où l'on regarde Monsieur Lune dans les yeux
+func _observatoire() -> void:
+	pose(RANG_LUNE, "observatoire", LUNE)
+	for k in 6:
+		var a := (k + 0.5) * TAU / 6.0
+		lampe(LUNE + Vector3(cos(a) * 29.0, 1.6, sin(a) * 29.0), Color(1.0, 0.86, 0.62), 15.0, 26.0)
+	var pts := []
+	for k in 25:
+		var a := 0.24 + (TAU - 0.48) * k / 24.0
+		pts.append(LUNE + Vector3(cos(a) * 33.5, 1.12, sin(a) * 33.5))
+	for k in 24:
+		rails.append([pts[k], pts[k + 1]])
+	for c in [-1.0, 1.0]:
+		rails.append([LUNE + Vector3(33.0, 1.12, c * 6.75), LUNE + Vector3(84.0, 1.12, c * 6.75)])
+
+
 ## Bords de la ville : parapets, et le vide derrière
 func _bords() -> void:
 	for c in [-1.0, 1.0]:
@@ -1037,9 +1059,10 @@ func _bords() -> void:
 		for r in RANGS + 1:
 			var z0 := -r * PAS
 			var y := niv[r]
-			for k in 4:
-				pose(r, "garde", Vector3(x, y + BORD, z0 - 2.0 - k * 4.0), PI * 0.5)
-			rails.append([Vector3(x, y + BORD + 1.06, z0), Vector3(x, y + BORD + 1.06, z0 - RUE)])
+			if r != RANG_LUNE or c > 0.0:            # l'entrée de l'observatoire reste ouverte
+				for k in 4:
+					pose(r, "garde", Vector3(x, y + BORD, z0 - 2.0 - k * 4.0), PI * 0.5)
+				rails.append([Vector3(x, y + BORD + 1.06, z0), Vector3(x, y + BORD + 1.06, z0 - RUE)])
 			if r < RANGS:
 				var z := z0 - RUE
 				for k in 12:

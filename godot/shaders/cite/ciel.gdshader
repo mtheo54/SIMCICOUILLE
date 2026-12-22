@@ -4,7 +4,8 @@ render_mode use_quarter_res_pass;
 uniform vec3 lueur : source_color = vec3(0.16, 0.12, 0.34);
 uniform vec3 haut : source_color = vec3(0.006, 0.009, 0.025);
 uniform vec3 brume : source_color = vec3(0.05, 0.07, 0.17);
-uniform vec3 vers_lune = vec3(-0.45, 0.42, -0.79);
+uniform vec3 vers_lune = vec3(0.05, 0.55, -0.83);
+uniform float presence = 1.0;             // 0 quand Monsieur Lune est descendu en ville
 uniform float couvert = 0.55;
 uniform float eclair = 0.0;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
@@ -22,7 +23,7 @@ void sky() {
 		float lum = clamp((a - b) * 3.0 + 0.35, 0.0, 1.0);
 		vec3 c = mix(lueur * 0.75, lueur * 0.16, smoothstep(0.0, 0.65, d.y)) * (0.35 + 0.9 * a);
 		float m = max(dot(d, normalize(vers_lune)), 0.0);
-		c += vec3(0.35, 0.45, 0.75) * lum * (pow(m, 24.0) * 0.5 + 0.03);
+		c += vec3(0.35, 0.45, 0.75) * lum * (pow(m, 18.0) * 0.7 * presence + 0.03);
 		c += vec3(0.6, 0.7, 1.0) * eclair * smoothstep(0.3, 0.8, fb(p * 0.6 + 4.0)) * 1.6;
 		COLOR = c;
 		ALPHA = den;
@@ -35,11 +36,8 @@ void sky() {
 		}
 		vec3 l = normalize(vers_lune);
 		float a = dot(d, l);
-		float disque = smoothstep(0.99925, 0.99945, a);
-		vec3 q = d - l * a;
-		float mer = n3(q.xy * 7.0 + 0.4) * 0.6 + n3(q.yz * 15.0) * 0.4;
-		c = mix(c, vec3(0.95, 0.97, 1.0) * (0.55 + 0.75 * mer) * 2.2, disque);
-		c += vec3(0.3, 0.4, 0.75) * (pow(max(a, 0.0), 220.0) * 0.35 + pow(max(a, 0.0), 14.0) * 0.05);
+		// le croissant lui-même est un vrai modèle (lune.gd) : ici, seulement son halo
+		c += vec3(0.3, 0.4, 0.75) * (pow(max(a, 0.0), 40.0) * 0.16 + pow(max(a, 0.0), 10.0) * 0.06) * presence;
 		vec4 nu = QUARTER_RES_COLOR;
 		c = mix(c, nu.rgb, nu.a * smoothstep(0.0, 0.06, d.y));
 		// au ras de l'horizon : le dôme de lumière de la ville, puis la brume du vide

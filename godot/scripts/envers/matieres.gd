@@ -47,6 +47,7 @@ const PHOTOS := {
 	"tole_r": ["tole", 2.4, Color(0.62, 0.3, 0.17), 1.3, 1.0, 0.25, 1.0, 0.0],
 	"tole_b": ["tole", 2.4, Color(0.2, 0.36, 0.46), 1.3, 1.0, 0.2, 1.0, 0.0],
 	"tole_v": ["tole", 2.4, Color(0.3, 0.42, 0.26), 1.3, 1.0, 0.2, 1.0, 0.0],
+	"laiton": ["acier", 1.4, Color(2.1, 1.45, 0.68), 0.5, 0.75, 0.9, 0.55, 0.0],
 	"carrosserie": ["peint", 6.0, Color(0.42, 0.05, 0.05), 0.2, 0.5, 0.0, 0.3, 0.8],
 }
 ## façades de tours : [mètres par motif, fenêtres par motif, force de la nuit, teinte]
@@ -162,6 +163,25 @@ static func mat(nom: String) -> Material:
 			"feu", "vapeur":
 				var s := ShaderMaterial.new()
 				s.shader = load("res://shaders/cite/%s.gdshader" % nom)
+				r = s
+			"lune", "oeil_lune":
+				var s := ShaderMaterial.new()
+				s.shader = load("res://shaders/cite/%s.gdshader" % nom)
+				r = s
+			"or", "dent", "soie", "ruban", "bouche", "lame_lune":
+				# la garde-robe de Monsieur Lune : hors brume, un peu lumineuse, comme lui
+				var s := StandardMaterial3D.new()
+				var d: Array = {"or": [Color(0.86, 0.58, 0.2), 0.26, 0.95, 0.14], "dent": [Color(1.0, 0.96, 0.82), 0.3, 0.0, 0.75], "soie": [Color(0.045, 0.03, 0.085), 0.3, 0.0, 0.25], "ruban": [Color(0.42, 0.03, 0.07), 0.45, 0.0, 0.3],
+					"bouche": [Color(0.06, 0.008, 0.012), 0.5, 0.0, 0.2], "lame_lune": [Color(1.0, 0.85, 0.5), 0.2, 0.6, 2.4]}[nom]
+				s.albedo_color = d[0]
+				s.roughness = d[1]
+				s.metallic = d[2]
+				s.emission_enabled = true
+				s.emission = d[0]
+				s.emission_energy_multiplier = d[3]
+				s.disable_fog = true
+				if nom in ["soie", "lame_lune"]:
+					s.cull_mode = BaseMaterial3D.CULL_DISABLED
 				r = s
 			"vide":
 				var s := StandardMaterial3D.new()

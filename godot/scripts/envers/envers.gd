@@ -19,6 +19,7 @@ var monde: Monde
 var heros: Heros
 var cite: Cite
 var circulation: Circulation
+var lune: Lune                           # Monsieur Lune, au ciel ou descendu se battre
 var rondes: Rondes                       # robots et boss
 var env: Environment
 var construit := false
@@ -191,6 +192,8 @@ func construire() -> void:
 	cab_village = _cabine(Vector3(9.0, y + 0.16, z), "village")
 	_semer_eclats()
 	_particules()
+	lune = Lune.new()
+	add_child(lune)
 	rondes = Rondes.new()
 	add_child(rondes)
 	rondes.installer(self)
@@ -260,6 +263,8 @@ func _remettre() -> void:
 func _process(dt: float) -> void:
 	if visible and construit:
 		circulation.rouler(dt)
+		lune.suivre(get_viewport().get_camera_3d(), heros.global_position + Vector3.UP, dt)
+		_ciel.set_shader_parameter("presence", lune.au_ciel)
 		_orage(dt)
 
 

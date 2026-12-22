@@ -32,6 +32,8 @@ const FICHES_BAS := {
 		"couleur": Color(1.0, 0.55, 0.12), "attaques": {"poing": 2.6, "foreuse": 3.2, "fournaise": 4.4, "missiles": 3.2, "pietine": 2.0}},
 	"dragon": {"geant": 3.2, "lourd": 1.35, "nom": "Tetsuryū", "titre": "Le dragon d'acier", "niveau": 20, "pv": 2700.0, "vitesse": 16.0, "degats": 27.0, "taille": [1.4, 3.0], "xp": 3600.0,
 		"couleur": Color(0.5, 0.35, 1.0), "attaques": {}},
+	"lune": {"geant": 3.2, "lourd": 1.0, "nom": "Monsieur Lune", "titre": "Le veilleur de nuit", "niveau": 17, "pv": 2400.0, "vitesse": 12.0, "degats": 26.0, "taille": [2.0, 6.0], "xp": 2800.0,
+		"couleur": Color(1.0, 0.8, 0.4), "attaques": {}},
 }
 const COUCHE_CAMERA := 1 << 14            # la caméra bute contre le corps des géants au lieu d'y entrer
 const VUE := 62.0                        # distance à laquelle il se réveille
@@ -65,6 +67,8 @@ static func creer(esp: String) -> Boss:
 	match esp:
 		"colosse":
 			return BossColosse.new()
+		"lune":
+			return BossLune.new()
 		"ryu", "ver", "dragon":
 			return BossChaine.new()
 		"hydre":
@@ -208,7 +212,7 @@ func _reveil() -> void:
 func _cri_boss(h: float) -> void:
 	if not is_inside_tree():
 		return
-	Bruits.jouer(self, "rugit", milieu(), 0.72 * h * float({"roi_gobelin": 1.5, "chene": 0.8, "yeti": 1.2, "kitsune": 2.2, "ryu": 0.75, "ver": 0.65, "hydre": 1.1, "dragon": 0.62}[espece]))
+	Bruits.jouer(self, "rugit", milieu(), 0.72 * h * float({"roi_gobelin": 1.5, "chene": 0.8, "yeti": 1.2, "kitsune": 2.2, "ryu": 0.75, "ver": 0.65, "hydre": 1.1, "dragon": 0.62, "lune": 0.6}[espece]))
 	_trembler(1.0, joueur.global_position if joueur else global_position)
 
 
