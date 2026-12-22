@@ -2,28 +2,25 @@ class_name Envers
 extends Node3D
 ## LE MONDE À L'ENVERS (SAKASA, 逆街) : sous la terre des hommes, une ville futuriste pend du plafond, tête en bas.
 ## Le ciel, les étoiles et la lune sont EN BAS. Une seule route, qui ne fait que descendre entre les tours.
-## La pesanteur n'y est pas la même partout : elle suit la route quand celle-ci se vrille, et de petites planètes ont la leur.
+## Huit quartiers se suivent, chacun avec son décor, son ciel et son plafond (voir Biomes). La pesanteur suit la route quand
+## celle-ci se vrille.
 ## Tout est construit à la première descente, puis gardé (invisible) quand on remonte.
 
 const FOND := -1500.0                    # altitude du quai de départ
-const PLAFOND := 170.0                   # hauteur de roche au-dessus de la route
 const KIT := "res://assets/envers/%s.glb"
 const CYAN := Color(0.25, 0.88, 1.0)
 const BLEU := Color(0.16, 0.36, 1.0)
 const VIOLET := Color(0.56, 0.2, 1.0)
 const MAUVE := Color(0.85, 0.35, 1.0)
-const TOURS := ["tour_a", "tour_b", "tour_c", "tour_d", "tour_e", "tour_f"]
-const RAYONS := [37.0, 33.0, 39.0, 26.0, 32.0, 36.0]       # rayon au sol de chaque tour
-const FACES := [29.0, 28.0, 34.0, 25.0, 27.0, 25.0]        # distance de l'axe à la façade
+const RAYONS := {"tour_a": 37.0, "tour_b": 33.0, "tour_c": 39.0, "tour_d": 26.0, "tour_e": 32.0, "tour_f": 36.0}       # rayon au sol
+const FACES := {"tour_a": 29.0, "tour_b": 28.0, "tour_c": 34.0, "tour_d": 25.0, "tour_e": 27.0, "tour_f": 25.0, "pagode": 20.0, "usine_a": 24.0}       # de l'axe à la façade : celles-ci portent des enseignes
 ## voies aériennes : [écart latéral, hauteur, sens, vitesse, nombre]
 const VOIES := [[27.0, 13.0, 1.0, 34.0, 13], [32.0, 22.0, -1.0, 27.0, 13], [-29.0, -7.0, 1.0, 38.0, 12], [-31.0, 30.0, -1.0, 30.0, 12],
 	[24.0, -14.0, -1.0, 24.0, 10], [6.0, 44.0, 1.0, 46.0, 10], [-11.0, 58.0, -1.0, 40.0, 10]]
 const MODELES := ["aero_auto", "aero_auto", "aero_auto", "aero_moto", "aero_camion", "aero_bus"]
-const ELANS := [[66.0, 0.0], [250.0, 0.45], [668.0, 0.0], [905.0, 0.0], [1300.0, -0.35], [1590.0, 0.0], [2098.0, 0.0], [2420.0, 0.0]]
-const BARRES := [[150.0, 172.0, -0.3], [330.0, 356.0, 0.35], [560.0, 590.0, -0.35], [800.0, 824.0, 0.0], [1296.0, 1320.0, 0.3], [1625.0, 1652.0, 0.0],
-	[1830.0, 1852.0, 0.3], [2250.0, 2280.0, -0.3], [2470.0, 2500.0, 0.3]]
+const FENETRE := 1600.0                  # les véhicules ne circulent que sur ce tronçon autour du héros
+const TRAFIC := ["centre", "port", "usine", "lanternes", "ciel"]        # ailleurs, seules les voies hautes sont ouvertes
 const DEHORS := 4.75                     # moment du trajet où l'on voit la cabine de l'extérieur
-const PASSAGES := [30.0, 420.0, 690.0, 930.0, 1290.0, 1530.0, 1690.0, 2060.0, 2240.0, 2560.0]
 
 var monde: Monde
 var heros: Heros
@@ -38,8 +35,11 @@ var cab_retour: Ascenseur
 var gare: Ascenseur                      # celui du village
 var voile: Ascenseur.Voile
 var cam: Camera3D
-var planetes: Planetes
-var mesh_eclat: Mesh
+var biome := 0                           # quartier où se trouve le héros
+var _melange_vu := ""
+var _ciel: ShaderMaterial
+var _poussieres: Array[GPUParticles3D] = []
+var _s_z := PackedFloat32Array()         # distance le long de la route en face de chaque rangée du plafond
 
 # descente
 var s := 0.0
@@ -51,12 +51,12 @@ var eclats := 0
 var passage_t := 0.0                     # bannière de passage
 var profondeur := 0.0
 var _sol_s := 0.0
-var _vus := 0
 var _elan_libre := 0.0
 var _eclats: Array = []                  # [distance, position]
 var _mm_eclats: MultiMesh
 var _vehicules: Array = []               # [multimesh, rang, voie, distance, vitesse, décalage, phase]
 var _wagons: MultiMesh
+var _ouvert: Array[bool] = []
 var _kois: Array[Node3D] = []
 var _t := 0.0
 var _z0 := 0.0
@@ -80,6 +80,7 @@ func preparer(m: Monde) -> void:
 	cam.far = 2600.0
 	add_child(cam)
 	env = _environnement()
+	_ciel = env.sky.sky_material
 
 
 static func _environnement() -> Environment:
@@ -110,11 +111,81 @@ static func _environnement() -> Environment:
 
 ## Brouillard et portée propres à ce monde (après les réglages de qualité)
 func regler() -> void:
-	env.fog_density = 0.0011
+	_melange_vu = ""
+	_ambiance()
 	env.fog_aerial_perspective = 0.0
 	if monde.cam:
 		monde.cam.far = 2400.0
 	monde._soleil.directional_shadow_max_distance = minf(monde._soleil.directional_shadow_max_distance, 160.0)
+
+
+## Couleurs du quartier (fondues sur 90 m d'un quartier à l'autre) : ciel, brume, lumière
+func _ambiance() -> void:
+	if piste == null:
+		return
+	var m := piste.melange(s)
+	var i: int = m[0]
+	var j: int = m[1]
+	var u := snappedf(m[2], 0.025)
+	var cle := "%d %d %.3f" % [i, j, u]
+	if cle == _melange_vu:
+		return
+	_melange_vu = cle
+	env.fog_light_color = Biomes.couleur("brume", i, j, u)
+	env.fog_density = Biomes.nombre("densite", i, j, u)
+	env.ambient_light_color = Biomes.couleur("ambiante", i, j, u)
+	monde._soleil.light_color = Biomes.couleur("soleil", i, j, u)
+	_ciel.set_shader_parameter("horizon", Biomes.couleur("ciel", i, j, u))
+	_ciel.set_shader_parameter("nuages", Biomes.couleur("nuages", i, j, u))
+	_ciel.set_shader_parameter("taille_lune", Biomes.nombre("lune", i, j, u))
+	_ciel.set_shader_parameter("aurore", Biomes.nombre("aurore", i, j, u))
+	for k in _poussieres.size():
+		_poussieres[k].emitting = k == i
+
+
+## Lucioles, pluie qui remonte, braises, pétales, neige… : un nuage de particules par quartier, qui suit le héros
+func _poussiere() -> void:
+	for b in Biomes.LISTE:
+		var d: Array = b.poussiere
+		var gp := GPUParticles3D.new()
+		gp.amount = d[5]
+		gp.lifetime = 3.0
+		gp.emitting = false
+		gp.local_coords = false
+		gp.visibility_aabb = AABB(Vector3(-120, -80, -120), Vector3(240, 160, 240))
+		gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = Vector3(27, 13, 27)
+		pm.gravity = Vector3.ZERO
+		pm.direction = Vector3.UP
+		pm.spread = clampf(float(d[3]) * 22.0, 0.0, 60.0)
+		pm.initial_velocity_min = float(d[2]) * 0.6
+		pm.initial_velocity_max = float(d[2]) * 1.4
+		pm.turbulence_enabled = float(d[3]) > 0.5
+		pm.turbulence_noise_strength = float(d[3])
+		pm.turbulence_influence_max = 0.12
+		pm.scale_min = 0.5
+		pm.scale_max = 1.3
+		var cv := Curve.new()
+		for q in [Vector2(0, 0), Vector2(0.15, 1), Vector2(0.8, 1), Vector2(1, 0)]:
+			cv.add_point(q)
+		var ct := CurveTexture.new()
+		ct.curve = cv
+		pm.scale_curve = ct
+		gp.process_material = pm
+		var me := SphereMesh.new()
+		me.radial_segments = 4
+		me.rings = 1
+		me.radius = d[1]
+		me.height = float(d[1]) * 2.0 * float(d[4])
+		var ma := StandardMaterial3D.new()
+		ma.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ma.albedo_color = d[0]
+		me.material = ma
+		gp.draw_pass_1 = me
+		add_child(gp)
+		_poussieres.append(gp)
 
 
 # ================================================================ construction
@@ -134,9 +205,7 @@ func construire() -> void:
 	_mobilier()
 	_circulation()
 	_poser_eclats()
-	planetes = Planetes.new()
-	add_child(planetes)
-	planetes.preparer(self)
+	_poussiere()
 	for i in rails.size():
 		rails[i] = [rails[i][0] + position, rails[i][1] + position]
 	print("monde à l'envers construit en %d ms (%d m de descente)" % [Time.get_ticks_msec() - t0, int(-piste.pos[piste.n - 1].y)])
@@ -254,34 +323,44 @@ func _table_plafond() -> void:
 		var z := _z0 + i * 50.0
 		var zz := clampf(z, zmin, zmax)
 		var y := -INF
-		for p in piste.pos:
-			if absf(p.z - zz) < 90.0:
-				y = maxf(y, p.y)
-		_toits[i] = y + (z - zz) * 0.2
+		var dz := INF
+		var ss := 0.0
+		for j in range(0, piste.n, 2):
+			var e := absf(piste.pos[j].z - zz)
+			if e < 90.0:
+				y = maxf(y, piste.pos[j].y)
+			if e < dz:
+				dz = e
+				ss = j * Piste.PAS
+		_s_z.append(ss)
+		var m := piste.melange(ss)
+		_toits[i] = y + (z - zz) * 0.2 + Biomes.nombre("plafond", m[0], m[1], m[2])
 	_toits = Piste._lisser(_toits, 3)
 
 
 func plafond(z: float) -> float:
 	var f := clampf((z - _z0) / 50.0, 0.0, _toits.size() - 1.001)
-	return lerpf(_toits[int(f)], _toits[int(f) + 1], f - int(f)) + PLAFOND
+	return lerpf(_toits[int(f)], _toits[int(f) + 1], f - int(f))
 
 
 # ---------------------------------------------------------------- la route
 
 func _route() -> void:
-	var m_route := ShaderMaterial.new()
-	m_route.shader = load("res://shaders/route_envers.gdshader")
-	var neons := [_toon(CYAN, 1.5), _toon(VIOLET, 1.9), _toon(BLEU, 1.9)]
 	var i := 0
 	var k := 0
 	while i < piste.n - 1:
+		# un tronçon ne chevauche jamais deux quartiers : la chaussée change de couleur sous le portique
+		var q := piste.quartier[i]
 		var j := mini(i + Piste.LIEN, piste.n - 1)
+		if q + 1 < piste.debuts.size():
+			j = mini(j, maxi(roundi(piste.debuts[q + 1] / Piste.PAS), i + 1))
+		var b: Dictionary = Biomes.LISTE[q]
 		var t := piste.troncon(i, j)
 		var mi := MeshInstance3D.new()
 		mi.mesh = t[0]
-		mi.set_surface_override_material(0, m_route)
-		mi.set_surface_override_material(1, _toon(Color(0.1, 0.09, 0.3)))
-		mi.set_surface_override_material(2, neons[k % 3])
+		mi.set_surface_override_material(0, _chaussee(q))
+		mi.set_surface_override_material(1, _toon(Color(0.1, 0.09, 0.3).lerp(b.roche, 0.6)))
+		mi.set_surface_override_material(2, _toon([b.a, b.b, (b.a as Color).lerp(b.b, 0.6)][k % 3], 1.7))
 		add_child(mi)
 		var sb := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
@@ -318,13 +397,13 @@ func _route() -> void:
 	# plaques d'élan
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for e in ELANS:
+	for e in piste.elans:
 		piste.ruban(st, e[0] - 5.0, e[0] + 5.0, e[1] - 0.24, e[1] + 0.24, 0.05)
 	var me := ShaderMaterial.new()
 	me.shader = load("res://shaders/elan.gdshader")
 	_poser_mesh(st.commit(), me)
 	# tremplins au bord des sauts
-	for v in Piste.SAUTS:
+	for v in piste.sauts:
 		st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		piste.ruban(st, v[0] - 10.0, v[0], -0.62, 0.62, 0.02, Rect2(0, 0, 1, 1), 2.1)
@@ -357,7 +436,7 @@ func _route() -> void:
 		mj.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_poser_mesh(st.commit(), mj)
 	# barres au milieu de la route
-	for b in BARRES:
+	for b in piste.barres:
 		var a0: float = b[0]
 		while a0 < b[1] - 0.1:
 			var a1 := minf(a0 + 6.0, b[1])
@@ -371,6 +450,19 @@ func _route() -> void:
 			for p in [p0, p1]:
 				_boite(self, p - h * 0.36, Vector3(0.09, 0.66, 0.09), _toon(Color(0.35, 0.4, 0.65)), false).basis = n.basis
 			a0 = a1
+
+
+func _chaussee(q: int) -> ShaderMaterial:
+	var cle := "route%d" % q
+	if not _meshes.has(cle):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/route_envers.gdshader")
+		var b: Dictionary = Biomes.LISTE[q]
+		m.set_shader_parameter("rive", b.a)
+		m.set_shader_parameter("rive_2", b.b)
+		m.set_shader_parameter("roche", b.roche)
+		_meshes[cle] = m
+	return _meshes[cle]
 
 
 func _poser_mesh(m: Mesh, mat: Material) -> MeshInstance3D:
@@ -474,10 +566,8 @@ func _quais() -> void:
 	var infos := []
 	for q in [dep, fin]:
 		for k in 6:
-			if q == dep and k % 3 == 1:
-				continue                     # passage libre pour s'envoler vers les planètes
 			var x := (-1.0 if k < 3 else 1.0) * 24.5
-			ts.append((q as Node3D).transform * Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(6.0, 12.0, 1.0)), Vector3(x, 9.0, (5.0 if q == dep else 8.0) + (k % 3) * (13.0 if q == dep else 11.0))))
+			ts.append((q as Node3D).transform * Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(6.0, 12.0, 1.0)), Vector3(x, 9.0, 8.0 + (k % 3) * 11.0)))
 			infos.append(Color(float([1, 7, 28, 4, 12, 23][k]), 0.1 * k, 0, 0))
 	_enseignes(ts, infos)
 
@@ -508,8 +598,13 @@ func _plafond() -> void:
 	var nx := int((x1 - x0) / pas)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var teintes := []                         # [couleur de la roche, (rues allumées, eau)]
+	for j in _toits.size():
+		var m := piste.melange(_s_z[j])
+		teintes.append([Biomes.couleur("roche", m[0], m[1], m[2]).srgb_to_linear(), Vector2(Biomes.nombre("rues", m[0], m[1], m[2]), Biomes.nombre("eau", m[0], m[1], m[2]))])
 	var h := func(x: float, z: float) -> Vector3:
-		return Vector3(x, plafond(z) + 10.0 + br.get_noise_2d(x, z) * 26.0, z)
+		var eau: float = teintes[clampi(roundi((z - _z0) / pas), 0, _toits.size() - 1)][1].y
+		return Vector3(x, plafond(z) + lerpf(10.0 + br.get_noise_2d(x, z) * 26.0, 0.0, eau), z)       # la mer, elle, est lisse
 	for i in nx:
 		for j in _toits.size() - 1:
 			var x := x0 + i * pas
@@ -518,8 +613,10 @@ func _plafond() -> void:
 			var b: Vector3 = h.call(x + pas, z)
 			var c: Vector3 = h.call(x + pas, z + pas)
 			var d: Vector3 = h.call(x, z + pas)
-			for v in [a, c, b, a, d, c]:
-				st.add_vertex(v)
+			for v in [[a, 0], [c, 1], [b, 0], [a, 0], [d, 1], [c, 1]]:
+				st.set_color(teintes[j + v[1]][0])
+				st.set_uv(teintes[j + v[1]][1])
+				st.add_vertex(v[0])
 	st.generate_normals()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/plafond.gdshader")
@@ -586,53 +683,92 @@ func _puits() -> void:
 		n3.quaternion = Quaternion(Vector3.UP, dedans)
 
 
+## Rayon au sol d'un modèle suspendu
+func _rayon(nom: String) -> float:
+	if RAYONS.has(nom):
+		return RAYONS[nom]
+	var b := maillage(nom).get_aabb()
+	return maxf(maxf(-b.position.x, b.end.x), maxf(-b.position.z, b.end.z))
+
+
 func _tours() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
-	var places: Array = []                 # [x, z, rayon, type, échelle, angle, dist à la route, distance s]
+	var places: Array = []                 # {x, z, r, nom, ech (Vector3), ang, d (à la route), s, y, b (quartier)}
 	var par2 := PackedVector2Array()
 	for i in range(0, piste.n, 5):
 		par2.append(Vector2(piste.pos[i].x, piste.pos[i].z))
-	# la tour au cœur de la vrille
-	var sv := 1000.0
-	var r0 := piste.repere(sv)
-	var rayon := 1.0 / maxf(absf(piste.courbe[int(sv / Piste.PAS)]), 0.001)
-	var cv: Vector3 = r0[0] + Vector3(r0[2].x, 0, r0[2].z).normalized() * rayon * -signf(piste.courbe[int(sv / Piste.PAS)])
-	places.append([cv.x, cv.z, 20.0, 1, 0.62, 0.4, rayon, sv + 100.0])
-	for essai in 3600:
+	# au cœur des spirales : un seul objet, étiré du plafond jusque sous le dernier tour
+	for q in Biomes.LISTE.size():
+		if not Biomes.LISTE[q].has("coeur"):
+			continue
+		var co: Array = Biomes.LISTE[q].coeur
+		var sv: float = piste.debuts[q] + float(co[0])
+		var r0 := piste.repere(sv)
+		var c0: float = piste.courbe[int(sv / Piste.PAS)]
+		var cv: Vector3 = r0[0] - Vector3(r0[2].x, 0, r0[2].z).normalized() / c0
+		var bas := INF
+		for i in range(int(piste.debuts[q] / Piste.PAS), mini(int(piste.debuts[q] / Piste.PAS) + 200, piste.n)):
+			if absf(piste.courbe[i]) > absf(c0) * 0.8 and Vector2(piste.pos[i].x - cv.x, piste.pos[i].z - cv.z).length() < 60.0:
+				bas = minf(bas, piste.pos[i].y)
+		var y := plafond(cv.z) + 14.0
+		places.append({"x": cv.x, "z": cv.z, "r": 24.0, "nom": co[1], "ech": Vector3(co[2], (y - bas + 22.0) / float(co[3]), co[2]), "ang": 0.4, "d": 45.0, "s": sv, "y": y, "b": q})
+	for essai in 7600:
 		var i := rng.randi() % piste.n
 		var p := piste.pos[i]
 		var d := piste.droite[i]
-		var pres := essai < 1500
-		var e := rng.randf_range(58.0, 105.0) if pres else rng.randf_range(120.0, 520.0)
-		var q := Vector2(p.x, p.z) + Vector2(d.x, d.z).normalized() * e * (1.0 if rng.randf() < 0.5 else -1.0)
-		if essai % 18 == 0:
-			q = Vector2(p.x + rng.randf_range(-450, 450), p.z + rng.randf_range(-600, 500))       # aussi devant et derrière
-		var ty := rng.randi() % 6
-		var ech := rng.randf_range(0.72, 1.0) if pres else rng.randf_range(0.8, 1.35)
-		var r: float = RAYONS[ty] * ech
-		var ok := q.distance_to(Vector2(0, 31)) > r + 30.0
-		for l in Planetes.LISTE:
-			ok = ok and q.distance_to(Vector2(l.c.x, l.c.z)) > r + 24.0
-		if ok:
-			for t in places:
-				if Vector2(t[0], t[1]).distance_squared_to(q) < pow(r + float(t[2]) + (16.0 if pres else 52.0), 2.0):
-					ok = false
-					break
+		var q := piste.quartier[i]
+		var bio: Dictionary = Biomes.LISTE[q]
+		var pres := essai < 3600
+		var e := rng.randf_range(44.0, 105.0) if pres else rng.randf_range(120.0, 520.0)
+		var ici := Vector2(p.x, p.z) + Vector2(d.x, d.z).normalized() * e * (1.0 if rng.randf() < 0.5 else -1.0)
+		if essai % 18 == 0 and (q == 0 or q == Biomes.LISTE.size() - 1):
+			ici = Vector2(p.x + rng.randf_range(-450, 450), p.z + rng.randf_range(-600, 500))       # aussi devant et derrière
+		# tirage selon les poids du quartier
+		var tot := 0.0
+		for t in bio.tours:
+			tot += float(t[1])
+		var x := rng.randf() * tot
+		var ty: Array = bio.tours[0]
+		for t in bio.tours:
+			ty = t
+			x -= float(t[1])
+			if x <= 0.0:
+				break
+		var ville := RAYONS.has(ty[0])
+		var ech := rng.randf_range(ty[2], lerpf(ty[2], ty[3], 0.6)) if pres else rng.randf_range(lerpf(ty[2], ty[3], 0.2), float(ty[3]) * 1.12)
+		var r := _rayon(ty[0]) * ech
+		if ici.distance_to(Vector2(0, 31)) < r + 30.0:
+			continue
+		var ecart := (16.0 if pres else 52.0) if ville else (3.0 if pres else 26.0)
+		var ok := true
+		for t in places:
+			var l := r + float(t.r) + ecart
+			if absf(float(t.z) - ici.y) < l and Vector2(t.x, t.z).distance_squared_to(ici) < l * l:
+				ok = false
+				break
 		if not ok:
 			continue
 		var dm := INF
 		var js := 0
 		for j in par2.size():
-			var dd := par2[j].distance_squared_to(q)
+			var dd := par2[j].distance_squared_to(ici)
 			if dd < dm:
 				dm = dd
 				js = j
 		dm = sqrt(dm)
-		# large trouée devant l'ascenseur : c'est de là qu'on découvre la ville et la lune
-		if dm < r + (36.0 if js * 5 * Piste.PAS > 260.0 else 68.0):
+		var sj := js * 5 * Piste.PAS
+		# large trouée devant l'ascenseur : c'est de là qu'on découvre la ville et la lune ; ailleurs, le décor laisse passer les voies aériennes
+		if dm < r + (68.0 if sj < 260.0 else (36.0 if ville or TRAFIC.has(bio.cle) else 15.0)):
 			continue
-		places.append([q.x, q.y, r, ty, ech, rng.randf() * TAU, dm, js * 5 * Piste.PAS])
+		if dm > 150.0 and piste.quartier[js * 5] != q:
+			continue
+		var y := plafond(ici.y) + 14.0 + rng.randf_range(ty[4], ty[5])
+		if float(ty[4]) < 0.0:               # flotte dans le vide, à toutes les hauteurs
+			y = piste.pos[js * 5].y + rng.randf_range(-90.0, 95.0)
+		elif bio.eau > 0.5:
+			y -= 14.0                            # posé sur la mer
+		places.append({"x": ici.x, "z": ici.y, "r": r, "nom": ty[0], "ech": Vector3.ONE * ech, "ang": rng.randf() * TAU, "d": dm, "s": sj, "y": y, "b": q})
 	var lots := {}
 	var ts := []
 	var infos := []
@@ -640,37 +776,40 @@ func _tours() -> void:
 	add_child(corps)
 	var formes := {}
 	for t in places:
-		# plus ou moins enfoncée dans la roche : les pointes s'arrêtent à toutes les hauteurs, on voit le ciel dessous
-		var y := plafond(t[1]) + 14.0 + (rng.randf_range(20.0, 150.0) if t[6] > 50.0 or t[6] < 40.0 else 0.0)
-		var base := Transform3D(Basis(Vector3.UP, t[5]) * Basis.from_scale(Vector3.ONE * float(t[4])), Vector3(t[0], y, t[1]))
-		# la tour descend toujours nettement sous la route voisine
-		var cle := [t[3], int(floorf(float(t[1]) / 700.0))]
+		var bio: Dictionary = Biomes.LISTE[t.b]
+		var tangage := Basis.IDENTITY
+		if bio.eau > 0.5:                    # couché le long de la surface, qui descend comme la ville
+			tangage = Basis(Vector3.RIGHT, -atan((plafond(float(t.z) + 60.0) - plafond(float(t.z) - 60.0)) / 120.0))
+		elif float(bio.plafond) > 250.0:
+			tangage = Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.0, 0.35))
+		var base := Transform3D(tangage * Basis(Vector3.UP, t.ang) * Basis.from_scale(t.ech), Vector3(t.x, t.y, t.z))
+		var cle := [t.nom, int(floorf(float(t.s) / 450.0))]
 		if not lots.has(cle):
 			lots[cle] = [[], []]
 		lots[cle][0].append(base)
-		lots[cle][1].append(Color.WHITE)
-		if t[6] < 150.0:
-			if not formes.has(t[3]):
-				formes[t[3]] = maillage(TOURS[t[3]]).create_trimesh_shape()
+		lots[cle][1].append(bio.teinte if RAYONS.has(t.nom) else Color.WHITE)
+		if t.d < 150.0:
+			if not formes.has(t.nom):
+				formes[t.nom] = maillage(t.nom).create_trimesh_shape()
 			var cs := CollisionShape3D.new()
-			cs.shape = formes[t[3]]
+			cs.shape = formes[t.nom]
 			cs.transform = base
 			corps.add_child(cs)
 		# enseignes en drapeau, tournées vers ceux qui descendent
-		if t[6] < 230.0:
-			var rp := piste.repere(t[7])
-			var vers := Vector3(rp[0].x - t[0], 0, rp[0].z - t[1]).normalized()
+		if t.d < 230.0 and FACES.has(t.nom) and t.d > 46.0:
+			var rp := piste.repere(t.s)
+			var vers := Vector3(rp[0].x - t.x, 0, rp[0].z - t.z).normalized()
 			var cap := atan2(-rp[1].x, -rp[1].z)
-			for k in rng.randi_range(2, 4):
-				var h := rng.randf_range(11.0, 21.0) * (1.0 if t[6] < 110.0 else 1.6)
+			for k in rng.randi_range(2, 4) if RAYONS.has(t.nom) else rng.randi_range(0, 2):
+				var h := rng.randf_range(11.0, 21.0) * (1.0 if t.d < 110.0 else 1.6)
 				var w := h * 0.5
-				var pt := Vector3(t[0], rp[0].y + rng.randf_range(-12.0, 58.0), t[1]) + vers * (float(FACES[t[3]]) * float(t[4]) * 0.86 + w * 0.5) + Vector3(cos(cap), 0, -sin(cap)) * rng.randf_range(-6, 6)
+				var pt: Vector3 = Vector3(t.x, rp[0].y + rng.randf_range(-12.0, 58.0), t.z) + vers * (float(FACES[t.nom]) * t.ech.x * 0.86 + w * 0.5) + Vector3(cos(cap), 0, -sin(cap)) * rng.randf_range(-6, 6)
 				ts.append(Transform3D(Basis(Vector3.UP, cap + rng.randf_range(-0.25, 0.25)) * Basis.from_scale(Vector3(w, h, 1.0)), pt))
 				infos.append(Color(float(rng.randi() % 32), rng.randf(), 1.0 if rng.randf() < 0.22 else 0.0, 0))
 	for cle in lots:
-		_multi(maillage(TOURS[cle[0]]), lots[cle][0])
+		_multi(maillage(cle[0]), lots[cle][0], lots[cle][1])
 	_enseignes(ts, infos)
-	print("tours suspendues : %d, enseignes : %d" % [places.size(), ts.size()])
+	print("décor suspendu : %d objets, %d enseignes" % [places.size(), ts.size()])
 
 
 # ---------------------------------------------------------------- câbles, portiques, monorail, panneaux de virage
@@ -695,15 +834,25 @@ func _mobilier() -> void:
 			var h: float = plafond(p.z) + 10.0 - p.y
 			ts.append(Transform3D(Basis.from_scale(Vector3(1, h, 1)), p + Vector3.UP * h * 0.5))
 	_multi(cable, ts, [], [], 900.0)
-	# portiques de passage
-	var ar := []
-	for sp in PASSAGES:
-		var r := piste.repere(sp)
-		var i := int(sp / Piste.PAS)
-		var h := piste.haut_pesanteur(sp)
-		var a := (r[1] as Vector3).slide(h).normalized()
-		ar.append(Transform3D(Basis(h.cross(-a), h, -a), r[0] + h * piste.profil(1.0, piste.creux[i]) * 0.6))
-	_multi(maillage("arche"), ar)
+	# portiques : un à l'entrée de chaque quartier, puis tous les 210 m environ
+	for q in Biomes.LISTE.size():
+		var ar := []
+		var fin_q: float = piste.debuts[q + 1] if q + 1 < piste.debuts.size() else piste.longueur - 40.0
+		var sp: float = piste.passages[q]
+		while sp < fin_q - 60.0:
+			var libre := not piste.dans_vide(sp, 45.0)
+			for b in piste.barres:
+				libre = libre and (sp < b[0] - 6.0 or sp > b[1] + 6.0)
+			if libre or sp == piste.passages[q]:
+				var r := piste.repere(sp)
+				var h := piste.haut_pesanteur(sp)
+				var a := (r[1] as Vector3).slide(h).normalized()
+				ar.append(Transform3D(Basis(h.cross(-a), h, -a), r[0] + h * piste.profil(1.0, piste.creux[int(sp / Piste.PAS)]) * 0.6))
+				sp += 210.0
+			else:
+				sp += 12.0
+		_multi(maillage(Biomes.LISTE[q].arche), ar)
+	_bords()
 	# panneaux de virage, à l'extérieur des courbes serrées
 	var vi := []
 	var i := 10
@@ -748,6 +897,44 @@ func _mobilier() -> void:
 	_multi(cable, sus, [], [], 1200.0)
 
 
+## Petits décors sur les parapets et longs objets qui pendent autour de la route
+func _bords() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	for q in Biomes.LISTE.size():
+		var bio: Dictionary = Biomes.LISTE[q]
+		var i0 := int(piste.debuts[q] / Piste.PAS) + 4
+		var i1 := (int(piste.debuts[q + 1] / Piste.PAS) if q + 1 < piste.debuts.size() else piste.n) - 6
+		if bio.bord != "":
+			var ts := []
+			var i := i0
+			while i < i1:
+				for c in [-1.0, 1.0]:
+					var j := mini(i + (3 if c > 0.0 else 0), i1)
+					if piste.dans_vide(j * Piste.PAS, 6.0) or (absf(piste.courbe[j]) > 0.0085 and signf(piste.courbe[j]) == c):
+						continue                       # le vide, ou la place d'un panneau de virage
+					var h := piste.haut[j]
+					var z: Vector3 = -piste.droite[j] * c
+					var p: Vector3 = piste.pos[j] + piste.droite[j] * c * (Piste.LARGE + 0.5) + h * (piste.profil(1.0, piste.creux[j]) + 0.45)
+					ts.append(Transform3D(Basis(h.cross(z), h, z) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.25)), p))
+				i += rng.randi_range(6, 10)
+			_multi(maillage(bio.bord), ts, [], [], 650.0)
+		if bio.pendant != "":
+			var ts := []
+			for i in range(i0, i1, 3):
+				var l: float = [rng.randf_range(15.5, 21.0), rng.randf_range(37.0, 80.0), -rng.randf_range(37.0, 80.0)][rng.randi() % 3]
+				var p := _voie(i * Piste.PAS, l, rng.randf_range(-14.0, 48.0))
+				var ok := true
+				for j in range(maxi(i - 170, 0), mini(i + 170, piste.n), 2):
+					if Vector2(piste.pos[j].x - p.x, piste.pos[j].z - p.z).length_squared() < 200.0:
+						ok = false
+						break
+				if ok:
+					var ey := maxf((plafond(p.z) + 34.0 - p.y) / 200.0, 0.9)
+					ts.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(1.25, ey, 1.25)), p + Vector3.UP * 200.0 * ey))
+			_multi(maillage(bio.pendant), ts, [], [], 1100.0)
+
+
 ## Point d'une voie parallèle à la route (écart latéral et hauteur constants, sans suivre le dévers)
 func _voie(d: float, cote: float, h: float) -> Vector3:
 	var f := clampf(d / Piste.PAS, 0.0, piste.n - 1.001)
@@ -769,7 +956,7 @@ func _circulation() -> void:
 		for k in nb:
 			var mod: String = MODELES[rng.randi() % MODELES.size()]
 			par[mod] = int(par.get(mod, 0)) + 1
-			liste.append([mod, v, (k + rng.randf_range(0.1, 0.9)) / nb * piste.longueur, float(VOIES[v][3]) * rng.randf_range(0.94, 1.06), rng.randf_range(-1.6, 1.6), rng.randf() * TAU])
+			liste.append([mod, v, (k + rng.randf_range(0.1, 0.9)) / nb * FENETRE, float(VOIES[v][3]) * rng.randf_range(0.94, 1.06), rng.randf_range(-1.6, 1.6), rng.randf() * TAU])
 	var mms := {}
 	var rang := {}
 	for mod in par:
@@ -804,11 +991,21 @@ func _circulation() -> void:
 
 func _rouler(dt: float) -> void:
 	var L := piste.longueur
+	var s0 := s - 450.0
+	var cache := Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, 900, 0))
+	if _ouvert.is_empty():
+		for b in Biomes.LISTE:
+			_ouvert.append(TRAFIC.has(b.cle))
+	var ouvert := _ouvert
 	for v in _vehicules:
 		var vo: Array = VOIES[v[2]]
 		var sens: float = vo[2]
-		v[3] = fposmod(float(v[3]) + float(v[4]) * sens * dt, L)
-		var d: float = v[3]
+		# rangé dans la fenêtre qui accompagne le héros : jamais de véhicule calculé là où personne ne le voit
+		var d := s0 + fposmod(float(v[3]) + float(v[4]) * sens * dt - s0, FENETRE)
+		v[3] = d
+		if d < 0.0 or d > L or (int(v[2]) < 5 and not ouvert[piste.quartier[int(d / Piste.PAS)]]):
+			(v[0] as MultiMesh).set_instance_transform(v[1], cache)
+			continue
 		var f := d / Piste.PAS
 		var i := mini(int(f), piste.n - 2)
 		var u := f - i
@@ -826,7 +1023,7 @@ func _rouler(dt: float) -> void:
 		var x := Vector3.UP.cross(z).normalized()
 		_wagons.set_instance_transform(k, Transform3D(Basis(x, z.cross(x), z), a))
 	for k in _kois.size():
-		var d := fposmod(_t * 13.0 + 330.0 + k * L * 0.5, L)
+		var d := clampf(s0 + fposmod(_t * 13.0 + 780.0 + k * 700.0 - s0, 1400.0), 0.0, L)
 		var p := _voie(d, 15.0 * sin(d * 0.012 + k), 34.0 + 5.0 * sin(d * 0.03))
 		var p2 := _voie(minf(d + 5.0, L), 15.0 * sin((d + 5.0) * 0.012 + k), 34.0 + 5.0 * sin((d + 5.0) * 0.03))
 		if p.distance_to(p2) > 0.5:
@@ -849,7 +1046,7 @@ func _poser_eclats() -> void:
 			for k in 6:
 				_eclats.append([d + k * 5.0, piste.point(d + k * 5.0, lerpf(u0, u1, k / 5.0), 1.0)])
 		d += rng.randf_range(80.0, 120.0)
-	for v in Piste.SAUTS:                    # un arc au-dessus du vide
+	for v in piste.sauts:                    # un arc au-dessus du vide
 		for k in 7:
 			var a: float = k / 6.0
 			_eclats.append([v[0] + a * v[1], piste.point(v[0] + a * v[1], 0.0, 3.2 + sin(a * PI) * 1.6)])
@@ -863,7 +1060,6 @@ func _poser_eclats() -> void:
 	mat.shader = Shader.new()
 	mat.shader.code = "shader_type spatial;\nrender_mode unshaded;\nvarying float k;\nvoid vertex() {\n\tfloat a = TIME * 2.6 + MODEL_MATRIX[3].x + MODEL_MATRIX[3].z;\n\tmat2 r = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));\n\tVERTEX.xz = r * VERTEX.xz;\n\tVERTEX.y += sin(a * 0.8) * 0.12;\n\tk = NORMAL.x * cos(a) + NORMAL.y * 0.5;\n}\nvoid fragment() {\n\tALBEDO = mix(vec3(0.3, 0.75, 1.0), vec3(1.0, 1.0, 1.0), step(0.1, k)) * 1.35;\n}\n"
 	m.material = mat
-	mesh_eclat = m
 	var ts := []
 	for e in _eclats:
 		ts.append(Transform3D(Basis.IDENTITY, e[1]))
@@ -878,11 +1074,10 @@ func _remettre() -> void:
 	phase = "pret"
 	chrono = 0.0
 	eclats = 0
-	_vus = 0
+	biome = 0
 	s = 0.0
 	_sol_s = 0.0
 	nouveau = false
-	planetes.remettre()
 	for i in _eclats.size():
 		_mm_eclats.set_instance_transform(i, Transform3D(Basis.IDENTITY, _eclats[i][1]))
 		_eclats[i].resize(2)
@@ -897,36 +1092,42 @@ func _physics_process(dt: float) -> void:
 	_rouler(dt)
 	if occupe:
 		return
-	if not planetes.vol.is_empty():
-		planetes.voler(dt)
-		return
 	var p := to_local(heros.global_position)
-	var pl := planetes.chercher(p)
 	s = piste.proche(p, s if p.distance_to(piste.repere(s)[0]) < 130.0 else -1.0)
 	profondeur = maxf(-p.y, 0.0)
 	passage_t = maxf(passage_t - dt, 0.0)
 	_elan_libre = maxf(_elan_libre - dt, 0.0)
 	var r := piste.repere(s)
-	var sur_piste := pl < 0 and p.z < -1.0 and s < piste.longueur - 2.0
+	var sur_piste := p.z < -1.0 and s < piste.longueur - 2.0
 	var o: Vector3 = p - r[0]
 	var h := Vector3.UP
-	if pl >= 0:
-		h = planetes.haut(pl, p)
-	elif sur_piste:
+	if sur_piste:
 		h = piste.haut_pesanteur(s, clampf(o.dot(r[2]), -9.0, 9.0))
 	heros.haut_vise = h
 	if heros.au_sol and sur_piste:
 		_sol_s = s
-	if heros.au_sol and pl < 0:
-		planetes.derniere = -1
-	planetes.ramasser(p)
 	# tombé : sous la route, dans le sens où il tombe
-	if pl < 0 and (o.dot(h) < (-30.0 if h.y > 0.99 else -13.0) or (h.y < 0.99 and o.length() > 45.0)):
+	if o.dot(h) < (-30.0 if h.y > 0.99 else -13.0) or (h.y < 0.99 and o.length() > 45.0):
 		relever()
 		return
+	_ambiance()
+	_quartier()
 	_course(dt, p, sur_piste)
 	_invites()
 	_suivre_skate(dt, r[1])
+
+
+## Changement de quartier : son nom s'affiche ; les particules restent autour du héros
+func _quartier() -> void:
+	var q := piste.quartier[clampi(int(s / Piste.PAS), 0, piste.n - 1)]
+	if q != biome:
+		if q > biome and phase == "course":
+			passage_t = 2.0
+			Bruits.jouer(heros, "gemme", heros.global_position, 0.75, 4.0)
+			monde.interface.annoncer(Biomes.LISTE[q].nom, Biomes.LISTE[q].a, Biomes.LISTE[q].sous)
+		biome = q
+	var v := heros.grav * heros.velocity
+	_poussieres[q].global_position = heros.global_position + v.limit_length(50.0) * 0.9
 
 
 func _course(dt: float, p: Vector3, sur_piste: bool) -> void:
@@ -939,11 +1140,6 @@ func _course(dt: float, p: Vector3, sur_piste: bool) -> void:
 		monde.interface.annoncer("DESCENDS !", CYAN, "%d MÈTRES PLUS BAS" % int(-piste.pos[piste.n - 1].y))
 	if phase == "course":
 		chrono += dt
-		while _vus < PASSAGES.size() and s > PASSAGES[_vus]:
-			_vus += 1
-			if _vus > 1:
-				passage_t = 2.0
-				Bruits.jouer(heros, "gemme", heros.global_position, 0.75, 4.0)
 		if s >= piste.longueur - 6.0:
 			_arriver()
 	# éclats
@@ -963,7 +1159,7 @@ func _course(dt: float, p: Vector3, sur_piste: bool) -> void:
 				heros.skate.points += 20.0 if not heros.skate.noms.is_empty() else 0.0
 	# plaques d'élan
 	if _elan_libre <= 0.0 and heros.au_sol:
-		for e in ELANS:
+		for e in piste.elans:
 			if absf(s - e[0]) < 5.5 and p.distance_to(piste.point(e[0], e[1])) < 5.9 and absf((p - piste.point(s, e[1])).dot(piste.repere(s)[2])) < 2.3:
 				_elan_libre = 1.0
 				var a: Vector3 = piste.repere(s)[1]
@@ -985,7 +1181,7 @@ func _arriver() -> void:
 		record = chrono
 	Bruits.jouer(heros, "niveau", heros.global_position)
 	monde.interface.annoncer(temps(chrono), MAUVE if nouveau else CYAN, ("NOUVEAU RECORD   " if nouveau else "RECORD %s   " % temps(record)) + "ÉCLATS %d/%d" % [eclats, _eclats.size()])
-	monde.combat.gagner_xp(15.0 + eclats * 0.8)
+	monde.combat.gagner_xp(20.0 + eclats * 0.5)
 	monde.combat.sauver()
 
 
@@ -998,8 +1194,6 @@ func _invites() -> void:
 	for a in [cab_depart, cab_village, cab_retour]:
 		if a.pret():
 			t = "%s : %s" % [Touches.nom("agir"), "REMONTER AU VILLAGE" if a.vers == "village" else "RETOURNER AU DÉPART"]
-	if t == "" and planetes.invite() != "":
-		t = "%s : %s" % [Touches.nom("agir"), planetes.invite()]
 	monde.interface.invite = t
 
 
@@ -1015,7 +1209,7 @@ func _suivre_skate(dt: float, a: Vector3) -> void:
 ## Tombé dans le vide : on repart d'où l'on était (ou de l'élan avant le saut manqué)
 func relever() -> void:
 	var d := maxf(_sol_s - 8.0, 2.0)
-	for v in Piste.SAUTS:
+	for v in piste.sauts:
 		if d > v[0] - 60.0 and d < v[0] + v[1] + 2.0:
 			d = v[0] - 78.0
 	var skate := heros.skate.sur
@@ -1024,12 +1218,7 @@ func relever() -> void:
 	heros.velocity = Vector3.ZERO
 	heros.pique = false
 	heros._dash_t = 0.0
-	if phase == "pret" and planetes.derniere >= 0:
-		# tombé d'une planète : on y revient, près du tremplin suivant
-		var t: Dictionary = planetes.tremplins[planetes.derniere]
-		heros.gravite_nette(t.hb)
-		heros.global_position = to_global(t.b + (t.hb as Vector3) * 0.4)
-	elif phase == "pret":
+	if phase == "pret":
 		heros.gravite_nette(Vector3.UP)
 		heros.global_position = to_global(Vector3(0, 0.3, 12))
 		heros.yaw_cam = 0.0
@@ -1065,7 +1254,7 @@ func agir() -> bool:
 				"depart":
 					retour_depart()
 			return true
-	return visible and construit and planetes.decoller()
+	return false
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -1135,7 +1324,6 @@ func entrer() -> void:
 	if _soleil.is_empty():
 		_soleil = [so.rotation, so.light_color, so.light_energy]
 	so.rotation = Vector3(-0.85, 2.5, 0.0)
-	so.light_color = Color(0.62, 0.66, 1.0)
 	so.light_energy = 0.75
 	monde.ecran.changer_ambiance(env)
 	regler()
@@ -1143,7 +1331,6 @@ func entrer() -> void:
 
 func sortir() -> void:
 	visible = false
-	planetes.vol = {}
 	heros.en_vol = false
 	heros.gravite_nette(Vector3.UP)
 	heros.skate.rails = monde.rails

@@ -6,6 +6,7 @@ uniform float graine = 0.0;
 varying vec3 p;
 varying vec3 nl;
 varying flat float alea;
+varying flat vec3 teinte_q;       // teinte du quartier (par instance)
 
 float h21(vec2 q) {
 	q = fract(q * vec2(0.1031, 0.1137));
@@ -14,6 +15,7 @@ float h21(vec2 q) {
 }
 
 void vertex() {
+	teinte_q = COLOR.rgb;
 	// en mètres réels, quelle que soit l'échelle de la tour
 	vec3 e = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	p = VERTEX * e;
@@ -50,6 +52,8 @@ void fragment() {
 		lum *= 1.0 - bande;
 		base *= 1.0 - 0.45 * bande;
 	}
+	base *= teinte_q;
+	lum *= teinte_q;
 	ALBEDO = base;
 	ROUGHNESS = 0.8;
 	EMISSION = lum * 0.95 + base * 0.35;

@@ -577,24 +577,21 @@ func _envers(vp: Vector2) -> void:
 	draw_line(Vector2(x, haut), Vector2(x, bas), NOIR, 12.0)
 	draw_line(Vector2(x, haut), Vector2(x, bas), Color(BLANC, 0.35), 4.0)
 	draw_line(Vector2(x, haut), Vector2(x, lerpf(haut, bas, u)), BLEU_SK, 6.0)
-	for p in Envers.PASSAGES:
+	for q in Biomes.LISTE.size():
+		var p: float = e.piste.passages[q]
 		var y := lerpf(haut, bas, p / e.piste.longueur)
 		_losange(Vector2(x, y), 8, NOIR)
-		_losange(Vector2(x, y), 5, VIOLET_SK if e.s >= p else BLANC)
+		_losange(Vector2(x, y), 5, Biomes.LISTE[q].a if e.s >= p else BLANC)
 	var ici := Vector2(x, lerpf(haut, bas, u))
 	draw_colored_polygon(PackedVector2Array([ici + Vector2(-32, -15), ici + Vector2(-4, 0), ici + Vector2(-32, 15)]), NOIR)
 	draw_colored_polygon(PackedVector2Array([ici + Vector2(-28, -9), ici + Vector2(-11, 0), ici + Vector2(-28, 9)]), BLANC)
 	Decoupe.etiquette(self, ici + Vector2(-38, 8), "-%d M" % int(1500.0 + e.profondeur), 23, BLANC, NOIR, 1.0, 144, 0)
+	if e.phase == "course":
+		Decoupe.etiquette(self, Vector2(vp.x - 40, bas + 40), Biomes.LISTE[e.biome].nom, 19, NOIR, BLANC, 1.0, 150, 0)
 	if e.phase != "pret":
 		draw_set_transform(Vector2(vp.x * 0.5, 80), -0.03)
 		Decoupe.etiquette(self, Vector2.ZERO, Envers.temps(e.chrono), 58, NOIR, BLANC, 0.5, 145, _pas if e.phase == "course" else 0, BLEU_SK)
 		Decoupe.etiquette(self, Vector2(0, 38), "ÉCLATS %d/%d" % [e.eclats, e.total_eclats()] + ("    RECORD %s" % Envers.temps(e.record) if e.record > 0.0 else ""), 21, BLANC, NOIR, 0.5, 146, 0)
-		_droit()
-	elif e.planetes.ici >= 0:
-		var i := e.planetes.ici
-		draw_set_transform(Vector2(vp.x * 0.5, 72), -0.03)
-		Decoupe.etiquette(self, Vector2.ZERO, Planetes.LISTE[i].nom, 44, NOIR, BLANC, 0.5, 148, _pas, VIOLET_SK if i % 2 else BLEU_SK)
-		Decoupe.etiquette(self, Vector2(0, 34), "ÉCLATS %d/8" % e.planetes.compte[i], 21, BLANC, NOIR, 0.5, 149, 0)
 		_droit()
 	elif not heros.skate.sur:
 		draw_set_transform(Vector2(vp.x * 0.5, 62), -0.02)

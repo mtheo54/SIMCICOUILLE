@@ -7,19 +7,6 @@ extends RefCounted
 const PAS := 3.0
 const LARGE := 8.0                       # demi-largeur
 const LIEN := 30                         # échantillons par tronçon de collision (90 m)
-## [longueur, virage en degrés (+ : à gauche), pente, creux (0 plat, 1 demi-tube), vrille en degrés (la route tourne
-## sur elle-même, et la pesanteur avec elle)]
-const TRACE := [
-	[36, 0, 0.05, 0.0], [130, 0, 0.30, 0.0], [120, 62, 0.17, 0.0, 212], [84, 0, 0.24, 0.0, 148], [132, -100, 0.17, 0.0], [120, 38, 0.27, 0.0],
-	[150, 0, 0.27, 0.0],                                                                          # premier saut
-	[110, 48, 0.18, 0.0], [70, -10, 0.2, 0.0], [318, -400, 0.2, 0.0], [90, 20, 0.22, 0.0],           # la vrille autour d'une tour
-	[230, 42, 0.2, 1.0], [90, 0, 0.26, 0.25, 180],                                                 # le demi-tube
-	[95, -60, 0.16, 0.0], [95, 62, 0.18, 0.0], [95, -60, 0.18, 0.0], [95, 58, 0.18, 0.0, -180],      # les lacets, tête en bas
-	[170, 0, 0.32, 0.0],                                                                          # deuxième saut
-	[140, -70, 0.18, 0.0, -194], [120, 40, 0.2, 0.6, -166], [150, 10, 0.3, 0.0], [60, 0, 0.12, 0.0], [40, 0, 0.03, 0.0]]
-## sauts : [distance du bord, longueur du vide]
-const SAUTS := [[712.0, 24.0], [2150.0, 27.0]]
-
 var n := 0
 var pos := PackedVector3Array()
 var avant := PackedVector3Array()
@@ -31,6 +18,13 @@ var pente := PackedFloat32Array()
 var vrille := PackedFloat32Array()       # tour de la route sur elle-même, cumulé (radians)
 var cote := PackedVector3Array()         # la droite, sans dévers ni vrille (circulation, monorail)
 var longueur := 0.0
+var debuts := PackedFloat32Array()       # où commence chaque biome
+var quartier := PackedInt32Array()       # biome de chaque échantillon
+## sauts : [distance du bord, longueur du vide] ; élans : [distance, place en travers] ; barres : [début, fin, place]
+var sauts: Array = []
+var elans: Array = []
+var barres: Array = []
+var passages := PackedFloat32Array()
 
 
 func _init() -> void:
@@ -38,13 +32,19 @@ func _init() -> void:
 	var p0 := PackedFloat32Array()
 	var h0 := PackedFloat32Array()
 	var v0 := PackedFloat32Array()
-	for t in TRACE:
-		var k := roundi(float(t[0]) / PAS)
-		for i in k:
-			c0.append(deg_to_rad(float(t[1])) / (k * PAS))
-			p0.append(float(t[2]))
-			h0.append(float(t[3]))
-			v0.append(deg_to_rad(float(t[4])) / k if t.size() > 4 else 0.0)
+	for b in Biomes.LISTE.size():
+		var bio: Dictionary = Biomes.LISTE[b]
+		var d0 := c0.size() * PAS
+		debuts.append(d0)
+		passages.append(maxf(d0, 30.0))
+		for v in bio.sauts:
+			sauts.append([d0 + float(v[0]), float(v[1])])
+		for v in bio.elans:
+			elans.append([d0 + float(v[0]), float(v[1])])
+		for v in bio.barres:
+			barres.append([d0 + float(v[0]), d0 + float(v[1]), float(v[2])])
+		for t in bio.trace:
+			_ajouter(t, b, c0, p0, h0, v0)
 	n = c0.size()
 	courbe = _lisser(c0, 6)
 	pente = _lisser(p0, 6)
@@ -69,6 +69,27 @@ func _init() -> void:
 		p += Vector3(-sin(cap), -pente[i], -cos(cap)) * PAS
 		cap += courbe[i] * PAS
 	longueur = (n - 1) * PAS
+
+
+func _ajouter(t: Array, b: int, c0: PackedFloat32Array, p0: PackedFloat32Array, h0: PackedFloat32Array, v0: PackedFloat32Array) -> void:
+	var k := roundi(float(t[0]) / PAS)
+	for i in k:
+		c0.append(deg_to_rad(float(t[1])) / (k * PAS))
+		p0.append(float(t[2]))
+		h0.append(float(t[3]))
+		v0.append(deg_to_rad(float(t[4])) / k if t.size() > 4 else 0.0)
+		quartier.append(b)
+
+
+## Mélange de biomes à la distance s : [biome, voisin, part du voisin] (fondu de 90 m autour de chaque frontière)
+func melange(s: float) -> Array:
+	var b := quartier[clampi(int(s / PAS), 0, n - 1)]
+	var avant_ := s - debuts[b]
+	if b > 0 and avant_ < 45.0:
+		return [b, b - 1, 0.5 - avant_ / 90.0]
+	if b + 1 < debuts.size() and debuts[b + 1] - s < 45.0:
+		return [b, b + 1, 0.5 - (debuts[b + 1] - s) / 90.0]
+	return [b, b, 0.0]
 
 
 static func _lisser(v: PackedFloat32Array, r: int) -> PackedFloat32Array:
@@ -138,7 +159,7 @@ func proche(p: Vector3, depuis := -1.0) -> float:
 
 
 func dans_vide(s: float, marge := 0.0) -> bool:
-	for v in SAUTS:
+	for v in sauts:
 		if s > v[0] - marge and s < v[0] + v[1] + marge:
 			return true
 	return false

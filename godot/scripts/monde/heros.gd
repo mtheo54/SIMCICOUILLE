@@ -42,7 +42,7 @@ var pivot_cam: Node3D
 var grav := Basis.IDENTITY               # repère de la pesanteur : grav.y est le « haut » du héros
 var haut_vise := Vector3.UP              # vers quoi il tourne
 var droit := true                        # le haut est le vrai haut
-var en_vol := false                      # lancé d'une planète à l'autre (avec fige)
+var en_vol := false                      # la pesanteur a lâché : il flotte dans l'ascenseur (avec fige)
 var _grav_cam := Basis.IDENTITY          # la caméra suit avec un temps de retard
 var bras_cam: SpringArm3D
 var modele: Node3D                         # tourné vers la direction de course
@@ -584,8 +584,8 @@ func _haut_du_sol() -> float:
 
 # ---------------------------------------------------------------------------------------------- pesanteur
 # Le héros porte son propre « haut » (grav.y). Vitesse, cap et visée de la caméra sont exprimés dans ce repère ; dans le
-# monde du dessus, c'est le repère ordinaire et rien ne change. En bas, la route qui se vrille et les petites planètes le
-# font tourner (voir Envers.haut_en).
+# monde du dessus, c'est le repère ordinaire et rien ne change. En bas, la route qui se vrille le
+# font tourner (voir Envers et Piste.haut_pesanteur).
 
 func avant_monde() -> Vector3:
 	return grav * _avant()

@@ -1,6 +1,8 @@
 shader_type spatial;
 // Chaussée de la grande descente : bitume nuit, bandes néon, chevrons qui coulent vers le bas, grands aplats peints.
-varying float dv;
+uniform vec4 rive : source_color = vec4(0.25, 0.88, 1.0, 1.0);
+uniform vec4 rive_2 : source_color = vec4(0.56, 0.2, 1.0, 1.0);
+uniform vec4 roche : source_color = vec4(0.07, 0.05, 0.2, 1.0);      // la chaussée prend un peu la couleur du quartier
 
 float ligne(float x, float l, float w) {
 	return 1.0 - smoothstep(l, l + w, abs(x));
@@ -14,9 +16,9 @@ void fragment() {
 	float wx = fwidth(x) + 0.005;
 	float ws = fwidth(s) + 0.005;
 	float loin = smoothstep(0.6, 3.0, ws);
-	vec3 bleu = vec3(0.03, 0.16, 0.95);
-	vec3 cyan = vec3(0.08, 0.7, 1.0);
-	vec3 violet = vec3(0.36, 0.05, 0.95);
+	vec3 cyan = rive.rgb;
+	vec3 violet = rive_2.rgb;
+	vec3 bleu = mix(violet, cyan, 0.25);
 	vec3 c = mix(vec3(0.05, 0.045, 0.17), vec3(0.075, 0.05, 0.22), step(0.5, fract(s / 6.0)) * (1.0 - loin));
 	// grands triangles peints, un par tronçon de 48 m
 	float z = floor(s / 48.0);
@@ -31,6 +33,7 @@ void fragment() {
 	float pt = length(fract(g) - 0.5);
 	float ray = 0.48 * smoothstep(3.0, 8.0, abs(x));
 	c = mix(c, vec3(0.1, 0.07, 0.42), (1.0 - smoothstep(ray, ray + 0.08, pt)) * (1.0 - loin) * step(0.02, ray));
+	c = mix(c, roche.rgb * (0.6 + c.b * 2.2), 0.6);
 	vec3 e = vec3(0.0);
 	// lignes de rive
 	e += cyan * ligne(abs(x) - 7.35, 0.09, wx) * 1.1;

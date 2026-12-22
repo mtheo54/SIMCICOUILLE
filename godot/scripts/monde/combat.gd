@@ -127,7 +127,7 @@ func sauver() -> void:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
 	Partie.ecrire({"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
-		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente": envers.record if envers else record_descente})
+		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_8": envers.record if envers else record_descente})
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -147,7 +147,7 @@ func _charger_partie(d: Dictionary) -> void:
 	choix = clampi(int(d.get("choix", 0)), 0, 5)
 	if heros and heros.skate:
 		heros.skate.record = int(d.get("skate", 0))
-	record_descente = float(d.get("descente", 0.0))
+	record_descente = float(d.get("descente_8", 0.0))
 	for id in d.get("boss", {}):
 		boss_vaincus[id] = int(d.boss[id])
 
