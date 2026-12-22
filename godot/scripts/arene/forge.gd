@@ -9,8 +9,10 @@ extends Control
 signal ferme
 
 const TAILLE_HEX := 44.0
+const PAS_RECETTE := 21.0
 
-var joueur: Combattant
+var joueur: Node3D            # Combattant (arène) ou Combat (monde)
+var monde := false            # dans le monde : niveaux gagnés seulement, parchemins cachés
 var emplacement := 0
 var rune_choisie := "feu"
 var _police: Font
@@ -93,6 +95,9 @@ func _gui_input(e: InputEvent) -> void:
 					return
 			for z in _zones_recettes:
 				if (z[0] as Rect2).has_point(p):
+					if monde and _cache(z[1]):
+						joueur.arene.message("Ce sort dort dans un sanctuaire. Cherche les « ? » sur la carte.", Color(1, 0.8, 0.5))
+						return
 					joueur.grilles[emplacement] = Runes.grille_de(z[1])
 					joueur.recompiler()
 					Sfx.ui("ui_switch")
@@ -193,12 +198,17 @@ func _draw() -> void:
 		var b := 0.3 + 0.7 * absf(sin(_t * rng.randf_range(0.5, 2.0) + i))
 		draw_circle(sp, rng.randf_range(0.6, 1.8), Color(0.7, 0.8, 1.0, 0.35 * b))
 	_texte(Vector2(0, 54), "FORGE DE SORTS", 34, Color(1.0, 0.85, 0.55), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
-	_texte(Vector2(0, 80), "Pose un élément sur le noyau, puis étends le chemin. Chaque rune = +1 rang (1 Débutant → 10 Dieu). Un sort de rang R demande ses sorts de base à la maîtrise R − 1.", 15, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
+	_texte(Vector2(0, 80), "Pose un élément sur le noyau, puis étends le chemin. Chaque rune = +1 rang (1 Débutant → 10 Dieu). Un sort de rang R demande ses sorts de base à la maîtrise R − 1." + (" Rangs 9 et 10 : par parchemin." if monde else ""), 15, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
 	_emplacements(vp)
 	_palette(vp)
 	_grille_dessin()
 	_fiche(vp)
 	_texte(Vector2(0, vp.y - 22), "Clic gauche : choisir / poser une rune   ·   Clic droit : retirer   ·   1 à 6 : emplacement   ·   Suppr : vider   ·   Tab : revenir au combat", 15, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
+
+
+## Un sort de parchemin pas encore trouvé reste un mystère
+func _cache(nom: String) -> bool:
+	return monde and Runes.PARCHEMINS.has(nom) and not joueur.maitrise.parchemins.has(nom)
 
 
 func _emplacements(vp: Vector2) -> void:
@@ -342,14 +352,16 @@ func _fiche(vp: Vector2) -> void:
 		_texte(Vector2(x, y), "• " + l, 13, Color(1, 1, 1, 0.78), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 36)
 		y += 19
 	# recettes toutes prêtes
-	y = maxf(y + 16, r.position.y + 280)
+	# les recettes tiennent toujours en entier au bas de la fiche
+	var haut_recettes := ceili(Runes.RECETTES.size() / 2.0) * PAS_RECETTE + 18.0
+	y = maxf(y + 10, r.end.y - haut_recettes)
 	_texte(Vector2(x, y), "RECETTES (clic pour charger)", 14, Color(1, 0.85, 0.55, 0.9))
 	y += 10
 	_zones_recettes.clear()
 	var col_w := (r.size.x - 36) * 0.5
 	for i in Runes.RECETTES.size():
 		var rr: Dictionary = Runes.RECETTES[i]
-		var cell := Rect2(x + (i % 2) * col_w, y + int(i / 2) * 24, col_w - 6, 22)
+		var cell := Rect2(x + (i % 2) * col_w, y + int(i / 2) * PAS_RECETTE, col_w - 6, PAS_RECETTE - 1)
 		if cell.end.y > r.end.y - 6:
 			break
 		if i == _survol_recette:
@@ -359,6 +371,6 @@ func _fiche(vp: Vector2) -> void:
 		var rc := Runes.compiler(Runes.grille_de(rr.nom))
 		var libre: bool = joueur.maitrise.debloque(rc)
 		draw_circle(cell.position + Vector2(8, 11), 5, Runes.couleur_de(el) if libre else Color(0.35, 0.35, 0.4))
-		_texte(cell.position + Vector2(18, 16), rr.nom, 13, Color(1, 1, 1, 0.85 if libre else 0.4), HORIZONTAL_ALIGNMENT_LEFT, col_w - 50)
+		_texte(cell.position + Vector2(18, 16), "? ? ?" if _cache(rr.nom) else String(rr.nom), 13, Color(1, 1, 1, 0.85 if libre else 0.4), HORIZONTAL_ALIGNMENT_LEFT, col_w - 50)
 		_texte(cell.position + Vector2(0, 16), "R%d" % rg, 11, Maitrise.couleur_rang(rg) if libre else Color(1, 1, 1, 0.3), HORIZONTAL_ALIGNMENT_RIGHT, col_w - 10)
 		_zones_recettes.append([cell, rr.nom])

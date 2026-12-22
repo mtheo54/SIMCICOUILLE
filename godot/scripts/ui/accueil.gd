@@ -37,6 +37,13 @@ var _role: Label
 var _saut: Label
 var _saut_texte: Label
 var _points: Control
+var _ligne_un: LigneReglage
+var _ligne_deux: LigneReglage
+var _duo_texte: Label
+var _un := "combattant"
+var _deux := "magicien"
+## classes que porte l'aventurier (les trois autres héros ont la leur)
+const METIERS := ["combattant", "policier", "survivaliste", "medecin", "ingenieur", "batisseur", "pilote", "artiste", "hors_la_loi", "entrepreneur"]
 var _graine: LineEdit
 var _noir: ColorRect
 var _charge: Label
@@ -246,7 +253,12 @@ func _interface() -> void:
 	v.add_child(t)
 	v.add_child(ThemeOnirique.texte("Le monde du dessus t'attend", 30, ThemeOnirique.DOUX))
 	v.add_child(_espace(56))
-	v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 58))
+	var d := Partie.lire()
+	if not d.is_empty():
+		v.add_child(ItemMenu.new("CONTINUER", _continuer, 58))
+		v.add_child(ItemMenu.new("NOUVELLE PARTIE", _aller.bind("heros"), 44))
+	else:
+		v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 58))
 	v.add_child(ItemMenu.new("OPTIONS", _aller.bind("options"), 44))
 	v.add_child(ItemMenu.new("ARÈNE DE COMBAT", _partir.bind("res://scenes/arene.tscn"), 44))
 	v.add_child(ItemMenu.new("ANCIENNE VILLE", _partir.bind("res://scenes/main.tscn"), 44))
@@ -255,7 +267,7 @@ func _interface() -> void:
 	# --- choix du héros
 	var h := VBoxContainer.new()
 	h.add_theme_constant_override("separation", 2)
-	h.position = Vector2(110, 110)
+	h.position = Vector2(110, 60)
 	r.add_child(h)
 	h.add_child(ThemeOnirique.texte("Choisis ton héros", 28, ThemeOnirique.DOUX))
 	_nom = ThemeOnirique.texte("", 112, ThemeOnirique.TEXTE, true)
@@ -266,10 +278,23 @@ func _interface() -> void:
 	_saut = ThemeOnirique.texte("", 32, ThemeOnirique.TEXTE, true)
 	h.add_child(_saut)
 	_saut_texte = ThemeOnirique.texte("", 25, ThemeOnirique.DOUX)
-	_saut_texte.custom_minimum_size = Vector2(500, 74)
+	_saut_texte.custom_minimum_size = Vector2(620, 0)
 	_saut_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	h.add_child(_saut_texte)
-	h.add_child(_espace(14))
+	h.add_child(_espace(12))
+	# double classe : le métier du héros (l'aventurier a le choix), puis une seconde classe
+	_ligne_un = LigneReglage.liste("Classe", METIERS.map(Specialites.nom), METIERS.find("combattant"), func(i):
+		_un = METIERS[int(i)]
+		_maj_duo())
+	h.add_child(_ligne_un)
+	_ligne_deux = LigneReglage.liste("Seconde classe", Specialites.LISTE.keys().map(Specialites.nom), Specialites.LISTE.keys().find(_deux), func(i):
+		_deux = Specialites.LISTE.keys()[int(i)]
+		_maj_duo())
+	h.add_child(_ligne_deux)
+	_duo_texte = ThemeOnirique.texte("", 22, ThemeOnirique.DOUX)
+	_duo_texte.custom_minimum_size = Vector2(720, 88)
+	_duo_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	h.add_child(_duo_texte)
 	var ligne := HBoxContainer.new()
 	ligne.add_theme_constant_override("separation", 16)
 	ligne.add_child(ThemeOnirique.texte("Graine du monde", 24, ThemeOnirique.DOUX))
@@ -288,7 +313,7 @@ func _interface() -> void:
 		_graine.add_theme_stylebox_override(e[0], s)
 	ligne.add_child(_graine)
 	h.add_child(ligne)
-	h.add_child(_espace(20))
+	h.add_child(_espace(12))
 	h.add_child(ItemMenu.new("ENTRER DANS LE MONDE", _jouer, 50))
 	h.add_child(ItemMenu.new("RETOUR", _aller.bind("principal"), 38))
 	_ecrans["heros"] = h
@@ -364,6 +389,7 @@ func _choisir(i: int) -> void:
 	_role.text = d.role
 	_saut.text = "Double saut : " + d.saut
 	_saut_texte.text = d.texte
+	_maj_duo()
 	var p := _place(i)
 	_oeil = p + Vector3(-1.05, 1.35, 5.2)
 	_vise = p + Vector3(-1.05, 1.05, 0)
@@ -373,7 +399,29 @@ func _choisir(i: int) -> void:
 		_heros[j].visible = j == i
 
 
+## Duo choisi : titre, passifs des deux classes et avantage commun
+func _maj_duo() -> void:
+	var c: String = HEROS[_choix].classe
+	var un := _un if c == "aventurier" else c
+	_ligne_un.visible = c == "aventurier"
+	if _deux == un:
+		# pas deux fois la même : on passe à la suivante
+		var ids := Specialites.LISTE.keys()
+		_deux = ids[(ids.find(un) + 1) % ids.size()]
+		_ligne_deux.valeur = ids.find(_deux)
+		_ligne_deux.queue_redraw()
+	Partie.duo = [un, _deux]
+	var s: Array = Specialites.SYNERGIES[Specialites.synergie(Partie.duo)]
+	_duo_texte.text = "%s : %s ; %s.\n%s : %s" % [Specialites.titre(un, _deux), Specialites.LISTE[un].passif, Specialites.LISTE[_deux].passif, s[0], s[1]]
+
+
+func _continuer() -> void:
+	Partie.continuer()
+	_partir("res://scenes/monde.tscn", "Retour dans ton monde…")
+
+
 func _jouer() -> void:
+	Partie.reprise = {}
 	var g := _graine.text.strip_edges()
 	Partie.graine = int(g) if g.is_valid_int() else (hash(g) % 100000 if g != "" else -1)
 	_partir("res://scenes/monde.tscn", "Création du monde…")

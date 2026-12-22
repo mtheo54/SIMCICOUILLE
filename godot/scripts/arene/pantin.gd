@@ -34,7 +34,7 @@ const NOMS_PIECES := ["corps", "tete", "bras_g", "bras_d", "pied_g", "pied_d", "
 	"patte_ag", "patte_ad", "patte_arg", "patte_ard"]
 
 
-func charger(nom: String, toon := true, dossier := "res://assets/arsenal/lowpoly") -> bool:
+func charger(nom: String, toon := true, dossier := "res://assets/arsenal/lowpoly", pixels := 0.0) -> bool:
 	var chemin := "%s/%s.glb" % [dossier, nom]
 	if not _scenes.has(chemin):
 		if not ResourceLoader.exists(chemin):
@@ -53,7 +53,7 @@ func charger(nom: String, toon := true, dossier := "res://assets/arsenal/lowpoly
 		_mats_flash.append(mi)
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if toon:
-		Toon.appliquer(m, 0.012, false)
+		Toon.appliquer(m, 0.012, false, true, pixels)
 	return true
 
 

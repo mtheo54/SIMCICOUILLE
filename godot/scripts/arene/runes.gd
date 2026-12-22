@@ -79,10 +79,16 @@ const RECETTES := [
 	{"nom": "Pluie de météores", "chemin": [[Vector2i(1, -2), "feu"], [Vector2i(1, -1), "terre"], [Vector2i(1, 0), "pluie"], [Vector2i(0, 0), "multi"], [Vector2i(2, -1), "multi"], [Vector2i(0, 1), "ampleur"]]},
 	{"nom": "Pilier de roche", "chemin": [[Vector2i(1, -2), "terre"], [Vector2i(1, -1), "cercle"], [Vector2i(1, 0), "puissance"]]},
 	{"nom": "Mur de flammes", "chemin": [[Vector2i(1, -2), "feu"], [Vector2i(1, -1), "mur"], [Vector2i(1, 0), "duree"]]},
+	# Légende (rang 9) et Dieu (rang 10) : seulement par les parchemins des sanctuaires
+	{"nom": "Éclipse éternelle", "chemin": [[Vector2i(1, -2), "vide"], [Vector2i(1, -1), "lumiere"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "puissance"], [Vector2i(2, -1), "puissance"], [Vector2i(0, 1), "ampleur"], [Vector2i(1, 1), "gravite"], [Vector2i(2, 0), "duree"], [Vector2i(-1, 1), "ampleur"]]},
+	{"nom": "Ouragan primordial", "chemin": [[Vector2i(1, -2), "foudre"], [Vector2i(1, -1), "vent"], [Vector2i(1, 0), "pluie"], [Vector2i(0, 0), "multi"], [Vector2i(2, -1), "multi"], [Vector2i(0, 1), "multi"], [Vector2i(1, 1), "chaine"], [Vector2i(2, 0), "ampleur"], [Vector2i(-1, 1), "puissance"]]},
+	{"nom": "Cœur de singularité", "chemin": [[Vector2i(1, -2), "sang"], [Vector2i(1, -1), "vide"], [Vector2i(1, 0), "rayon"], [Vector2i(0, 0), "multi"], [Vector2i(2, -1), "multi"], [Vector2i(0, 1), "puissance"], [Vector2i(1, 1), "puissance"], [Vector2i(2, 0), "gravite"], [Vector2i(-1, 1), "ampleur"]]},
+	{"nom": "Jugement dernier", "chemin": [[Vector2i(1, -2), "lumiere"], [Vector2i(1, -1), "cercle"], [Vector2i(1, 0), "puissance"], [Vector2i(0, 0), "puissance"], [Vector2i(2, -1), "puissance"], [Vector2i(0, 1), "duree"], [Vector2i(1, 1), "ampleur"], [Vector2i(2, 0), "ampleur"], [Vector2i(-1, 1), "echo"], [Vector2i(-1, 2), "multi"]]},
 	{"nom": "Fusion nucléaire", "chemin": [[Vector2i(1, -2), "feu"], [Vector2i(1, -1), "lumiere"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "puissance"], [Vector2i(2, -1), "puissance"], [Vector2i(0, 1), "puissance"], [Vector2i(1, 1), "ampleur"], [Vector2i(2, 0), "ampleur"], [Vector2i(-1, 1), "duree"], [Vector2i(-1, 2), "echo"]]},
 ]
 
 ## Les 6 emplacements de départ (touches 1 à 6)
+const PARCHEMINS := ["Éclipse éternelle", "Ouragan primordial", "Cœur de singularité", "Jugement dernier", "Fusion nucléaire"]
 const DEPART := ["Boule de feu", "Éclat de givre", "Étincelle", "Rafale", "Missile arcanique", "Pulsion du vide"]
 
 
@@ -265,6 +271,34 @@ static func compiler(grille: Dictionary) -> Dictionary:
 	r.contreparties = cp
 	r.desc = _description(r)
 	return r
+
+
+## Rayon au sol touché par un sort (0 : il part tout droit, pas de cercle à montrer)
+static func rayon_apercu(r: Dictionary) -> float:
+	var z: float = r.zone
+	match String(r.combo):
+		"Éclipse":
+			return 8.0 * z
+		"Tornade glacée", "Tornade de feu", "Tornade":
+			return 5.0 * z
+		"Tempête", "Colère du ciel":
+			return 5.5 * z
+		"Trou noir":
+			return 7.0 * z
+		"Fusion nucléaire":
+			return 30.0
+		"Faille":
+			return 1.4
+		"Singularité":
+			return 6.0 * z
+	match String(r.forme):
+		"cercle":
+			return 4.0 * z
+		"pluie":
+			return 5.0 * z
+		"nova", "bouclier":
+			return 0.0
+	return 2.8 * z
 
 
 static func _a(el: Array, a: String, b := "") -> bool:

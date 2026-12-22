@@ -4,8 +4,8 @@ extends VBoxContainer
 
 signal change                     # la qualité ou l'image a changé
 
-const TOUCHES := [["Z Q S D", "Courir"], ["ESPACE", "Sauter, puis double saut de classe ; saut mural contre un mur"], ["MAJ", "Dash"],
-	["C", "Glissade au sol, écrasement en l'air"], ["K", "Changer de classe"], ["M", "Carte"], ["F1", "Caméra libre"], ["ÉCHAP", "Pause"]]
+const TOUCHES := [["Z Q S D", "Courir"], ["ESPACE", "Sauter, puis double saut de classe ; saut mural contre un mur"], ["MAJ", "Dash"], ["CLIC GAUCHE", "Lancer le sort ; tenir pour charger (maîtrise 3)"], ["CLIC DROIT", "Arme"], ["1 À 6", "Choisir un sort (ou la molette)"], ["TAB", "Forge de sorts"], ["I", "Fiche : double classe"],
+	["C", "Glissade au sol, écrasement en l'air"], ["K", "Échanger les deux classes"], ["M", "Carte"], ["F1", "Caméra libre"], ["ÉCHAP", "Pause"]]
 
 var premier: Control
 var _desc: Label

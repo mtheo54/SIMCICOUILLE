@@ -106,6 +106,27 @@ func souffle(pos: Vector3, rayon: float, force: float, degats: float, gros := fa
 	return total
 
 
+## Relief du monde : dans l'arène le sol est à 0, dans le monde du dessus il monte et il descend.
+## « releve » : hauteur des mottes d'herbe au-dessus du sol physique (les cercles de runes passent au-dessus)
+var releve := 0.0
+
+
+func _rayon_sol(p: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 5.0, p + Vector3.DOWN * 60.0, 1)
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+
+## Le point au sol, à la verticale de p
+func sol(p: Vector3) -> Vector3:
+	var h := _rayon_sol(p)
+	return h.position if not h.is_empty() else p
+
+
+func normale(p: Vector3) -> Vector3:
+	var h := _rayon_sol(p)
+	return h.normal if not h.is_empty() and (h.normal as Vector3).y > 0.5 else Vector3.UP
+
+
 ## Tout ce qui touche une sphère (les os de ragdoll sont ramenés à leur personnage, sans doublons).
 func dans_sphere(pos: Vector3, rayon: float) -> Array:
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -519,8 +540,8 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 				# l'attraction vient du puits ; ici seulement l'écrasement au cœur
 				if dist < 2.5:
 					ci.subir(4.0 * k, d / dist * 1.6, pres)
-			elif c is Combattant and dist < 2.5:
-				(c as Combattant).subir(2.5 * k, Vector3.ZERO, true)
+			elif c == lanceur and dist < 2.5 and lanceur.has_method("subir"):
+				lanceur.subir(2.5 * k, Vector3.ZERO, true)
 			)
 	get_tree().create_timer(duree).timeout.connect(func():
 		# implosion puis souffle

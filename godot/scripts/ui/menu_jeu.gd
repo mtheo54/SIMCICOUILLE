@@ -94,12 +94,15 @@ func _process(dt: float) -> void:
 
 func ouvrir() -> void:
 	visible = true
+	if monde:
+		monde.combat.relacher()
+		monde.combat.sauver()
 	_k = 0.0
 	_options.visible = false
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if monde and monde.gen:
-		_info.text = "Monde n° %d     %s     Qualité %s" % [monde.gen.graine, String(monde.heros.classe).capitalize(), Qualite.NOMS[Qualite.niveau]]
+		_info.text = "Monde n° %d     %s     Qualité %s" % [monde.gen.graine, Specialites.titre(monde.combat.duo[0], monde.combat.duo[1]), Qualite.NOMS[Qualite.niveau]]
 	_liste.get_child(3).grab_focus()
 
 
@@ -111,6 +114,8 @@ func fermer() -> void:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE:
+		if monde and (monde.forge.visible or monde.fiche.visible):
+			return                     # Échap ferme d'abord la Forge ou la fiche
 		if not visible:
 			ouvrir()
 		elif _options.visible:

@@ -4,7 +4,8 @@ extends Control
 ## (clic gauche = première, clic droit = seconde), on règle leur niveau (− / +) pour tester,
 ## et on voit ce que chacune rapporte en vie (PV) et en mana à chaque niveau, avec la courbe du duo.
 
-var joueur: Combattant
+var joueur: Node3D            # Combattant (arène) ou Combat (monde)
+var monde := false            # dans le monde : niveaux gagnés seulement, parchemins cachés
 var _police: Font
 var _cartes := {}             # id -> Rect2
 var _boutons := []            # [Rect2, slot, delta]
@@ -57,6 +58,9 @@ func _gui_input(e: InputEvent) -> void:
 		for id in _cartes:
 			if (_cartes[id] as Rect2).has_point(e.position):
 				var slot := 0 if e.button_index == MOUSE_BUTTON_LEFT else 1
+				if joueur.has_method("changer_duo"):
+					joueur.changer_duo(slot, id)
+					return
 				var autre: String = joueur.duo[1 - slot]
 				if id == autre:
 					joueur.duo[1 - slot] = joueur.duo[slot]       # on échange les deux
@@ -70,7 +74,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not visible or not (e is InputEventKey) or not e.pressed or e.echo:
 		return
 	var k: int = e.physical_keycode
-	if k == KEY_C or k == KEY_ESCAPE or k == KEY_TAB:
+	if k == KEY_I or k == KEY_C or k == KEY_ESCAPE or k == KEY_TAB:
 		fermer()
 	get_viewport().set_input_as_handled()
 
@@ -98,7 +102,7 @@ func _draw() -> void:
 	_texte(Vector2(0, 80), "Deux spécialités : chacune a son niveau (1 à 20) et donne de la vie et de la mana à chaque niveau. Clic gauche : 1re spécialité · clic droit : 2de.", 15, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
 	_cartes_dessin(vp)
 	_duo(vp)
-	_texte(Vector2(0, vp.y - 20), "C : revenir au combat   ·   les niveaux montent en battant des adversaires (− / + ici pour essayer)", 15, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
+	_texte(Vector2(0, vp.y - 20), ("I ou Échap : revenir   ·   les niveaux montent en battant des monstres" if monde else "C : revenir au combat   ·   les niveaux montent en battant des adversaires (− / + ici pour essayer)"), 15, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
 
 
 func _cartes_dessin(vp: Vector2) -> void:
@@ -114,7 +118,7 @@ func _cartes_dessin(vp: Vector2) -> void:
 		var id: String = ids[i]
 		var s: Dictionary = Specialites.LISTE[id]
 		var r := Rect2(x0 + (i % cols) * (w + gap), y0 + int(i / cols) * (h + gap), w, h)
-		var slot := joueur.duo.find(id)
+		var slot: int = joueur.duo.find(id)
 		var c: Color = s.couleur
 		_boite(r, 0.85 if slot >= 0 else 0.6, c if slot >= 0 else (Color(1, 1, 1, 0.3) if id == _survol else Color(1, 1, 1, 0.08)), 2 if slot >= 0 else 1)
 		draw_rect(Rect2(r.position + Vector2(12, 14), Vector2(6, 26)), c)
@@ -140,6 +144,11 @@ func _duo(vp: Vector2) -> void:
 	var y := r.position.y + 40
 	_texte(Vector2(x, y), Specialites.titre(joueur.duo[0], joueur.duo[1]), 28, Color(1, 0.85, 0.55))
 	y += 34
+	var cle := Specialites.synergie(joueur.duo)
+	if monde and Specialites.SYNERGIES.has(cle):
+		_texte(Vector2(x, y - 6), "Avantage du duo : " + Specialites.SYNERGIES[cle][0], 17, Color(1, 0.93, 0.75))
+		_texte(Vector2(x, y + 14), Specialites.SYNERGIES[cle][1], 14, Color(1, 1, 1, 0.75))
+		y += 30
 	for i in 2:
 		var id: String = joueur.duo[i]
 		var s: Dictionary = Specialites.LISTE[id]
@@ -148,7 +157,7 @@ func _duo(vp: Vector2) -> void:
 		_texte(ligne.position + Vector2(12, 26), "%s  niveau %d" % [s.nom, joueur.niveaux_spe[i]], 18, Color(s.couleur).lightened(0.3))
 		var moins := Rect2(ligne.end.x - 92, ligne.position.y + 6, 36, 28)
 		var plus := Rect2(ligne.end.x - 48, ligne.position.y + 6, 36, 28)
-		for b in [[moins, -1, "−"], [plus, 1, "+"]]:
+		for b in ([] if monde else [[moins, -1, "−"], [plus, 1, "+"]]):
 			draw_rect(b[0], Color(1, 1, 1, 0.1))
 			draw_rect(b[0], Color(1, 1, 1, 0.3), false, 1.0)
 			_texte((b[0] as Rect2).position + Vector2(0, 21), b[2], 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 36)

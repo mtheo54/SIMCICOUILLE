@@ -427,30 +427,7 @@ func visee() -> Dictionary:
 
 ## Rayon de l'aperçu au sol selon le sort
 func rayon_apercu(r: Dictionary) -> float:
-	var z: float = r.zone
-	match String(r.combo):
-		"Éclipse":
-			return 8.0 * z
-		"Tornade glacée", "Tornade de feu", "Tornade":
-			return 5.0 * z
-		"Tempête", "Colère du ciel":
-			return 5.5 * z
-		"Trou noir":
-			return 7.0 * z
-		"Fusion nucléaire":
-			return 30.0
-		"Faille":
-			return 1.4
-		"Singularité":
-			return 6.0 * z
-	match String(r.forme):
-		"cercle":
-			return 4.0 * z
-		"pluie":
-			return 5.0 * z
-		"nova", "bouclier":
-			return 0.0
-	return 2.8 * z
+	return Runes.rayon_apercu(r)
 
 
 func _unhandled_input(e: InputEvent) -> void:

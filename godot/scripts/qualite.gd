@@ -25,6 +25,7 @@ const VALEURS := {
 	"msaa": [0, 1, 2, 2],                        # désactivé, 2×, 4×, 4×
 	"echelle_rendu": [0.75, 0.9, 1.0, 1.0],
 	"animaux": [18, 32, 55, 80],
+	"monstres": [9, 13, 18, 26],
 	"nuees": [3, 5, 7, 10],
 	"brouillard": [0.0017, 0.0012, 0.0008, 0.0005],
 	"lod_maillages": [4.0, 2.5, 1.5, 0.75],     # seuil de simplification automatique des maillages (pixels)

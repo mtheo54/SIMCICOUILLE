@@ -14,17 +14,17 @@ const NIVEAU_MAX := 20
 ## pv / mana : gain par niveau ; vitesse : multiplicateur de course ; affinites : éléments des runes
 const LISTE := {
 	"magicien": {"nom": "Magicien", "pv": 3.0, "mana": 12.0, "couleur": Color(0.62, 0.42, 1.0), "affinites": ["feu", "glace", "terre", "vent", "lumiere", "vide", "arcane"], "passif": "+50 % de mana"},
-	"scientifique": {"nom": "Scientifique", "pv": 4.0, "mana": 9.0, "couleur": Color(0.3, 0.85, 1.0), "affinites": ["foudre", "sang"], "passif": "lit les chiffres de tout"},
-	"ingenieur": {"nom": "Ingénieur", "pv": 5.0, "mana": 5.0, "couleur": Color(1.0, 0.62, 0.2), "affinites": ["foudre"], "passif": "répare 2× plus vite"},
-	"batisseur": {"nom": "Bâtisseur", "pv": 7.0, "mana": 3.0, "couleur": Color(0.82, 0.62, 0.38), "affinites": ["terre"], "passif": "construit 2× plus vite"},
+	"scientifique": {"nom": "Scientifique", "pv": 4.0, "mana": 9.0, "couleur": Color(0.3, 0.85, 1.0), "affinites": ["foudre", "sang"], "passif": "surcharge −25 %"},
+	"ingenieur": {"nom": "Ingénieur", "pv": 5.0, "mana": 5.0, "couleur": Color(1.0, 0.62, 0.2), "affinites": ["foudre"], "passif": "incantations −15 %"},
+	"batisseur": {"nom": "Bâtisseur", "pv": 7.0, "mana": 3.0, "couleur": Color(0.82, 0.62, 0.38), "affinites": ["terre"], "passif": "dégâts reçus −12 %"},
 	"combattant": {"nom": "Combattant", "pv": 10.0, "mana": 2.0, "couleur": Color(0.95, 0.25, 0.2), "affinites": ["feu"], "passif": "+20 % de vie"},
-	"pilote": {"nom": "Pilote", "pv": 5.0, "mana": 3.0, "couleur": Color(0.5, 0.8, 0.95), "affinites": ["vent"], "passif": "saute des véhicules sans mal"},
-	"medecin": {"nom": "Médecin", "pv": 6.0, "mana": 7.0, "couleur": Color(0.45, 1.0, 0.55), "affinites": ["sang", "lumiere"], "passif": "soigne 2× mieux"},
-	"hors_la_loi": {"nom": "Hors-la-loi", "pv": 6.0, "mana": 4.0, "couleur": Color(0.55, 0.5, 0.6), "affinites": ["vide"], "passif": "recherche qui baisse vite"},
-	"policier": {"nom": "Policier", "pv": 8.0, "mana": 3.0, "couleur": Color(0.3, 0.5, 1.0), "affinites": ["lumiere", "foudre"], "passif": "accès à l'armurerie"},
-	"entrepreneur": {"nom": "Entrepreneur", "pv": 4.0, "mana": 4.0, "couleur": Color(1.0, 0.85, 0.3), "affinites": [], "passif": "+20 % de revenus"},
-	"survivaliste": {"nom": "Survivaliste", "pv": 9.0, "mana": 3.0, "couleur": Color(0.45, 0.7, 0.3), "affinites": ["terre", "glace"], "passif": "les animaux n'attaquent pas en premier"},
-	"artiste": {"nom": "Artiste", "pv": 4.0, "mana": 8.0, "couleur": Color(1.0, 0.45, 0.8), "affinites": ["lumiere", "arcane"], "passif": "les PNJ donnent des pourboires"},
+	"pilote": {"nom": "Pilote", "pv": 5.0, "mana": 3.0, "couleur": Color(0.5, 0.8, 0.95), "affinites": ["vent"], "passif": "dash rechargé 30 % plus vite"},
+	"medecin": {"nom": "Médecin", "pv": 6.0, "mana": 7.0, "couleur": Color(0.45, 1.0, 0.55), "affinites": ["sang", "lumiere"], "passif": "rend 1 % de vie par seconde"},
+	"hors_la_loi": {"nom": "Hors-la-loi", "pv": 6.0, "mana": 4.0, "couleur": Color(0.55, 0.5, 0.6), "affinites": ["vide"], "passif": "15 % de coups critiques (×2)"},
+	"policier": {"nom": "Policier", "pv": 8.0, "mana": 3.0, "couleur": Color(0.3, 0.5, 1.0), "affinites": ["lumiere", "foudre"], "passif": "recul et étourdissement −60 %"},
+	"entrepreneur": {"nom": "Entrepreneur", "pv": 4.0, "mana": 4.0, "couleur": Color(1.0, 0.85, 0.3), "affinites": [], "passif": "+25 % d'expérience"},
+	"survivaliste": {"nom": "Survivaliste", "pv": 9.0, "mana": 3.0, "couleur": Color(0.45, 0.7, 0.3), "affinites": ["terre", "glace"], "passif": "soin après 6 s sans être touché"},
+	"artiste": {"nom": "Artiste", "pv": 4.0, "mana": 8.0, "couleur": Color(1.0, 0.45, 0.8), "affinites": ["lumiere", "arcane"], "passif": "maîtrise des sorts +25 %"},
 	"athlete": {"nom": "Athlète", "pv": 8.0, "mana": 2.0, "couleur": Color(0.3, 1.0, 0.85), "affinites": ["vent"], "passif": "+25 % de vitesse"},
 }
 
@@ -39,6 +39,31 @@ const TITRES := {
 	"hors_la_loi+magicien": "Sorcier noir",
 	"ingenieur+scientifique": "Inventeur",
 }
+
+
+## Double classe : chaque classe appartient à une famille, et la rencontre des deux familles donne un avantage
+## de plus, propre au duo (en plus des deux passifs).
+const FAMILLES := {"magicien": "arcane", "artiste": "arcane", "scientifique": "savoir", "ingenieur": "savoir", "medecin": "savoir",
+	"combattant": "corps", "athlete": "corps", "survivaliste": "corps", "policier": "corps",
+	"batisseur": "metier", "pilote": "metier", "entrepreneur": "metier", "hors_la_loi": "metier"}
+const SYNERGIES := {
+	"arcane+arcane": ["Résonance", "Tous les sorts coûtent 30 % de mana en moins."],
+	"arcane+corps": ["Lame enchantée", "Tes coups portent l'élément du sort choisi et rendent de la mana."],
+	"arcane+metier": ["Pacte", "Après un dash, ton prochain sort fait 60 % de dégâts en plus."],
+	"arcane+savoir": ["Catalyse", "La mana revient 40 % plus vite."],
+	"corps+corps": ["Force brute", "Coups et écrasements font 50 % de dégâts en plus."],
+	"corps+metier": ["Pillard", "Les gemmes viennent de loin et rapportent 30 % en plus."],
+	"corps+savoir": ["Adrénaline", "Chaque ennemi vaincu te soigne et t'accélère."],
+	"metier+metier": ["Système D", "Un quatrième dash."],
+	"metier+savoir": ["Bricolage", "Le double saut est amélioré de 40 %."],
+	"savoir+savoir": ["Théorie", "Les sorts se chargent 40 % plus vite."],
+}
+
+
+static func synergie(duo: Array) -> String:
+	var f := [FAMILLES[duo[0]], FAMILLES[duo[1]]]
+	f.sort()
+	return "%s+%s" % f
 
 
 static func nom(id: String) -> String:

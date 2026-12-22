@@ -15,6 +15,11 @@ uniform float grain = 0.09;         // grain de la « peinture »
 
 uniform float recoit_ombres = 1.0;   // 0 pour les bras en vue première personne
 
+// texture « pixel art en 3D » (monstres, armes) : taille d'un pixel en mètres (0 = sans), et quantité de crasse
+uniform float pixels = 0.0;
+uniform float crasse = 0.6;
+
+varying vec3 n_obj;
 varying vec3 p_obj;
 varying vec3 v_teinte;     // teinte par instance (MultiMesh : chaque arbre un peu différent), blanc sinon
 varying float v_ombres;
@@ -36,6 +41,7 @@ float bruit(vec3 x) {
 
 void vertex() {
 	p_obj = VERTEX;
+	n_obj = NORMAL;
 	v_teinte = COLOR.rgb;
 	v_ombres = recoit_ombres;
 	n_monde = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -55,6 +61,22 @@ void fragment() {
 	float haut = n_monde.y;
 	c *= mix(vec3(0.78, 0.72, 0.8), vec3(1.0), smoothstep(-0.7, 0.1, haut));
 	c *= 1.0 + 0.1 * smoothstep(0.3, 0.9, haut);
+	if (pixels > 0.0) {
+		// la face est projetée sur son plan principal puis découpée en carrés : chaque carré a UNE couleur
+		vec3 an = abs(normalize(n_obj));
+		vec2 q = an.x > an.y && an.x > an.z ? p_obj.zy : (an.y > an.z ? p_obj.xz : p_obj.xy);
+		vec3 t = vec3(floor(q / pixels), an.x > an.y && an.x > an.z ? 7.0 : (an.y > an.z ? 13.0 : 29.0));
+		float h1 = hash(t * 0.731 + 3.1);
+		float tache_l = bruit(vec3(t.xy * 0.21, t.z));
+		// quatre tons seulement, avec un tramage au hasard entre deux tons
+		float ton = floor((tache_l * 0.75 + h1 * 0.35) * 4.0) / 3.0;
+		c *= mix(vec3(0.5, 0.46, 0.56), vec3(1.22, 1.18, 1.08), clamp(ton, 0.0, 1.0));
+		// crasse : plaques de boue, plus nombreuses vers le bas des formes, et points rouillés
+		float boue = bruit(vec3(t.xy * 0.34, t.z + 40.0)) + h1 * 0.18 - n_monde.y * 0.1;
+		c = mix(c, vec3(0.085, 0.058, 0.035), step(1.0 - crasse * 0.45, boue) * 0.72);
+		c = mix(c, vec3(0.3, 0.1, 0.04), step(0.985, h1) * crasse);
+		c = floor(c * 18.0 + 0.5) / 18.0;
+	}
 	ALBEDO = c;
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.2;

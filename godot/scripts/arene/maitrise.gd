@@ -42,6 +42,11 @@ const COULEURS_CHARGE := [Color(1.0, 0.3, 0.1), Color(1.0, 0.6, 0.15), Color(1.0
 const FICHIER := "user://maitrise.json"
 
 var sorts := {}               # nom -> {"niv": int, "xp": float}
+## Règles du monde (l'arène les ignore) : niveau du héros (−1 : sans règle) et parchemins trouvés (nom -> true).
+## Rangs 1 à 8 : il faut aussi le niveau NIVEAU_RANG. Rangs 9 et 10 (Légende, Dieu) : seulement par parchemin.
+const NIVEAU_RANG := [0, 1, 2, 4, 6, 9, 12, 16, 20]
+var niveau_heros := -1
+var parchemins := {}
 var tout_debloque := false    # essai : tout est permis (touche N)
 
 
@@ -93,6 +98,13 @@ func manque(r: Dictionary) -> Array:
 	if tout_debloque:
 		return res
 	var rang: int = r.niveau
+	if niveau_heros >= 0:
+		if parchemins.has(String(r.nom)) and rang >= 9:
+			return res
+		if rang >= 9:
+			return [["Parchemin de rang %s" % nom_rang(rang), 0, 0]]
+		if niveau_heros < int(NIVEAU_RANG[rang]):
+			res.append(["Héros", NIVEAU_RANG[rang], niveau_heros])
 	if rang <= 1:
 		return res
 	for e in r.elements:
@@ -112,7 +124,7 @@ func debloque(r: Dictionary) -> bool:
 static func texte_manque(m: Array) -> String:
 	var l: Array[String] = []
 	for x in m:
-		l.append("%s niv %d (%d)" % [x[0], x[1], x[2]])
+		l.append(String(x[0]) if int(x[1]) == 0 else "%s niv %d (%d)" % [x[0], x[1], x[2]])
 	return "Requiert : " + ", ".join(l)
 
 

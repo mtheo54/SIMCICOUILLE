@@ -619,9 +619,60 @@ def buisson_fleuri():
             lp_boule("fleur", (R.uniform(-0.7, 0.7), R.uniform(-0.7, 0.7), R.uniform(0.5, 1.05)), 0.11, R.choice(["lp_jaune", "m_tissu_bl", "lp_violet"]), sub=1)
 
 
+# ----------------------------------------------------------------------------- sanctuaires oubliés
+
+def autel():
+    """dalle ronde à trois marches, socle fendu et coupe où apparaît le parchemin"""
+    with Piece("corps", (0, 0, 0)):
+        for k in range(3):
+            lp_cone("marche", (0, 0, k * 0.28), (0, 0, k * 0.28 + 0.28), 3.0 - k * 0.6, "m_pierre" if k % 2 else "m_pierre_f", n=10, r2=2.95 - k * 0.6)
+        lp_bloc("socle", (0, 0, 1.3), (0.95, 0.95, 1.0), "m_pierre", effile=0.8)
+        lp_cone("coupe", (0, 0, 1.8), (0, 0, 2.05), 0.38, "m_or", n=8, r2=0.6)
+        for k in range(5):
+            a = k * TAU_ / 5
+            lp_bloc("rune", (math.cos(a) * 1.55, math.sin(a) * 1.55, 0.86), (0.36, 0.12, 0.05), "m_cristal_b", rot=(0, 0, a))
+        lp_boule("mousse", (1.4, 1.2, 0.5), 0.5, "m_feuille_f", sz=0.35, sub=1, bruit=0.2, graine=2)
+
+
+def pilier_ruine():
+    with Piece("corps", (0, 0, 0)):
+        lp_bloc("base", (0, 0, 0.25), (1.3, 1.3, 0.5), "m_pierre_f")
+        lp_cone("fut", (0, 0, 0.5), (0.1, 0, 3.6), 0.48, "m_pierre", n=8, r2=0.4)
+        lp_cone("casse", (0.1, 0, 3.6), (0.3, 0.1, 4.3), 0.4, "m_pierre_c", n=6, r2=0.12)
+        for k in range(3):
+            lp_bloc("debris", (1.0 + k * 0.35, R.uniform(-0.8, 0.8), 0.18), (0.5, 0.4, 0.36), "m_pierre", rot=(0, 0.3, k))
+        lp_boule("lierre", (-0.3, -0.3, 2.0), 0.4, "m_feuille", sx=0.7, sy=0.5, sz=1.5, sub=1, bruit=0.25, graine=8)
+
+
+def arche_ruine():
+    with Piece("corps", (0, 0, 0)):
+        for s in (-1, 1):
+            lp_bloc("pied", (s * 2.1, 0, 0.3), (1.3, 1.2, 0.6), "m_pierre_f")
+            for k in range(4):
+                lp_bloc("assise", (s * (2.1 + R.uniform(-0.05, 0.05)), 0, 1.05 + k * 0.9), (0.95, 0.9, 0.86), "m_pierre" if k % 2 else "m_pierre_c", rot=(0, 0, R.uniform(-0.06, 0.06)))
+        for k in range(5):
+            a = math.pi * (k + 0.5) / 7
+            lp_bloc("claveau", (math.cos(a) * 2.1, 0, 4.4 + math.sin(a) * 1.7), (0.95, 0.9, 0.9), "m_pierre", rot=(0, -a, 0))
+        lp_bloc("tombe", (-0.9, -1.2, 0.35), (1.0, 0.9, 0.8), "m_pierre", rot=(0.4, 0.2, 0.5))
+        lp_boule("lierre", (2.2, -0.3, 3.2), 0.6, "m_feuille", sx=0.8, sy=0.5, sz=1.6, sub=1, bruit=0.25, graine=9)
+
+
+def parchemin():
+    with Piece("corps", (0, 0, 0)):
+        lp_tube("rouleau", (-0.32, 0, 0.32), (0.32, 0, 0.32), 0.075, "m_enduit", n=8)
+        lp_tube("rouleau2", (-0.32, 0, -0.32), (0.32, 0, -0.32), 0.075, "m_enduit", n=8)
+        lp_bloc("feuille", (0, 0, 0), (0.52, 0.03, 0.62), "m_enduit")
+        for s in (-1, 1):
+            for z in (-0.32, 0.32):
+                lp_boule("bouton", (s * 0.38, 0, z), 0.07, "m_or", sub=1)
+        lp_cone("sceau", (0, -0.02, 0), (0, -0.06, 0), 0.13, "m_cristal", n=6, r2=0.12)
+        for k in range(3):
+            lp_bloc("ligne", (0, -0.02, 0.2 - k * 0.06 if k < 2 else -0.2), (0.36, 0.02, 0.025), "m_bois")
+
+
 TAU_ = math.tau
 OBJETS_FLORE = [chene_geant, bouleau, saule, cerisier, arbre_magique, fougere, souche, tronc_couche, champignons, pierres,
-                nenuphar, herbe_haute, buisson_fleuri]
+                nenuphar, herbe_haute, buisson_fleuri, autel, pilier_ruine, arche_ruine, parchemin]
 
 OBJETS = [maison_a, maison_b, maison_c, maison_pierre, tour, rempart, porte_ville, donjon, eglise, puits, moulin,
           echoppe_r, echoppe_b, tonneau, caisse, charrette, lanterne,

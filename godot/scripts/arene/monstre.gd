@@ -10,7 +10,29 @@ const ESPECES := {
 	"champignon": [26.0, 5.5, 6.0, 0.34, 4.0, "survivaliste"],
 	"oeil_volant": [22.0, 6.2, 5.0, 0.36, 5.0, "magicien"],
 	"cristallin": [140.0, 2.6, 16.0, 0.5, 18.0, "batisseur"],
+	"slime": [46.0, 5.0, 8.0, 0.5, 7.0, "survivaliste"],
+	"loup": [50.0, 7.4, 12.0, 0.42, 10.0, "athlete"],
+	"scorpion": [76.0, 4.2, 15.0, 0.5, 13.0, "hors_la_loi"],
+	"squelette": [64.0, 4.2, 13.0, 0.36, 12.0, "combattant"],
+	"epouvantail": [58.0, 6.0, 15.0, 0.38, 12.0, "artiste"],
+	"gardien": [620.0, 3.0, 30.0, 1.0, 160.0, "batisseur"],
 }
+const NOMS := {"gobelin": "Gobelin", "champignon": "Champignon", "oeil_volant": "Œil volant", "cristallin": "Golem de cristal", "slime": "Gelée des marais",
+	"loup": "Loup d'ombre", "scorpion": "Scorpion des dunes", "squelette": "Squelette des neiges", "epouvantail": "Épouvantail", "gardien": "Gardien du sanctuaire"}
+const LOURDS := ["cristallin", "gardien"]
+
+## Monde du dessus : relief, éveil quand le héros approche, retour à la maison ; null dans l'arène
+var monde: GenMonde
+var eveil := 0.0             # 0 : toujours à l'attaque ; sinon distance à laquelle il remarque le héros
+var alerte := false
+var maison := Vector3.ZERO
+var petit := false           # moitié de slime
+var _balade := Vector3.ZERO
+var _balade_t := 0.0
+var _bond := 0.0             # loup : il se jette
+var _onde_t := 3.0           # gardien : frappe au sol
+var _onde_arme := 0.0
+var magie: Magie
 
 var espece := "gobelin"
 var pantin: Pantin
@@ -50,9 +72,11 @@ func preparer(esp: String, niv: int, j: Node3D) -> void:
 	add_child(_forme)
 	pantin = Pantin.new()
 	add_child(pantin)
-	pantin.charger(esp)
+	pantin.charger(esp, true, "res://assets/arsenal/lowpoly", 0.045 if esp == "gardien" else 0.032)
 	if esp == "cristallin":
 		pantin.scale = Vector3.ONE * 1.25
+	if esp == "slime":
+		_saut = randf()
 	ragdoll = Ragdoll.new(null, self)
 	_t = randf() * 10.0
 	add_to_group("cibles")
@@ -67,6 +91,7 @@ func _ready() -> void:
 func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	if mort:
 		return
+	alerte = true
 	pv -= degats
 	touche.emit(self, degats)
 	get_tree().call_group("joueur", "credit_degats", minf(degats, maxf(pv + degats, 0.0)))
@@ -90,17 +115,48 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.5, "etincelles", 14, 0.6)
 		if horde and horde.has_method("gemme"):
 			horde.gemme(global_position, _xp)
+		if espece == "slime" and not petit and horde and horde.has_method("diviser"):
+			horde.diviser(self)
 		queue_free()
+
+
+func _rayon() -> float:
+	return float(ESPECES[espece][3]) * (1.6 if espece == "gardien" else 1.0) * (0.6 if petit else 1.0)
+
+
+## Gardien : il lève les deux poings (cercle rouge au sol), puis frappe : l'onde passe sous un héros qui saute
+func _gardien(dt: float, dist: float) -> void:
+	_onde_t -= dt
+	if _onde_arme > 0.0:
+		_onde_arme -= dt
+		if _onde_arme <= 0.0:
+			var c := global_position
+			pantin.impact(-0.5)
+			Vfx.onde(get_parent(), c + Vector3.UP * 0.35, Color(0.6, 0.35, 1.0), 9.0, 0.5)
+			Vfx.gerbe(get_parent(), c + Vector3.UP * 0.3, "poussiere", 40, 2.0)
+			if magie:
+				Distorsion.choc(magie, c, 8.0, 0.35)
+				if magie.arene:
+					magie.arene.secousse(0.6, c)
+			if joueur.global_position.distance_to(c) < 9.0 and joueur.global_position.y - c.y < 0.9:
+				joueur.subir(_degats * 1.1, (joueur.global_position - c).normalized() * 9.0 + Vector3.UP * 6.0)
+	elif _onde_t <= 0.0 and dist < 9.0:
+		var fureur := pv < pv_max * 0.5
+		_onde_t = 3.2 if fureur else 5.0
+		_onde_arme = 0.7 if fureur else 0.95
+		if magie:
+			magie.cercle_runes(global_position, 9.0, Color(1.0, 0.15, 0.1), _onde_arme)
 
 
 func projeter(impulsion: Vector3) -> void:
 	var p := impulsion
 	p.y = 0.0
-	_recul += p * (0.35 if espece == "cristallin" else 1.0)
-	_etourdi = maxf(_etourdi, minf(impulsion.length() * 0.03, 0.4))
+	_recul += p * (0.12 if espece == "gardien" else (0.35 if espece == "cristallin" else 1.0))
+	_etourdi = maxf(_etourdi, 0.0 if espece == "gardien" else minf(impulsion.length() * 0.03, 0.4))
 
 
 func geler(t: float) -> void:
+	t *= 0.3 if espece == "gardien" else 1.0
 	_gel = maxf(_gel, t)
 	_etourdi = maxf(_etourdi, t)
 	if pantin:
@@ -123,10 +179,51 @@ func _physics_process(dt: float) -> void:
 		dist = vers.length()
 		if dist > 0.01:
 			vers /= dist
+	# en haut ou en bas, hors de portée : le héros vole ou est sur un toit
+	var ecart_y := absf(joueur.global_position.y - global_position.y) if joueur else 0.0
+	var chasse := joueur != null
+	if eveil > 0.0:
+		if not alerte and dist < eveil and ecart_y < 9.0:
+			alerte = true
+			pantin.impact(0.5)         # sursaut
+		elif alerte and dist > eveil * 2.6:
+			alerte = false
+		chasse = chasse and alerte
+	if not chasse:
+		# il se promène autour de chez lui
+		_balade_t -= dt
+		if _balade_t <= 0.0:
+			_balade_t = randf_range(2.0, 6.0)
+			var but := maison + Vector3(randf_range(-7, 7), 0, randf_range(-7, 7)) - global_position
+			but.y = 0.0
+			_balade = but.normalized() * 0.35 if randf() < 0.6 and espece != "epouvantail" and but.length() > 1.0 else Vector3.ZERO
+		vers = _balade
+		dist = 99.0
 	var v := Vector3.ZERO
+	var arret := dist < 1.0 + _rayon() or _armer > 0.0
 	if _etourdi <= 0.0 and _gel <= 0.0:
 		match espece:
-			"champignon":
+			"loup":
+				# il tourne autour, puis se jette
+				_bond -= dt
+				if _bond > 0.0:
+					v = vers * _vitesse * 1.9
+				elif chasse and dist < 6.5 and dist > 2.5 and _bond < -1.6 and is_on_floor():
+					_bond = 0.42
+					velocity.y = 5.0
+					pantin.impact(0.5)
+				elif chasse and dist < 7.0:
+					v = (vers * 0.45 + vers.cross(Vector3.UP) * (1.0 if get_instance_id() % 2 else -1.0)) * _vitesse * 0.7
+				else:
+					v = vers * _vitesse
+				if chasse and dist < 2.0:
+					v = vers * _vitesse
+			"gardien":
+				v = vers * _vitesse
+				_gardien(dt, dist if chasse else 99.0)
+				if _onde_arme > 0.0:
+					v = Vector3.ZERO
+			"champignon", "slime":
 				# il avance par bonds : il se tasse, décolle, retombe
 				_saut += dt / 0.55
 				if _saut >= 1.0:
@@ -135,7 +232,7 @@ func _physics_process(dt: float) -> void:
 				v = vers * (_vitesse * 1.8 if en_l_air else 0.0)
 			_:
 				v = vers * _vitesse
-		if dist < 1.0 + float(ESPECES[espece][3]) or _armer > 0.0:
+		if arret and ecart_y < 2.2 + _rayon():
 			v = Vector3.ZERO
 			if _frappe <= 0.0 and _armer <= 0.0 and joueur.has_method("subir"):
 				_armer = 0.4          # anticipation : il se tasse et arme son coup…
@@ -145,15 +242,20 @@ func _physics_process(dt: float) -> void:
 			# …puis frappe (étirement vers l'avant)
 			_frappe = 1.0
 			pantin.impact(0.45)
-			if dist < 1.6 + float(ESPECES[espece][3]) and joueur and joueur.has_method("subir"):
+			if dist < 1.6 + _rayon() and ecart_y < 2.2 + _rayon() and joueur and joueur.has_method("subir"):
 				joueur.subir(_degats, vers * 3.0)
+	if monde and v != Vector3.ZERO and espece != "oeil_volant":
+		# il s'arrête au bord de l'eau
+		var pas := global_position + v.normalized() * 1.2
+		if monde.hauteur(pas.x, pas.z) < GenMonde.NIVEAU_EAU + 0.1:
+			v = Vector3.ZERO
 	v += _recul + _poussee
 	_recul = _recul.move_toward(Vector3.ZERO, 22.0 * dt)
 	_poussee = _poussee.move_toward(Vector3.ZERO, 12.0 * dt)
 	velocity.x = v.x
 	velocity.z = v.z
 	if espece == "oeil_volant":
-		velocity.y = (0.0 - global_position.y) * 4.0      # il plane : le corps porte sa hauteur
+		velocity.y = ((monde.hauteur(global_position.x, global_position.z) if monde else 0.0) - global_position.y) * 4.0      # il plane : le corps porte sa hauteur
 	elif is_on_floor():
 		velocity.y = -0.5
 	else:
@@ -164,7 +266,7 @@ func _physics_process(dt: float) -> void:
 		pantin.impact(-0.35)          # atterrissage : écrasé
 	_au_sol = sol
 	_coup = maxf(_coup - dt, 0.0)
-	if global_position.distance_to(Vector3.ZERO) > 60.0 or global_position.y < -10.0:
+	if monde == null and (global_position.distance_to(Vector3.ZERO) > 60.0 or global_position.y < -10.0):
 		queue_free()
 	if vers.length() > 0.1 and _gel <= 0.0:
 		pantin.rotation.y = lerp_angle(pantin.rotation.y, atan2(vers.x, vers.z), 1.0 - exp(-dt * 10.0))
@@ -182,10 +284,12 @@ func _animer(vit: float) -> void:
 	var arme := 1.0 - clampf(_armer / 0.4, 0.0, 1.0) if _armer > 0.0 else 0.0
 	var frappe := clampf((_frappe - 0.75) / 0.25, 0.0, 1.0)
 	var touche := clampf(_coup / 0.35, 0.0, 1.0)
+	if _onde_arme > 0.0:
+		arme = 1.0
 	var respire := sin(t * 3.0)
 	var marche := clampf(vit / 3.0, 0.0, 1.0)
 	match espece:
-		"gobelin":
+		"gobelin", "squelette":
 			var c := t * (5.0 + vit * 1.8)
 			var pas := sin(c)
 			var rebond := absf(cos(c))
@@ -223,7 +327,43 @@ func _animer(vit: float) -> void:
 			p.poser("aile_g", Vector3(0, 0, -ailes), Vector3(0, flotte, -arme * 0.25 + frappe * 0.35))
 			p.poser("aile_d", Vector3(0, 0, ailes), Vector3(0, flotte, -arme * 0.25 + frappe * 0.35))
 			p.poser("queue", Vector3(sin(t * 5.0) * 0.5, sin(t * 4.0) * 0.6, 0), Vector3(0, flotte, -arme * 0.25 + frappe * 0.35))
-		"cristallin":
+		"slime":
+			var sa := _saut if vit > 0.3 else 0.0
+			var tas := clampf(1.0 - absf(sa - 0.15) / 0.15, 0.0, 1.0)
+			var ht := sin(clampf((sa - 0.3) / 0.55, 0.0, 1.0) * PI)
+			var gel := sin(t * 5.0) * 0.05
+			p.poser("corps", Vector3(-arme * 0.3 + frappe * 0.5, 0, sin(t * 3.0) * 0.05), Vector3(0, ht * 0.7, 0),
+				Vector3(1.0 + tas * 0.35 - ht * 0.25 + arme * 0.3 - gel, 1.0 - tas * 0.4 + ht * 0.4 - arme * 0.35 + frappe * 0.4 + gel, 1.0 + tas * 0.35 - ht * 0.25 + arme * 0.3 - gel))
+		"loup":
+			var g := t * (4.0 + vit * 1.5)
+			var sg := sin(g)
+			var saut := 1.0 if _bond > 0.0 else 0.0
+			p.poser("corps", Vector3(cos(g) * 0.12 * marche - arme * 0.25 + frappe * 0.35 - saut * 0.3, 0, 0), Vector3(0, absf(sg) * 0.09 * marche - arme * 0.08, 0),
+				Vector3(1.0 - saut * 0.1, 1.0 + respire * 0.02 - arme * 0.12, 1.0 + saut * 0.25 + sg * 0.05 * marche))
+			p.poser("tete", Vector3(-0.1 - touche * 0.5 + arme * 0.35 - frappe * 0.5 - saut * 0.3, sin(t * 1.3) * 0.2 * (1.0 - marche), 0), Vector3(0, 0, frappe * 0.2))
+			p.poser("queue", Vector3(-0.3 * marche - saut * 0.4, sin(t * 6.0) * 0.4, 0))
+			p.poser("patte_ag", Vector3(-sg * 0.85 * marche - saut * 1.1, 0, 0))
+			p.poser("patte_ad", Vector3(-sin(g + 0.6) * 0.85 * marche - saut * 1.1, 0, 0))
+			p.poser("patte_arg", Vector3(sg * 0.85 * marche + saut * 0.9, 0, 0))
+			p.poser("patte_ard", Vector3(sin(g + 0.6) * 0.85 * marche + saut * 0.9, 0, 0))
+		"scorpion":
+			var g := t * (7.0 + vit * 2.0)
+			p.poser("corps", Vector3(-arme * 0.15, sin(g) * 0.1 * marche, sin(g * 0.5) * 0.06 * marche), Vector3(0, absf(sin(g)) * 0.04 * marche, 0))
+			p.poser("tete", Vector3(-touche * 0.4, sin(t * 1.7) * 0.15, 0))
+			# les pinces claquent, le dard se cabre puis pique par-dessus la tête
+			p.poser("bras_g", Vector3(-arme * 0.4, sin(t * 4.0) * 0.18 - arme * 0.5 + frappe * 0.5, 0))
+			p.poser("bras_d", Vector3(-arme * 0.4, -sin(t * 4.0 + 1.0) * 0.18 + arme * 0.5 - frappe * 0.5, 0))
+			p.poser("queue", Vector3(sin(t * 2.4) * 0.08 - arme * 0.55 + frappe * 0.75, sin(t * 1.6) * 0.15, 0), Vector3(0, 0, frappe * 0.35))
+		"epouvantail":
+			# piqué au sol, immobile… puis il bondit sur son piquet
+			var eveille := 1.0 if alerte or eveil <= 0.0 else 0.0
+			var h := absf(sin(t * 7.0)) * eveille * marche
+			p.poser("corps", Vector3(0.2 * marche * eveille - arme * 0.3 + frappe * 0.5, 0, sin(t * 7.0) * 0.22 * marche * eveille + sin(t * 0.8) * 0.03), Vector3(0, h * 0.35, 0),
+				Vector3(1.0, 1.0 + h * 0.1 - arme * 0.12, 1.0))
+			p.poser("tete", Vector3(-touche * 0.6 + (1.0 - eveille) * 0.4, sin(t * 3.0) * 0.4 * eveille, sin(t * 2.1) * 0.25 * eveille), Vector3(0, h * 0.35, 0))
+			p.poser("bras_g", Vector3(-0.6 * eveille + sin(t * 9.0) * 0.2 * marche, 0, -0.2), Vector3(0, h * 0.35, 0))
+			p.poser("bras_d", Vector3(-arme * 1.9 + frappe * 1.2, -frappe * 0.9, 0.1), Vector3(0, h * 0.35, 0))
+		"cristallin", "gardien":
 			var c := t * (2.4 + vit * 1.0)
 			var pas := sin(c)
 			var lourd := absf(sin(c))

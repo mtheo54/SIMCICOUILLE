@@ -469,7 +469,7 @@ func mur(point: Vector3, dir: Vector3, r: Dictionary, k: float) -> void:
 	var centre := point
 	if lanceur and centre.distance_to(lanceur.global_position) > 10.0:
 		centre = lanceur.global_position + d * 6.0
-	centre.y = 0.0
+	centre = sorts.sol(centre)
 	var L := 6.0 * float(r.zone)
 	var duree := 6.0 * float(r.duree)
 	var e: String = r.element
@@ -594,7 +594,12 @@ func cercle_runes(pos: Vector3, rayon: float, col: Color, duree: float, hauteur 
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
-	m.global_position = Vector3(pos.x, pos.y + hauteur, pos.z)
+	if hauteur > 0.0 and hauteur < 0.2:
+		# posé au sol : il suit la pente et passe au-dessus des mottes
+		var n := sorts.normale(pos)
+		m.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, n)), pos + n * (hauteur + sorts.releve))
+	else:
+		m.global_position = pos + Vector3.UP * hauteur
 	m.scale = Vector3.ONE * rayon
 	var tw := m.create_tween()
 	tw.tween_method(func(v: float): mat.set_shader_parameter("apparition", v), 0.0, 1.0, minf(0.45, duree * 0.4))
@@ -618,9 +623,9 @@ func faille(r: Dictionary, point: Vector3) -> void:
 	avant = avant.normalized()
 	if dist < 6.0:
 		point = j.global_position + avant * 8.0
-	point.y = 0.0
+	point = sorts.sol(point)
 	var base := Basis.looking_at(avant, Vector3.UP)
-	var entree := Transform3D(base, Vector3(j.global_position.x, 0.0, j.global_position.z) + avant * 2.4)
+	var entree := Transform3D(base, sorts.sol(j.global_position + avant * 2.4))
 	var sortie := Transform3D(base, point)
 	var col: Color = r.couleur.lerp(Color(0.7, 0.9, 1.0), 0.5)
 	var duree := 7.0 * float(r.duree)
@@ -815,13 +820,14 @@ func singularite(point: Vector3, r: Dictionary, k: float) -> void:
 	var n: int = 10 + 4 * int(r.m.multi)
 	sorts.puits(c, R * 2.2, 1.5, 30.0, n * 0.07 + 1.1)
 	var lignes: Array = []
+	var bas := sorts.sol(point).y + 0.1
 	for i in n:
 		var d := Vector3(randf_range(-1, 1), randf_range(-0.35, 0.5), randf_range(-1, 1)).normalized()
 		var o := c + Vector3(randf_range(-1, 1), randf_range(-0.5, 0.8), randf_range(-1, 1)) * R * 0.8
 		var a := o - d * 16.0
 		var b := o + d * 16.0
-		a.y = maxf(a.y, 0.1)
-		b.y = maxf(b.y, 0.1)
+		a.y = maxf(a.y, bas)
+		b.y = maxf(b.y, bas)
 		lignes.append([a, b])
 		get_tree().create_timer(i * 0.07).timeout.connect(func(): faisceau(a, b, 0.025, col, 1.2, 2.0))
 	# tous les rayons tirent ensemble
@@ -919,6 +925,7 @@ class Tornade extends Node3D:
 	var vie := 6.0
 	var rayon := 5.0
 	var vers := Vector3.ZERO
+	var depart := Vector3.ZERO
 	var _t := 0.0
 	var _tick := 0.0
 	var cristaux: Array[Node3D] = []
@@ -927,11 +934,13 @@ class Tornade extends Node3D:
 		_t += dt
 		vie -= dt
 		# elle avance vers la visée puis erre
-		if global_position.distance_to(vers) < 1.5:
-			vers = global_position + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
-			vers.x = clampf(vers.x, -28, 28)
-			vers.z = clampf(vers.z, -28, 28)
-		global_position = global_position.move_toward(vers, dt * 2.6)
+		var plat := Vector2(vers.x - global_position.x, vers.z - global_position.z)
+		if plat.length() < 1.5:
+			vers = depart + Vector3(randf_range(-7, 7), 0, randf_range(-7, 7))
+		else:
+			plat = plat.normalized() * dt * 2.6
+			var suite := magie.sorts.sol(global_position + Vector3(plat.x, 0, plat.y))
+			global_position = Vector3(suite.x, lerpf(global_position.y, suite.y, 1.0 - exp(-dt * 6.0)), suite.z)
 		rotation.y += dt * 2.5
 		for i in cristaux.size():
 			var c := cristaux[i]
@@ -988,9 +997,10 @@ func tornade(point: Vector3, r: Dictionary, k: float) -> void:
 	var dep := point
 	if lanceur:
 		dep = lanceur.global_position + (point - lanceur.global_position).normalized() * 3.0
-	dep.y = 0.0
+	dep = sorts.sol(dep)
 	t.global_position = dep
-	t.vers = Vector3(point.x, 0, point.z)
+	t.vers = sorts.sol(point)
+	t.depart = t.vers
 	var couleurs := {"glace": [Color(0.75, 0.9, 1.0), Color(0.4, 0.8, 1.0)], "feu": [Color(0.35, 0.15, 0.08), Color(1.0, 0.4, 0.05)], "vent": [Color(0.7, 0.75, 0.72), Color(0.0, 0.0, 0.0)]}
 	var cc: Array = couleurs[genre]
 	for i in 2:
@@ -1110,8 +1120,8 @@ func tempete(point: Vector3, r: Dictionary, k: float) -> void:
 			var cible := point + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * R * 0.85
 			var c := sorts._plus_proche(cible, R * 0.7, {})
 			if c and randf() < 0.7:
-				cible = Vector3(c.global_position.x, 0, c.global_position.z)
-			cible.y = 0.0
+				cible = c.global_position
+			cible = sorts.sol(cible)
 			var haut := cible + Vector3(randf_range(-2, 2), 22.0, randf_range(-2, 2))
 			Vfx.eclair(self, haut, cible, col, 0.16, 0.35)
 			Vfx.eclair(self, haut, cible, Color(0.95, 0.98, 1.0), 0.05, 0.25)
@@ -1317,7 +1327,7 @@ func pics_givre(point: Vector3, r: Dictionary, k: float) -> void:
 		for i in n:
 			var a := randf() * TAU
 			var d := sqrt(randf()) * R
-			var pos := point + Vector3(cos(a) * d, 0, sin(a) * d)
+			var pos := sorts.sol(point + Vector3(cos(a) * d, 0, sin(a) * d))
 			var penche := Vector3(cos(a) * 0.35, 1.0, sin(a) * 0.35).normalized()
 			get_tree().create_timer(d / R * 0.25).timeout.connect(func(): _pic(pos, randf_range(1.4, 3.4) * sqrt(float(r.zone)), randf_range(0.25, 0.5), 3.5 * float(r.duree), penche))
 		for c in sorts.dans_sphere(point + Vector3.UP, R):

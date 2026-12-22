@@ -82,6 +82,17 @@ var _banc := -1.0                      # banc d'essai : temps écoulé (−1 : p
 var _banc_ips: Array[float] = []
 var _soleil: DirectionalLight3D
 var heros: Heros
+var combat: Combat
+var magie: Magie
+var sorts: Sorts
+var ecran: EffetsEcran
+var menaces: Menaces
+var interface: HudMonde
+var messages: HudMonde.Messages
+var forge: Forge
+var fiche: Fiche
+var sanctuaires: Array[Sanctuaire] = []
+var _lieux: Array[Vector2] = []        # emplacements des sanctuaires
 var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
 var cam_cote: Camera3D                 # captures : vue de côté sur le héros
 var _troncs: Array = []                # [x, z, rayon] des troncs et rochers (collisions)
@@ -138,6 +149,7 @@ func construire(graine: int) -> void:
 	_eau()
 	_ville()
 	_campagne()
+	_choisir_sanctuaires()
 	_cascades()
 	_vegetation()
 	_iles_flottantes()
@@ -154,14 +166,96 @@ func construire(graine: int) -> void:
 		add_child(heros)
 		heros.preparer(gen, cam)
 		heros.changer_classe(Partie.classe)
+		_combat()
 	else:
 		heros.gen = gen
 	heros.global_position = Vector3(0, gen.hauteur(0, 32) + 1.0, 32)
 	heros.velocity = Vector3.ZERO
 	heros.yaw_cam = 0.0
-	libre = false
+	if libre:
+		basculer_libre()
+	combat.graine = graine
+	menaces.preparer(gen, heros, combat, magie)
+	sanctuaires.clear()
+	for i in _lieux.size():
+		var s := Sanctuaire.new()
+		_decor.add_child(s)
+		s.preparer(self, Runes.PARCHEMINS[i], _lieux[i])
+		sanctuaires.append(s)
 	print("monde construit en %d ms" % (Time.get_ticks_msec() - t0))
 	_carte()
+
+
+## Tout ce qui sert au combat : magie, effets d'écran, monstres, interface, Forge et fiche
+func _combat() -> void:
+	sorts = Sorts.new()
+	add_child(sorts)
+	magie = Magie.new()
+	add_child(magie)
+	ecran = EffetsEcran.new()
+	add_child(ecran)
+	ecran.preparer(heros, _env, _soleil)
+	sorts.arene = ecran
+	sorts.lanceur = heros
+	magie.sorts = sorts
+	magie.arene = ecran
+	magie.lanceur = heros
+	combat = Combat.new()
+	add_child(combat)
+	combat.preparer(heros, cam, sorts, magie, ecran)
+	heros.combat = combat
+	menaces = Menaces.new()
+	add_child(menaces)
+	var cl := CanvasLayer.new()
+	cl.layer = 6
+	add_child(cl)
+	interface = HudMonde.new()
+	interface.monde = self
+	interface.combat = combat
+	interface.heros = heros
+	cl.add_child(interface)
+	ecran.hud = interface
+	var cl2 := CanvasLayer.new()
+	cl2.layer = 8
+	add_child(cl2)
+	forge = Forge.new()
+	fiche = Fiche.new()
+	for p in [forge, fiche]:
+		p.joueur = combat
+		p.monde = true
+		cl2.add_child(p)
+	messages = HudMonde.Messages.new()
+	cl2.add_child(messages)
+	if Partie.reprise.is_empty():
+		combat.arene.message("Les « ? » de la carte (M) cachent des sorts interdits", ThemeOnirique.OR)
+	Partie.reprise = {}
+
+
+## Cinq ruines loin de la ville et loin les unes des autres, sur un replat (avant la végétation, qui les évite)
+func _choisir_sanctuaires() -> void:
+	_lieux.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = gen.graine + 71
+	var ecart := 330.0
+	for essai in 6000:
+		if _lieux.size() >= Runes.PARCHEMINS.size():
+			break
+		if essai % 1000 == 999:
+			ecart *= 0.75
+		var p := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(300.0, 640.0)
+		var ok := absf(p.x) < 650.0 and absf(p.y) < 650.0 and _libre(p, 20.0)
+		for q in _lieux:
+			ok = ok and q.distance_to(p) > ecart
+		if not ok or gen.marque[gen.idx(p.x, p.y)] in [1, 2, 3, 4]:
+			continue
+		var h0 := gen.hauteur(p.x, p.y)
+		for k in 8:
+			var e := p + Vector2.from_angle(k * TAU / 8.0) * (5.0 if k % 2 else 12.0)
+			var he := gen.hauteur(e.x, e.y)
+			ok = ok and absf(he - h0) < (1.1 if k % 2 else 4.0) and he > GenMonde.NIVEAU_EAU + 1.0
+		if ok:
+			_lieux.append(p)
+			_batis.append([p, 14.0])
 
 
 func _terrain() -> void:
@@ -1048,11 +1142,23 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_R:
-				construire(randi() % 100000)
+				if libre:
+					construire(randi() % 100000)
+			KEY_TAB, KEY_G:
+				if not libre:
+					combat.relacher()
+					forge.ouvrir()
+			KEY_I:
+				if not libre:
+					combat.relacher()
+					fiche.ouvrir()
 			KEY_F1:
 				basculer_libre()
 			KEY_M:
-				carte.visible = not carte.visible
+				if libre:
+					carte.visible = not carte.visible
+				else:
+					interface.carte_ouverte = not interface.carte_ouverte
 
 
 func basculer_libre() -> void:
@@ -1064,6 +1170,8 @@ func basculer_libre() -> void:
 		_yaw = cam.rotation.y
 		_pitch = cam.rotation.x
 		heros.actif = false
+		combat.relacher()
+		carte.visible = false
 	else:
 		cam.reparent(heros.bras_cam, false)
 		cam.transform = Transform3D.IDENTITY
@@ -1084,9 +1192,7 @@ func _process(dt: float) -> void:
 		herbe.suivre(heros.global_position)
 		_suivre_sol(heros.global_position)
 		_faune(dt)
-		var b := gen.biome_en(heros.global_position.x, heros.global_position.z)
-		hud.text = "%s     Dash %s%s%s" % [GenMonde.NOMS[b], "◆".repeat(int(heros.dash_charges)) + "◇".repeat(3 - int(heros.dash_charges)),
-			("     Réacteur %d %%" % int(heros.carburant / Heros.CARBURANT * 100.0)) if heros.classe == "scientifique" else "", _ips()]
+		hud.text = ""
 		return
 	var v := Vector3.ZERO
 	if Input.is_physical_key_pressed(KEY_W):
