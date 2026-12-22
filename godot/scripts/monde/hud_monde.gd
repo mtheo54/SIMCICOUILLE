@@ -399,12 +399,14 @@ func _monstres(vp: Vector2) -> void:
 		if d > 32.0 or not (m.alerte or m.pv < m.pv_max) or cam.is_position_behind(tete):
 			continue
 		var p := cam.unproject_position(tete) / _ech
+		if not Rect2(Vector2.ZERO, vp).grow(120.0).has_point(p):
+			continue                    # hors écran : près du plan de la caméra, la projection part à l'infini
 		var a := clampf((32.0 - d) / 8.0, 0.0, 1.0)
 		if m._cri > 0.0 and m.espece != "epouvantail":
 			Decoupe.gros(self, p + Vector2(-9, -34), "!", 58, Color(1.0, 0.85, 0.1), NOIR, 16)      # il t'a vu
 		draw_colored_polygon(Decoupe.biais(p + Vector2(-40, -3), 80, 15, 5), Color(BLANC, a))
 		draw_colored_polygon(Decoupe.biais(p + Vector2(-37, -1), 75, 11, 4), Color(NOIR, a))
-		draw_colored_polygon(Decoupe.biais(p + Vector2(-36, 0), maxf(73.0 * clampf(m.pv / m.pv_max, 0.0, 1.0), 7.0), 9, 3), Color(VIE, a))
+		draw_colored_polygon(Decoupe.biais(p + Vector2(-36, 0), 73.0 * clampf(m.pv / m.pv_max, 0.02, 1.0), 9, 3), Color(VIE, a))
 		if d < 18.0:
 			Decoupe.etiquette(self, p + Vector2(0, -7), "%s  %d" % [String(Monstre.NOMS[m.espece]).to_upper(), m.niveau], 17, BLANC, NOIR, 0.5, int(m.get_instance_id() % 97), 0, Color.TRANSPARENT, a)
 
