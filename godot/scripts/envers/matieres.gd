@@ -35,7 +35,7 @@ const PHOTOS := {
 	"blindage_n": ["acier", 1.6, Color(0.24, 0.25, 0.31), 0.8, 0.8, 0.8, 0.45, 1.0],
 	"blindage_d": ["acier", 2.0, Color(0.62, 0.66, 0.85), 1.0, 0.7, 0.55, 0.5, 1.0],
 	"blindage_o": ["peint", 1.1, Color(1.05, 0.42, 0.07), 0.6, 0.7, 0.1, 0.75, 1.0],
-	"chantier": ["peint", 3.4, Color(1.3, 0.66, 0.05), 1.0, 0.75, 0.1, 0.95, 0.75],
+	"chantier": ["peint", 2.6, Color(1.15, 0.76, 0.06), 0.45, 0.8, 0.1, 0.6, 0.9],
 	"carrosserie": ["peint", 6.0, Color(0.42, 0.05, 0.05), 0.2, 0.5, 0.0, 0.3, 0.8],
 }
 ## façades de tours : [mètres par motif, fenêtres par motif, force de la nuit, teinte]

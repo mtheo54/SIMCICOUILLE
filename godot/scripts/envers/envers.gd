@@ -33,6 +33,7 @@ var cam: Camera3D
 var quartier := 0                        # quartier où se trouve le héros
 var visites := {}
 var _q := -1.0                           # fondu d'un quartier à l'autre
+var _decale := 0.0                       # mètres ajoutés à z pour choisir le quartier
 var _ciel: ShaderMaterial
 var _chutes := {}                        # pluie, neige, braises, pollen : nuages de particules qui suivent le héros
 
@@ -278,8 +279,13 @@ func _physics_process(dt: float) -> void:
 	if p.y < Cite.pente(p.z) - 45.0:
 		relever()
 		return
+	# la cour du colosse est à cheval sur deux quartiers : tout le combat se passe dans la lumière des ateliers
+	var cour := absf(p.x - Cite.CHANTIER.x) < 28.0 and absf(p.z - Cite.CHANTIER.z) < 38.0
+	_decale = move_toward(_decale, -48.0 if cour else 0.0, dt * 40.0)
+	p.z += _decale
 	_ambiance(p.z)
 	_quartier(p)
+	p.z -= _decale
 	_course(dt, p)
 	_ramasser(p)
 	_invites()

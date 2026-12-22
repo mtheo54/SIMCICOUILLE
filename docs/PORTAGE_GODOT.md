@@ -214,34 +214,35 @@ Sept boss, un par biome, dorment dans un repaire fixe pour un monde donné (têt
 - Grappin : débloqué par `combat.boss_vaincus` non vide, portée 48 m, utilisable en skate (le combo continue).
 - Modèles : `tools/blender/make_skate.py` ; modules du skatepark dans `make_monde.py`.
 
-### Le monde à l'envers (`scripts/envers/`)
+### Le monde à l'envers (`scripts/envers/`, `scripts/robots/`)
 
-- **Ascenseur** (`ascenseur.gd`) au bord de la place du marché : un ascenseur d'immeuble banal, exprès (édicule en crépi,
-  inox, stratifié, miroir, boîtes aux lettres). `Envers.descendre()` joue le trajet (13 s) : dans la cabine le néon saute et
-  le héros se retrouve au plafond ; dehors la ville semble debout, puis la vue se retourne et tout pend du plafond.
-- **La pesanteur** : le héros porte son repère, `Heros.grav` (colonne y = son « haut »). Vitesse, cap et visée sont exprimés
-  dans ce repère ; au-dessus il vaut l'identité et rien ne change. `Envers` choisit à chaque image `heros.haut_vise` : le
-  haut de la route (`Piste.haut_pesanteur`), ou le vrai haut sur les quais.
+Une vraie ville réaliste, de nuit, bâtie sur une pente : on y circule librement. Tout y est dessiné autrement qu'en haut
+(matériaux photo, reliefs, reflets mouillés, brume volumétrique) ; seul le héros garde son dessin.
+
+- **Ascenseur** (`ascenseur.gd`) au bord de la place du marché : un ascenseur d'immeuble banal, exprès. `Envers.descendre()`
+  joue le trajet : la pesanteur se retourne dans la cabine, la vue bascule, puis « en bas » est redevenu le bas.
+- **La pesanteur** : le héros porte son repère, `Heros.grav` (colonne y = son « haut »). Elle ne tourne que pendant le trajet.
   Quand on ajoute du code au héros ou au skate : `grav * v` pour passer au monde, `grav.transposed() * v` pour en revenir.
-- **Les quartiers** (`biomes.gd`) : huit biomes qui se suivent dans la descente : le centre-ville, la forêt renversée, les
-  cristaux, le port du plafond (la mer est au-dessus), l'usine, les lanternes, le grand froid, le bord du ciel. Tout est dans
-  `Biomes.LISTE` : tracé, couleurs de la chaussée, ciel, brume, hauteur du plafond, décor suspendu, portique, décor des
-  parapets, particules. Ajouter un biome : ajouter un bloc. Les ambiances se fondent sur 90 m, le nom s'affiche à l'entrée.
-- **La ville, SAKASA (逆街)** : posée 1500 m sous le monde du dessus, dans la même scène. Construite à la première descente
-  (environ 2 s), puis gardée. `Monde.basculer_dessous` cache et endort le dessus, échange l'`Environment` ; `heros.dessous`
-  coupe le relief, l'eau et les bords du monde. Pas de monstres en bas pour l'instant.
-- **La piste** (`piste.gd`) : 5,1 km qui ne font que descendre (1116 m), mis bout à bout à partir des `trace` des quartiers.
-  Un tonneau complet en ville, les lacets du port tête en bas, un passage retourné dans le froid, deux spirales (autour de
-  l'arbre géant et de la pagode), deux demi-tubes (cristaux, grand froid), trois sauts. Parapets glissables, barres, plaques d'élan, 309 éclats.
-  Chrono dès le départ, record gardé dans la partie (`descente_8`). Environ 2 min 25 en skate, 206 km/h en pointe.
-- Une chute de plus de 30 m sous la route : on repart d'où l'on était, avant l'élan s'il s'agit d'un saut manqué (`relever`).
-- **Décor** : 363 grands objets suspendus (27 modèles, `facade.gdshader` dessine les fenêtres), enseignes, lianes, chaînes,
-  guirlandes, monorail, deux carpes en hologramme. Les 80 véhicules ne circulent que sur les 1,6 km autour du héros. Le ciel
-  est en bas (`ciel_envers.gdshader`, aurore comprise). Presque tout est en `MultiMesh`.
-- Au terminus, deux cabines : retour au village, ou au départ de la piste.
-- En skate, si la souris ne bouge pas, la caméra se replace derrière la planche.
-- Musique : `assets/musique/envers.ogg` (ou mp3, wav). Modèles : `tools/blender/make_envers.py`. Enseignes et fresques :
-  `tools/envers/enseignes.py`. Police : Dela Gothic One, licence OFL (`assets/fonts/DelaGothicOne-LICENSE.txt`).
+- **La ville** (`cite.gd`) : posée 1500 m sous le monde du dessus, dans la même scène, construite à la première descente
+  (environ 3 s) puis gardée. 7 avenues qui plongent, 17 rues à plat, 6 × 16 îlots en terrasse, 191 m de dénivelé, 805 lampes.
+  `Cite.sol(x, z)` donne la chaussée, `Cite.sol_net(x, z)` le trottoir ou la terrasse.
+  `Cite.QUARTIERS` : centre néon, vieux quartier, jardins noyés, ateliers, quartier gelé, belvédère (ambiance, brume, météo).
+- **Matières** (`matieres.gd`) : les modèles nomment leurs matières, `Matieres.habiller` les remplace (photo, vitre avec pièce
+  derrière, façade de nuit, néon, écran). `cite_pluie` (paramètre global de shader) mouille le sol : 1 en bas, 0 en haut.
+- **Circulation** (`circulation.gd`) : bus, taxis, voitures, camions et motos volants. On peut se poser sur le toit des bus lents.
+- **Descente** : franchir le départ lance un chrono jusqu'au belvédère (`descente_9`), 179 éclats cachés (`eclats_cite`).
+- **Robots** (`robots/robot.gd`, corps dans `automate.gd` : pattes à deux os, pieds plantés au sol, éclatement en débris) :
+  guetteur (drone à visée laser), limier (chien qui bondit), milicien (bouclier de face, canon chargé), tisseuse (araignée
+  électrique). Ajouter une espèce : `Robot.MODELES`, un comportement `_nom`, un groupe dans `Rondes.GROUPES`.
+- **Patrouilles** (`robots/rondes.gd`) : un groupe par lieu autour du héros, retour après 4 min, plafond lié au réglage « monstres ».
+- **Boss** (`Boss.FICHES_BAS`) : KAITAÏ-09, démolisseur de 17 m, dans le chantier des ateliers (`boss_colosse.gd`) : après
+  quelques attaques il surchauffe et encaisse 1,7 fois plus. TETSURYŪ, dragon d'acier, sur le belvédère (`boss_chaine.gd`,
+  forme `dragon`) : rayon continu, missiles, charge. Marqués d'un crâne sur la jauge de descente ; retour après 10 min.
+- `Danger.ville` : vrai en bas ; zones et projectiles se posent alors sur le sol de la ville.
+- Musique : `assets/musique/envers.ogg` (ou mp3, wav).
+- **Sources** : `tools/cite/*.py` (Blender : immeubles, mobilier, vehicules, robots ; planches : enseignes, marquages),
+  `tools/prep_cite.py` (matériaux ambientCG, CC0), `tools/blender/make_envers.py` (cabine et station).
+  Lettrages : Zen Kaku Gothic New et Yuji Syuku (Google Fonts, licence OFL).
 
 ### Rangs, maîtrise et déblocage des sorts (`scripts/arene/maitrise.gd`)
 - **Rang (1 à 10)** = complexité du sort (nombre de runes dans la Forge) : 1 Débutant, 2 Apprenti, 3 Initié, 4 Adepte,

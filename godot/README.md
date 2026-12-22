@@ -136,6 +136,8 @@ Les données : `data/server.json` (rôles et membres du serveur, pour l'instant 
 - **Personnages** : Quaternius (CC0), convertis avec leurs 43 animations par `tools/convert_chars.mjs`.
 - **Textures** : ambientCG (CC0), préparées par `tools/prep_textures.py` et `tools/prep_textures2.py`
   (12 sols du terrain avec hauteur pour le relief, 3 asphaltes, pavés, briques, béton, 6 tissus).
+- **Ville du dessous** : modèles et robots faits maison sous Blender (`tools/cite/`), matériaux photo ambientCG (CC0) préparés par
+  `tools/prep_cite.py`, enseignes en Zen Kaku Gothic New et Yuji Syuku (Google Fonts, OFL).
 - **Herbe 3D** : d'après l'exemple de particules de Terrain3D (MIT).
 - **Accessoires et nature** : Poly Haven (CC0, https://polyhaven.com/models), photogrammétrie en textures 1K,
   dans `assets/props/` : banc peint (painted_wooden_bench), poubelle métal et rouillée (metal_trash_can),
