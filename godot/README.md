@@ -208,6 +208,12 @@ Les outils communs (matières, lofts, balayages, sphères bosselées, cristaux, 
   à son os (BoneAttachment3D), elle suit donc les animations. Les tenues sont faites pour un sexe (scientifique et athlète :
   corps féminin ; les autres : masculin).
 
+**Kit du monde du dessus** (bâtiments médiévaux, arbres, rochers…, pour `scenes/monde.tscn`) :
+
+```
+blender -b --factory-startup --python godot/tools/blender/make_monde.py -- godot/assets/monde [<dossier des rendus>]
+```
+
 **Bestiaire low poly** (designs originaux, en pièces détachées animées par code dans le jeu) :
 
 ```

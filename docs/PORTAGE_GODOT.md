@@ -44,6 +44,28 @@ L'Arène (`index.html`, `js/`) sert de maquette jouable. Ce document dit comment
 ## Où on en est
 Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour la lancer : ouvrir la scène dans l'éditeur et faire F6, ou `godot --path godot res://scenes/arene.tscn`.
 
+### Monde du dessus (médiéval, généré) — `scenes/monde.tscn`, `scripts/monde/`
+- **Généré par une graine** (`GenMonde`) : la même graine redonne le même monde ; R en crée un nouveau.
+  1,6 km de côté, facettes de 4 m (rendu low poly dessin animé, une couleur par triangle). Génération en ~2 s.
+- **Relief toujours en mouvement** : grandes collines, ondulations, petites bosses partout ; chaque biome
+  ajoute le sien (dunes du désert, falaises en paliers des montagnes, bosses de la forêt enchantée, marais au
+  ras de l'eau) ; couronne de grandes montagnes au bord du monde ; lacs dans les creux.
+- **7 biomes** tirés de cartes de température, d'humidité, de montagne et de magie : prairie, forêt, marais,
+  désert, toundra, montagnes, forêt enchantée ; roche sur les pentes, neige en altitude, sable au bord de l'eau.
+- **Ville médiévale fortifiée** au centre, sur un plateau : 16 tours, remparts à créneaux, 4 portes en
+  diagonale, château sur une butte au nord, église, place du marché (puits, échoppes, lanternes), rues pavées
+  bordées de maisons à colombages, puis le reste de la ville un peu de travers. Routes de campagne qui
+  partent des portes en évitant l'eau et les pentes, hameaux le long des routes, champs en bandes de labour,
+  moulins qui tournent, îles flottantes qui dérivent au-dessus de la forêt enchantée.
+- **Kit Blender** (`tools/blender/make_monde.py`, 38 objets originaux) : maisons à colombages (3), maison en
+  pierre, tour, rempart, porte de ville, donjon, église, puits, moulin (pales à part), échoppes, tonneau,
+  caisse, charrette, lanterne ; arbres (rond, haut, automne, sombre, mort), sapins (et enneigés), cactus,
+  palmier, buisson, rochers (4), roseaux, fleurs, herbe, champignons géants, cristaux, île flottante.
+  Primitives communes avec le bestiaire dans `lowpoly_base.py`.
+- Végétation en MultiMesh par région de 320 m avec distance d'affichage par type ; bâtiments avec collision.
+- Pour l'instant on le survole en caméra libre (ZQSD, Espace/Ctrl, Maj, M : carte) ; le personnage en
+  troisième personne arrive à l'étape suivante. Captures : `-- --graine=1234 --captures=<dossier>`.
+
 ### Rangs, maîtrise et déblocage des sorts (`scripts/arene/maitrise.gd`)
 - **Rang (1 à 10)** = complexité du sort (nombre de runes dans la Forge) : 1 Débutant, 2 Apprenti, 3 Initié, 4 Adepte,
   5 Expert, 6 Maître, 7 Grand maître, 8 Archimage, 9 Légende, 10 Dieu. Il fixe la puissance de départ et la répartie.

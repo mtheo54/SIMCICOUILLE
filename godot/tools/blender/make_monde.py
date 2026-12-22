@@ -1,0 +1,530 @@
+# Kit low poly du MONDE DU DESSUS (médiéval-fantastique), designs originaux, dans Blender, sans interface :
+#   blender -b --factory-startup --python make_monde.py -- <dossier .glb> [<dossier des rendus>]
+#
+# Même style que le bestiaire (lowpoly_base.py) : facettes plates, couleurs franches, formes un peu de guingois
+# (dessin animé). Chaque objet est un .glb dont l'origine est au centre de sa base (posé au sol en z = 0),
+# façade vers −Y (Godot +Z). Le moulin a ses pales dans une pièce à part (« pales ») pour tourner en jeu.
+
+import bpy, bmesh, sys, os, math, random
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from lowpoly_base import *
+from lowpoly_base import _fin
+
+ARGS = sys.argv[sys.argv.index("--") + 1:]
+OUT = ARGS[0]
+RENDUS = ARGS[1] if len(ARGS) > 1 else ""
+
+MONDE = {
+    "m_pierre": (0.5, 0.48, 0.46), "m_pierre_f": (0.34, 0.33, 0.35), "m_pierre_c": (0.64, 0.6, 0.53),
+    "m_enduit": (0.9, 0.82, 0.66), "m_enduit_r": (0.9, 0.68, 0.56), "m_enduit_b": (0.7, 0.78, 0.86),
+    "m_bois": (0.36, 0.22, 0.12), "m_bois_c": (0.62, 0.42, 0.24), "m_tuile": (0.78, 0.3, 0.18), "m_ardoise": (0.26, 0.32, 0.45),
+    "m_chaume": (0.85, 0.68, 0.32), "m_vitre": (0.2, 0.3, 0.45), "m_volet_v": (0.25, 0.55, 0.35), "m_volet_b": (0.25, 0.42, 0.75),
+    "m_volet_r": (0.7, 0.2, 0.2), "m_tissu_r": (0.85, 0.18, 0.15), "m_tissu_j": (1.0, 0.82, 0.25), "m_tissu_b": (0.2, 0.42, 0.85),
+    "m_tissu_bl": (0.96, 0.94, 0.88), "m_feuille": (0.3, 0.62, 0.2), "m_feuille_c": (0.48, 0.75, 0.25), "m_feuille_f": (0.15, 0.4, 0.18),
+    "m_feuille_o": (0.95, 0.52, 0.15), "m_sapin": (0.1, 0.36, 0.24), "m_tronc": (0.4, 0.27, 0.16), "m_tronc_g": (0.5, 0.46, 0.42),
+    "m_neige": (0.95, 0.97, 1.0), "m_roche": (0.5, 0.5, 0.52), "m_roche_s": (0.85, 0.62, 0.38), "m_herbe": (0.35, 0.7, 0.25),
+    "m_cactus": (0.3, 0.6, 0.3), "m_sable": (0.93, 0.8, 0.52), "m_pied_c": (0.95, 0.9, 0.8), "m_metal": (0.35, 0.36, 0.4),
+    "m_or": (1.0, 0.75, 0.2), "m_eau": (0.3, 0.6, 0.9),
+}
+LUEURS_M = {"m_cristal": (0.55, 0.4, 1.0), "m_cristal_b": (0.35, 0.9, 1.0), "m_champi_v": (0.7, 0.3, 1.0), "m_champi_t": (0.2, 0.95, 0.85),
+    "m_lanterne": (1.0, 0.8, 0.4), "m_vitrail": (0.9, 0.5, 0.95)}
+
+
+def mats_monde():
+    mats_lp()
+    for tab, lueur in ((MONDE, False), (LUEURS_M, True)):
+        for k, c in tab.items():
+            m = bpy.data.materials.new(k)
+            m.use_nodes = True
+            b = m.node_tree.nodes.get("Principled BSDF")
+            b.inputs["Base Color"].default_value = (*c, 1)
+            b.inputs["Roughness"].default_value = 0.8
+            if lueur:
+                b.inputs["Emission Color"].default_value = (*c, 1)
+                b.inputs["Emission Strength"].default_value = 2.5
+            M[k] = m
+
+
+R = random.Random(7)
+
+
+def toit(nom, c, w, d, h, mat, debord=0.35, penche=0.0):
+    """toit à deux pans (faîtage le long de Y), légèrement de guingois"""
+    x0, y0, z0 = c
+    w2, d2 = w * 0.5 + debord, d * 0.5 + debord
+    bm = bmesh.new()
+    a = [bm.verts.new((x0 - w2, y0 - d2, z0)), bm.verts.new((x0 + w2, y0 - d2, z0)), bm.verts.new((x0 + penche, y0 - d2, z0 + h))]
+    b = [bm.verts.new((x0 - w2, y0 + d2, z0)), bm.verts.new((x0 + w2, y0 + d2, z0)), bm.verts.new((x0 - penche, y0 + d2, z0 + h * 1.04))]
+    bm.faces.new((a[0], a[1], a[2]))
+    bm.faces.new((b[2], b[1], b[0]))
+    bm.faces.new((a[0], a[2], b[2], b[0]))
+    bm.faces.new((a[1], b[1], b[2], a[2]))
+    bm.faces.new((a[0], b[0], b[1], a[1]))
+    return _fin(nom, bm, mat)
+
+
+def fenetre(c, face, mat_volet, l=0.7, h=0.9):
+    """fenêtre sur une façade : face = (nx, ny) normale sortante"""
+    x, y, z = c
+    nx, ny = face
+    ep = 0.12
+    if ny:
+        lp_bloc("vitre", (x, y + ny * 0.03, z), (l, ep, h), "m_vitre")
+        lp_bloc("cadre", (x, y + ny * 0.06, z - h * 0.55), (l * 1.2, ep, 0.12), "m_bois")
+        for s in (-1, 1):
+            lp_bloc("volet", (x + s * l * 0.78, y + ny * 0.05, z), (l * 0.45, ep * 0.6, h * 1.05), mat_volet, rot=(0, 0, s * ny * 0.25))
+    else:
+        lp_bloc("vitre", (x + nx * 0.03, y, z), (ep, l, h), "m_vitre")
+        lp_bloc("cadre", (x + nx * 0.06, y, z - h * 0.55), (ep, l * 1.2, 0.12), "m_bois")
+
+
+def porte(c, face, l=1.1, h=2.0, mat="m_bois"):
+    x, y, z = c
+    if face[1]:
+        lp_bloc("porte", (x, y + face[1] * 0.05, z + h * 0.5), (l, 0.18, h), mat)
+        lp_bloc("linteau", (x, y + face[1] * 0.1, z + h + 0.1), (l * 1.3, 0.22, 0.2), "m_pierre_f")
+    else:
+        lp_bloc("porte", (x + face[0] * 0.05, y, z + h * 0.5), (0.18, l, h), mat)
+
+
+def creneaux(x0, x1, y, z, ep, n, mat="m_pierre", axe="x"):
+    """merlons le long d'un mur"""
+    for i in range(n):
+        t = (i + 0.5) / n
+        if axe == "x":
+            lp_bloc("merlon", (x0 + (x1 - x0) * t, y, z + 0.45), ((x1 - x0) / n * 0.55, ep, 0.9), mat)
+        else:
+            lp_bloc("merlon", (y, x0 + (x1 - x0) * t, z + 0.45), (ep, (x1 - x0) / n * 0.55, 0.9), mat)
+
+
+# ----------------------------------------------------------------------------- bâtiments
+
+def _maison_colombages(w, d, etages, mat_enduit, mat_toit, mat_volet, graine):
+    rnd = random.Random(graine)
+    h0 = 2.8
+    lp_bloc("rdc", (0, 0, h0 * 0.5), (w, d, h0), "m_pierre_c")
+    z = h0
+    ww, dd = w, d
+    for e in range(etages):
+        ww, dd = ww + 0.35, dd + 0.35          # encorbellement : chaque étage déborde
+        h = 2.5
+        lp_bloc("etage", (0, 0, z + h * 0.5), (ww, dd, h), mat_enduit)
+        lp_bloc("solive", (0, 0, z + 0.08), (ww + 0.15, dd + 0.15, 0.16), "m_bois")
+        # pans de bois sur les façades avant et arrière
+        for ny in (-1, 1):
+            yy = ny * (dd * 0.5 + 0.03)
+            for k in range(4):
+                xx = -ww * 0.5 + ww * k / 3.0
+                lp_bloc("poteau", (xx, yy, z + h * 0.5), (0.16, 0.08, h), "m_bois")
+            for k in range(3):
+                xa = -ww * 0.5 + ww * (k + 0.5) / 3.0
+                lp_bloc("croix", (xa, yy, z + h * 0.5), (0.13, 0.07, h * 1.05), "m_bois", rot=(0, (0.55 if (k + e) % 2 else -0.55), 0))
+            fenetre((rnd.choice([-1, 1]) * ww * 0.17, ny * (dd * 0.5 + 0.04), z + h * 0.55), (0, ny), mat_volet, 0.55, 0.7)
+        for nx in (-1, 1):
+            lp_bloc("poteau_c", (nx * (ww * 0.5 + 0.03), 0, z + h * 0.5), (0.08, 0.16, h), "m_bois")
+            fenetre((nx * (ww * 0.5 + 0.04), 0, z + h * 0.55), (nx, 0), mat_volet, 0.5, 0.65)
+        z += h
+    toit("toit", (0, 0, z), ww, dd, 2.4 + 0.4 * etages, mat_toit, 0.45, penche=rnd.uniform(-0.25, 0.25))
+    lp_bloc("cheminee", (ww * 0.28, dd * 0.15, z + 1.9), (0.6, 0.6, 2.4), "m_pierre_f", rot=(0.05, -0.08, 0))
+    porte((-w * 0.2, -d * 0.5, 0), (0, -1))
+    fenetre((w * 0.25, -d * 0.5 - 0.02, 1.5), (0, -1), mat_volet, 0.6, 0.7)
+    lp_bloc("marche", (-w * 0.2, -d * 0.5 - 0.35, 0.1), (1.4, 0.6, 0.2), "m_pierre_f")
+
+
+def maison_a():
+    with Piece("corps", (0, 0, 0)):
+        _maison_colombages(5.5, 5.0, 1, "m_enduit", "m_tuile", "m_volet_v", 1)
+
+
+def maison_b():
+    with Piece("corps", (0, 0, 0)):
+        _maison_colombages(5.0, 6.0, 2, "m_enduit_r", "m_ardoise", "m_volet_b", 2)
+
+
+def maison_c():
+    with Piece("corps", (0, 0, 0)):
+        _maison_colombages(6.5, 5.0, 1, "m_enduit_b", "m_chaume", "m_volet_r", 3)
+
+
+def maison_pierre():
+    with Piece("corps", (0, 0, 0)):
+        lp_bloc("murs", (0, 0, 2.2), (7.0, 5.5, 4.4), "m_pierre", effile=0.97)
+        for k in range(7):
+            lp_bloc("pierre", (R.uniform(-3.3, 3.3), -2.78, R.uniform(0.4, 4.0)), (R.uniform(0.5, 1.0), 0.1, R.uniform(0.3, 0.5)), "m_pierre_f")
+        toit("toit", (0, 0, 4.4), 7.0, 5.5, 2.6, "m_ardoise", 0.4, penche=0.2)
+        porte((1.6, -2.75, 0), (0, -1), 1.3, 2.2)
+        fenetre((-1.6, -2.78, 2.6), (0, -1), "m_volet_v")
+        fenetre((-1.6, 2.78, 2.6), (0, 1), "m_volet_v")
+        lp_bloc("cheminee", (-2.6, 1.2, 6.3), (0.8, 0.8, 2.6), "m_pierre_f")
+        lp_bloc("auvent", (1.6, -3.1, 2.6), (2.2, 1.0, 0.12), "m_bois_c", rot=(0.35, 0, 0))
+
+
+def tour():
+    """tour de rempart ronde, toit pointu"""
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("fut", (0, 0, 0), (0, 0, 11), 3.4, "m_pierre", n=10, r2=3.0)
+        lp_cone("cordon", (0, 0, 10.6), (0, 0, 11.4), 3.6, "m_pierre_f", n=10, r2=3.6)
+        lp_cone("toit", (0, 0, 11.4), (0, 0, 17.5), 4.0, "m_tuile", n=10)
+        lp_cone("epi", (0, 0, 17.3), (0, 0, 18.6), 0.12, "m_metal", n=4)
+        lp_bloc("drapeau", (0.5, 0, 18.2), (0.9, 0.06, 0.55), "m_tissu_r")
+        for k in range(4):
+            a = k * math.pi * 0.5 + 0.4
+            lp_bloc("meurtriere", (math.cos(a) * 3.25, math.sin(a) * 3.25, 6.0), (0.25, 0.25, 1.2), "m_pierre_f", rot=(0, 0, a))
+
+
+def rempart():
+    """tronçon de muraille de 12 m (le long de X), chemin de ronde, créneaux côté extérieur (−Y)"""
+    with Piece("corps", (0, 0, 0)):
+        lp_bloc("mur", (0, 0, 3.5), (12.0, 2.6, 7.0), "m_pierre")
+        lp_bloc("talus", (0, -0.9, 0.6), (12.0, 1.2, 1.2), "m_pierre_f", effile=0.7)
+        creneaux(-6.0, 6.0, -1.1, 7.0, 0.5, 6)
+        lp_bloc("parapet", (0, 1.15, 7.3), (12.0, 0.3, 0.6), "m_pierre")
+        for k in range(5):
+            lp_bloc("pierre", (R.uniform(-5.5, 5.5), -1.32, R.uniform(1.0, 6.0)), (R.uniform(0.6, 1.2), 0.08, R.uniform(0.35, 0.6)), "m_pierre_f")
+
+
+def porte_ville():
+    """porte fortifiée : deux tours carrées, arche, herse, passage le long de Y"""
+    with Piece("corps", (0, 0, 0)):
+        for s in (-1, 1):
+            lp_bloc("tour", (s * 4.2, 0, 6.0), (4.0, 5.0, 12.0), "m_pierre", effile=0.95)
+            creneaux(s * 4.2 - 2.0, s * 4.2 + 2.0, -2.5, 12.0, 0.5, 3)
+            lp_cone("toit", (s * 4.2, 0, 12.0), (s * 4.2, 0, 16.5), 3.2, "m_ardoise", n=4)
+        lp_bloc("linteau", (0, 0, 9.0), (4.6, 5.0, 4.0), "m_pierre")
+        creneaux(-2.2, 2.2, -2.5, 11.0, 0.5, 3)
+        lp_bloc("herse", (0, -2.3, 6.0), (4.2, 0.15, 1.8), "m_metal")
+        for k in range(5):
+            lp_bloc("barreau", (-1.8 + k * 0.9, -2.3, 6.4), (0.14, 0.14, 1.6), "m_metal")
+        lp_bloc("blason", (0, -2.56, 9.2), (1.4, 0.1, 1.6), "m_tissu_b")
+        lp_bloc("blason_or", (0, -2.62, 9.3), (0.5, 0.06, 0.7), "m_or")
+
+
+def donjon():
+    """château : donjon carré, quatre tourelles, bannières"""
+    with Piece("corps", (0, 0, 0)):
+        lp_bloc("base", (0, 0, 1.5), (16.0, 16.0, 3.0), "m_pierre_f", effile=0.94)
+        lp_bloc("donjon", (0, 0, 11.0), (12.0, 12.0, 17.0), "m_pierre_c", effile=0.96)
+        for ax in (-1, 1):
+            creneaux(-6.0, 6.0, ax * 5.9, 19.5, 0.6, 6)
+            creneaux(-6.0, 6.0, ax * 5.9, 19.5, 0.6, 6, axe="y")
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                x, y = sx * 6.2, sy * 6.2
+                lp_cone("tourelle", (x, y, 3.0), (x, y, 23.0), 2.4, "m_pierre", n=8, r2=2.2)
+                lp_cone("toit_t", (x, y, 23.0), (x, y, 29.0), 2.9, "m_ardoise", n=8)
+                lp_bloc("banniere", (x + sx * 0.5, y - 2.3, 19.0), (1.2, 0.08, 3.2), "m_tissu_b" if sx > 0 else "m_tissu_r")
+        lp_cone("toit_c", (0, 0, 19.5), (0, 0, 27.0), 5.0, "m_ardoise", n=4)
+        lp_cone("mat", (0, 0, 26.5), (0, 0, 31.0), 0.1, "m_metal", n=4)
+        lp_bloc("etendard", (0.9, 0, 30.3), (1.8, 0.06, 1.0), "m_tissu_j")
+        porte((0, -6.0, 3.0), (0, -1), 2.6, 4.0)
+        lp_bloc("escalier", (0, -9.0, 1.5), (3.2, 3.0, 3.0), "m_pierre_f", rot=(0.0, 0, 0), effile=0.6)
+        for z in (8.0, 13.0):
+            for x in (-3.0, 3.0):
+                fenetre((x, -6.04, z), (0, -1), "m_volet_b", 0.8, 1.4)
+
+
+def eglise():
+    with Piece("corps", (0, 0, 0)):
+        lp_bloc("nef", (0, 2.0, 4.0), (8.0, 14.0, 8.0), "m_pierre_c")
+        toit("toit", (0, 2.0, 8.0), 8.0, 14.0, 5.0, "m_ardoise", 0.4)
+        lp_bloc("clocher", (0, -6.5, 8.0), (5.0, 5.0, 16.0), "m_pierre_c")
+        lp_bloc("abat_son", (0, -6.5, 14.0), (5.2, 5.2, 1.6), "m_bois")
+        lp_cone("fleche", (0, -6.5, 16.0), (0, -6.5, 26.0), 3.4, "m_ardoise", n=4)
+        lp_cone("croix_m", (0, -6.5, 25.8), (0, -6.5, 27.6), 0.08, "m_or", n=4)
+        lp_bloc("croix_b", (0, -6.5, 27.0), (0.9, 0.1, 0.12), "m_or")
+        lp_cone("rosace", (0, -9.05, 10.5), (0, -9.2, 10.5), 1.3, "m_vitrail", n=8, r2=1.3)
+        porte((0, -9.0, 0), (0, -1), 1.8, 3.2)
+        for k in range(3):
+            for s in (-1, 1):
+                lp_bloc("vitrail", (s * 4.03, -1.0 + k * 4.0, 4.5), (0.1, 1.0, 2.6), "m_vitrail")
+
+
+def puits():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("margelle", (0, 0, 0), (0, 0, 1.0), 1.1, "m_pierre", n=8, r2=1.1)
+        lp_cone("eau", (0, 0, 0.9), (0, 0, 0.95), 0.9, "m_eau", n=8, r2=0.9)
+        for s in (-1, 1):
+            lp_bloc("montant", (s * 0.95, 0, 1.8), (0.18, 0.18, 1.8), "m_bois")
+        toit("toit", (0, 0, 2.7), 2.0, 1.2, 0.9, "m_tuile", 0.25)
+        lp_tube("treuil", (-0.9, 0, 2.3), (0.9, 0, 2.3), 0.1, "m_bois_c")
+        lp_cone("seau", (0.2, 0, 1.5), (0.2, 0, 1.85), 0.2, "m_bois_c", n=6, r2=0.24)
+
+
+def moulin():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("tour", (0, 0, 0), (0, 0, 9.0), 3.3, "m_enduit", n=8, r2=2.5)
+        lp_cone("toit", (0, 0, 9.0), (0, 0, 12.5), 3.0, "m_chaume", n=8)
+        porte((0, -3.1, 0), (0, -1), 1.2, 2.1)
+        fenetre((0, -2.75, 5.5), (0, -1), "m_volet_r", 0.6, 0.8)
+        lp_tube("axe", (0, -2.0, 9.2), (0, -3.4, 9.2), 0.22, "m_bois")
+    with Piece("pales", (0, -3.4, 9.2)):
+        for k in range(4):
+            a = k * math.pi * 0.5 + 0.3
+            dx, dz = math.cos(a), math.sin(a)
+            lp_bloc("bras", (dx * 3.6, -3.5, 9.2 + dz * 3.6), (0.22, 0.2, 7.4), "m_bois", rot=(0, -(a - math.pi * 0.5), 0))
+            lp_bloc("toile", (dx * 4.2 - dz * 0.55, -3.55, 9.2 + dz * 4.2 + dx * 0.55), (1.1, 0.06, 5.2), "m_tissu_bl", rot=(0, -(a - math.pi * 0.5), 0))
+        lp_cone("moyeu", (0, -3.3, 9.2), (0, -3.8, 9.2), 0.45, "m_bois_c", n=6)
+
+
+def _echoppe(tissu):
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            lp_bloc("poteau", (sx * 1.4, sy * 0.9, 1.25), (0.14, 0.14, 2.5), "m_bois")
+    lp_bloc("comptoir", (0, -0.6, 0.5), (3.0, 0.8, 1.0), "m_bois_c")
+    for k in range(5):
+        lp_bloc("bande", (-1.6 + k * 0.8, -0.1, 2.6), (0.8, 2.6, 0.1), tissu if k % 2 == 0 else "m_tissu_bl", rot=(0.3, 0, 0))
+    for k in range(3):
+        lp_boule("marchandise", (-0.8 + k * 0.8, -0.6, 1.15), 0.22, R.choice(["lp_rouge", "lp_jaune", "lp_vert", "lp_orange"]))
+
+
+def echoppe_r():
+    with Piece("corps", (0, 0, 0)):
+        _echoppe("m_tissu_r")
+
+
+def echoppe_b():
+    with Piece("corps", (0, 0, 0)):
+        _echoppe("m_tissu_b")
+
+
+def tonneau():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("fut", (0, 0, 0), (0, 0, 0.5), 0.36, "m_bois_c", n=8, r2=0.42)
+        lp_cone("fut2", (0, 0, 0.5), (0, 0, 1.0), 0.42, "m_bois_c", n=8, r2=0.36)
+        for z in (0.15, 0.85):
+            lp_cone("cercle", (0, 0, z - 0.04), (0, 0, z + 0.04), 0.42, "m_metal", n=8, r2=0.42)
+
+
+def caisse():
+    with Piece("corps", (0, 0, 0)):
+        lp_bloc("caisse", (0, 0, 0.45), (0.9, 0.9, 0.9), "m_bois_c")
+        lp_bloc("planche", (0, -0.46, 0.45), (0.95, 0.05, 0.15), "m_bois", rot=(0, 0.75, 0))
+
+
+def charrette():
+    with Piece("corps", (0, 0, 0)):
+        lp_bloc("plateau", (0, 0, 1.0), (1.8, 3.0, 0.2), "m_bois_c")
+        for s in (-1, 1):
+            lp_bloc("ridelle", (s * 0.88, 0, 1.35), (0.1, 3.0, 0.6), "m_bois")
+            lp_cone("roue", (s * 1.0, 0.4, 0.7), (s * 1.12, 0.4, 0.7), 0.7, "m_bois", n=8, r2=0.7)
+        lp_tube("brancard", (-0.5, -1.5, 0.95), (-0.5, -3.2, 0.7), 0.06, "m_bois")
+        lp_tube("brancard2", (0.5, -1.5, 0.95), (0.5, -3.2, 0.7), 0.06, "m_bois")
+        for k in range(4):
+            lp_boule("foin", (R.uniform(-0.5, 0.5), R.uniform(-1.0, 1.0), 1.4), 0.45, "m_chaume", sz=0.6)
+
+
+def lanterne():
+    with Piece("corps", (0, 0, 0)):
+        lp_tube("poteau", (0, 0, 0), (0, 0, 3.2), 0.08, "m_metal", n=5)
+        lp_bloc("potence", (0.35, 0, 3.15), (0.8, 0.08, 0.08), "m_metal")
+        lp_bloc("lanterne", (0.7, 0, 2.85), (0.3, 0.3, 0.4), "m_lanterne")
+        lp_cone("chapeau", (0.7, 0, 3.05), (0.7, 0, 3.3), 0.25, "m_metal", n=4)
+
+
+# ----------------------------------------------------------------------------- nature
+
+def _feuillu(r_couronne, h_tronc, mat, graine, boules=4):
+    rnd = random.Random(graine)
+    lp_cone("tronc", (0, 0, 0), (rnd.uniform(-0.2, 0.2), rnd.uniform(-0.2, 0.2), h_tronc), 0.35, "m_tronc", n=6, r2=0.18)
+    lp_tube("branche", (0, 0, h_tronc * 0.6), (r_couronne * 0.5, 0, h_tronc * 0.9), 0.1, "m_tronc", n=4)
+    for k in range(boules):
+        a = k * 2.4
+        rr = r_couronne * (0.45 if k else 0.0)
+        lp_boule("feuilles", (math.cos(a) * rr, math.sin(a) * rr, h_tronc + r_couronne * (0.55 if k else 0.85)),
+                 r_couronne * rnd.uniform(0.6, 0.85), mat, sz=0.85, sub=1, bruit=0.18, graine=graine + k)
+
+
+def arbre_rond():
+    with Piece("corps", (0, 0, 0)):
+        _feuillu(2.2, 2.6, "m_feuille", 11)
+
+
+def arbre_haut():
+    with Piece("corps", (0, 0, 0)):
+        _feuillu(1.7, 4.2, "m_feuille_c", 12, 3)
+
+
+def arbre_automne():
+    with Piece("corps", (0, 0, 0)):
+        _feuillu(2.0, 3.0, "m_feuille_o", 13)
+
+
+def arbre_sombre():
+    with Piece("corps", (0, 0, 0)):
+        _feuillu(2.6, 3.4, "m_feuille_f", 14, 5)
+
+
+def _sapin(h, neige):
+    lp_cone("tronc", (0, 0, 0), (0, 0, h * 0.3), 0.3, "m_tronc", n=5, r2=0.2)
+    for k in range(3):
+        z0 = h * (0.2 + k * 0.24)
+        r = h * (0.32 - k * 0.08)
+        lp_cone("etage", (0, 0, z0), (0, 0, z0 + h * 0.42), r, "m_sapin", n=7)
+        if neige:
+            lp_cone("neige", (0, 0, z0 + h * 0.26), (0, 0, z0 + h * 0.43), r * 0.42, "m_neige", n=7)
+
+
+def sapin():
+    with Piece("corps", (0, 0, 0)):
+        _sapin(7.0, False)
+
+
+def sapin_neige():
+    with Piece("corps", (0, 0, 0)):
+        _sapin(6.5, True)
+
+
+def arbre_mort():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("tronc", (0, 0, 0), (0.2, 0, 4.0), 0.3, "m_tronc_g", n=5, r2=0.1)
+        for k in range(4):
+            a = k * 1.7
+            z = 1.6 + k * 0.6
+            lp_tube("branche", (0.1, 0, z), (math.cos(a) * 1.4, math.sin(a) * 1.4, z + 1.0), 0.07, "m_tronc_g", n=4)
+
+
+def cactus():
+    with Piece("corps", (0, 0, 0)):
+        lp_tube("tige", (0, 0, 0), (0, 0, 3.0), 0.35, "m_cactus", n=6)
+        lp_boule("haut", (0, 0, 3.0), 0.35, "m_cactus", sub=1)
+        for s, z in ((1, 1.3), (-1, 1.8)):
+            lp_tube("bras", (0, 0, z), (s * 0.8, 0, z), 0.22, "m_cactus", n=6)
+            lp_tube("bras_h", (s * 0.8, 0, z), (s * 0.8, 0, z + 0.9), 0.22, "m_cactus", n=6)
+        lp_boule("fleur", (0, 0, 3.35), 0.15, "lp_rose", sub=1)
+
+
+def palmier():
+    with Piece("corps", (0, 0, 0)):
+        pts = [V((0, 0, 0)), V((0.4, 0, 2.0)), V((1.1, 0, 3.8)), V((1.4, 0, 5.0))]
+        for a, b in zip(pts, pts[1:]):
+            lp_tube("tronc", a, b, 0.22, "m_bois_c", n=6)
+        for k in range(6):
+            a = k * math.pi / 3
+            lp_bloc("palme", (1.4 + math.cos(a) * 1.3, math.sin(a) * 1.3, 4.8), (2.6, 0.7, 0.08), "m_feuille_c", rot=(0, 0.35, a))
+
+
+def buisson():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(3):
+            lp_boule("buisson", (R.uniform(-0.5, 0.5), R.uniform(-0.5, 0.5), 0.45), R.uniform(0.5, 0.75), "m_feuille", sz=0.75, sub=1, bruit=0.15, graine=k)
+        for k in range(4):
+            lp_boule("baie", (R.uniform(-0.6, 0.6), R.uniform(-0.6, 0.6), R.uniform(0.6, 0.9)), 0.1, "lp_rouge", sub=1)
+
+
+def _rocher(mat, graine, s=1.0, neige=False):
+    lp_boule("rocher", (0, 0, 0.5 * s), 1.1 * s, mat, sx=1.2, sz=0.75, sub=1, bruit=0.32, graine=graine)
+    lp_boule("rocher2", (0.9 * s, 0.4 * s, 0.3 * s), 0.6 * s, mat, sub=1, bruit=0.3, graine=graine + 1)
+    if neige:
+        lp_boule("neige", (0, 0, 1.15 * s), 0.85 * s, "m_neige", sx=1.2, sz=0.35, sub=1, bruit=0.2, graine=graine + 2)
+
+
+def rocher():
+    with Piece("corps", (0, 0, 0)):
+        _rocher("m_roche", 21)
+
+
+def rocher_grand():
+    with Piece("corps", (0, 0, 0)):
+        _rocher("m_roche", 22, 2.6)
+
+
+def rocher_desert():
+    with Piece("corps", (0, 0, 0)):
+        _rocher("m_roche_s", 23, 1.6)
+
+
+def rocher_neige():
+    with Piece("corps", (0, 0, 0)):
+        _rocher("m_roche", 24, 1.8, True)
+
+
+def roseaux():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(7):
+            x, y = R.uniform(-0.5, 0.5), R.uniform(-0.5, 0.5)
+            lp_cone("tige", (x, y, 0), (x + R.uniform(-0.2, 0.2), y, R.uniform(1.2, 1.9)), 0.04, "m_feuille_c", n=3)
+        for k in range(3):
+            x, y = R.uniform(-0.4, 0.4), R.uniform(-0.4, 0.4)
+            lp_tube("massette", (x, y, 1.5), (x, y, 1.8), 0.06, "m_bois", n=4)
+
+
+def fleurs():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(6):
+            x, y = R.uniform(-0.6, 0.6), R.uniform(-0.6, 0.6)
+            lp_cone("tige", (x, y, 0), (x, y, 0.45), 0.03, "m_feuille", n=3, r2=0.02)
+            lp_boule("fleur", (x, y, 0.48), 0.09, R.choice(["lp_jaune", "lp_rose", "m_tissu_bl", "lp_violet"]), sub=1)
+
+
+def herbe():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(6):
+            x, y = R.uniform(-0.35, 0.35), R.uniform(-0.35, 0.35)
+            lp_cone("brin", (x, y, 0), (x * 1.6, y * 1.6, R.uniform(0.35, 0.6)), 0.06, "m_herbe", n=3)
+
+
+def champi_geant():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("pied", (0, 0, 0), (0.3, 0, 4.0), 0.55, "m_pied_c", n=7, r2=0.4)
+        lp_boule("chapeau", (0.3, 0, 4.2), 2.4, "m_champi_v", sz=0.45, sub=1)
+        for k in range(6):
+            a = k * 1.05
+            lp_boule("point", (0.3 + math.cos(a) * 1.4, math.sin(a) * 1.4, 4.85), 0.28, "m_tissu_bl", sz=0.5, sub=1)
+
+
+def champi_geant_t():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("pied", (0, 0, 0), (-0.2, 0.1, 2.6), 0.4, "m_pied_c", n=7, r2=0.3)
+        lp_cone("chapeau", (-0.2, 0.1, 2.4), (-0.2, 0.1, 3.8), 1.8, "m_champi_t", n=8)
+
+
+def cristaux():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(5):
+            a = k * 1.3
+            r = 0.0 if k == 0 else 0.7
+            h = 3.2 if k == 0 else R.uniform(1.4, 2.3)
+            base = V((math.cos(a) * r, math.sin(a) * r, 0))
+            tete = base + V((math.cos(a) * r * 0.5, math.sin(a) * r * 0.5, h))
+            lp_cone("cristal", base, tete, 0.45 if k == 0 else 0.28, "m_cristal" if k % 2 == 0 else "m_cristal_b", n=5)
+
+
+def ile_flottante():
+    """île flottante : roche en pointe vers le bas, dessus herbeux (Godot y pose arbres et cristaux)"""
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("dessous", (0, 0, 0), (0.6, -0.3, -11.0), 7.5, "m_roche", n=9)
+        lp_cone("dessous2", (2.0, 1.0, -1.0), (3.0, 1.5, -7.0), 3.5, "m_roche_s", n=7)
+        lp_cone("dessus", (0, 0, -0.6), (0, 0, 0.4), 7.8, "m_herbe", n=9, r2=7.4)
+        for k in range(4):
+            a = k * 1.6
+            lp_cone("racine", (math.cos(a) * 4.0, math.sin(a) * 4.0, -2.0), (math.cos(a) * 5.0, math.sin(a) * 5.0, -6.5), 0.25, "m_tronc", n=4)
+        lp_cone("cristal", (-1.5, 1.5, -10.0), (-1.8, 1.7, -13.0), 0.9, "m_cristal", n=5, r2=0.0)
+
+
+OBJETS = [maison_a, maison_b, maison_c, maison_pierre, tour, rempart, porte_ville, donjon, eglise, puits, moulin,
+          echoppe_r, echoppe_b, tonneau, caisse, charrette, lanterne,
+          arbre_rond, arbre_haut, arbre_automne, arbre_sombre, sapin, sapin_neige, arbre_mort, cactus, palmier, buisson,
+          rocher, rocher_grand, rocher_desert, rocher_neige, roseaux, fleurs, herbe, champi_geant, champi_geant_t, cristaux,
+          ile_flottante]
+
+os.makedirs(OUT, exist_ok=True)
+seul = os.environ.get("SEUL", "")
+rendus = []
+for fn in OBJETS:
+    if seul and fn.__name__ not in seul.split(","):
+        continue
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats_monde()
+    PARTS.clear()
+    PIECES.clear()
+    fn()
+    objs = list(PIECES.values())
+    exporter(objs, os.path.join(OUT, fn.__name__ + ".glb"))
+    print("MONDE", fn.__name__, len(objs), "pièces", sum(len(o.data.polygons) for o in objs), "faces")
+    if RENDUS:
+        os.makedirs(RENDUS, exist_ok=True)
+        mn, mx = boite_englobante(objs)
+        studio(taille=(500, 500), echantillons=16)
+        centre = (mn + mx) * 0.5
+        camera(centre, max((mx - mn).length, 0.5) * 1.6, (mx - mn).z * 0.25, angle_deg=-32.0, focale=50)
+        rendre(os.path.join(RENDUS, "monde_" + fn.__name__ + ".png"))

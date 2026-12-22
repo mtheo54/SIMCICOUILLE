@@ -1,0 +1,338 @@
+class_name GenMonde
+extends RefCounted
+## Générateur du MONDE DU DESSUS (médiéval-fantastique), entièrement déterminé par une graine :
+## la même graine redonne le même monde, une nouvelle graine (création d'un monde) en donne un autre.
+##
+## - Relief toujours en mouvement : grandes collines, ondulations moyennes et petites bosses partout
+##   (jamais de plaine parfaitement plate), plus le relief propre à chaque biome.
+## - Biomes tirés de deux cartes (température, humidité) et de deux masques (montagnes, magie) :
+##   prairie, forêt, marais, désert, toundra, montagnes, forêt enchantée. Ils se mélangent sur une bande
+##   étroite : les frontières restent nettes (style dessin animé) sans marche dans le relief.
+## - Ville médiévale fortifiée au centre, sur un plateau aplani avec une butte pour le château ; routes
+##   qui partent des quatre portes ; champs cultivés autour des murs ; grandes montagnes au bord du monde.
+
+const TAILLE := 1600.0                 # côté du monde (m), centré sur l'origine
+const PAS := 4.0                       # taille d'une facette du terrain (m)
+const N := int(TAILLE / PAS) + 1       # sommets par côté
+const NIVEAU_EAU := -6.0
+const R_VILLE := 100.0                 # rayon des remparts
+const R_PLATEAU := 135.0
+
+enum B { PRAIRIE, FORET, MARAIS, DESERT, TOUNDRA, MONTAGNE, ENCHANTEE }
+const NOMS := ["Prairie", "Forêt", "Marais", "Désert", "Toundra", "Montagnes", "Forêt enchantée"]
+const COULEURS := [Color(0.47, 0.76, 0.3), Color(0.26, 0.56, 0.22), Color(0.34, 0.44, 0.26), Color(0.94, 0.8, 0.5),
+	Color(0.9, 0.94, 0.98), Color(0.45, 0.6, 0.32), Color(0.5, 0.42, 0.78)]
+const C_ROCHE := Color(0.55, 0.53, 0.53)
+const C_NEIGE := Color(0.95, 0.97, 1.0)
+const C_SABLE := Color(0.93, 0.85, 0.6)
+const C_ROUTE := Color(0.66, 0.5, 0.33)
+const C_PAVE := Color(0.62, 0.6, 0.58)
+const C_FOND := Color(0.85, 0.78, 0.55)
+
+var graine := 0
+var h := PackedFloat32Array()          # hauteurs, N × N
+var couleur := PackedColorArray()      # couleur de chaque sommet
+var biome := PackedByteArray()         # biome dominant de chaque sommet
+var marque := PackedByteArray()        # 0 rien, 1 route, 2 rue pavée, 3 place, 4 champ (pas de végétation)
+var h_ville := 6.0
+var routes: Array = []                 # polylignes (Array de Vector2) des routes de campagne
+var rues: Array = []                   # segments [a, b] des rues de la ville
+var portes: Array = []                 # [position Vector2, angle]
+
+var _relief := FastNoiseLite.new()
+var _onde := FastNoiseLite.new()
+var _bosse := FastNoiseLite.new()
+var _temp := FastNoiseLite.new()
+var _humi := FastNoiseLite.new()
+var _mont := FastNoiseLite.new()
+var _crete := FastNoiseLite.new()
+var _magie := FastNoiseLite.new()
+var _dune := FastNoiseLite.new()
+
+
+func _init(g: int) -> void:
+	graine = g
+	var i := 0
+	for n in [_relief, _onde, _bosse, _temp, _humi, _mont, _crete, _magie, _dune]:
+		(n as FastNoiseLite).seed = g * 31 + i * 1013
+		(n as FastNoiseLite).noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		i += 1
+	_relief.frequency = 1.0 / 260.0
+	_relief.fractal_octaves = 4
+	_onde.frequency = 1.0 / 70.0
+	_onde.fractal_octaves = 2
+	_bosse.frequency = 1.0 / 19.0
+	_bosse.fractal_octaves = 1
+	_temp.frequency = 1.0 / 650.0
+	_temp.fractal_octaves = 2
+	_humi.frequency = 1.0 / 520.0
+	_humi.fractal_octaves = 2
+	_mont.frequency = 1.0 / 620.0
+	_mont.fractal_octaves = 2
+	_crete.frequency = 1.0 / 280.0
+	_crete.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_crete.fractal_octaves = 4
+	_magie.frequency = 1.0 / 430.0
+	_magie.fractal_octaves = 2
+	_dune.frequency = 1.0 / 90.0
+
+
+## Poids des biomes en un point (somme = 1)
+func poids(x: float, z: float) -> PackedFloat32Array:
+	var t := clampf(_temp.get_noise_2d(x, z) * 2.0, -1.0, 1.0)
+	var u := clampf(_humi.get_noise_2d(x, z) * 2.0, -1.0, 1.0)
+	var m := _mont.get_noise_2d(x, z) * 2.0
+	var e := _magie.get_noise_2d(x, z) * 2.0
+	var w := PackedFloat32Array()
+	w.resize(7)
+	w[B.PRAIRIE] = 1.0 - Vector2(t, u).distance_to(Vector2(0.0, -0.1)) * 1.5
+	w[B.FORET] = 1.0 - Vector2(t, u).distance_to(Vector2(-0.1, 0.6)) * 1.5
+	w[B.MARAIS] = 1.0 - Vector2(t, u).distance_to(Vector2(0.55, 0.85)) * 1.8
+	w[B.DESERT] = 1.0 - Vector2(t, u).distance_to(Vector2(0.8, -0.65)) * 1.6
+	w[B.TOUNDRA] = 1.0 - Vector2(t, u).distance_to(Vector2(-0.85, -0.2)) * 1.6
+	w[B.MONTAGNE] = (m - 0.35) * 3.0
+	w[B.ENCHANTEE] = (e - 0.55) * 4.0
+	# autour de la ville : prairie (on bâtit sur du plat et de l'herbe)
+	var r := Vector2(x, z).length()
+	w[B.PRAIRIE] += clampf(1.0 - (r - R_PLATEAU) / 220.0, 0.0, 1.0) * 6.0
+	var s := 0.0
+	for i in 7:
+		var v := maxf(w[i], 0.0)
+		v = v * v * v * v
+		w[i] = v
+		s += v
+	if s < 1e-6:
+		w[B.PRAIRIE] = 1.0
+		s = 1.0
+	for i in 7:
+		w[i] /= s
+	return w
+
+
+## Relief d'un biome (avant la ville et les bords)
+func _h_biome(b: int, x: float, z: float, base: float) -> float:
+	match b:
+		B.PRAIRIE:
+			return base
+		B.FORET:
+			return base * 1.25 + 2.0
+		B.MARAIS:
+			return base * 0.25 + NIVEAU_EAU + 0.6
+		B.DESERT:
+			var d := absf(sin((x * 0.6 + z * 0.35) / 16.0 + _dune.get_noise_2d(x, z) * 4.0))
+			return base * 0.5 + 3.0 + d * d * 6.0
+		B.TOUNDRA:
+			return base * 1.1 + 4.0
+		B.MONTAGNE:
+			var c := maxf(_crete.get_noise_2d(x, z), 0.0)
+			var hm := pow(c, 1.6) * 105.0
+			# marches de falaise : le relief monte par paliers (plus lisible, plus spectaculaire)
+			hm = lerpf(hm, floor(hm / 9.0) * 9.0 + 9.0 * smoothstep(0.6, 1.0, fmod(hm / 9.0, 1.0)), 0.45)
+			return base + 8.0 + hm
+		B.ENCHANTEE:
+			return base * 1.4 + 3.0 + absf(_bosse.get_noise_2d(x * 0.4, z * 0.4)) * 10.0
+	return base
+
+
+func hauteur_brute(x: float, z: float, w: PackedFloat32Array) -> float:
+	# relief permanent : grandes collines + ondulations + petites bosses
+	var base := _relief.get_noise_2d(x, z) * 30.0 + _onde.get_noise_2d(x, z) * 6.0 + _bosse.get_noise_2d(x, z) * 1.2
+	var hh := 0.0
+	for i in 7:
+		if w[i] > 0.001:
+			hh += w[i] * _h_biome(i, x, z, base)
+	# bord du monde : une couronne de grandes montagnes
+	var bord := maxf(absf(x), absf(z))
+	var kb := smoothstep(TAILLE * 0.5 - 140.0, TAILLE * 0.5 - 10.0, bord)
+	hh += kb * (90.0 + maxf(_crete.get_noise_2d(x * 1.7, z * 1.7), 0.0) * 120.0)
+	return hh
+
+
+func _flatten_ville(x: float, z: float, hh: float) -> float:
+	var r := Vector2(x, z).length()
+	var k := smoothstep(R_PLATEAU + 70.0, R_PLATEAU, r)
+	var hv := h_ville + _bosse.get_noise_2d(x, z) * 0.25
+	# butte du château (au nord de la ville)
+	var dc := Vector2(x, z).distance_to(Vector2(0, -52))
+	hv += smoothstep(32.0, 14.0, dc) * 7.0
+	return lerpf(hh, hv, k)
+
+
+func generer() -> void:
+	var t0 := Time.get_ticks_msec()
+	h.resize(N * N)
+	couleur.resize(N * N)
+	biome.resize(N * N)
+	marque.resize(N * N)
+	marque.fill(0)
+	var wc := poids(0, 0)
+	h_ville = maxf(hauteur_brute(0, 0, wc), NIVEAU_EAU + 7.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = graine
+	for j in N:
+		var z := -TAILLE * 0.5 + j * PAS
+		for i in N:
+			var x := -TAILLE * 0.5 + i * PAS
+			var w := poids(x, z)
+			var hh := _flatten_ville(x, z, hauteur_brute(x, z, w))
+			var k := j * N + i
+			h[k] = hh
+			var best := 0
+			var c := Color(0, 0, 0)
+			for b in 7:
+				c += COULEURS[b] * w[b]
+				if w[b] > w[best]:
+					best = b
+			biome[k] = best
+			couleur[k] = c
+	_tracer_ville()
+	_tracer_routes(rng)
+	_colorier(rng)
+	print("monde : graine %d, %d × %d sommets, %d ms" % [graine, N, N, Time.get_ticks_msec() - t0])
+
+
+func idx(x: float, z: float) -> int:
+	var i := clampi(int(round((x + TAILLE * 0.5) / PAS)), 0, N - 1)
+	var j := clampi(int(round((z + TAILLE * 0.5) / PAS)), 0, N - 1)
+	return j * N + i
+
+
+## Hauteur interpolée du terrain (comme la surface affichée)
+func hauteur(x: float, z: float) -> float:
+	var fx := clampf((x + TAILLE * 0.5) / PAS, 0.0, N - 1.001)
+	var fz := clampf((z + TAILLE * 0.5) / PAS, 0.0, N - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var u := fx - i
+	var v := fz - j
+	var a := h[j * N + i]
+	var b := h[j * N + i + 1]
+	var c := h[(j + 1) * N + i]
+	var d := h[(j + 1) * N + i + 1]
+	# même découpe en triangles que le maillage (diagonale de a vers d)
+	if u > v:
+		return a + (b - a) * u + (d - b) * v
+	return a + (d - c) * u + (c - a) * v
+
+
+func biome_en(x: float, z: float) -> int:
+	return biome[idx(x, z)]
+
+
+func pente(x: float, z: float) -> float:
+	var dx := hauteur(x + 2.0, z) - hauteur(x - 2.0, z)
+	var dz := hauteur(x, z + 2.0) - hauteur(x, z - 2.0)
+	return Vector2(dx, dz).length() / 4.0
+
+
+func _peindre_segment(a: Vector2, b: Vector2, largeur: float, m: int, aplanir := 0.0) -> void:
+	var L := a.distance_to(b)
+	var n := int(ceil(L / (PAS * 0.5))) + 1
+	for s in n:
+		var p := a.lerp(b, float(s) / maxf(n - 1, 1))
+		var r := int(ceil(largeur / PAS))
+		for dj in range(-r, r + 1):
+			for di in range(-r, r + 1):
+				var q := p + Vector2(di, dj) * PAS
+				if q.distance_to(p) > largeur:
+					continue
+				var k := idx(q.x, q.y)
+				if marque[k] < m or marque[k] == 4:
+					marque[k] = m
+				if aplanir > 0.0:
+					h[k] = lerpf(h[k], hauteur(p.x, p.y), aplanir)
+
+
+func _tracer_ville() -> void:
+	rues.clear()
+	portes.clear()
+	var place := Vector2(0, 18)
+	for g in 4:
+		var a := g * PI * 0.5 + PI * 0.25       # portes en diagonale ; le château tient le nord
+		var p := Vector2(sin(a), cos(a)) * R_VILLE
+		portes.append([p, a])
+		var vers := place + (p - place).normalized() * 16.0
+		rues.append([p, vers])
+		_peindre_segment(p * 1.15, vers, 3.5, 2)
+	# place du marché
+	for dj in range(-6, 7):
+		for di in range(-6, 7):
+			var q := place + Vector2(di, dj) * PAS
+			if q.distance_to(place) < 20.0:
+				marque[idx(q.x, q.y)] = 3
+	# rue vers le château
+	rues.append([place, Vector2(0, -30)])
+	_peindre_segment(place, Vector2(0, -30), 3.0, 2)
+
+
+func _tracer_routes(rng: RandomNumberGenerator) -> void:
+	routes.clear()
+	for p in portes:
+		var pos: Vector2 = (p[0] as Vector2) * 1.12
+		var dirn: Vector2 = (p[0] as Vector2).normalized()
+		var ligne: Array = [pos]
+		var ang := dirn.angle()
+		for s in 70:
+			ang += rng.randf_range(-0.18, 0.18) + _onde.get_noise_2d(pos.x, pos.y) * 0.12
+			# la route évite l'eau et les pentes raides : elle tourne vers le plus praticable
+			var meilleur := ang
+			var cout_min := INF
+			for essai in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+				var a2: float = ang + essai
+				var q := pos + Vector2(cos(a2), sin(a2)) * 10.0
+				var hq := hauteur(q.x, q.y)
+				var c := absf(hq - hauteur(pos.x, pos.y)) * 2.0 + absf(essai) * 3.0 + (50.0 if hq < NIVEAU_EAU + 0.5 else 0.0)
+				if c < cout_min:
+					cout_min = c
+					meilleur = a2
+			ang = meilleur
+			var suiv := pos + Vector2(cos(ang), sin(ang)) * 10.0
+			if absf(suiv.x) > TAILLE * 0.5 - 160.0 or absf(suiv.y) > TAILLE * 0.5 - 160.0:
+				break
+			if hauteur(suiv.x, suiv.y) < NIVEAU_EAU + 0.3:
+				break
+			_peindre_segment(pos, suiv, 2.6, 1, 0.5)
+			ligne.append(suiv)
+			pos = suiv
+		routes.append(ligne)
+
+
+func _colorier(rng: RandomNumberGenerator) -> void:
+	for j in N:
+		var z := -TAILLE * 0.5 + j * PAS
+		for i in N:
+			var x := -TAILLE * 0.5 + i * PAS
+			var k := j * N + i
+			var c: Color = couleur[k]
+			var hh: float = h[k]
+			var b := biome[k]
+			# pente forte : roche ; altitude : neige ; bord de l'eau : sable
+			var p := 0.0
+			if i > 0 and i < N - 1 and j > 0 and j < N - 1:
+				p = Vector2(h[k + 1] - h[k - 1], h[k + N] - h[k - N]).length() / (2.0 * PAS)
+			c = c.lerp(C_ROCHE, smoothstep(0.75, 1.1, p))
+			c = c.lerp(C_NEIGE, smoothstep(62.0, 74.0, hh) * (1.0 - smoothstep(1.3, 1.8, p) * 0.6))
+			if b != B.DESERT and b != B.TOUNDRA:
+				c = c.lerp(C_SABLE, smoothstep(NIVEAU_EAU + 1.2, NIVEAU_EAU + 0.3, hh))
+			if hh < NIVEAU_EAU - 0.5:
+				c = c.lerp(C_FOND, 0.6)
+			# champs cultivés autour de la ville : parcelles de 24 m en bandes de labour
+			var r := Vector2(x, z).length()
+			if marque[k] == 0 and r > R_PLATEAU - 15.0 and r < 330.0 and b == B.PRAIRIE and hh > NIVEAU_EAU + 1.0:
+				var cx := int(floor(x / 24.0))
+				var cz := int(floor(z / 24.0))
+				var hs := hash(Vector2i(cx, cz) + Vector2i(graine, graine)) % 100
+				if hs < 45:
+					var sorte := hs % 3
+					var bande := int(floor(x / 4.0)) % 2 == 0
+					var cc: Color = [Color(0.95, 0.8, 0.3), Color(0.55, 0.78, 0.25), Color(0.6, 0.42, 0.25)][sorte]
+					c = cc.darkened(0.12 if bande else 0.0)
+					marque[k] = 4
+			match marque[k]:
+				1:
+					c = C_ROUTE
+				2:
+					c = C_PAVE
+				3:
+					c = C_PAVE.lightened(0.1)
+			couleur[k] = c
