@@ -19,6 +19,7 @@ void fragment() {
 var monde: Node
 var resultat: Label
 var _voile: ColorRect
+var _noir: ColorRect                    # derrière les options
 var _liste: VBoxContainer
 var _options: Control
 var _info: Label
@@ -43,6 +44,11 @@ func _ready() -> void:
 	d.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	d.offset_right = 900
 	racine.add_child(d)
+	_noir = ColorRect.new()
+	_noir.color = Color(ThemeOnirique.NUIT, 0.6)
+	_noir.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_noir.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	racine.add_child(_noir)
 	_liste = VBoxContainer.new()
 	_liste.position = Vector2(110, 150)
 	_liste.add_theme_constant_override("separation", 4)
@@ -67,8 +73,9 @@ func _ready() -> void:
 	_liste.add_child(resultat)
 	var o := PanneauOptions.new()
 	o.change.connect(func(): if monde: monde.appliquer_qualite())
+	o.add_child(ItemMenu.new("RETOUR", _voir_options, 38))
 	_options = o
-	_options.position = Vector2(740, 110)
+	_options.position = Vector2(110, 120)
 	_options.visible = false
 	racine.add_child(_options)
 	visible = false
@@ -76,6 +83,8 @@ func _ready() -> void:
 
 func _voir_options() -> void:
 	_options.visible = not _options.visible
+	_liste.visible = not _options.visible
+	_noir.visible = _options.visible
 	if _options.visible:
 		_options.modulate.a = 0.0
 		create_tween().tween_property(_options, "modulate:a", 1.0, 0.2)
@@ -99,6 +108,8 @@ func ouvrir() -> void:
 		monde.combat.sauver()
 	_k = 0.0
 	_options.visible = false
+	_liste.visible = true
+	_noir.visible = false
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if monde and monde.gen:
@@ -119,7 +130,7 @@ func _input(e: InputEvent) -> void:
 		if not visible:
 			ouvrir()
 		elif _options.visible:
-			_options.visible = false
+			_voir_options()
 			_liste.get_child(4).grab_focus()
 		else:
 			fermer()

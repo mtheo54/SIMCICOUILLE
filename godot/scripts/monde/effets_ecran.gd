@@ -80,6 +80,7 @@ func message(t: String, c := Color.WHITE) -> void:
 
 
 func impact(pos: Vector3, force := 1) -> void:
+	_entendre(pos, 0.8 if force >= 2 else 0.4)
 	if (_t >= 0.0 and force <= _force) or heros.global_position.distance_to(pos) > 90.0:
 		return
 	_force = force
@@ -100,8 +101,16 @@ func hitstop(d: float) -> void:
 
 func secousse(a: float, pos := Vector3.INF) -> void:
 	if pos != Vector3.INF:
+		_entendre(pos, a)
 		a *= clampf(1.4 - heros.global_position.distance_to(pos) / 40.0, 0.05, 1.0)
 	heros.secouer(a)
+
+
+## Un choc s'entend, et fait fuir les animaux autour
+func _entendre(pos: Vector3, a: float) -> void:
+	Bruits.jouer(self, "boum" if a >= 0.6 else "impact", pos, clampf(1.35 - a * 0.6, 0.6, 1.3), a * 6.0 - 3.0)
+	for n in get_tree().get_nodes_in_group("animaux"):
+		n.effrayer(pos, 14.0 + 40.0 * a)
 
 
 func blessure(a: float) -> void:

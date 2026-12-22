@@ -51,7 +51,7 @@ func _process(dt: float) -> void:
 		if b != _biome:
 			_biome = b
 			_biome_t = 3.5
-	visible = combat != null and not monde.libre
+	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible
 	queue_redraw()
 
 
@@ -87,14 +87,15 @@ func _draw() -> void:
 	if combat == null:
 		return
 	var vp := get_viewport_rect().size
+	if carte_ouverte:
+		_carte(vp)
+		return
 	_monstres(vp)
 	_viseur(vp * 0.5)
 	_etat_heros(vp)
 	_sorts(vp)
 	_boussole(vp)
 	_epreuve(vp)
-	if carte_ouverte:
-		_carte(vp)
 
 
 # ---------------------------------------------------------------- héros
@@ -229,10 +230,13 @@ func _monstres(vp: Vector2) -> void:
 		if m.mort or m.is_queued_for_deletion():
 			continue
 		if m.espece == "gardien":
+			if heros.global_position.distance_to(m.global_position) > 60.0:
+				continue
 			var w := 620.0
 			var o := Vector2(vp.x * 0.5 - w * 0.5, 126)
 			_texte(o + Vector2(0, -10), "GARDIEN DU SANCTUAIRE", 26, Color(1, 0.75, 0.65), HORIZONTAL_ALIGNMENT_CENTER, w, true)
 			_barre(o, w, 16, m.pv / m.pv_max, Color(0.85, 0.2, 0.32))
+			_biome_t = 0.0             # la barre prend la place du nom du biome
 			continue
 		var d := cam.global_position.distance_to(m.global_position)
 		var tete := m.global_position + Vector3.UP * (1.1 if m.petit else 1.9)
@@ -252,24 +256,24 @@ func _boussole(vp: Vector2) -> void:
 	var demi := 270.0
 	draw_line(c + Vector2(-demi, 12), c + Vector2(demi, 12), Color(1, 1, 1, 0.25), 1.5)
 	_losange(c + Vector2(0, 12), 5.0, OR)
-	var marque := func(ang: float, t: String, taille: int, col: Color) -> void:
+	var marque := func(ang: float, t: String, taille: int, col: Color, bas := 2.0) -> void:
 		var e := angle_difference(0.0, ang + heros.yaw_cam)
 		if absf(e) < 1.15:
 			var a := clampf((1.15 - absf(e)) * 3.0, 0.0, 1.0)
-			_texte(c + Vector2(e / 1.15 * demi - 60, 2), t, taille, Color(col, col.a * a), HORIZONTAL_ALIGNMENT_CENTER, 120, true)
+			_texte(c + Vector2(e / 1.15 * demi - 60, bas), t, taille, Color(col, col.a * a), HORIZONTAL_ALIGNMENT_CENTER, 120, true)
 	for d in [[0.0, "N"], [PI * 0.5, "E"], [PI, "S"], [-PI * 0.5, "O"]]:
 		marque.call(d[0], d[1], 22, ThemeOnirique.DOUX)
 	var h := heros.global_position
 	if Vector2(h.x, h.z).length() > GenMonde.R_VILLE + 30.0:
-		marque.call(atan2(-h.x, h.z), "VILLE", 17, OR)
+		marque.call(atan2(-h.x, h.z), "VILLE", 17, OR, 32.0)
 	for s in monde.sanctuaires:
 		var v: Vector3 = s.global_position - h
 		var dist := Vector2(v.x, v.z).length()
 		if s.etat != "fini" and dist < 260.0:
-			marque.call(atan2(v.x, -v.z), "?", 30, Color(0.85, 0.6, 1.0))
+			marque.call(atan2(v.x, -v.z), "?", 30, Color(0.85, 0.6, 1.0), 40.0)
 	if _biome_t > 0.0 and _biome >= 0:
 		var a := minf(_biome_t, 1.0) * minf((3.5 - _biome_t) * 3.0, 1.0)
-		_texte(Vector2(c.x - 300, 96), String(GenMonde.NOMS[_biome]), 34, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, 600, true)
+		_texte(Vector2(c.x - 300, 124), String(GenMonde.NOMS[_biome]), 34, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, 600, true)
 
 
 func _epreuve(vp: Vector2) -> void:
@@ -280,7 +284,8 @@ func _epreuve(vp: Vector2) -> void:
 
 
 func _carte(vp: Vector2) -> void:
-	var c := 700.0
+	var c := 740.0
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(NUIT, 0.55))
 	var r := Rect2(vp.x * 0.5 - c * 0.5, vp.y * 0.5 - c * 0.5 - 10, c, c)
 	draw_rect(r.grow(14), Color(NUIT, 0.92))
 	draw_texture_rect(monde.carte.texture, r, false)

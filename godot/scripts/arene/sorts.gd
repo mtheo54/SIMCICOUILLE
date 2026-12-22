@@ -537,9 +537,12 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 				var pres := ci.ragdoll.centre() if ci.ragdoll.actif else ci.global_position + Vector3.UP
 				d = centre - pres
 				dist = maxf(d.length(), 0.5)
-				# l'attraction vient du puits ; ici seulement l'écrasement au cœur
+				# l'attraction vient du puits ; ici seulement les dégâts
 				if dist < 2.5:
 					ci.subir(4.0 * k, d / dist * 1.6, pres)
+				elif int(roundf(temps.t * 5.0)) % 3 == 0:
+					# plus loin, la marée gravitationnelle les ronge, de plus en plus fort près du centre
+					ci.subir(lerpf(9.0, 3.0, clampf(dist / portee, 0.0, 1.0)) * k, Vector3.ZERO, pres)
 			elif c == lanceur and dist < 2.5 and lanceur.has_method("subir"):
 				lanceur.subir(2.5 * k, Vector3.ZERO, true)
 			)

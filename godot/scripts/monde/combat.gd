@@ -204,6 +204,7 @@ func gagner_xp(q: float) -> void:
 			var avant := _rang_max()
 			niveaux_spe[i] = int(niveaux_spe[i]) + 1
 			calculer_stats()
+			Bruits.jouer(heros, "niveau", heros.global_position)
 			pv = pv_max
 			mana = mana_max
 			var s: Dictionary = Specialites.LISTE[duo[i]]
@@ -351,6 +352,8 @@ func lancer() -> void:
 	incante_total = maxf(duree_incantation(r, e), 0.12)
 	incante = incante_total
 	heros.incanter(geste(r), int(r.niveau))
+	if int(r.niveau) >= 4:
+		Bruits.jouer(heros, "incante", heros.global_position, 1.1 / maxf(incante_total, 0.6))
 	_boule.visible = true
 	_boule.scale = Vector3.ONE * 0.05
 	_boule.material_override = Vfx.mat_lumiere(r.couleur, 1.0)
@@ -381,6 +384,7 @@ func _declencher() -> void:
 	heros.lacher_sort()
 	var depart := main()
 	var dir: Vector3 = (v.point - depart).normalized()
+	Bruits.jouer(heros, "tir", depart, 1.35 - 0.08 * int(base.niveau), 0.5 * int(base.niveau))
 	magie.lancer(r, depart + dir * 0.5, v.point, v.collider)
 	_eteindre()
 	heros.secouer(0.12 + 0.05 * int(base.niveau))
@@ -496,6 +500,7 @@ func frapper() -> void:
 	_combo = (_combo + 1) % 3 if _combo_t > 0.0 else 0
 	_combo_t = duree + 0.55
 	heros.coup(_combo, duree)
+	Bruits.jouer(heros, "lame", heros.global_position + Vector3.UP, 0.75 if _combo == 2 else 1.0)
 	var fort := _combo == 2
 	get_tree().create_timer(duree * 0.4).timeout.connect(_toucher.bind(deg * (1.7 if fort else 1.0), float(ar[2]) * (1.4 if n >= 7 else 1.0), fort, n))
 
@@ -515,6 +520,7 @@ func _toucher(deg: float, portee: float, fort: bool, n: int) -> void:
 				magie.impact(p, r, 0.25, true)
 				mana = minf(mana + 5.0, mana_max)
 	if touches > 0:
+		Bruits.jouer(heros, "touche", o + av, 0.75 if fort else 1.0)
 		arene.hitstop(0.08 if fort else 0.04)
 		heros.secouer(0.3 if fort else 0.15)
 	if fort and n >= 3:
@@ -543,6 +549,7 @@ func subir(degats: float, _impulsion: Vector3, propre := false) -> bool:
 			_bouclier_mat.set_shader_parameter("coup", 1.0)
 	pv -= degats
 	if degats > 0.5:
+		Bruits.jouer(heros, "blesse", heros.global_position)
 		Vfx.nombre(heros.get_parent(), heros.global_position + Vector3.UP * 2.1, degats, Color(1, 0.4, 0.35))
 		arene.blessure(clampf(degats / pv_max * 3.0, 0.15, 0.7))
 	if not propre and degats >= pv_max * 0.12:

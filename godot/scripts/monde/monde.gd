@@ -69,6 +69,7 @@ var carte: TextureRect
 var _decor: Node3D
 var _scenes := {}
 var _meshes := {}
+var _formes := {}                      # nom -> [[forme de collision, transformation]]
 var _iles: Array = []                  # [noeud, hauteur de base, phase]
 var _pales: Array[Node3D] = []
 var _yaw := 0.0
@@ -200,6 +201,7 @@ func _combat() -> void:
 	magie.sorts = sorts
 	magie.arene = ecran
 	magie.lanceur = heros
+	Bruits.preparer()
 	combat = Combat.new()
 	add_child(combat)
 	combat.preparer(heros, cam, sorts, magie, ecran)
@@ -462,20 +464,20 @@ func poser(nom: String, pos: Vector3, rot_y := 0.0, echelle := 1.0, collision :=
 	for p in n.find_children("pales", "Node3D", true, false):
 		_pales.append(p)
 	if collision:
-		var aabb := AABB()
-		var premier := true
-		for mi in n.find_children("*", "MeshInstance3D", true, false):
-			var bb: AABB = (mi as MeshInstance3D).mesh.get_aabb()
-			bb = (mi as Node3D).transform * bb
-			aabb = bb if premier else aabb.merge(bb)
-			premier = false
+		# forme exacte (les triangles du modèle) : on passe sous les arches et les portes, on monte sur les toits
 		var corps := StaticBody3D.new()
-		var cs := CollisionShape3D.new()
-		var bx := BoxShape3D.new()
-		bx.size = aabb.size * Vector3(0.9, 1.0, 0.9)
-		cs.shape = bx
-		cs.position = aabb.get_center()
-		corps.add_child(cs)
+		var formes: Array = _formes.get(nom, [])
+		if formes.is_empty():
+			for mi in n.find_children("*", "MeshInstance3D", true, false):
+				if String(mi.name).begins_with("pales") or String(mi.get_parent().name).begins_with("pales"):
+					continue
+				formes.append([(mi as MeshInstance3D).mesh.create_trimesh_shape(), n.global_transform.affine_inverse() * (mi as Node3D).global_transform])
+			_formes[nom] = formes
+		for f in formes:
+			var cs := CollisionShape3D.new()
+			cs.shape = f[0]
+			cs.transform = f[1]
+			corps.add_child(cs)
 		n.add_child(corps)
 	return n
 
@@ -493,6 +495,7 @@ func _mesh_toon(nom: String, contour: bool) -> Mesh:
 		return _meshes[cle]
 	var n: Node3D = _scene(nom).instantiate()
 	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+	Toon.lisser(mi.mesh)
 	var m: Mesh = mi.mesh.duplicate()
 	for i in m.get_surface_count():
 		var src := mi.get_active_material(i)

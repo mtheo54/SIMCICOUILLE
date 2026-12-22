@@ -154,6 +154,7 @@ func _maj_gemmes(dt: float) -> void:
 			e[1] = (e[1] as Vector3).lerp((but - g.global_position).normalized() * (18.0 + e[4]), 1.0 - exp(-dt * 9.0))
 			if d < 0.8:
 				combat.gagner_xp(e[2])
+				Bruits.jouer(heros, "gemme", but)
 				Vfx.gerbe(self, g.global_position, "magie", 6, 0.3, Color(0.4, 0.9, 1.0))
 				g.queue_free()
 				_gemmes.erase(e)

@@ -75,7 +75,9 @@ void fragment() {
 		float boue = bruit(vec3(t.xy * 0.34, t.z + 40.0)) + h1 * 0.18 - n_monde.y * 0.1;
 		c = mix(c, vec3(0.085, 0.058, 0.035), step(1.0 - crasse * 0.45, boue) * 0.72);
 		c = mix(c, vec3(0.3, 0.1, 0.04), step(0.985, h1) * crasse);
-		c = floor(c * 18.0 + 0.5) / 18.0;
+		// palette réduite (en luminosité perçue : les noirs restent noirs)
+		c = floor(sqrt(max(c, 0.0)) * 20.0 + 0.5) / 20.0;
+		c *= c;
 	}
 	ALBEDO = c;
 	ROUGHNESS = 0.7;

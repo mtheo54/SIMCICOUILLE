@@ -443,7 +443,7 @@ func orbes(depart: Vector3, r: Dictionary, k: float) -> void:
 			var o := Orbe.new()
 			o.magie = self
 			o.r = r
-			o.k = k * 0.8
+			o.k = k * 2.0
 			o.vitesse = 15.0 * float(r.vitesse)
 			var cote := Vector3.UP.cross(avant).normalized() * (1.0 if i % 2 == 0 else -1.0)
 			o.vel = (avant * 4.0 + cote * randf_range(5.0, 9.0) + Vector3.UP * randf_range(3.0, 6.0))

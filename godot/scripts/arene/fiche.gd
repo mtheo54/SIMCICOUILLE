@@ -109,10 +109,10 @@ func _cartes_dessin(vp: Vector2) -> void:
 	_cartes.clear()
 	var ids := Specialites.LISTE.keys()
 	var cols := 5
-	var w := 196.0
+	var w := 192.0
 	var h := 128.0
-	var gap := 10.0
-	var x0 := 24.0
+	var gap := 9.0
+	var x0 := 20.0
 	var y0 := 104.0
 	for i in ids.size():
 		var id: String = ids[i]

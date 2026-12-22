@@ -13,6 +13,7 @@ extends CharacterBody3D
 ## Animation : les os sont tournés par code ; chaque os suit sa pose par un ressort (mouvement fluide de
 ## dessin animé, léger dépassement), plus un écrasement-étirement de tout le corps.
 
+const BORD := 770.0
 const MARCHE := 11.0
 const GLISSE := 17.0
 const ACCEL := 110.0
@@ -128,6 +129,7 @@ var _geste_charge := 0.0
 var _regard_t := 0.0
 var _cap_vise := 0.0
 var _leve := 0.0
+var _pas_s := 0.0
 var _coup := -2                            # −2 aucun, −1 tir, 0 à 2 combo
 var _coup_t := 0.0
 var _coup_duree := 0.4
@@ -181,7 +183,6 @@ func changer_classe(c: String) -> void:
 	corps = (load("res://assets/heros/heros_%s.glb" % c) as PackedScene).instantiate()
 	salto.add_child(corps)
 	corps.position.y = -0.85
-	Toon.appliquer(corps, 0.012, false)
 	# armes à la texture sale et pixelisée, comme les monstres
 	Toon.appliquer(corps, 0.012, false, true, 0.03, ["h_metal", "h_metal_f", "h_bois"])
 	for mi in corps.find_children("*", "MeshInstance3D", true, false):
@@ -353,6 +354,7 @@ func _physics_process(dt: float) -> void:
 		_dash_t = DASH_DUREE
 		_dash_vit = d * (DASH_DIST / DASH_DUREE)
 		_dash_en_l_air = not au_sol
+		_bruit("dash")
 		if combat:
 			combat.a_dashe()
 		if not au_sol:
@@ -485,11 +487,18 @@ func _physics_process(dt: float) -> void:
 		_dash_air = 1
 		carburant = minf(CARBURANT * mult_saut, carburant + dt * 2.0)
 	_vitesse_plate = Vector2(velocity.x, velocity.z).length()
+	if gen:
+		# le monde finit dans les hautes montagnes ; et si l'on passe sous le sol, on revient en ville
+		position.x = clampf(position.x, -BORD, BORD)
+		position.z = clampf(position.z, -BORD, BORD)
+		if position.y < GenMonde.NIVEAU_EAU - 60.0:
+			reapparaitre()
 	_animer(dt, souhait)
 	_camera(dt)
 
 
 func _decoller() -> void:
+	_bruit("saut")
 	au_sol = false
 	_coyote = 0.0
 	_tampon = 0.0
@@ -530,6 +539,7 @@ func _sonder_mur() -> Vector3:
 
 
 func _double_saut() -> void:
+	_bruit("saut", 1.25)
 	if combat:
 		combat.xp_saut()
 	match classe:
@@ -663,7 +673,14 @@ func _traceur(a: Vector3, b: Vector3) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
+func _bruit(nom: String, hauteur := 1.0, volume := 0.0) -> void:
+	if combat:                         # seulement en jeu (pas pour les figurants de l'accueil)
+		Bruits.jouer(self, nom, global_position, hauteur, volume)
+
+
 func _atterrir(chute: float) -> void:
+	if chute < -4.0 and not pique:
+		_bruit("pas", 0.7, 5.0)
 	_couper_reacteur()
 	_salto_t = -1.0
 	salto.rotation = Vector3.ZERO
@@ -674,6 +691,7 @@ func _atterrir(chute: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		_anim_en("impact")
+		_bruit("choc", 0.8, 3.0)
 		impact(-0.6)
 		_secousse = maxf(_secousse, 0.25 + minf(_ecrase_h / 40.0, 0.4))
 		var r := 1.5 + minf(2.5, _ecrase_h / 5.0)
@@ -841,6 +859,7 @@ func _nager(dt: float) -> void:
 		return
 	if not avant:
 		if velocity.y < -6.0:
+			_bruit("eau")
 			Vfx.gerbe(get_parent(), Vector3(position.x, GenMonde.NIVEAU_EAU, position.z), "glace", 30, 1.2, Color(0.75, 0.9, 1.0))
 		_couper_reacteur()
 		pique = false
@@ -865,6 +884,18 @@ func _anim_en(n: String) -> void:
 func _p(os: String, r: Vector3) -> void:
 	if _etat.has(os):
 		_etat[os].c = r
+
+
+## Tourne le poignet pour que l'arme (épée, bâton) garde l'inclinaison voulue, quelle que soit la pose du bras :
+## 0 = dressée, positif = pointée vers l'avant
+func _incliner_arme(angle: float) -> void:
+	if classe != "aventurier" and classe != "magicien":
+		return
+	var somme := 0.0
+	for o in ["hanches", "torse", "bras_d", "avbras_d"]:
+		if _etat.has(o):
+			somme += (_etat[o].c as Vector3).x
+	_p("main_d", Vector3(clampf(angle - somme, -3.1, 3.1), 0, 0))
 
 
 func _animer(dt: float, souhait: Vector3) -> void:
@@ -925,6 +956,9 @@ func _animer(dt: float, souhait: Vector3) -> void:
 		"course":
 			# course de dessin animé : buste presque droit, coudes pliés à 90°, les bras vont plus loin devant
 			# que derrière (jamais tendus en arrière), genoux hauts au retour de la jambe, tête stable
+			if signf(s) != signf(_pas_s) and vit > 3.0:
+				_bruit("pas")          # un pied se pose à chaque demi-foulée
+			_pas_s = s
 			var av_g := s if s > 0.0 else s * 0.5
 			var av_d := -s if -s > 0.0 else -s * 0.5
 			_p("cuisse_g", Vector3(-(s if s > 0.0 else s * 0.6) * k, 0, 0))
@@ -1051,6 +1085,7 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("avbras_d", Vector3(lerpf(-0.6, 0.0, a), 0, 0))
 			_p("bras_g", Vector3(0.3, 0, -1.6))
 			_p("torse", Vector3(lerpf(-0.3, 0.6, a), 0, 0))
+			_incliner_arme(lerpf(-0.6, 2.7, a))
 			_p("tete", Vector3(0.4, 0, 0))
 			_p("cuisse_g", Vector3(-0.6, 0, 0.2))
 			_p("cuisse_d", Vector3(-0.2, 0, -0.2))
@@ -1163,6 +1198,7 @@ func _poser_coup(dt: float) -> void:
 		_p("cuisse_g", Vector3(-0.7, 0, 0))
 		_p("jambe_g", Vector3(0.7, 0, 0))
 		_p("cuisse_d", Vector3(0.45, 0, 0))
+		_incliner_arme(lerpf(-0.7, 1.75, e))
 	else:
 		var sens := 1.0 if _coup == 0 else -1.0
 		_p("torse", Vector3(0.22, lerpf(-0.95, 0.95, e) * sens, 0))
@@ -1171,6 +1207,7 @@ func _poser_coup(dt: float) -> void:
 		_p("avbras_d", Vector3(lerpf(-1.0, 0.0, e), 0, 0))
 		_p("bras_g", Vector3(0.35, 0, -0.1))
 		_p("avbras_g", Vector3(-1.2, 0, 0))
+		_incliner_arme(1.35)
 
 
 ## Gestes d'incantation. Le rang donne l'ampleur : un sort de débutant est un petit lancer, un grand sort cloue le
@@ -1241,6 +1278,17 @@ func _poser_geste(dt: float) -> void:
 			for c in [["g", 1.0], ["d", -1.0]]:
 				_p("bras_" + c[0], Vector3(-1.5 * f + tr, c[1] * (1.2 if L else -0.25 * u) * f, 0))
 			_p("torse", Vector3((-0.2 if L else 0.25 * u) * f, 0, 0))
+	if classe == "magicien":
+		# le bâton : cabré pendant qu'il se charge, puis braqué vers la cible (dressé pour les sorts du ciel)
+		match _geste:
+			"jet", "poussee":
+				_incliner_arme(1.15 * f if L else -0.45 * u)
+			"ciel":
+				_incliner_arme(0.9 * f if L else 0.05)
+			"sol", "nova":
+				_incliner_arme(0.0 if L else 0.35 * u)
+			_:
+				_incliner_arme(0.0)
 	if _leve > 0.05:
 		# suspendu : jambes ballantes, une plus haute que l'autre
 		_p("cuisse_g", Vector3(-0.65, 0, 0.08))

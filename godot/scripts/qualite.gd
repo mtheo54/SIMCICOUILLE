@@ -36,6 +36,7 @@ const VALEURS := {
 
 static var niveau := 2
 static var sensibilite := 1.0
+static var volume := 0.8                 # volume général (0 à 1)
 static var champ_vision := 72.0
 static var afficher_ips := true
 static var plein_ecran := false
@@ -58,11 +59,13 @@ static func charger() -> void:
 		champ_vision = float(cf.get_value("graphismes", "champ_vision", 72.0))
 		plein_ecran = bool(cf.get_value("graphismes", "plein_ecran", false))
 		synchro = bool(cf.get_value("graphismes", "synchro", true))
+		volume = clampf(float(cf.get_value("son", "volume", 0.8)), 0.0, 1.0)
 		afficher_ips = bool(cf.get_value("graphismes", "afficher_ips", true))
 
 
 static func sauver() -> void:
 	var cf := ConfigFile.new()
+	cf.set_value("son", "volume", volume)
 	cf.set_value("graphismes", "niveau", niveau)
 	cf.set_value("graphismes", "champ_vision", champ_vision)
 	cf.set_value("graphismes", "afficher_ips", afficher_ips)
@@ -73,6 +76,7 @@ static func sauver() -> void:
 
 
 static func fenetre() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	var m := DisplayServer.WINDOW_MODE_FULLSCREEN if plein_ecran else DisplayServer.WINDOW_MODE_WINDOWED
 	var actuel := DisplayServer.window_get_mode()
 	if (actuel == DisplayServer.WINDOW_MODE_FULLSCREEN) != plein_ecran:

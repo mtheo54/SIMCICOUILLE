@@ -37,6 +37,7 @@ var _role: Label
 var _saut: Label
 var _saut_texte: Label
 var _points: Control
+var _voile: ColorRect
 var _ligne_un: LigneReglage
 var _ligne_deux: LigneReglage
 var _duo_texte: Label
@@ -239,6 +240,12 @@ func _interface() -> void:
 	b.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	b.offset_top = -190
 	r.add_child(b)
+	# options : deux colonnes de texte, on assombrit toute l'image
+	_voile = ColorRect.new()
+	_voile.color = Color(ThemeOnirique.NUIT, 0.62)
+	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_voile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_child(_voile)
 	# --- principal
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
@@ -357,6 +364,7 @@ func _aller(nom: String) -> void:
 		var e: Control = _ecrans[n]
 		e.visible = n == nom
 	_points.visible = nom == "heros"
+	_voile.visible = nom == "options"
 	for h in _heros:
 		h.visible = nom != "heros"
 	var e: Control = _ecrans[nom]

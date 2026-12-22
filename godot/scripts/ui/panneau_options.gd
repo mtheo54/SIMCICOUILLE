@@ -14,34 +14,47 @@ var _desc: Label
 func _init() -> void:
 	Qualite.charger()
 	add_theme_constant_override("separation", 6)
-	add_child(ThemeOnirique.texte("IMAGE", 20, ThemeOnirique.OR, true))
+	var colonnes := HBoxContainer.new()
+	colonnes.add_theme_constant_override("separation", 56)
+	add_child(colonnes)
+	var gauche := VBoxContainer.new()
+	gauche.add_theme_constant_override("separation", 6)
+	colonnes.add_child(gauche)
+	var droite := VBoxContainer.new()
+	droite.add_theme_constant_override("separation", 12)
+	colonnes.add_child(droite)
+	gauche.add_child(ThemeOnirique.texte("IMAGE ET SON", 20, ThemeOnirique.OR, true))
 	premier = LigneReglage.liste("Qualité", Qualite.NOMS, Qualite.niveau, func(v):
 		Qualite.niveau = int(v)
 		_desc.text = ThemeOnirique.description(int(v))
 		_fini())
-	add_child(premier)
+	gauche.add_child(premier)
 	_desc = ThemeOnirique.texte(ThemeOnirique.description(Qualite.niveau), 18, ThemeOnirique.DOUX)
-	add_child(_desc)
-	add_child(LigneReglage.liste("Plein écran", ["Non", "Oui"], int(Qualite.plein_ecran), func(v):
+	gauche.add_child(_desc)
+	gauche.add_child(LigneReglage.liste("Plein écran", ["Non", "Oui"], int(Qualite.plein_ecran), func(v):
 		Qualite.plein_ecran = v > 0.5
 		_fini()))
-	add_child(LigneReglage.liste("Synchronisation verticale", ["Non", "Oui"], int(Qualite.synchro), func(v):
+	gauche.add_child(LigneReglage.liste("Synchronisation verticale", ["Non", "Oui"], int(Qualite.synchro), func(v):
 		Qualite.synchro = v > 0.5
 		_fini()))
-	add_child(LigneReglage.curseur("Champ de vision", 60.0, 100.0, 1.0, Qualite.champ_vision, "%d°", func(v):
+	gauche.add_child(LigneReglage.curseur("Champ de vision", 60.0, 100.0, 1.0, Qualite.champ_vision, "%d°", func(v):
 		Qualite.champ_vision = v
 		_fini()))
-	add_child(LigneReglage.liste("Images par seconde", ["Masquées", "Affichées"], int(Qualite.afficher_ips), func(v):
+	gauche.add_child(LigneReglage.curseur("Volume", 0.0, 1.0, 0.05, Qualite.volume, "%.2f", func(v):
+		Qualite.volume = v
+		_fini()))
+	gauche.add_child(LigneReglage.liste("Images par seconde", ["Masquées", "Affichées"], int(Qualite.afficher_ips), func(v):
 		Qualite.afficher_ips = v > 0.5
 		_fini()))
-	add_child(ThemeOnirique.texte("COMMANDES", 20, ThemeOnirique.OR, true))
-	add_child(LigneReglage.curseur("Sensibilité de la souris", 0.3, 2.5, 0.05, Qualite.sensibilite, "%.2f", func(v):
+	gauche.add_child(ThemeOnirique.texte("SOURIS", 20, ThemeOnirique.OR, true))
+	gauche.add_child(LigneReglage.curseur("Sensibilité de la souris", 0.3, 2.5, 0.05, Qualite.sensibilite, "%.2f", func(v):
 		Qualite.sensibilite = v
 		_fini()))
+	droite.add_child(ThemeOnirique.texte("COMMANDES", 20, ThemeOnirique.OR, true))
 	var g := GridContainer.new()
-	g.columns = 4
+	g.columns = 2
 	g.add_theme_constant_override("h_separation", 14)
-	g.add_theme_constant_override("v_separation", 7)
+	g.add_theme_constant_override("v_separation", 9)
 	for t in TOUCHES:
 		var p := PanelContainer.new()
 		var s := StyleBoxFlat.new()
@@ -59,10 +72,10 @@ func _init() -> void:
 		p.add_child(c)
 		g.add_child(p)
 		var l := ThemeOnirique.texte(t[1], 18, ThemeOnirique.DOUX)
-		l.custom_minimum_size = Vector2(240, 0)
+		l.custom_minimum_size = Vector2(430, 0)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		g.add_child(l)
-	add_child(g)
+	droite.add_child(g)
 
 
 func _fini() -> void:

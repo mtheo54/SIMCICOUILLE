@@ -43,6 +43,7 @@ func preparer(esp: String, g: GenMonde, obs: Node3D, rng: RandomNumberGenerator)
 	pantin = Pantin.new()
 	add_child(pantin)
 	pantin.charger(esp, true, "res://assets/faune")
+	add_to_group("animaux")
 	_t = rng.randf() * 10.0
 	_duree = rng.randf_range(1.0, 5.0)
 	rotation.y = rng.randf() * TAU
@@ -50,6 +51,17 @@ func preparer(esp: String, g: GenMonde, obs: Node3D, rng: RandomNumberGenerator)
 		_ang = rng.randf() * TAU
 		_vit_ang = rng.randf_range(0.35, 0.7) * (1.0 if rng.randf() < 0.8 else -1.0)
 		_decal = Vector3(rng.randf_range(-4, 4), rng.randf_range(-3, 3), rng.randf_range(-4, 4))
+
+
+## Un bruit fort (sort, explosion) : il détale à l'opposé
+func effrayer(ou: Vector3, portee: float) -> void:
+	if vole() or etat == "fuit" or position.distance_to(ou) > portee:
+		return
+	etat = "fuit"
+	_duree = randf_range(3.0, 5.0)
+	var p := Vector2(position.x, position.z)
+	_cible = p + (p - Vector2(ou.x, ou.z)).normalized().rotated(randf_range(-0.5, 0.5)) * 40.0
+	pantin.impact(0.4)
 
 
 func vole() -> bool:

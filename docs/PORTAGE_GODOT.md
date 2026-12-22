@@ -123,6 +123,20 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 - Pour l'instant on le survole en caméra libre (ZQSD, Espace/Ctrl, Maj, M : carte) ; le personnage en
   troisième personne arrive à l'étape suivante. Captures : `-- --graine=1234 --captures=<dossier>`.
 
+### Combat dans le monde (étape 4) — `scripts/monde/combat.gd`
+
+- **Tout est manuel** : clic gauche = sort choisi (1 à 6 ou molette), maintenu = surcharge (dès la maîtrise 3), clic droit = arme de la classe. Une zone au sol montre où le sort va tomber. Plus le rang est haut, plus l'incantation est longue et spectaculaire (cercle de runes, lévitation).
+- **Deux classes** (`specialites.gd`) : chacune garde son niveau, la première donne l'arme, la paire donne un avantage (`SYNERGIES`). `K` les échange, `I` ouvre la fiche.
+- **Rangs** : 1 à 8 à la Forge (`Tab`) selon le niveau du héros ; 9 et 10 seulement avec le parchemin d'un **sanctuaire** (« ? » de la carte, `M`) : trois vagues puis un gardien (`sanctuaire.gd`).
+- **Monstres par biome** (`menaces.gd`, table `TABLE`), texture sale et pixelisée calculée par `shaders/toon.gdshader` (`pixels`, `crasse`). Modèles : `tools/blender/make_lowpoly.py`.
+- **Sauvegarde** : `user://partie.json` (`partie.gd`), à la pause, en quittant et aux moments importants.
+- **Sons** (`bruits.gd`) : synthétisés au lancement, aucun fichier. Volume dans les options.
+- **Contour** : `Toon.lisser` range la normale moyenne dans la tangente et l'épaisseur dans l'alpha des sommets ; après modification d'un maillage importé, il faut aussi retirer son `shadow_mesh`, sinon il disparaît.
+- **Collisions** des bâtiments : le maillage exact (`Monde.poser`). Les boîtes englobantes bouchaient les portes de la ville.
+- **Essais** : les lancer comme des scènes, pas avec `--script` (les autoloads manqueraient).
+
+Captures : [`docs/captures/godot/combat/`](captures/godot/combat/).
+
 ### Rangs, maîtrise et déblocage des sorts (`scripts/arene/maitrise.gd`)
 - **Rang (1 à 10)** = complexité du sort (nombre de runes dans la Forge) : 1 Débutant, 2 Apprenti, 3 Initié, 4 Adepte,
   5 Expert, 6 Maître, 7 Grand maître, 8 Archimage, 9 Légende, 10 Dieu. Il fixe la puissance de départ et la répartie.

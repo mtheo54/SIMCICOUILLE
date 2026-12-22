@@ -11,7 +11,21 @@ City-builder pour le serveur Discord **FC Onirique**. Au centre, la Grande Place
 Les fichiers créés par le jeu (sauvegarde de la ville, cache du relief) vont dans le dossier utilisateur de Godot :
 sous Windows `%APPDATA%\Godot\app_userdata\Simcicouille\`. Supprimer `terrain_*.res` force le recalcul du relief.
 
-## Commandes
+## Le jeu actuel : ONIRIQUE
+
+F5 ouvre l'accueil. **Continuer / Nouvelle partie** mènent au monde du dessus ; l'arène et l'ancienne ville (décrite plus bas) restent accessibles depuis l'accueil.
+
+| Touche | Action |
+|---|---|
+| ZQSD, Espace, Maj, C | courir, sauter (double saut de classe, saut mural), dash, glissade / écrasement |
+| Clic gauche (tenir : charger) | sort choisi, 1 à 6 ou molette |
+| Clic droit | arme |
+| Tab / I / K / M | Forge / fiche / échanger les classes / carte |
+| Échap / F1 | pause et options / caméra libre |
+
+Détails : [`docs/PORTAGE_GODOT.md`](../docs/PORTAGE_GODOT.md).
+
+## Commandes de l'ancienne ville
 
 | Touche | Action |
 |---|---|
