@@ -44,6 +44,22 @@ L'Arène (`index.html`, `js/`) sert de maquette jouable. Ce document dit comment
 ## Où on en est
 Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour la lancer : ouvrir la scène dans l'éditeur et faire F6, ou `godot --path godot res://scenes/arene.tscn`.
 
+### Accueil, menu, qualité (`scripts/qualite.gd`, `scripts/ui/`)
+- **Écran d'accueil** (`scenes/accueil.tscn`, scène de lancement) : les quatre héros sur un îlot d'herbe ; jouer au
+  monde du dessus, arène de combat, ancienne ville, qualité, quitter.
+- **Menu en jeu** (Échap, met en pause) : reprendre, nouveau monde (graine ou au hasard), qualité, champ de vision,
+  sensibilité de la souris, affichage des images par seconde, banc d'essai, touches, accueil, quitter.
+- **Quatre qualités** (bas, moyen, haut, ultra, enregistrées dans `user://reglages.cfg`) : rayon et densité de
+  l'herbe, portée des arbres et du sous-bois, distance du contour noir, distance du relief du sol, paliers du
+  terrain, ombres (portée et taille), anticrénelage, échelle de rendu, simplification automatique des maillages,
+  distance de vue, nombre d'animaux et d'oiseaux, et un **léger brouillard** (plus présent en qualité basse pour
+  cacher une portée plus courte).
+- **Moins de triangles au loin** : le terrain a trois paliers par tronçon (facettes de 4 m, 8 m, 16 m, avec une
+  jupe qui cache les fentes entre paliers) ; chaque arbre, rocher, buisson… a une version simplifiée (~35 % des
+  faces, `*_lod.glb`, faite dans Blender) affichée sans contour au-delà de 60 à 260 m selon la qualité.
+- **Banc d'essai** (menu) : la caméra suit un parcours fixe de 30 s (ville, rue, forêt, cascade, vue d'ensemble)
+  et donne la moyenne, le 1 % le plus lent et le minimum d'images par seconde (aussi dans `user://banc_essai.txt`).
+
 ### Héros en troisième personne (`scripts/monde/heros.gd`, `tools/blender/make_heros.py`)
 - **Héros low poly avec squelette** (16 os : hanches, torse, tête, écharpe, bras / avant-bras / mains, cuisses /
   jambes / pieds) fait dans Blender ; chaque morceau est attaché à un os (peau rigide, facettes nettes). Quatre

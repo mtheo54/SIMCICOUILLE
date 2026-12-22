@@ -629,6 +629,11 @@ OBJETS = [maison_a, maison_b, maison_c, maison_pierre, tour, rempart, porte_vill
           rocher, rocher_grand, rocher_desert, rocher_neige, roseaux, fleurs, herbe, champi_geant, champi_geant_t, cristaux,
           ile_flottante] + OBJETS_FLORE
 
+## objets qui ont une version simplifiée pour le lointain
+LOD_POUR = {"arbre_rond", "arbre_haut", "arbre_automne", "arbre_sombre", "sapin", "sapin_neige", "arbre_mort", "cactus", "palmier",
+            "buisson", "buisson_fleuri", "rocher", "rocher_grand", "rocher_desert", "rocher_neige", "champi_geant", "champi_geant_t",
+            "cristaux", "chene_geant", "bouleau", "saule", "cerisier", "arbre_magique", "fougere", "souche", "tronc_couche"}
+
 os.makedirs(OUT, exist_ok=True)
 seul = os.environ.get("SEUL", "")
 rendus = []
@@ -643,6 +648,18 @@ for fn in OBJETS:
     objs = list(PIECES.values())
     exporter(objs, os.path.join(OUT, fn.__name__ + ".glb"))
     print("MONDE", fn.__name__, len(objs), "pièces", sum(len(o.data.polygons) for o in objs), "faces")
+    if fn.__name__ in LOD_POUR and len(objs) == 1:
+        # version lointaine : ~35 % des faces (affichée au-delà de quelques dizaines de mètres, sans contour)
+        o = objs[0]
+        md = o.modifiers.new("lod", "DECIMATE")
+        md.decimate_type = "COLLAPSE"
+        md.ratio = 0.35
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier="lod")
+        exporter([o], os.path.join(OUT, fn.__name__ + "_lod.glb"))
+        print("   LOD", fn.__name__, len(o.data.polygons), "faces")
     if RENDUS:
         os.makedirs(RENDUS, exist_ok=True)
         mn, mx = boite_englobante(objs)

@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Simcicouille"
 config/description="La ville du serveur FC Onirique"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/accueil.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
@@ -27,6 +27,17 @@ enabled=PackedStringArray("res://addons/terrain_3d/plugin.cfg")
 [physics]
 
 3d/physics_engine="Jolt Physics"
+
+[shader_globals]
+
+contour_portee={
+"type": "float",
+"value": 140.0
+}
+details_portee={
+"type": "float",
+"value": 70.0
+}
 
 [rendering]
 

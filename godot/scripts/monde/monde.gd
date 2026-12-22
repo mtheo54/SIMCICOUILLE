@@ -76,6 +76,11 @@ var _pitch := -0.3
 var _t := 0.0
 var _batis: Array = []                 # [position Vector2, rayon] des bâtiments déjà posés
 var herbe: Herbe
+var _env: Environment
+var menu: MenuJeu
+var _banc := -1.0                      # banc d'essai : temps écoulé (−1 : pas en cours)
+var _banc_ips: Array[float] = []
+var _soleil: DirectionalLight3D
 var heros: Heros
 var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
 var cam_cote: Camera3D                 # captures : vue de côté sur le héros
@@ -87,6 +92,7 @@ var _rng_faune := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	Qualite.charger()
 	var graine := randi() % 100000
 	var dossier := ""
 	for a in OS.get_cmdline_user_args():
@@ -100,6 +106,9 @@ func _ready() -> void:
 	cam.far = 3000.0
 	add_child(cam)
 	_interface()
+	menu = MenuJeu.new()
+	menu.monde = self
+	add_child(menu)
 	construire(graine)
 	if dossier != "":
 		_captures(dossier)
@@ -121,6 +130,7 @@ func construire(graine: int) -> void:
 	_animaux.clear()
 	_nuees.clear()
 	_troncs.clear()
+	_vegetaux.clear()
 	gen = GenMonde.new(graine)
 	gen.generer()
 	var t0 := Time.get_ticks_msec()
@@ -136,6 +146,7 @@ func construire(graine: int) -> void:
 		add_child(herbe)
 	herbe.preparer(gen)
 	_rng_faune.seed = graine + 99
+	appliquer_qualite()
 	_collisions_vegetation()
 	# le héros apparaît sur la place du marché
 	if heros == null:
@@ -157,34 +168,23 @@ func _terrain() -> void:
 	mat.shader = load("res://shaders/terrain_toon.gdshader")
 	var nb := (GenMonde.N - 1) / TRONCON
 	var N := GenMonde.N
-	var demi := GenMonde.TAILLE * 0.5
+	_troncons.clear()
 	for cj in nb:
 		for ci in nb:
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for j in range(cj * TRONCON, (cj + 1) * TRONCON):
-				for i in range(ci * TRONCON, (ci + 1) * TRONCON):
-					var k := j * N + i
-					var a := Vector3(-demi + i * GenMonde.PAS, gen.h[k], -demi + j * GenMonde.PAS)
-					var b := Vector3(a.x + GenMonde.PAS, gen.h[k + 1], a.z)
-					var c := Vector3(a.x, gen.h[k + N], a.z + GenMonde.PAS)
-					var d := Vector3(a.x + GenMonde.PAS, gen.h[k + N + 1], a.z + GenMonde.PAS)
-					var ca: Color = gen.couleur[k]
-					var cb: Color = gen.couleur[k + 1]
-					var cc: Color = gen.couleur[k + N]
-					var cd: Color = gen.couleur[k + N + 1]
-					var var1 := 1.0 + ((hash(k) % 100) / 100.0 - 0.5) * 0.08
-					var var2 := 1.0 + ((hash(k * 7 + 3) % 100) / 100.0 - 0.5) * 0.08
-					var wa := _poids_sol(k)
-					var wb := _poids_sol(k + 1)
-					var wc := _poids_sol(k + N)
-					var wd := _poids_sol(k + N + 1)
-					_tri(st, a, b, d, ((ca + cb + cd) / 3.0) * var1, wa, wb, wd)
-					_tri(st, a, d, c, ((ca + cd + cc) / 3.0) * var2, wa, wd, wc)
-			var mi := MeshInstance3D.new()
-			mi.mesh = st.commit()
-			mi.material_override = mat
-			_decor.add_child(mi)
+			# trois paliers : facettes de 4 m (près), 8 m, 16 m (loin) ; les paliers lointains ont une jupe
+			# qui descend sous le sol pour cacher les fentes entre deux tronçons de paliers différents
+			var paliers: Array[MeshInstance3D] = []
+			for niv in 3:
+				var mi := MeshInstance3D.new()
+				mi.mesh = _troncon(ci, cj, 1 << niv)
+				mi.material_override = mat
+				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+				if niv > 0:
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_decor.add_child(mi)
+				paliers.append(mi)
+			_troncons.append(paliers)
+	_portees_terrain()
 	# collision : une seule carte de hauteurs
 	var corps := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -196,6 +196,104 @@ func _terrain() -> void:
 	cs.scale = Vector3(GenMonde.PAS, 1.0, GenMonde.PAS)
 	corps.add_child(cs)
 	_decor.add_child(corps)
+
+
+var _troncons: Array = []              # [MeshInstance3D × 3] par tronçon de terrain
+var _vegetaux: Array = []              # [MultiMeshInstance3D, portée de base, rôle] : "pres", "loin", "seul"
+
+
+## Un tronçon de terrain, une facette tous les « saut » sommets (1 = 4 m, 2 = 8 m, 4 = 16 m)
+func _troncon(ci: int, cj: int, saut: int) -> ArrayMesh:
+	var N := GenMonde.N
+	var demi := GenMonde.TAILLE * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var p := GenMonde.PAS * saut
+	var i0 := ci * TRONCON
+	var j0 := cj * TRONCON
+	for j in range(j0, j0 + TRONCON, saut):
+		for i in range(i0, i0 + TRONCON, saut):
+			var k := j * N + i
+			var kb := k + saut
+			var kc := k + N * saut
+			var kd := kc + saut
+			var a := Vector3(-demi + i * GenMonde.PAS, gen.h[k], -demi + j * GenMonde.PAS)
+			var b := Vector3(a.x + p, gen.h[kb], a.z)
+			var c := Vector3(a.x, gen.h[kc], a.z + p)
+			var d := Vector3(a.x + p, gen.h[kd], a.z + p)
+			var ca: Color = gen.couleur[k]
+			var cb: Color = gen.couleur[kb]
+			var cc: Color = gen.couleur[kc]
+			var cd: Color = gen.couleur[kd]
+			var var1 := 1.0 + ((hash(k) % 100) / 100.0 - 0.5) * 0.08
+			var var2 := 1.0 + ((hash(k * 7 + 3) % 100) / 100.0 - 0.5) * 0.08
+			if saut == 1:
+				_tri(st, a, b, d, ((ca + cb + cd) / 3.0) * var1, _poids_sol(k), _poids_sol(kb), _poids_sol(kd))
+				_tri(st, a, d, c, ((ca + cd + cc) / 3.0) * var2, _poids_sol(k), _poids_sol(kd), _poids_sol(kc))
+			else:
+				_tri(st, a, b, d, ((ca + cb + cd) / 3.0) * var1)
+				_tri(st, a, d, c, ((ca + cd + cc) / 3.0) * var2)
+	if saut > 1:
+		# jupe sur les quatre bords
+		var bords := []
+		for t in range(0, TRONCON, saut):
+			bords.append([Vector2i(i0 + t, j0), Vector2i(i0 + t + saut, j0)])
+			bords.append([Vector2i(i0 + TRONCON, j0 + t), Vector2i(i0 + TRONCON, j0 + t + saut)])
+			bords.append([Vector2i(i0 + t + saut, j0 + TRONCON), Vector2i(i0 + t, j0 + TRONCON)])
+			bords.append([Vector2i(i0, j0 + t + saut), Vector2i(i0, j0 + t)])
+		for e in bords:
+			var u: Vector2i = e[0]
+			var w: Vector2i = e[1]
+			var hu: float = gen.h[u.y * N + u.x]
+			var hw: float = gen.h[w.y * N + w.x]
+			var pu := Vector3(-demi + u.x * GenMonde.PAS, hu, -demi + u.y * GenMonde.PAS)
+			var pw := Vector3(-demi + w.x * GenMonde.PAS, hw, -demi + w.y * GenMonde.PAS)
+			var col: Color = gen.couleur[u.y * N + u.x]
+			var bas := Vector3.DOWN * 6.0
+			for v in [pu, pw, pw + bas, pu, pw + bas, pu + bas]:
+				st.set_normal(Vector3.UP)
+				st.set_color(col)
+				st.add_vertex(v)
+	return st.commit()
+
+
+## Portées des paliers du terrain selon la qualité
+func _portees_terrain() -> void:
+	var r: float = Qualite.v("lod_terrain")
+	for paliers in _troncons:
+		var a: MeshInstance3D = paliers[0]
+		var b: MeshInstance3D = paliers[1]
+		var c: MeshInstance3D = paliers[2]
+		a.visibility_range_end = r
+		b.visibility_range_begin = r
+		b.visibility_range_end = r * 3.0
+		c.visibility_range_begin = r * 3.0
+
+
+## Applique la qualité choisie à tout le monde (sans le regénérer)
+func appliquer_qualite() -> void:
+	Qualite.appliquer(get_viewport(), _env, _soleil, cam)
+	_portees_terrain()
+	var ra: float = Qualite.v("portee_arbres")
+	var rl: float = Qualite.v("lod_arbres")
+	var sb: float = Qualite.v("portee_sous_bois")
+	for e in _vegetaux:
+		var mmi: MultiMeshInstance3D = e[0]
+		if not is_instance_valid(mmi):
+			continue
+		var base: float = e[1]
+		match String(e[2]):
+			"pres":
+				mmi.visibility_range_end = rl
+			"loin":
+				mmi.visibility_range_begin = rl
+				mmi.visibility_range_end = ra
+			_:
+				mmi.visibility_range_end = minf(base * sb, ra) if base < 1000.0 else ra
+	if herbe:
+		herbe.regler(Qualite.v("herbe_rayon"), Qualite.v("herbe_densite"))
+	if cam:
+		cam.fov = Qualite.champ_vision
 
 
 ## Matière du sol à un sommet : (pavés, dalles, route, champ)
@@ -542,22 +640,27 @@ func _vegetation() -> void:
 		var donnees: Array = lots[cle]
 		var ts: Array = donnees[0]
 		var cs: Array = donnees[1]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = _mesh_toon(nom, contour)
-		mm.instance_count = ts.size()
-		for i in ts.size():
-			mm.set_instance_transform(i, ts[i])
-			mm.set_instance_color(i, cs[i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.visibility_range_end = PORTEE.get(nom, 1000.0)
-		mmi.visibility_range_end_margin = 20.0
-		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		if not contour:
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_decor.add_child(mmi)
+		var a_lod := ResourceLoader.exists("res://assets/monde/%s_lod.glb" % nom)
+		var roles := ["pres", "loin"] if a_lod else ["seul"]
+		for role in roles:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = _mesh_toon(nom + "_lod", false) if role == "loin" else _mesh_toon(nom, contour)
+			mm.instance_count = ts.size()
+			for i in ts.size():
+				mm.set_instance_transform(i, ts[i])
+				mm.set_instance_color(i, cs[i])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.visibility_range_end = PORTEE.get(nom, 1000.0)
+			mmi.visibility_range_end_margin = 10.0
+			mmi.visibility_range_begin_margin = 10.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			if not contour:
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_decor.add_child(mmi)
+			_vegetaux.append([mmi, PORTEE.get(nom, 1000.0), role])
 		total += ts.size()
 	print("végétation : %d objets en %d lots" % [total, lots.size()])
 
@@ -740,7 +843,7 @@ func _faune(dt: float, force := false) -> void:
 				a.queue_free()
 			_animaux.erase(a)
 	var essais := 0
-	while _animaux.size() < NB_ANIMAUX and essais < (60 if force else 6):
+	while _animaux.size() < int(Qualite.v("animaux")) and essais < (60 if force else 6):
 		essais += 1
 		var ang := _rng_faune.randf() * TAU
 		var p := o2 + Vector2(cos(ang), sin(ang)) * _rng_faune.randf_range(25.0 if force else 70.0, 170.0)
@@ -787,7 +890,7 @@ func _faune(dt: float, force := false) -> void:
 				if is_instance_valid(a):
 					(a as Node).queue_free()
 			_nuees.erase(nu)
-	while _nuees.size() < NB_NUEES:
+	while _nuees.size() < int(Qualite.v("nuees")):
 		var ang := _rng_faune.randf() * TAU
 		var p := o2 + Vector2(cos(ang), sin(ang)) * _rng_faune.randf_range(30.0, 200.0)
 		var c := Vector3(p.x, maxf(gen.hauteur(p.x, p.y), GenMonde.NIVEAU_EAU) + _rng_faune.randf_range(18.0, 55.0), p.y)
@@ -866,7 +969,9 @@ func _environnement() -> void:
 	e.adjustment_saturation = 1.12
 	we.environment = e
 	add_child(we)
+	_env = e
 	var soleil := DirectionalLight3D.new()
+	_soleil = soleil
 	soleil.rotation = Vector3(-0.72, 0.65, 0.0)
 	soleil.light_energy = 1.1
 	soleil.light_color = Color(1.0, 0.96, 0.88)
@@ -930,12 +1035,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_yaw -= e.relative.x * 0.0025
 		_pitch = clampf(_pitch - e.relative.y * 0.0025, -1.5, 1.5)
-	elif e is InputEventMouseButton and e.pressed:
+	elif e is InputEventMouseButton and e.pressed and not (menu and menu.visible):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
-			KEY_ESCAPE:
-				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_R:
 				construire(randi() % 100000)
 			KEY_F1:
@@ -973,9 +1076,9 @@ func _process(dt: float) -> void:
 		herbe.suivre(heros.global_position)
 		_faune(dt)
 		var b := gen.biome_en(heros.global_position.x, heros.global_position.z)
-		hud.text = "MONDE DU DESSUS · graine %d · %s · %s · %d m/s · dash %d/3%s · %d img/s\nZQSD courir · Espace sauter (2× : double saut de classe, contre un mur : saut mural) · Maj dash · C glissade / écrasement · K classe · F1 caméra libre · M carte · R nouveau monde" % [
+		hud.text = "MONDE DU DESSUS · graine %d · %s · %s · %d m/s · dash %d/3%s%s\nZQSD courir · Espace sauter (2× : double saut de classe, contre un mur : saut mural) · Maj dash · C glissade / écrasement · K classe · F1 caméra libre · M carte · R nouveau monde · Échap menu" % [
 			gen.graine, GenMonde.NOMS[b], heros.classe, int(heros._vitesse_plate), int(heros.dash_charges),
-			(" · réacteur %d %%" % int(heros.carburant / Heros.CARBURANT * 100.0)) if heros.classe == "scientifique" else "", Engine.get_frames_per_second()]
+			(" · réacteur %d %%" % int(heros.carburant / Heros.CARBURANT * 100.0)) if heros.classe == "scientifique" else "", _ips()]
 		return
 	var v := Vector3.ZERO
 	if Input.is_physical_key_pressed(KEY_W):
@@ -991,6 +1094,9 @@ func _process(dt: float) -> void:
 	if Input.is_physical_key_pressed(KEY_CTRL):
 		v.y -= 1
 	var vit := 120.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 30.0
+	if _banc >= 0.0:
+		_banc_pas(dt)
+		return
 	if herbe:
 		herbe.suivre(cam.position)
 	if gen:
@@ -1053,6 +1159,10 @@ func _captures(dossier: String) -> void:
 		basculer_libre()
 	if "--heros" in OS.get_cmdline_user_args():
 		await _captures_heros(dossier)
+		get_tree().quit()
+		return
+	if "--qualite" in OS.get_cmdline_user_args():
+		await _captures_qualite(dossier)
 		get_tree().quit()
 		return
 	if "--sol" in OS.get_cmdline_user_args():
@@ -1371,3 +1481,98 @@ func _captures_sol(dossier: String) -> void:
 	if pm != Vector2.INF:
 		_placer_camera(Vector3(pm.x - 25, gen.hauteur(pm.x - 25, pm.y) + 6, pm.y), Vector3(pm.x, gen.hauteur(pm.x, pm.y) + 4, pm.y))
 		await _photo(dossier, "sol6_roche")
+
+
+
+func _ips() -> String:
+	return " · %d img/s (%s)" % [Engine.get_frames_per_second(), Qualite.NOMS[Qualite.niveau]] if Qualite.afficher_ips else ""
+
+
+# ---------------------------------------------------------------------------------------------- banc d'essai
+
+## Parcours fixe de 30 s (ville, rue, forêt, cascade, vue d'ensemble) ; mesure les images par seconde
+const BANC_DUREE := 30.0
+
+
+func banc_essai() -> void:
+	if not libre:
+		basculer_libre()
+	_banc = 0.0
+	_banc_ips.clear()
+
+
+func _banc_points() -> Array:
+	var hv := gen.h_ville
+	var pts := [[Vector3(170, hv + 90, 200), Vector3(0, hv, 0)], [Vector3(10, hv + 4, 60), Vector3(0, hv + 2, 0)],
+		[Vector3(-30, hv + 3, -10), Vector3(-80, hv, -80)]]
+	var pf := _trouver(GenMonde.B.FORET)
+	if pf != Vector2.INF:
+		pts.append([Vector3(pf.x - 40, gen.hauteur(pf.x - 40, pf.y) + 3, pf.y), Vector3(pf.x + 20, gen.hauteur(pf.x, pf.y) + 2, pf.y)])
+	if gen.cascades.size() > 0:
+		var c: Dictionary = gen.cascades[0]
+		var b: Vector3 = c.bas
+		var d: Vector2 = c.dir
+		pts.append([b + Vector3(d.x, 0, d.y) * 35.0 + Vector3.UP * 8.0, (c.haut + c.bas) * 0.5])
+	pts.append([Vector3(0, 500, 700), Vector3(0, 0, 0)])
+	return pts
+
+
+func _banc_pas(dt: float) -> void:
+	_banc += dt
+	if _banc > 0.5:
+		_banc_ips.append(1.0 / maxf(dt, 0.0001))
+	var pts := _banc_points()
+	var u := clampf(_banc / BANC_DUREE, 0.0, 0.9999) * (pts.size() - 1)
+	var i := int(u)
+	var f := smoothstep(0.0, 1.0, u - i)
+	var p: Vector3 = (pts[i][0] as Vector3).lerp(pts[i + 1][0], f)
+	var c: Vector3 = (pts[i][1] as Vector3).lerp(pts[i + 1][1], f)
+	_placer_camera(p, c)
+	herbe.suivre(cam.global_position)
+	_faune(dt)
+	hud.text = "BANC D'ESSAI · qualité %s · %d / %d s · %d img/s" % [Qualite.NOMS[Qualite.niveau], int(_banc), int(BANC_DUREE), Engine.get_frames_per_second()]
+	if _banc >= BANC_DUREE:
+		_banc = -1.0
+		var tri := _banc_ips.duplicate()
+		tri.sort()
+		var moy := 0.0
+		for x in _banc_ips:
+			moy += x
+		moy /= maxf(_banc_ips.size(), 1)
+		var bas1: float = tri[int(tri.size() * 0.01)] if tri.size() > 0 else 0.0
+		var mini: float = tri[0] if tri.size() > 0 else 0.0
+		var txt := "Banc d'essai (%s) : moyenne %d img/s · 1 %% les plus lentes %d img/s · minimum %d img/s" % [Qualite.NOMS[Qualite.niveau], int(moy), int(bas1), int(mini)]
+		print(txt)
+		var fa := FileAccess.open("user://banc_essai.txt", FileAccess.WRITE)
+		if fa:
+			fa.store_string(txt + "\n")
+		basculer_libre()
+		menu.resultat.text = txt
+		menu.ouvrir()
+
+
+
+func _captures_qualite(dossier: String) -> void:
+	# même vue (un vallon boisé, ras du sol puis de haut) dans les quatre qualités, puis le menu
+	var pf := _trouver(GenMonde.B.FORET)
+	if pf == Vector2.INF:
+		pf = Vector2(250, 250)
+	var o := pf + Vector2(-50, -30)
+	var vues := [[Vector3(o.x, gen.hauteur(o.x, o.y) + 2.0, o.y), Vector3(pf.x, gen.hauteur(pf.x, pf.y) + 2.0, pf.y)],
+		[Vector3(o.x - 120, gen.hauteur(o.x, o.y) + 90.0, o.y - 120), Vector3(pf.x + 100, gen.hauteur(pf.x, pf.y), pf.y + 100)]]
+	for niv in 4:
+		Qualite.niveau = niv
+		if not libre:
+			basculer_libre()
+		appliquer_qualite()
+		for i in vues.size():
+			_placer_camera(vues[i][0], vues[i][1])
+			await _photo(dossier, "q%d_%s_%s" % [niv, Qualite.NOMS[niv].to_lower(), ["sol", "haut"][i]], 1.0)
+	Qualite.niveau = 2
+	appliquer_qualite()
+	basculer_libre()
+	menu.ouvrir()
+	await _attendre(0.5)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dossier.path_join("menu.png"))
+	print("capture : menu")

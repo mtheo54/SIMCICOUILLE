@@ -10,7 +10,7 @@ render_mode cull_disabled;
 uniform vec4 teinte_ombre : source_color = vec4(0.42, 0.36, 0.62, 1.0);
 uniform float grain = 0.05;
 uniform float relief = 1.0;
-uniform float distance_details = 70.0;
+global uniform float details_portee;
 
 varying vec3 p_monde;
 varying vec4 v_mat;
@@ -101,7 +101,7 @@ void fragment() {
 	vec2 xz = p_monde.xz;
 	vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float dist = length(p_monde - CAMERA_POSITION_WORLD);
-	float proche = 1.0 - smoothstep(distance_details * 0.6, distance_details, dist);
+	float proche = details_portee > 0.0 ? 1.0 - smoothstep(details_portee * 0.6, details_portee, dist) : 0.0;
 	float n = bruit(xz * 1.5) * 0.6 + bruit(xz * 0.4) * 0.4;
 	c *= 1.0 - grain + 2.0 * grain * n;
 	float h = 0.0;

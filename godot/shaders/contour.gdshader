@@ -4,6 +4,7 @@ shader_type spatial;
 // (sinon le contour se fend aux arêtes). L'épaisseur grandit avec la distance pour rester visible de loin.
 render_mode unshaded, cull_front, shadows_disabled;
 
+global uniform float contour_portee;
 uniform vec4 couleur : source_color = vec4(0.07, 0.04, 0.09, 1.0);
 uniform float epaisseur = 0.012;
 uniform vec3 centre = vec3(0.0);
@@ -16,6 +17,10 @@ void vertex() {
 	float echelle = length(MODEL_MATRIX[0].xyz);
 	// (pièces qui rapetissent en mourant : le contour rapetisse avec elles)
 	VERTEX += dir * epaisseur * clamp(dist * 0.35, 1.0, 5.0) / clamp(echelle, 0.7, 100.0);
+	// au-delà de la portée réglée : plus de contour (on écrase la coque, rien n'est dessiné)
+	if (dist > contour_portee) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {

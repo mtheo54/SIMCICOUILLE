@@ -6,7 +6,8 @@ extends Node3D
 ## Couleurs et hauteurs selon le biome ; blé doré dans les champs ; rien sur l'eau, la roche, les routes, la neige.
 
 const TUILE := 24.0
-const RAYON := 4                  # tuiles autour de la caméra (9 × 9)
+var rayon := 4                    # tuiles autour de la caméra (9 × 9 en ultra)
+var densite := 1.0
 const DENSITE := [6.0, 2.6, 1.1]  # touffes de 5 brins par m² : tuiles proches, moyennes, lointaines
 
 var gen: GenMonde
@@ -25,6 +26,17 @@ const STYLE := {
 	GenMonde.B.MONTAGNE: [[Color(0.4, 0.6, 0.28), Color(0.5, 0.65, 0.3), Color(0.58, 0.62, 0.35)], 0.2, 0.55, 0.95],
 	GenMonde.B.ENCHANTEE: [[Color(0.55, 0.45, 0.85), Color(0.35, 0.75, 0.75), Color(0.85, 0.5, 0.8), Color(0.45, 0.6, 0.9)], 0.25, 0.8, 1.0],
 }
+
+
+func regler(r: int, d: float) -> void:
+	if r == rayon and is_equal_approx(d, densite):
+		return
+	rayon = r
+	densite = d
+	for t in _tuiles.values():
+		(t as Node).queue_free()
+	_tuiles.clear()
+	_attente.clear()
 
 
 func preparer(g: GenMonde) -> void:
@@ -67,8 +79,8 @@ func suivre(pos: Vector3, tout_de_suite := false) -> void:
 		return
 	var c := Vector2i(int(floor(pos.x / TUILE)), int(floor(pos.z / TUILE)))
 	var voulues := {}
-	for dj in range(-RAYON, RAYON + 1):
-		for di in range(-RAYON, RAYON + 1):
+	for dj in range(-rayon, rayon + 1):
+		for di in range(-rayon, rayon + 1):
 			var t := c + Vector2i(di, dj)
 			voulues[t] = true
 			if not _tuiles.has(t) and not _attente.has(t):
@@ -93,7 +105,7 @@ func _construire(t: Vector2i, niveau: int) -> MultiMeshInstance3D:
 	rng.seed = hash(t) ^ gen.graine
 	var x0 := t.x * TUILE
 	var z0 := t.y * TUILE
-	var n := int(TUILE * TUILE * float(DENSITE[niveau]))
+	var n := int(TUILE * TUILE * float(DENSITE[niveau]) * densite)
 	var ts: Array[Transform3D] = []
 	var cs: Array[Color] = []
 	for i in n:

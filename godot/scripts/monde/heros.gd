@@ -229,8 +229,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not actif:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw_cam -= e.relative.x * 0.0025
-		pitch_cam = clampf(pitch_cam - e.relative.y * 0.0025, -1.2, 0.7)
+		yaw_cam -= e.relative.x * 0.0025 * Qualite.sensibilite
+		pitch_cam = clampf(pitch_cam - e.relative.y * 0.0025 * Qualite.sensibilite, -1.2, 0.7)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_SPACE:
@@ -903,7 +903,7 @@ func _camera(dt: float) -> void:
 	pivot_cam.global_position = pivot_cam.global_position.lerp(cible, 1.0 - exp(-dt * 14.0))
 	pivot_cam.rotation = Vector3(pitch_cam, yaw_cam, 0)
 	bras_cam.spring_length = lerpf(bras_cam.spring_length, 4.6 + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * 0.08, 1.0 - exp(-dt * 3.0))
-	cam.fov = lerpf(cam.fov, 72.0 + clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6, 1.0 - exp(-dt * 5.0))
+	cam.fov = lerpf(cam.fov, Qualite.champ_vision + clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6, 1.0 - exp(-dt * 5.0))
 	_secousse = maxf(_secousse - dt * 1.5, 0.0)
 	var sx := _secousse * _secousse
 	cam.h_offset = randf_range(-1, 1) * sx * 0.5
