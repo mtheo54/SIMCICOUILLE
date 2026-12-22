@@ -56,6 +56,7 @@ func construire(j: Node3D) -> void:
 	if ps == null:
 		return
 	var m: Node3D = ps.instantiate()
+	Toon.appliquer(m, 0.0035, true, false)
 	var bras_d: Node3D = m.find_child("bras_d", true, false)
 	var bras_g: Node3D = m.find_child("bras_g", true, false)
 	var baton: Node3D = m.find_child("baton", true, false)
@@ -111,6 +112,7 @@ func equiper(i: int) -> String:
 			return String(d[0])
 		objet = ps.instantiate()
 		main_d.add_child(objet)
+		Toon.appliquer(objet, 0.0035, true, false)
 		match genre:
 			"baton":
 				var b := _vers_haut(Vector3(-0.1, 0.9, -0.42)).scaled(Vector3.ONE * 0.6)

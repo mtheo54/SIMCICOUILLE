@@ -193,7 +193,7 @@ func _draw() -> void:
 		var b := 0.3 + 0.7 * absf(sin(_t * rng.randf_range(0.5, 2.0) + i))
 		draw_circle(sp, rng.randf_range(0.6, 1.8), Color(0.7, 0.8, 1.0, 0.35 * b))
 	_texte(Vector2(0, 54), "FORGE DE SORTS", 34, Color(1.0, 0.85, 0.55), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
-	_texte(Vector2(0, 80), "Pose un élément sur le noyau, puis étends le chemin : formes, autres éléments, modificateurs. Chaque rune = +1 niveau.", 15, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
+	_texte(Vector2(0, 80), "Pose un élément sur le noyau, puis étends le chemin. Chaque rune = +1 rang (1 Débutant → 10 Dieu). Un sort de rang R demande ses sorts de base à la maîtrise R − 1.", 15, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
 	_emplacements(vp)
 	_palette(vp)
 	_grille_dessin()
@@ -290,7 +290,7 @@ func _grille_dessin() -> void:
 	for i in Runes.MAX_RUNES:
 		var x := c.x + (i - (Runes.MAX_RUNES - 1) * 0.5) * 22
 		draw_circle(Vector2(x, y), 6, Color(rec.couleur, 1.0) if i < n else Color(1, 1, 1, 0.15))
-	_texte(Vector2(0, y + 26), "Niveau %d / 10" % rec.niveau, 15, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, get_viewport_rect().size.x)
+	_texte(Vector2(0, y + 26), "Rang %d / 10 · %s" % [rec.niveau, Maitrise.nom_rang(int(rec.niveau))], 15, Maitrise.couleur_rang(int(rec.niveau)), HORIZONTAL_ALIGNMENT_CENTER, get_viewport_rect().size.x)
 
 
 func _fiche(vp: Vector2) -> void:
@@ -304,8 +304,28 @@ func _fiche(vp: Vector2) -> void:
 	if rec.combo != "":
 		_texte(Vector2(x, y), "✦ combinaison", 14, Color(1, 0.85, 0.5))
 		y += 20
-	_texte(Vector2(x, y), "Niveau %d   ·   puissance ×%.1f   ·   zone ×%.1f" % [rec.niveau, rec.puissance, rec.zone], 14, Color(1, 1, 1, 0.85))
-	y += 26
+	var ma: Maitrise = joueur.maitrise
+	var nm: int = ma.niveau(String(rec.nom))
+	var eff := ma.appliquer(rec)
+	_texte(Vector2(x, y), "Rang %d · %s" % [rec.niveau, Maitrise.nom_rang(int(rec.niveau))], 15, Maitrise.couleur_rang(int(rec.niveau)))
+	y += 22
+	_texte(Vector2(x, y), "Maîtrise %d / 10   ·   puissance ×%.1f   ·   zone ×%.1f" % [nm, eff.puissance, eff.zone], 14, Color(1, 1, 1, 0.85))
+	y += 10
+	var bar := Rect2(x, y, r.size.x - 36, 5)
+	draw_rect(bar, Color(0, 0, 0, 0.5))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * (1.0 if nm >= 10 else ma.xp(String(rec.nom)) / Maitrise.xp_requise(nm)), 5)), Color(1, 0.8, 0.3))
+	y += 22
+	# paliers de maîtrise
+	for pal in [3, 5, 7, 10]:
+		var ok: bool = nm >= int(pal)
+		_texte(Vector2(x, y), ("✓ " if ok else "· ") + "m%d %s : %s" % [pal, Maitrise.PALIERS[pal][0], Maitrise.PALIERS[pal][1]], 12, Color(1, 0.85, 0.4) if ok else Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 36)
+		y += 17
+	var manque := ma.manque(rec)
+	if not manque.is_empty():
+		y += 4
+		_texte(Vector2(x, y), "VERROUILLÉ — " + Maitrise.texte_manque(manque), 13, Color(1, 0.5, 0.4), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 36)
+		y += 18
+	y += 8
 	var cp: Dictionary = rec.contreparties
 	var rep: Array[String] = []
 	if cp.incantation > 0.0:
@@ -335,6 +355,10 @@ func _fiche(vp: Vector2) -> void:
 		if i == _survol_recette:
 			draw_rect(cell, Color(1, 1, 1, 0.1))
 		var el: String = rr.chemin[0][1]
-		draw_circle(cell.position + Vector2(8, 11), 5, Runes.couleur_de(el))
-		_texte(cell.position + Vector2(18, 16), rr.nom, 13, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_LEFT, col_w - 24)
+		var rg: int = rr.chemin.size()
+		var rc := Runes.compiler(Runes.grille_de(rr.nom))
+		var libre: bool = joueur.maitrise.debloque(rc)
+		draw_circle(cell.position + Vector2(8, 11), 5, Runes.couleur_de(el) if libre else Color(0.35, 0.35, 0.4))
+		_texte(cell.position + Vector2(18, 16), rr.nom, 13, Color(1, 1, 1, 0.85 if libre else 0.4), HORIZONTAL_ALIGNMENT_LEFT, col_w - 50)
+		_texte(cell.position + Vector2(0, 16), "R%d" % rg, 11, Maitrise.couleur_rang(rg) if libre else Color(1, 1, 1, 0.3), HORIZONTAL_ALIGNMENT_RIGHT, col_w - 10)
 		_zones_recettes.append([cell, rr.nom])

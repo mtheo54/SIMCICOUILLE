@@ -559,6 +559,10 @@ func _captures(dossier: String, scenario: String) -> void:
 	var liste := scenario.split(",")
 	var tout := scenario == "tout"
 	var veut := func(n: String) -> bool: return tout or n in liste
+	# captures : maîtrise vierge (rien n'est lu ni écrit sur le disque), et tous les sorts permis sauf pour le scénario de progression
+	joueur.maitrise = Maitrise.new()
+	joueur.maitrise.tout_debloque = not liste.has("maitrise")
+	joueur.recompiler()
 	joueur.vise_force = Vector3(0, 0, -8)
 	await _attendre(1.5)
 	if veut.call("vue"):
@@ -709,6 +713,112 @@ func _captures(dossier: String, scenario: String) -> void:
 		for e in boites:
 			var b: RigidBody3D = e[1]
 			print("distance %.1f m : g = %5.1f m/s²  vitesse après 3 pas = %.3f m/s" % [e[0], pu.g(e[0]), b.linear_velocity.length()])
+	if liste.has("cartoon"):
+		# monstres de près : rendu dessin animé, anticipation et frappe
+		joueur.mana_illimitee = true
+		for c in get_tree().get_nodes_in_group("cibles"):
+			if not (c is Monstre):
+				(c as Node3D).visible = false
+				(c as Node3D).process_mode = Node.PROCESS_MODE_DISABLED
+				(c as Cible).remove_from_group("cibles")
+		_cadrer(Vector3(0, 0.1, 6.0), 0.0, 0.0, -0.18)
+		var esp := ["gobelin", "champignon", "oeil_volant", "cristallin"]
+		for i in esp.size():
+			var m := horde.apparaitre(esp[i], Vector3(-2.4 + i * 1.6, 0, 3.4), 1)
+			m.joueur = null
+		await _attendre(1.0)
+		await _photo(dossier, "c1_bestiaire")
+		for m in get_tree().get_nodes_in_group("monstres"):
+			(m as Monstre).joueur = joueur
+		await _attendre(0.75)
+		await _photo(dossier, "c2_charge")
+		await _attendre(0.3)
+		await _photo(dossier, "c3_anticipation")
+		await _attendre(0.25)
+		await _photo(dossier, "c4_frappe")
+		joueur.frapper()
+		await _attendre(0.12)
+		await _photo(dossier, "c5_coup_recu")
+		for m in get_tree().get_nodes_in_group("monstres"):
+			m.queue_free()
+		await _attendre(0.3)
+	if liste.has("maitrise"):
+		var ma: Maitrise = joueur.maitrise
+		joueur.mana_illimitee = true
+		for c in get_tree().get_nodes_in_group("cibles"):
+			if not (c is Monstre):
+				(c as Node3D).visible = false
+				(c as Node3D).process_mode = Node.PROCESS_MODE_DISABLED
+				(c as Cible).remove_from_group("cibles")
+		_cadrer(Vector3(0, 0.1, 12.0), 0.0, 0.0, -0.06)
+		# un sort avancé est verrouillé tant que ses sorts de base ne sont pas assez maîtrisés
+		joueur.grilles[1] = Runes.grille_de("Tornade de feu")
+		joueur.recompiler()
+		joueur.choisir(1)
+		joueur.lancer()
+		await _attendre(0.4)
+		await _photo(dossier, "m1_verrouille")
+		# boule de feu niveau 1 : petite et simple
+		joueur.choisir(0)
+		for i in 3:
+			horde.apparaitre(["gobelin", "champignon", "cristallin"][i], Vector3(-3.0 + i * 3.0, 0, 2.0), 1).joueur = null
+		await _attendre(0.5)
+		_regarder(Vector3(0, 0.8, 2.0))
+		joueur.vise_force = Vector3(0, 0.8, 2.0)
+		joueur.lancer()
+		await _attendre(0.22)
+		await _photo(dossier, "m2_boule_m1")
+		await _attendre(1.5)
+		# l'usage la fait progresser : maîtrise 3 → charge infinie
+		var avant := ma.niveau("Boule de feu")
+		joueur._xp_sort("Boule de feu", Maitrise.xp_requise(1) + Maitrise.xp_requise(2) + 1.0, ["feu"])
+		print("    maîtrise boule de feu : %d -> %d" % [avant, ma.niveau("Boule de feu")])
+		await _attendre(0.3)
+		await _photo(dossier, "m3_niveau_atteint")
+		await _attendre(1.2)
+		# charge : clic maintenu ; la boule grossit, change de couleur, prend de la masse
+		joueur.force_clic = true
+		joueur.lancer()
+		await _attendre(1.2)
+		await _photo(dossier, "m4_charge_1s")
+		await _attendre(2.4)
+		await _photo(dossier, "m5_charge_3s")
+		await _attendre(2.5)
+		await _photo(dossier, "m6_charge_6s")
+		print("    charge : %.1f s" % joueur.charge)
+		joueur.force_clic = false
+		await _attendre(0.2)
+		await _photo(dossier, "m7_boule_chargee")
+		await _attendre(0.5)
+		await _photo(dossier, "m8_impact_charge")
+		await _attendre(1.5)
+		_nettoyer()
+		# maîtrise 10 : un projectile de plus, éclats, et une singularité à l'impact
+		ma.regler("Boule de feu", 10)
+		joueur.recompiler()
+		for i in 5:
+			horde.apparaitre(["gobelin", "champignon", "gobelin", "oeil_volant", "champignon"][i], Vector3(-4.0 + i * 2.0, 0, 1.0 + (i % 2)), 1).joueur = null
+		await _attendre(0.5)
+		joueur.force_clic = true
+		joueur.lancer()
+		await _attendre(2.0)
+		joueur.force_clic = false
+		await _attendre(0.5)
+		await _photo(dossier, "m9_singularite")
+		await _attendre(0.8)
+		await _photo(dossier, "m10_singularite_b")
+		joueur.vise_force = Vector3.INF
+		# Forge : fiche du sort avec rang et maîtrise
+		await _attendre(1.0)
+		ouvrir_forge()
+		await _attendre(0.4)
+		await _photo(dossier, "m11_forge")
+		if forge.has_method("fermer"):
+			forge.fermer()
+		_nettoyer()
+		for m in get_tree().get_nodes_in_group("monstres"):
+			m.queue_free()
+		await _attendre(0.5)
 	if liste.has("fps"):
 		# première personne : vue, course rapide avec sauts enchaînés, glissade, incantation avec astre dans
 		# la main, lancer, coup de bâton, et des monstres low poly qui chargent

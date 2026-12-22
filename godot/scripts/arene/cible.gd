@@ -79,6 +79,7 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		return
 	pv -= degats
 	touche.emit(self, degats)
+	get_tree().call_group("joueur", "credit_degats", minf(degats, maxf(pv + degats, 0.0)))
 	_maj_etiquette()
 	_cumul += degats
 	if _t_chiffre <= 0.0 or degats >= 25.0:

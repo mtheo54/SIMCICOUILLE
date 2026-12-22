@@ -128,6 +128,8 @@ func setup(look: Dictionary) -> void:
 	cam.add_child(vue)
 	vue.construire(self)
 	calculer_stats(true)
+	maitrise.charger()
+	add_to_group("joueur")
 	for nom in Runes.DEPART:
 		grilles.append(Runes.grille_de(nom))
 	recompiler()
@@ -283,8 +285,8 @@ func _faire_puits() -> void:
 	_puits_ppm = ParticleProcessMaterial.new()
 	_puits_ppm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE
 	_puits_ppm.emission_sphere_radius = 1.0
-	_puits_ppm.radial_accel_min = -22.0
-	_puits_ppm.radial_accel_max = -14.0
+	_puits_ppm.radial_accel_min = -9.0
+	_puits_ppm.radial_accel_max = -6.0
 	_puits_ppm.tangential_accel_min = 6.0
 	_puits_ppm.tangential_accel_max = 10.0
 	_puits_ppm.gravity = Vector3.ZERO
@@ -317,7 +319,7 @@ func _charger_main(r: Dictionary, duree: float) -> void:
 	var gt := GradientTexture1D.new()
 	gt.gradient = g
 	_puits_ppm.color_ramp = gt
-	_puits_ppm.emission_sphere_radius = 0.6 + 1.0 * _puits_k
+	_puits_ppm.emission_sphere_radius = 0.3 + 0.35 * _puits_k   # près des yeux en première personne : resserré
 	_puits_part.amount = 30 + int(70 * _puits_k)
 	var dm: ShaderMaterial = (_puits.get_node("Disque") as MeshInstance3D).material_override
 	dm.set_shader_parameter("chaud", Color(col.r * 2.5, col.g * 2.0, col.b * 1.6))
@@ -366,6 +368,14 @@ const ARSENAL := [
 var arme_choisie := 0
 const RAPIDITE_INCANTATION := 0.4   # les incantations sont 2,5 fois plus courtes
 var _invuln := 0.0
+## Progression des sorts (rangs, maîtrise, déblocages, charge) : voir maitrise.gd
+var maitrise := Maitrise.new()
+var charge := -1.0             # secondes de charge (−1 : pas en train de charger)
+var _clic := false
+var force_clic := false        # captures automatiques : clic maintenu
+var _dernier_sort := ""
+var _dernier_t := 0.0
+var _cout_charge := 0.0
 
 
 ## Change l'objet tenu en main droite (touche B)
@@ -451,6 +461,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			yaw -= e.relative.x * 0.0028
 			pitch = clampf(pitch - e.relative.y * 0.0028, -1.45, 1.45)
 	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			_clic = e.pressed
 		if not e.pressed:
 			return
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -470,6 +482,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k == KEY_H:
 			if arene:
 				arene.basculer_horde()
+		elif k == KEY_N:
+			maitrise.tout_debloque = not maitrise.tout_debloque
+			if arene:
+				arene.message("Tous les sorts débloqués (essai) : " + ("oui" if maitrise.tout_debloque else "non"), Color(1, 0.8, 0.5))
 		elif k == KEY_B:
 			equiper(arme_choisie + 1)
 		elif k == KEY_C:
@@ -497,40 +513,120 @@ func choisir(i: int) -> void:
 
 ## Lancer le sort choisi : incantation d'abord (sorts de niveau 3+), puis effets et répartie.
 func lancer() -> void:
-	if incante > 0.0 or _etourdi > 0.0:
+	if incante > 0.0 or charge >= 0.0 or _etourdi > 0.0:
 		return
 	if bloque > 0.0:
 		if arene:
 			arene.message("Surchauffe : sorts bloqués", Color(1, 0.3, 0.2))
 		return
 	var r := recette()
-	var c: Dictionary = r.contreparties
-	var cout := Specialites.cout_sort(int(r.niveau), duo, String(r.element))
+	var manque := maitrise.manque(r)
+	if not manque.is_empty():
+		if arene:
+			arene.message("%s (rang %d · %s) verrouillé — %s" % [r.nom, r.niveau, Maitrise.nom_rang(int(r.niveau)), Maitrise.texte_manque(manque)], Color(1, 0.55, 0.4))
+		return
+	var e := maitrise.appliquer(r)
+	var c: Dictionary = e.contreparties
+	var cout := cout_sort(r)
 	if not mana_illimitee:
 		if mana < cout:
 			if arene:
 				arene.message("Pas assez de mana (%d / %d)" % [int(mana), int(cout)], Color(0.5, 0.65, 1.0))
 			return
 		mana -= cout
-	_sort_en_cours = {"r": r, "c": c}
+	_cout_charge = cout * 0.3
+	_sort_en_cours = {"r": r, "c": c, "charge_ok": e.charge_ok}
 	incante_total = c.incantation * RAPIDITE_INCANTATION
 	incante = incante_total
 	human.play("Spell_Simple_Enter" if incante > 0.0 else "Spell_Simple_Shoot", 0.1)
-	if incante <= 0.0:
-		if _main_att and int(r.niveau) >= 2:
-			Distorsion.lentille(_main_att.global_position, 1.2, 0.12, 0.3, _main_att, 0.05)
+	if incante <= 0.0 and not (e.charge_ok and (_clic or force_clic)):
 		_declencher()
 	else:
-		_charger_main(r, incante)
+		if incante <= 0.0:
+			charge = 0.0          # sort instantané mais chargeable : on passe directement en charge
+		_charger_main(e, maxf(incante, 0.3))
 		_anneau.visible = true
 		var am: ShaderMaterial = _anneau.material_override
 		am.set_shader_parameter("couleur", r.couleur)
 		am.set_shader_parameter("intensite", 2.2)
 
 
+## Coût en mana : selon le rang, la spécialité (affinités) et la maîtrise (−3 % par niveau)
+func cout_sort(r: Dictionary) -> float:
+	var n := maitrise.niveau(String(r.nom))
+	return round(Specialites.cout_sort(int(r.niveau), duo, String(r.element)) * (1.0 - 0.03 * (n - 1)))
+
+
+## Fin d'incantation : si le sort se charge (maîtrise 3+) et que le clic est tenu, on passe en charge
+func _fin_incantation() -> void:
+	if _sort_en_cours.get("charge_ok", false) and (_clic or force_clic):
+		charge = 0.0
+		if arene:
+			arene.message("Charge…", Color(1, 0.8, 0.5))
+	else:
+		_declencher()
+
+
+## Charge : sans limite de durée, mais la mana s'écoule ; le sort grossit, change de couleur et prend de la masse
+func _charger(dt: float) -> void:
+	if not (_clic or force_clic) or _etourdi > 0.0:
+		_declencher()
+		return
+	if mana_illimitee or mana > _cout_charge * dt:
+		if not mana_illimitee:
+			mana -= _cout_charge * dt
+		charge += dt
+	var r: Dictionary = _sort_en_cours.r
+	var col := Maitrise.couleur_charge(r.couleur, charge)
+	var mc := Maitrise.mult_charge(charge)
+	if _puits:
+		_puits.scale = Vector3.ONE * (0.25 + 0.18 * sqrt(charge))
+		_puits.rotation.y += dt * (6.0 + charge * 2.0)
+		var dm: ShaderMaterial = (_puits.get_node("Disque") as MeshInstance3D).material_override
+		dm.set_shader_parameter("chaud", Color(col.r * 2.5, col.g * 2.0, col.b * 1.8))
+	if not _lentille_main.is_empty():
+		_lentille_main.force = 0.02 + 0.03 * mc.masse
+		_lentille_main.rayon = 0.15 + 0.12 * mc.masse
+		_lentille_main.duree = float(_lentille_main.t) + 1.0
+	if vue:
+		vue.incanter(true, col, int(clampf(3.0 + charge * 2.0, 1.0, 10.0)))
+
+
+## Expérience d'un sort (et un peu pour les sorts de base de ses éléments) ; annonce les niveaux gagnés
+func _xp_sort(nom: String, q: float, elements: Array = []) -> void:
+	for n in maitrise.gagner(nom, q):
+		_annonce_niveau(nom, n)
+	for el in elements:
+		var base: String = Maitrise.BASES.get(String(el), "")
+		if base != "" and base != nom:
+			for n in maitrise.gagner(base, q * 0.25):
+				_annonce_niveau(base, n)
+
+
+func _annonce_niveau(nom: String, n: int) -> void:
+	var t := "%s : maîtrise %d !" % [nom, n]
+	if Maitrise.PALIERS.has(n):
+		t += "   Débloque : " + String(Maitrise.PALIERS[n][0])
+	if arene:
+		arene.message(t, Color(1, 0.85, 0.35))
+	if magie:
+		magie.cercle_runes(global_position, 2.0, Color(1, 0.85, 0.35), 1.2)
+	maitrise.sauver()
+	recompiler()
+
+
+## Les dégâts infligés juste après un sort font progresser ce sort
+func credit_degats(d: float) -> void:
+	if _dernier_t > 0.0 and _dernier_sort != "" and d > 0.0:
+		_xp_sort(_dernier_sort, d * 0.15)
+
+
 func _declencher() -> void:
 	var s := _sort_en_cours
-	var r: Dictionary = s.r
+	var base: Dictionary = s.r
+	var duree_charge := maxf(charge, 0.0)
+	charge = -1.0
+	var r := maitrise.appliquer(base, duree_charge)
 	var c: Dictionary = s.c
 	var v := visee()
 	var depart := main()
@@ -548,6 +644,9 @@ func _declencher() -> void:
 	# le sort part de la main mais naît un peu devant (sinon il éblouit, la main est à 45 cm des yeux)
 	magie.lancer(r, depart + dir * 1.3, v.point, v.collider)
 	_anneau.visible = false
+	_dernier_sort = String(base.nom)
+	_dernier_t = 4.0
+	_xp_sort(_dernier_sort, 10.0 + 2.0 * int(base.niveau) + 4.0 * duree_charge, base.elements)
 	# la répartie
 	surcharge += c.surcharge
 	if c.sang > 0.0:
@@ -710,7 +809,10 @@ func _physics_process(dt: float) -> void:
 			_puits.scale = Vector3.ONE * (0.12 + t * (0.12 + 0.28 * _puits_k))
 			_puits.rotation.y += dt * 6.0
 		if incante <= 0.0:
-			_declencher()
+			_fin_incantation()
+	elif charge >= 0.0:
+		_charger(dt)
+	_dernier_t = maxf(_dernier_t - dt, 0.0)
 	var entree := Vector2.ZERO
 	if actif and _etourdi <= 0.0:
 		if Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
@@ -733,6 +835,8 @@ func _physics_process(dt: float) -> void:
 	var vmax := (COURSE if Input.is_key_pressed(KEY_SHIFT) and actif else MARCHE) * Specialites.vitesse(duo)
 	if incante > 0.0:
 		vmax *= 0.8                  # on incante en courant (à peine ralenti)
+	if charge >= 0.0:
+		vmax *= 0.85
 	if epuise > 0.0:
 		vmax *= 0.6
 	var au_sol := is_on_floor()

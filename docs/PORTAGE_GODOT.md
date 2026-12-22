@@ -44,6 +44,45 @@ L'Arène (`index.html`, `js/`) sert de maquette jouable. Ce document dit comment
 ## Où on en est
 Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour la lancer : ouvrir la scène dans l'éditeur et faire F6, ou `godot --path godot res://scenes/arene.tscn`.
 
+### Rangs, maîtrise et déblocage des sorts (`scripts/arene/maitrise.gd`)
+- **Rang (1 à 10)** = complexité du sort (nombre de runes dans la Forge) : 1 Débutant, 2 Apprenti, 3 Initié, 4 Adepte,
+  5 Expert, 6 Maître, 7 Grand maître, 8 Archimage, 9 Légende, 10 Dieu. Il fixe la puissance de départ et la répartie.
+  Ce qu'on appelait « niveau » d'un sort est devenu son rang.
+- **Maîtrise (niveau 1 à 10)** : chaque sort progresse **en s'en servant** (chaque lancer, chaque dégât infligé dans les
+  4 s qui suivent, la durée de charge) ; lancer une fusion fait aussi progresser un peu les sorts de base de ses éléments.
+  Chaque niveau renforce le sort en crescendo (puissance ×1 au niveau 1, ×1,5 au 4, ×2,2 au 7, ×2,9 au 10 ; zone, vitesse,
+  durée en hausse ; incantation, surcharge et coût en mana en baisse). Paliers :
+  - **maîtrise 3 : charge infinie** : maintenir le clic. Le sort grossit, accélère et gagne en puissance sans limite
+    (chaque seconde rapporte un peu moins que la précédente, la mana s'écoule pendant la charge), il **change de couleur**
+    (rouge, orange, jaune, blanc, bleu, violet, comme une étoile qui chauffe) et **prend de la masse** : il courbe l'espace
+    autour de lui, et assez chargé il aspire ce qu'il frôle en vol ;
+  - **maîtrise 5** : un projectile, rayon, frappe ou orbe de plus ;
+  - **maîtrise 7** : éclats à l'impact ;
+  - **maîtrise 10** : l'impact ouvre une petite singularité (deux secondes) qui aspire tout puis souffle.
+- **Déblocage** : on commence avec les sorts de base (un élément seul, rang 1 : Boule de feu, Éclat de givre, Étincelle,
+  Rafale, Caillou, Trait de lumière, Pulsion du vide, Missile arcanique, Saignée). Un sort de rang R demande, pour chacun de
+  ses éléments, le sort de base de cet élément à la **maîtrise R − 1**. Exemple : Tornade de feu (rang 5) demande Boule de
+  feu niv 4 et Rafale niv 4 ; Fusion nucléaire (rang 10, Dieu) demande Boule de feu et Trait de lumière niv 9.
+- Interface : barre de sorts avec rang (R1…R10), maîtrise (m1…m10), barre d'expérience et cadenas ; fiche du sort et
+  Forge avec les paliers, ce qu'il manque pour débloquer, rang de chaque recette ; anneaux de charge autour du viseur.
+  La progression est sauvegardée (`user://maitrise.json`). **N** : tout débloquer pour essayer.
+
+### Rendu dessin animé et animations
+Captures : `docs/captures/godot/maitrise/` (rendu toon, planche d'animations, charge, déblocage, Forge).
+- **Shader toon** (`shaders/toon.gdshader`) sur les personnages et monstres low poly et sur les bras en première
+  personne : deux aplats de lumière bien tranchés, ombres colorées (teinte complémentaire), reflet de bord côté
+  éclairé, petit reflet brillant net, et texture peinte simulée (coups de pinceau, taches, dessus plus clair,
+  dessous plus chaud). **Contour noir** (`shaders/contour.gdshader`, coque inversée regonflée depuis le centre de la
+  pièce pour ne pas se fendre aux arêtes, plus épais de loin). Conversion automatique : `Toon.appliquer(noeud)`.
+- **Animations fluides façon dessin animé** (`pantin.gd`) : plus d'image par image ; chaque pièce suit sa pose par un
+  ressort un peu mou qui dépasse et revient ; têtes, ailes, queues et écharpes plus molles (elles traînent derrière le
+  mouvement) ; **écrasement-étirement** de tout le corps à volume constant (atterrissage, coup reçu, frappe) ;
+  inclinaison selon la vitesse.
+- **Monstres** : **anticipation** avant chaque coup (le gobelin lève son gourdin très haut derrière la tête en se
+  tassant, le golem lève les deux poings, l'œil recule ailes repliées), puis frappe étirée avec dépassement ; démarche
+  sautillante écrasée à chaque pas ; le champignon s'écrase avant le bond, s'étire en montant, son chapeau traîne ;
+  touchés, ils s'écrasent, partent en arrière et la tête suit avec retard ; respiration au repos.
+
 ### Première personne, déplacements rapides, bestiaire low poly
 - **Le jeu se joue en première personne uniquement** (la vue 2.5D et la vue épaule ont été retirées). On voit les deux bras
   du mage low poly : le bâton dans la main droite, la main gauche qui lance les sorts. Le corps n'est visible que par son ombre.
@@ -124,9 +163,9 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 | `scripts/arene/hud.gd` | Barre des 6 sorts (runes de chaque sort), fiche du sort avec sa répartie, vie, surcharge, viseur |
 | `shaders/` | `distorsion_ecran`, `refraction`, `faille`, `runes_cercle`, `couronne`, `tornade`, `bouclier`, `rayon`, `lame`, `etoile`, `impact`, `trou_noir`, `disque`, `champignon` |
 
-Commandes : souris pour regarder, ZQSD/WASD, Maj sprint, Espace (maintenu : sauts enchaînés, en l'air : double saut), Ctrl glissade, A (Q en AZERTY) esquive, **clic gauche sort**, clic droit coup de bâton, 1 à 6 choisir, Tab Forge, F distorsion, C fiche personnage, M mana illimitée, B objet en main, H vagues de monstres.
+Commandes : souris pour regarder, ZQSD/WASD, Maj sprint, Espace (maintenu : sauts enchaînés, en l'air : double saut), Ctrl glissade, A (Q en AZERTY) esquive, **clic gauche sort**, clic droit coup de bâton, 1 à 6 choisir, Tab Forge, F distorsion, C fiche personnage, M mana illimitée, N tout débloquer (essai), B objet en main, H vagues de monstres. **Clic gauche maintenu** : charger le sort (maîtrise 3+).
 
-Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--distorsion=0|1|1.6] [--scenario=fps,chocs,vue,forge,boule,tornade,faille,tempete,lames,orbes,singularite,eclipse,soleil,jugement,pics,bouclier,trou_noir]`.
+Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--distorsion=0|1|1.6] [--scenario=maitrise,cartoon,fps,chocs,vue,forge,boule,tornade,faille,tempete,lames,orbes,singularite,eclipse,soleil,jugement,pics,bouclier,trou_noir]`.
 
 Captures (rendu logiciel, sans carte graphique) : [`docs/captures/godot/2d5/`](captures/godot/2d5/) pour la vue 2.5D et la Forge, [`docs/captures/godot/distorsion/`](captures/godot/distorsion/) pour les distorsions (à gauche sans, à droite avec), [`docs/captures/godot/`](captures/godot/) pour la première version.
 

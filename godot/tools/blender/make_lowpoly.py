@@ -47,6 +47,8 @@ def mats_lp():
 # ----------------------------------------------------------------------------- primitives low poly (facettes plates)
 
 def _fin(nom, bm, mat):
+    # normales vers l'extérieur partout (indispensable au contour « coque inversée » du rendu dessin animé)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     return new_obj(nom, bm, mat, smooth=False)
 
 

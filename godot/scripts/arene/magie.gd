@@ -128,6 +128,8 @@ func impact(pos: Vector3, r: Dictionary, k: float, petit := false, ami := true, 
 			var vise := c.ragdoll.centre() if c.ragdoll.actif else c.global_position + Vector3.UP
 			Vfx.eclair(self, pos + Vector3.UP * 0.5, vise, r.couleur, 0.06, 0.3)
 			get_tree().create_timer(0.12).timeout.connect(func(): impact(vise, r, k * 0.8, true, ami, chaine - 1))
+	if r.get("singularite", false) and not petit:
+		singularite_mini(pos, r)
 	if els.has("sang") and total > 0.0 and lanceur and lanceur.has_method("soigner"):
 		lanceur.soigner(total * 0.25)
 
@@ -236,6 +238,14 @@ func projectile(depart: Vector3, dir: Vector3, r: Dictionary, k: float, taille :
 	add_child(p)
 	p.global_position = depart
 	trainee(p, col, rayon * 2.0)
+	var masse: float = r.get("masse", 0.0)
+	if masse > 0.05:
+		# sort chargé : il a de la masse, l'espace se courbe autour, et au-delà il aspire ce qu'il frôle
+		Distorsion.lentille(depart, rayon * (3.0 + 3.0 * masse), rayon * (0.5 + 0.9 * masse), 6.0, p, 0.05)
+		if masse > 0.4:
+			sorts.puits(depart, 2.0 + 2.5 * masse, 1.0, 8.0 + 10.0 * masse, 6.0, p)
+		l.light_energy = 2.5 + 3.0 * masse
+		l.omni_range = 5.0 + 4.0 * masse
 	return p
 
 
@@ -1581,3 +1591,36 @@ static func _texture_bruit() -> NoiseTexture2D:
 		nt.noise = fn
 		_bruit = nt
 	return _bruit
+
+
+## Maîtrise 10 : l'impact ouvre un petit trou noir (deux secondes) qui aspire tout, puis se referme
+func singularite_mini(pos: Vector3, r: Dictionary) -> void:
+	var c := pos + Vector3.UP * 1.0
+	var noir := StandardMaterial3D.new()
+	noir.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	noir.albedo_color = Color(0, 0, 0)
+	var s := _sphere(c, 0.5, noir)
+	s.scale = Vector3.ONE * 0.05
+	var disque := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1, 1)
+	disque.mesh = pm
+	var dm := ShaderMaterial.new()
+	dm.shader = load("res://shaders/disque.gdshader")
+	var col: Color = r.couleur
+	dm.set_shader_parameter("chaud", Color(col.r * 2.2, col.g * 1.8, col.b * 1.5))
+	disque.material_override = dm
+	disque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	s.add_child(disque)
+	disque.scale = Vector3.ONE * 6.0
+	disque.rotation = Vector3(0.35, 0, 0.2)
+	var tw := s.create_tween()
+	tw.tween_property(s, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.7)
+	tw.tween_property(s, "scale", Vector3.ONE * 0.02, 0.2).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		Vfx.onde(self, c, col, 6.0, 0.35)
+		sorts.souffle(c, 4.0, 12.0, 20.0 * float(r.puissance), false, 0.6, true)
+		s.queue_free())
+	sorts.puits(c, 6.0 * float(r.zone), 2.0, 40.0, 2.1, s)
+	Distorsion.lentille(c, 3.5, 0.9, 2.2, s, 0.25, true)

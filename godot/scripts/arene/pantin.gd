@@ -1,25 +1,36 @@
 class_name Pantin
 extends Node3D
-## Un modèle low poly en pièces détachées (tools/blender/make_lowpoly.py), animé par code :
-## chaque pièce (corps, tete, bras_g, pied_d, aile_g…) a son pivot sur l'articulation ; on lui applique
-## une rotation, un décalage et une échelle par-dessus sa pose de repos.
-## Option « image par image » : la pose n'est recalculée que 12 fois par seconde, ce qui donne un mouvement
-## un peu saccadé, façon animation en volume (stop-motion), très lisible quand il y a beaucoup de monde.
+## Un modèle low poly en pièces détachées (tools/blender/make_lowpoly.py), animé par code façon dessin animé.
+## Chaque pièce (corps, tete, bras_g, pied_d, aile_g…) a son pivot sur l'articulation. L'animation donne une
+## pose CIBLE (rotation, décalage, échelle) ; la pièce la suit par un ressort amorti mais un peu mou : elle dépasse,
+## revient, rebondit (les têtes, ailes, queues et écharpes sont plus molles et traînent derrière le mouvement).
+## Le pantin entier a aussi un ressort d'écrasement-étirement (impact(), atterrissage, coup reçu…).
 
-const IMAGES_PAR_SECONDE := 12.0
+const RAIDEUR := {"corps": 320.0, "tete": 150.0, "aile_g": 220.0, "aile_d": 220.0, "queue": 90.0, "echarpe": 70.0, "baton": 200.0}
+const RAIDEUR_DEF := 260.0
+const AMORTI := 0.42            # < 1 : ça dépasse un peu (1 = pile sans rebond)
+## pièces portées par le corps : quand le corps s'écrase ou s'étire, elles montent et descendent avec lui
+const PORTEES := ["tete", "bras_g", "bras_d", "echarpe", "aile_g", "aile_d", "queue"]
 
 static var _scenes := {}
 
 var pieces := {}            # nom -> Node3D
 var _repos := {}            # nom -> Transform3D
-var saccade := true
-var _accu := 0.0
+var _etat := {}             # nom -> {r, vr, d, vd, e, ve, rc, dc, ec}
+var saccade := false
 var _flash := 0.0
 var _mats_flash: Array[MeshInstance3D] = []
 static var _mat_blanc: StandardMaterial3D
+# écrasement global : s > 0 étiré, s < 0 écrasé
+var _s := 0.0
+var _vs := 0.0
+var _base_scale := Vector3.ONE
+var _penche := Vector3.ZERO
+var _vpenche := Vector3.ZERO
+var penche_cible := Vector3.ZERO     # inclinaison globale (vitesse, coup reçu)
 
 
-func charger(nom: String) -> bool:
+func charger(nom: String, toon := true) -> bool:
 	var chemin := "res://assets/arsenal/lowpoly/%s.glb" % nom
 	if not _scenes.has(chemin):
 		if not ResourceLoader.exists(chemin):
@@ -32,34 +43,99 @@ func charger(nom: String) -> bool:
 		if nn in ["corps", "tete", "bras_g", "bras_d", "pied_g", "pied_d", "aile_g", "aile_d", "queue", "echarpe", "baton"]:
 			pieces[nn] = n
 			_repos[nn] = (n as Node3D).transform
+			_etat[nn] = {"r": Vector3.ZERO, "vr": Vector3.ZERO, "d": Vector3.ZERO, "vd": Vector3.ZERO, "e": Vector3.ONE, "ve": Vector3.ZERO,
+				"rc": Vector3.ZERO, "dc": Vector3.ZERO, "ec": Vector3.ONE}
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		_mats_flash.append(mi)
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if toon:
+		Toon.appliquer(m, 0.012, false)
 	return true
 
 
-## Faut-il recalculer la pose à cette image ? (12 fois par seconde si saccade)
+## Compatibilité : l'animation est maintenant continue (toujours vrai), le clignotement se gère ici
 func tic(dt: float) -> bool:
 	if _flash > 0.0:
 		_flash -= dt
 		if _flash <= 0.0:
 			for mi in _mats_flash:
 				mi.material_overlay = null
-	if not saccade:
-		return true
-	_accu += dt
-	if _accu >= 1.0 / IMAGES_PAR_SECONDE:
-		_accu = fmod(_accu, 1.0 / IMAGES_PAR_SECONDE)
-		return true
-	return false
+	return true
 
 
+## Pose cible d'une pièce (le ressort l'y amène)
 func poser(nom: String, rot := Vector3.ZERO, decal := Vector3.ZERO, echelle := Vector3.ONE) -> void:
-	if not pieces.has(nom):
+	if not _etat.has(nom):
 		return
-	var r: Transform3D = _repos[nom]
-	var b := r.basis * Basis.from_euler(rot) * Basis.from_scale(echelle)
-	(pieces[nom] as Node3D).transform = Transform3D(b, r.origin + decal)
+	var e: Dictionary = _etat[nom]
+	e.rc = rot
+	e.dc = decal
+	e.ec = echelle
+
+
+## Pose immédiate, sans ressort
+func figer(nom: String, rot := Vector3.ZERO, decal := Vector3.ZERO, echelle := Vector3.ONE) -> void:
+	poser(nom, rot, decal, echelle)
+	if _etat.has(nom):
+		var e: Dictionary = _etat[nom]
+		e.r = rot
+		e.d = decal
+		e.e = echelle
+
+
+## Coup d'écrasement (force < 0) ou d'étirement (force > 0) sur tout le pantin
+func impact(force: float) -> void:
+	_vs += force
+
+
+## Secousse d'inclinaison (coup reçu : on part en arrière)
+func secouer(v: Vector3) -> void:
+	_vpenche += v
+
+
+func _physics_process(dt: float) -> void:
+	if not visible:
+		return
+	dt = minf(dt, 1.0 / 30.0)
+	for nom in _etat:
+		var e: Dictionary = _etat[nom]
+		var k: float = RAIDEUR.get(nom, RAIDEUR_DEF)
+		var c := 2.0 * sqrt(k) * AMORTI
+		e.vr += ((e.rc - e.r) * k - e.vr * c) * dt
+		e.r += e.vr * dt
+		# les déplacements suivent plus serré que les rotations (la tête traîne en tournant, pas en hauteur)
+		var kd := maxf(k, 300.0)
+		var cd := 2.0 * sqrt(kd) * 0.6
+		e.vd += ((e.dc - e.d) * kd - e.vd * cd) * dt
+		e.d += e.vd * dt
+		e.ve += ((e.ec - e.e) * k - e.ve * c) * dt
+		e.e += e.ve * dt
+	var ec: Vector3 = _etat["corps"].e if _etat.has("corps") else Vector3.ONE
+	var dc: Vector3 = _etat["corps"].d if _etat.has("corps") else Vector3.ZERO
+	for nom in _etat:
+		var e: Dictionary = _etat[nom]
+		var r: Transform3D = _repos[nom]
+		var sc: Vector3 = e.e
+		sc = sc.max(Vector3.ONE * 0.05)
+		var b := r.basis * Basis.from_euler(e.r) * Basis.from_scale(sc)
+		var o: Vector3 = r.origin + e.d
+		if nom in PORTEES and _repos.has("corps"):
+			var h: float = r.origin.y - (_repos["corps"] as Transform3D).origin.y
+			o.y += (ec.y - 1.0) * h
+		(pieces[nom] as Node3D).transform = Transform3D(b, o)
+	# écrasement-étirement global, volume conservé
+	var ks := 200.0
+	_vs += (-_s * ks - _vs * 2.0 * sqrt(ks) * 0.3) * dt
+	_s = clampf(_s + _vs * dt, -0.45, 0.6)
+	var kp := 140.0
+	_vpenche += ((penche_cible - _penche) * kp - _vpenche * 2.0 * sqrt(kp) * 0.4) * dt
+	_penche += _vpenche * dt
+	for ch in get_children():
+		if ch is Node3D and ch.get_child_count() > 0 and not (ch is Timer):
+			var n3 := ch as Node3D
+			n3.scale = Vector3(1.0 - _s * 0.5, 1.0 + _s, 1.0 - _s * 0.5)
+			n3.rotation = Vector3(_penche.x, 0.0, _penche.z)
+			break
 
 
 ## Clignote en blanc (coup reçu)

@@ -20,6 +20,9 @@ var _xp := 5.0
 var _t := 0.0
 var _recul := Vector3.ZERO
 var _frappe := 0.0
+var _armer := 0.0            # anticipation : il prend son élan avant de frapper (dessin animé)
+var _coup := 0.0             # vient d'être touché (recul de la tête, grimace)
+var _au_sol := true
 var _saut := 0.0             # champignon : phase de bond
 var _vol := 0.0
 var horde: Node
@@ -66,6 +69,7 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		return
 	pv -= degats
 	touche.emit(self, degats)
+	get_tree().call_group("joueur", "credit_degats", minf(degats, maxf(pv + degats, 0.0)))
 	_cumul += degats
 	if _t_chiffre <= 0.0 or degats >= 25.0:
 		Vfx.nombre(get_parent(), global_position + Vector3.UP * 1.3, _cumul)
@@ -74,6 +78,11 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	projeter(impulsion)
 	if pantin and degats > 0.0:
 		pantin.flash()
+		# réaction de dessin animé : écrasé, il part en arrière, la tête suit avec retard
+		pantin.impact(-clampf(degats / 30.0, 0.15, 0.6))
+		var loc := pantin.global_transform.basis.inverse() * impulsion.normalized() if impulsion.length() > 0.01 else Vector3(0, 0, -1)
+		pantin.secouer(Vector3(-loc.z, 0, loc.x) * clampf(degats / 10.0, 2.0, 9.0))
+		_coup = 0.35
 	if pv <= 0.0:
 		mort = true
 		vaincu.emit(self)
@@ -126,10 +135,17 @@ func _physics_process(dt: float) -> void:
 				v = vers * (_vitesse * 1.8 if en_l_air else 0.0)
 			_:
 				v = vers * _vitesse
-		if dist < 1.0 + float(ESPECES[espece][3]):
+		if dist < 1.0 + float(ESPECES[espece][3]) or _armer > 0.0:
 			v = Vector3.ZERO
-			if _frappe <= 0.0 and joueur.has_method("subir"):
-				_frappe = 1.0
+			if _frappe <= 0.0 and _armer <= 0.0 and joueur.has_method("subir"):
+				_armer = 0.4          # anticipation : il se tasse et arme son coup…
+	if _armer > 0.0:
+		_armer -= dt
+		if _armer <= 0.0 and _etourdi <= 0.0 and _gel <= 0.0:
+			# …puis frappe (étirement vers l'avant)
+			_frappe = 1.0
+			pantin.impact(0.45)
+			if dist < 1.6 + float(ESPECES[espece][3]) and joueur and joueur.has_method("subir"):
 				joueur.subir(_degats, vers * 3.0)
 	v += _recul + _poussee
 	_recul = _recul.move_toward(Vector3.ZERO, 22.0 * dt)
@@ -143,10 +159,17 @@ func _physics_process(dt: float) -> void:
 	else:
 		velocity.y -= 19.0 * dt
 	move_and_slide()
+	var sol := is_on_floor()
+	if sol and not _au_sol and espece != "oeil_volant":
+		pantin.impact(-0.35)          # atterrissage : écrasé
+	_au_sol = sol
+	_coup = maxf(_coup - dt, 0.0)
 	if global_position.distance_to(Vector3.ZERO) > 60.0 or global_position.y < -10.0:
 		queue_free()
 	if vers.length() > 0.1 and _gel <= 0.0:
 		pantin.rotation.y = lerp_angle(pantin.rotation.y, atan2(vers.x, vers.z), 1.0 - exp(-dt * 10.0))
+	var vl := pantin.global_transform.basis.inverse() * Vector3(velocity.x, 0, velocity.z)
+	pantin.penche_cible = Vector3(clampf(vl.z * 0.04, -0.25, 0.25), 0, clampf(-vl.x * 0.04, -0.2, 0.2))
 	if pantin.tic(dt) and _gel <= 0.0:
 		_animer(Vector3(velocity.x, 0, velocity.z).length())
 
@@ -155,38 +178,62 @@ func _physics_process(dt: float) -> void:
 func _animer(vit: float) -> void:
 	var t := _t
 	var p := pantin
-	var attaque := clampf((_frappe - 0.7) / 0.3, 0.0, 1.0)     # bras levé puis abattu au début de la frappe
+	# anticipation (0 → 1 pendant qu'il arme), frappe (1 → 0 juste après le coup)
+	var arme := 1.0 - clampf(_armer / 0.4, 0.0, 1.0) if _armer > 0.0 else 0.0
+	var frappe := clampf((_frappe - 0.75) / 0.25, 0.0, 1.0)
+	var touche := clampf(_coup / 0.35, 0.0, 1.0)
+	var respire := sin(t * 3.0)
+	var marche := clampf(vit / 3.0, 0.0, 1.0)
 	match espece:
 		"gobelin":
-			var c := t * (4.0 + vit * 1.6)
+			var c := t * (5.0 + vit * 1.8)
 			var pas := sin(c)
-			p.poser("corps", Vector3(0.15 * clampf(vit / 4.0, 0, 1), 0, pas * 0.18), Vector3(0, absf(cos(c)) * 0.06, 0))
-			p.poser("tete", Vector3(-0.1 + sin(c * 2.0) * 0.08, sin(c * 0.5) * 0.2, -pas * 0.12))
-			p.poser("pied_g", Vector3(pas * 0.7, 0, 0), Vector3(0, maxf(-pas, 0.0) * 0.08, 0))
-			p.poser("pied_d", Vector3(-pas * 0.7, 0, 0), Vector3(0, maxf(pas, 0.0) * 0.08, 0))
-			p.poser("bras_g", Vector3(-pas * 0.6, 0, -0.2))
-			p.poser("bras_d", Vector3(pas * 0.5 - attaque * 2.4 + (1.0 - attaque) * (0.6 if _frappe > 0.4 else 0.0), 0, 0.2))
+			var rebond := absf(cos(c))
+			# démarche sautillante : écrasé à chaque pas, étiré entre deux
+			p.poser("corps", Vector3(0.2 * marche - arme * 0.35 + frappe * 0.5, 0, pas * 0.22 * marche),
+				Vector3(0, rebond * 0.1 * marche - arme * 0.06, 0),
+				Vector3(1.0 + (1.0 - rebond) * 0.1 * marche + arme * 0.12, 1.0 - (1.0 - rebond) * 0.12 * marche + respire * 0.03 - arme * 0.15 + frappe * 0.12, 1.0 + arme * 0.12))
+			p.poser("tete", Vector3(-0.12 + sin(c * 2.0) * 0.1 * marche - touche * 0.6 + arme * 0.25, sin(t * 0.7) * 0.3 * (1.0 - marche), -pas * 0.18 * marche),
+				Vector3(0, respire * 0.015, 0), Vector3.ONE * (1.0 + touche * 0.15))
+			p.poser("pied_g", Vector3(pas * 0.9 * marche, 0, 0), Vector3(0, maxf(-pas, 0.0) * 0.12 * marche, 0))
+			p.poser("pied_d", Vector3(-pas * 0.9 * marche, 0, 0), Vector3(0, maxf(pas, 0.0) * 0.12 * marche, 0))
+			p.poser("bras_g", Vector3(-pas * 0.8 * marche + arme * 0.6, 0, -0.25 - arme * 0.3))
+			# gourdin : levé très haut derrière la tête (anticipation), puis abattu avec dépassement
+			p.poser("bras_d", Vector3(pas * 0.7 * marche - arme * 2.8 + frappe * 1.3, 0, 0.25 + arme * 0.2), Vector3.ZERO, Vector3(1.0, 1.0 + frappe * 0.25, 1.0))
 		"champignon":
-			var s := _saut
-			var tasse := clampf(1.0 - absf(s - 0.15) / 0.15, 0.0, 1.0)   # se tasse avant de sauter
-			var haut := sin(clampf((s - 0.3) / 0.55, 0.0, 1.0) * PI)
-			var etire := haut * 0.25
-			p.poser("corps", Vector3.ZERO, Vector3(0, haut * 0.55, 0), Vector3(1.0 + tasse * 0.3 - etire * 0.3, 1.0 - tasse * 0.35 + etire, 1.0 + tasse * 0.3 - etire * 0.3))
-			p.poser("tete", Vector3(sin(t * 9.0) * 0.12 * haut, 0, cos(t * 7.0) * 0.12), Vector3(0, haut * 0.55 - tasse * 0.12, 0), Vector3(1.0 + tasse * 0.15, 1.0 - tasse * 0.2, 1.0 + tasse * 0.15))
-			p.poser("pied_g", Vector3(-haut * 0.6, 0, 0), Vector3(0, haut * 0.5, 0))
-			p.poser("pied_d", Vector3(-haut * 0.6, 0, 0), Vector3(0, haut * 0.5, 0))
+			var s2 := _saut
+			var tasse := clampf(1.0 - absf(s2 - 0.15) / 0.15, 0.0, 1.0)
+			var haut := sin(clampf((s2 - 0.3) / 0.55, 0.0, 1.0) * PI)
+			var monte := clampf((s2 - 0.3) / 0.25, 0.0, 1.0) * (1.0 - clampf((s2 - 0.55) / 0.1, 0.0, 1.0))
+			var etire := monte * 0.35
+			p.poser("corps", Vector3(-arme * 0.3 + frappe * 0.4, 0, 0), Vector3(0, haut * 0.6, 0),
+				Vector3(1.0 + tasse * 0.35 - etire * 0.3 + arme * 0.2, 1.0 - tasse * 0.4 + etire - arme * 0.3 + frappe * 0.3 + respire * 0.03, 1.0 + tasse * 0.35 - etire * 0.3 + arme * 0.2))
+			# le chapeau traîne derrière : il s'écrase quand le corps monte, s'évase quand il retombe
+			p.poser("tete", Vector3(sin(t * 9.0) * 0.1 * haut - touche * 0.5, 0, cos(t * 7.0) * 0.1), Vector3(0, haut * 0.6, 0),
+				Vector3(1.0 + tasse * 0.2 + etire * 0.25 + touche * 0.2, 1.0 - tasse * 0.25 - etire * 0.2, 1.0 + tasse * 0.2 + etire * 0.25 + touche * 0.2))
+			p.poser("pied_g", Vector3(-haut * 0.7, 0, -haut * 0.3), Vector3(0, haut * 0.5, 0))
+			p.poser("pied_d", Vector3(-haut * 0.7, 0, haut * 0.3), Vector3(0, haut * 0.5, 0))
 		"oeil_volant":
-			var b := sin(t * 18.0)
-			p.poser("corps", Vector3(0.25 * clampf(vit / 6.0, 0, 1), 0, sin(t * 2.0) * 0.15), Vector3(0, sin(t * 3.0) * 0.12 - 0.1, 0), Vector3.ONE * (1.0 + attaque * 0.25))
-			p.poser("aile_g", Vector3(0, 0, -b * 0.9), Vector3(0, sin(t * 3.0) * 0.12 - 0.1, 0))
-			p.poser("aile_d", Vector3(0, 0, b * 0.9), Vector3(0, sin(t * 3.0) * 0.12 - 0.1, 0))
-			p.poser("queue", Vector3(sin(t * 5.0) * 0.4, sin(t * 4.0) * 0.5, 0), Vector3(0, sin(t * 3.0) * 0.12 - 0.1, 0))
+			var b := sin(t * 16.0)
+			var flotte := sin(t * 3.0) * 0.15 - 0.1
+			# piqué : il recule (anticipation) puis fonce en avant, ailes collées
+			p.poser("corps", Vector3(0.3 * marche - arme * 0.5 + frappe * 0.6, 0, sin(t * 2.0) * 0.15),
+				Vector3(0, flotte, -arme * 0.25 + frappe * 0.35), Vector3.ONE * (1.0 - arme * 0.15 + frappe * 0.3 + touche * 0.25))
+			var ailes := b * (0.9 - arme * 0.5) - arme * 0.6
+			p.poser("aile_g", Vector3(0, 0, -ailes), Vector3(0, flotte, -arme * 0.25 + frappe * 0.35))
+			p.poser("aile_d", Vector3(0, 0, ailes), Vector3(0, flotte, -arme * 0.25 + frappe * 0.35))
+			p.poser("queue", Vector3(sin(t * 5.0) * 0.5, sin(t * 4.0) * 0.6, 0), Vector3(0, flotte, -arme * 0.25 + frappe * 0.35))
 		"cristallin":
-			var c := t * (2.2 + vit * 0.9)
+			var c := t * (2.4 + vit * 1.0)
 			var pas := sin(c)
-			p.poser("corps", Vector3(0.12, pas * 0.12, pas * 0.12), Vector3(0, absf(cos(c)) * 0.05, 0))
-			p.poser("tete", Vector3(0, -pas * 0.15, 0))
-			p.poser("pied_g", Vector3(pas * 0.45, 0, 0), Vector3(0, maxf(-pas, 0.0) * 0.12, 0))
-			p.poser("pied_d", Vector3(-pas * 0.45, 0, 0), Vector3(0, maxf(pas, 0.0) * 0.12, 0))
-			p.poser("bras_g", Vector3(-pas * 0.5 - attaque * 2.0, 0, -0.15))
-			p.poser("bras_d", Vector3(pas * 0.5 - attaque * 2.0, 0, 0.15))
+			var lourd := absf(sin(c))
+			# lourd : il bascule d'un pied sur l'autre, chaque pas l'écrase un peu
+			p.poser("corps", Vector3(0.12 - arme * 0.3 + frappe * 0.45, pas * 0.15 * marche, pas * 0.16 * marche),
+				Vector3(0, (1.0 - lourd) * 0.06 * marche - arme * 0.1, 0),
+				Vector3(1.0 + arme * 0.12, 1.0 + respire * 0.02 - arme * 0.12 + frappe * 0.1 - (1.0 - lourd) * 0.05 * marche, 1.0 + arme * 0.12))
+			p.poser("tete", Vector3(-touche * 0.5 + arme * 0.2, -pas * 0.2 * marche, 0))
+			p.poser("pied_g", Vector3(pas * 0.5 * marche, 0, 0), Vector3(0, maxf(-pas, 0.0) * 0.16 * marche, 0))
+			p.poser("pied_d", Vector3(-pas * 0.5 * marche, 0, 0), Vector3(0, maxf(pas, 0.0) * 0.16 * marche, 0))
+			# les deux poings levés (anticipation), puis abattus ensemble
+			p.poser("bras_g", Vector3(pas * 0.5 * marche - arme * 2.6 + frappe * 1.4, 0, -0.15 - arme * 0.2))
+			p.poser("bras_d", Vector3(-pas * 0.5 * marche - arme * 2.6 + frappe * 1.4, 0, 0.15 + arme * 0.2))

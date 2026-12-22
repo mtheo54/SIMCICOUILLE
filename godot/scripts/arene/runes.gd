@@ -48,7 +48,18 @@ const VOISINS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -
 
 ## Recettes toutes prêtes (aussi dans la Forge, onglet « Recettes »). Chemin = liste de [case, rune].
 const RECETTES := [
-	{"nom": "Boule de feu", "chemin": [[Vector2i(1, -2), "feu"], [Vector2i(1, -1), "projectile"], [Vector2i(0, -1), "ampleur"], [Vector2i(1, 0), "eclats"]]},
+	# sorts de base (rang 1 : un élément seul, lancé en projectile)
+	{"nom": "Boule de feu", "chemin": [[Vector2i(1, -2), "feu"]]},
+	{"nom": "Éclat de givre", "chemin": [[Vector2i(1, -2), "glace"]]},
+	{"nom": "Étincelle", "chemin": [[Vector2i(1, -2), "foudre"]]},
+	{"nom": "Rafale", "chemin": [[Vector2i(1, -2), "vent"]]},
+	{"nom": "Caillou", "chemin": [[Vector2i(1, -2), "terre"]]},
+	{"nom": "Trait de lumière", "chemin": [[Vector2i(1, -2), "lumiere"]]},
+	{"nom": "Pulsion du vide", "chemin": [[Vector2i(1, -2), "vide"]]},
+	{"nom": "Missile arcanique", "chemin": [[Vector2i(1, -2), "arcane"]]},
+	{"nom": "Saignée", "chemin": [[Vector2i(1, -2), "sang"]]},
+	# sorts plus avancés (rang 2 et plus : ils demandent la maîtrise des sorts de base de leurs éléments)
+	{"nom": "Grosse boule de feu", "chemin": [[Vector2i(1, -2), "feu"], [Vector2i(1, -1), "projectile"], [Vector2i(0, -1), "ampleur"], [Vector2i(1, 0), "eclats"]]},
 	{"nom": "Tornade glacée", "chemin": [[Vector2i(1, -2), "glace"], [Vector2i(1, -1), "vent"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "ampleur"], [Vector2i(2, -1), "duree"]]},
 	{"nom": "Tempête", "chemin": [[Vector2i(1, -2), "foudre"], [Vector2i(1, -1), "vent"], [Vector2i(1, 0), "pluie"], [Vector2i(0, 0), "multi"], [Vector2i(2, -1), "multi"], [Vector2i(0, 1), "chaine"]]},
 	{"nom": "Faille", "chemin": [[Vector2i(1, -2), "arcane"], [Vector2i(1, -1), "faille"]]},
@@ -72,7 +83,7 @@ const RECETTES := [
 ]
 
 ## Les 6 emplacements de départ (touches 1 à 6)
-const DEPART := ["Boule de feu", "Tornade glacée", "Tempête", "Faille", "Éclipse", "Singularité"]
+const DEPART := ["Boule de feu", "Éclat de givre", "Étincelle", "Rafale", "Missile arcanique", "Pulsion du vide"]
 
 
 static func type_de(id: String) -> String:
@@ -230,6 +241,8 @@ static func compiler(grille: Dictionary) -> Dictionary:
 	}
 	r.combo = _combo(elements, forme, m)
 	r.nom = r.combo if r.combo != "" else _nom_simple(elements, forme)
+	if runes.size() == 1:
+		r.nom = Maitrise.BASES.get(elements[0], r.nom)
 	# une grille identique à une recette connue garde le nom de la recette
 	for rc in RECETTES:
 		if rc.chemin.size() == grille.size():

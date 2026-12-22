@@ -70,6 +70,16 @@ func _draw() -> void:
 		var sc: Color = rec.couleur
 		draw_arc(vc, 22.0, -PI / 2, -PI / 2 + TAU * t, 48, sc.lightened(0.3), 4.0)
 		_texte(vc + Vector2(-100, 48), "Incantation…", 16, sc.lightened(0.4), HORIZONTAL_ALIGNMENT_CENTER, 200)
+	# charge : anneaux qui s'empilent (un tour par seconde), dans la couleur de la charge
+	if joueur.charge >= 0.0:
+		var ch: float = joueur.charge
+		var cc := Maitrise.couleur_charge(rec.couleur, ch)
+		var tours := int(ch)
+		for k in mini(tours, 8):
+			draw_arc(vc, 24.0 + k * 5.0, 0, TAU, 48, Color(cc, 0.55), 2.5)
+		draw_arc(vc, 24.0 + mini(tours, 8) * 5.0, -PI / 2, -PI / 2 + TAU * fmod(ch, 1.0), 48, cc.lightened(0.2), 4.0)
+		var mc := Maitrise.mult_charge(ch)
+		_texte(vc + Vector2(-140, 78 + mini(tours, 8) * 5.0), "CHARGE %.1f s   ×%.1f puissance   masse %.2f" % [ch, mc.puissance, mc.masse], 15, cc.lightened(0.3), HORIZONTAL_ALIGNMENT_CENTER, 280)
 	# barre de sorts (les 6 sorts fabriqués dans la Forge)
 	var n := joueur.recettes.size()
 	var w := 118.0
@@ -94,9 +104,19 @@ func _draw() -> void:
 			var pp := r.position + Vector2(w * 0.5, 38) + Vector2(cos(ang), sin(ang)) * 31.0
 			draw_circle(pp, 3.2, Runes.couleur_de(String(runes[j + 1])))
 		_texte(r.position + Vector2(8, 18), str(i + 1), 14, Color(1, 1, 1, 0.7))
-		var niv: int = s.niveau
-		_texte(r.position + Vector2(0, 18), "niv %d" % niv, 13, _couleur_niveau(niv), HORIZONTAL_ALIGNMENT_RIGHT, w - 8)
-		_texte(r.position + Vector2(0, 84), s.nom, 12, Color(1, 1, 1, 0.95 if choisi else 0.7), HORIZONTAL_ALIGNMENT_CENTER, w)
+		var rang: int = s.niveau
+		_texte(r.position + Vector2(0, 18), "R%d" % rang, 13, Maitrise.couleur_rang(rang), HORIZONTAL_ALIGNMENT_RIGHT, w - 8)
+		_texte(r.position + Vector2(0, 80), s.nom, 12, Color(1, 1, 1, 0.95 if choisi else 0.7), HORIZONTAL_ALIGNMENT_CENTER, w)
+		# maîtrise du sort : niveau et barre d'expérience
+		var nm: int = joueur.maitrise.niveau(String(s.nom))
+		var barre := Rect2(r.position + Vector2(8, 85), Vector2(w - 16, 4))
+		draw_rect(barre, Color(0, 0, 0, 0.5))
+		var part := 1.0 if nm >= 10 else joueur.maitrise.xp(String(s.nom)) / Maitrise.xp_requise(nm)
+		draw_rect(Rect2(barre.position, Vector2(barre.size.x * part, 4)), Color(1, 0.8, 0.3))
+		_texte(r.position + Vector2(8, 68), "m%d" % nm, 12, Color(1, 0.85, 0.4))
+		if not joueur.maitrise.debloque(s):
+			draw_rect(r, Color(0.02, 0.02, 0.05, 0.6))
+			_cadenas(r.position + Vector2(w * 0.5, 40))
 		if joueur.bloque > 0.0:
 			draw_rect(r, Color(0.6, 0.05, 0.02, 0.45))
 	# fiche du sort choisi (au-dessus de la barre)
@@ -110,9 +130,11 @@ func _draw() -> void:
 		lignes.append("Prix du sang %d %% PV" % int(cp.sang * 100.0))
 	if cp.epuisement > 0.0:
 		lignes.append("Épuisement %.0f s" % cp.epuisement)
-	var carte := Rect2(vp.x - 414, vp.y - 98, 390, 74)
+	var carte := Rect2(vp.x - 474, vp.y - 116, 450, 92)
 	_panneau(carte, 0.6)
-	var titre := "%s  ·  niveau %d  ·  puissance ×%.1f" % [rec.nom, rec.niveau, rec.puissance]
+	var nm2: int = joueur.maitrise.niveau(String(rec.nom))
+	var eff := joueur.maitrise.appliquer(rec)
+	var titre := "%s  ·  rang %d %s  ·  maîtrise %d/10  ·  ×%.1f" % [rec.nom, rec.niveau, Maitrise.nom_rang(int(rec.niveau)), nm2, eff.puissance]
 	if rec.combo != "":
 		titre = "✦ " + titre
 	_texte(carte.position + Vector2(14, 24), titre, 16, Color(rec.couleur).lightened(0.35), HORIZONTAL_ALIGNMENT_LEFT, carte.size.x - 24)
@@ -120,10 +142,21 @@ func _draw() -> void:
 	for id in rec.runes:
 		compo.append(Runes.nom_de(String(id)))
 	_texte(carte.position + Vector2(14, 45), " → ".join(compo), 12, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_LEFT, carte.size.x - 170)
-	var cout := Specialites.cout_sort(int(rec.niveau), joueur.duo, String(rec.element))
+	var cout := joueur.cout_sort(rec)
 	var aff := Specialites.affinite(joueur.duo, String(rec.element))
 	_texte(carte.position + Vector2(0, 45), "%d mana%s" % [int(cout), " (affinité −30 %)" if aff else ""], 12, Color(0.55, 0.7, 1.0) if joueur.mana >= cout or joueur.mana_illimitee else Color(1, 0.4, 0.35), HORIZONTAL_ALIGNMENT_RIGHT, carte.size.x - 14)
-	_texte(carte.position + Vector2(14, 64), "Répartie : " + (" · ".join(lignes) if lignes.size() > 0 else "aucune"), 12, Color(1, 0.55, 0.45) if lignes.size() > 0 else Color(0.6, 1, 0.6))
+	var manque := joueur.maitrise.manque(rec)
+	if not manque.is_empty():
+		_texte(carte.position + Vector2(14, 64), "Verrouillé — " + Maitrise.texte_manque(manque), 12, Color(1, 0.5, 0.4), HORIZONTAL_ALIGNMENT_LEFT, carte.size.x - 24)
+	else:
+		var prochain := ""
+		for pal in [3, 5, 7, 10]:
+			if nm2 < pal:
+				prochain = "   ·   maîtrise %d : %s" % [pal, Maitrise.PALIERS[pal][0]]
+				break
+		_texte(carte.position + Vector2(14, 82), ("charge infinie : maintenir le clic" if nm2 >= 3 else "") + prochain, 11, Color(1, 0.85, 0.45), HORIZONTAL_ALIGNMENT_LEFT, carte.size.x - 24)
+	if manque.is_empty():
+		_texte(carte.position + Vector2(14, 64), "Répartie : " + (" · ".join(lignes) if lignes.size() > 0 else "aucune"), 12, Color(1, 0.55, 0.45) if lignes.size() > 0 else Color(0.6, 1, 0.6))
 	# vie et surcharge (en bas à gauche)
 	var bx := Rect2(24, vp.y - 150, 330, 126)
 	_panneau(bx, 0.55)
@@ -140,9 +173,9 @@ func _draw() -> void:
 	if joueur.epuise > 0.0:
 		_texte(bx.position + Vector2(14, 120), "Épuisé %.1f s" % joueur.epuise, 12, Color(1, 0.7, 0.4))
 	# aide (en haut à gauche)
-	var aide := Rect2(24, 24, 340, 238)
+	var aide := Rect2(24, 24, 340, 260)
 	_panneau(aide, 0.45)
-	var l := ["ARÈNE — Godot 4.8 · Jolt · première personne", "Clic gauche : lancer le sort   Clic droit : coup de bâton", "1 à 6 : choisir   Tab : Forge de sorts", "ZQSD / WASD · Maj courir · Espace sauter", "A (Q en AZERTY) : esquive", "F : distorsion (" + Distorsion.nom_reglage() + ")", "C : fiche personnage   M : mana illimitée", "B : objet en main   H : vagues de monstres", "Ctrl : glissade   Espace maintenu : sauts enchaînés"]
+	var l := ["ARÈNE — Godot 4.8 · Jolt · première personne", "Clic gauche : lancer le sort   Clic droit : coup de bâton", "1 à 6 : choisir   Tab : Forge de sorts", "ZQSD / WASD · Maj courir · Espace sauter", "A (Q en AZERTY) : esquive", "F : distorsion (" + Distorsion.nom_reglage() + ")", "C : fiche   M : mana illimitée   N : tout débloquer", "Clic maintenu : charger (maîtrise 3)", "B : objet en main   H : vagues de monstres", "Ctrl : glissade   Espace maintenu : sauts enchaînés"]
 	for i in l.size():
 		_texte(aide.position + Vector2(14, 26 + i * 22), l[i], 15 if i == 0 else 13, Color(1, 0.85, 0.5) if i == 0 else Color(1, 1, 1, 0.8))
 	# horde : temps, vague, monstres vaincus ; vitesse et élan
@@ -175,6 +208,13 @@ func _draw() -> void:
 func _jauge(r: Rect2, t: float, c: Color) -> void:
 	draw_rect(r, Color(0, 0, 0, 0.5))
 	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(t, 0.0, 1.0), r.size.y)), c)
+
+
+## petit cadenas (sort verrouillé)
+func _cadenas(p: Vector2) -> void:
+	draw_arc(p + Vector2(0, -6), 8, PI, TAU, 16, Color(1, 0.8, 0.5), 3.0)
+	draw_rect(Rect2(p + Vector2(-11, -6), Vector2(22, 17)), Color(1, 0.8, 0.5))
+	draw_circle(p + Vector2(0, 2), 3, Color(0.1, 0.1, 0.1))
 
 
 func _couleur_niveau(n: int) -> Color:
