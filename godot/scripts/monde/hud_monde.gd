@@ -120,7 +120,7 @@ func _process(dt: float) -> void:
 			_choix = combat.choix
 			_choix_t = 2.5
 		var b: int = monde.gen.biome_en(heros.global_position.x, heros.global_position.z)
-		if b != _biome:
+		if b != _biome and not monde.en_bas:
 			_biome = b
 			_biome_t = 3.5
 	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible
@@ -160,6 +160,9 @@ func _draw() -> void:
 	if combat == null:
 		return
 	var vp := get_viewport_rect().size / _ech
+	if trajet >= 0.0:
+		_trajet(vp)
+		return
 	if carte_ouverte:
 		_carte(vp)
 		return
@@ -167,9 +170,12 @@ func _draw() -> void:
 	_viseur(vp * 0.5)
 	_etat_heros(vp)
 	_sorts(vp)
-	if Qualite.o.boussole:
-		_boussole(vp)
-	_lieu(vp)
+	if monde.en_bas:
+		_envers(vp)
+	else:
+		if Qualite.o.boussole:
+			_boussole(vp)
+		_lieu(vp)
 	_epreuve(vp)
 	_quete(vp)
 	_skate(vp)
@@ -453,6 +459,13 @@ func _boussole(vp: Vector2) -> void:
 		var e := angle_difference(0.0, atan2(-h.x, h.z) + heros.yaw_cam)
 		if absf(e) < 1.15:
 			Decoupe.etiquette(self, c + Vector2(e / 1.15 * demi, 48), "VILLE", 18, BLANC, NOIR, 0.5, 79, 0)
+	else:
+		# en ville : l'ascenseur du monde à l'envers
+		var g: Vector3 = monde.envers.gare.global_position
+		if g.distance_to(h) > 14.0:
+			var ea := angle_difference(0.0, atan2(g.x - h.x, h.z - g.z) + heros.yaw_cam)
+			if absf(ea) < 1.15:
+				Decoupe.etiquette(self, c + Vector2(ea / 1.15 * demi, 48), "ASCENSEUR", 18, NOIR, BLEU_SK, 0.5, 80, 0)
 	# un repaire de boss tout proche
 	for id in monde.repaires.lieux:
 		var r: Vector3 = monde.repaires.lieux[id]
@@ -513,8 +526,12 @@ func _quete(vp: Vector2) -> void:
 		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.64), -0.02)
 		Decoupe.etiquette(self, Vector2.ZERO, "%s : LIRE LES AVIS" % Touches.nom("agir"), 32, NOIR, BLANC, 0.5, 93, _pas, OR)
 		_droit()
+	if invite != "":
+		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.64), -0.02)
+		Decoupe.etiquette(self, Vector2.ZERO, invite, 36, NOIR, BLANC, 0.5, 94, _pas, BLEU_SK)
+		_droit()
 	var i := q.suivi
-	if i < 0 or not q.acceptee(i):
+	if monde.en_bas or i < 0 or not q.acceptee(i):
 		return
 	var c: Color = Quetes.COULEURS[i]
 	var d: Dictionary = Quetes.LISTE[i]
@@ -532,6 +549,59 @@ func _quete(vp: Vector2) -> void:
 	_droit()
 
 
+var invite := ""                       # ce que l'on peut faire ici (ascenseur)
+var trajet := -1.0                     # avancement de la descente en ascenseur, −1 hors trajet
+
+
+## Pendant le trajet : la profondeur défile en grand, comme sur l'écran d'une cabine
+func _trajet(vp: Vector2) -> void:
+	var m := int(1500.0 * smoothstep(0.0, 1.0, trajet))
+	draw_set_transform(Vector2(vp.x - 90, vp.y * 0.36), -0.05)
+	Decoupe.etiquette(self, Vector2.ZERO, "%d M" % -m, 118, NOIR, BLANC, 1.0, 141, _pas, BLEU_SK)
+	var t := "TERRE" if trajet < 0.1 else ("ROCHE" if trajet < 0.2 else ("CRISTAL" if trajet < 0.31 else ("ACIER" if trajet < 0.385 else "SAKASA")))
+	Decoupe.etiquette(self, Vector2(-10, 62), t, 44, BLANC, NOIR if trajet < 0.385 else VIOLET_SK, 1.0, 142, _pas)
+	draw_set_transform(Vector2(vp.x - 40, vp.y - 46))
+	Decoupe.etiquette(self, Vector2.ZERO, "%s : PASSER" % Touches.nom("agir"), 24, BLANC, NOIR, 1.0, 143, 0)
+	_droit()
+
+
+## Le monde à l'envers : chrono, éclats, vitesse, et la descente dessinée sur la droite
+func _envers(vp: Vector2) -> void:
+	var e: Envers = monde.envers
+	if not e.construit:
+		return
+	var haut := vp.y * 0.24
+	var bas := vp.y * 0.66
+	var x := vp.x - 46.0
+	var u := clampf(e.s / e.piste.longueur, 0.0, 1.0)
+	draw_line(Vector2(x, haut), Vector2(x, bas), NOIR, 12.0)
+	draw_line(Vector2(x, haut), Vector2(x, bas), Color(BLANC, 0.35), 4.0)
+	draw_line(Vector2(x, haut), Vector2(x, lerpf(haut, bas, u)), BLEU_SK, 6.0)
+	for p in Envers.PASSAGES:
+		var y := lerpf(haut, bas, p / e.piste.longueur)
+		_losange(Vector2(x, y), 8, NOIR)
+		_losange(Vector2(x, y), 5, VIOLET_SK if e.s >= p else BLANC)
+	var ici := Vector2(x, lerpf(haut, bas, u))
+	draw_colored_polygon(PackedVector2Array([ici + Vector2(-32, -15), ici + Vector2(-4, 0), ici + Vector2(-32, 15)]), NOIR)
+	draw_colored_polygon(PackedVector2Array([ici + Vector2(-28, -9), ici + Vector2(-11, 0), ici + Vector2(-28, 9)]), BLANC)
+	Decoupe.etiquette(self, ici + Vector2(-38, 8), "-%d M" % int(1500.0 + e.profondeur), 23, BLANC, NOIR, 1.0, 144, 0)
+	if e.phase != "pret":
+		draw_set_transform(Vector2(vp.x * 0.5, 80), -0.03)
+		Decoupe.etiquette(self, Vector2.ZERO, Envers.temps(e.chrono), 58, NOIR, BLANC, 0.5, 145, _pas if e.phase == "course" else 0, BLEU_SK)
+		Decoupe.etiquette(self, Vector2(0, 38), "ÉCLATS %d/%d" % [e.eclats, e.total_eclats()] + ("    RECORD %s" % Envers.temps(e.record) if e.record > 0.0 else ""), 21, BLANC, NOIR, 0.5, 146, 0)
+		_droit()
+	elif not heros.skate.sur:
+		draw_set_transform(Vector2(vp.x * 0.5, 62), -0.02)
+		Decoupe.etiquette(self, Vector2.ZERO, "%s : MONTE SUR TON SKATE ET DESCENDS" % Touches.nom("skate"), 28, NOIR, BLANC, 0.5, 147, _pas, BLEU_SK)
+		_droit()
+	if heros.skate.sur or e.phase == "course":
+		var v := int(heros.velocity.length() * 3.6)
+		draw_set_transform(Vector2(vp.x * 0.5 + 6, vp.y - 40), -0.05)
+		var l := Decoupe.etiquette(self, Vector2.ZERO, str(v), 66 + mini(v / 8, 20), NOIR, BLANC, 1.0, 148, _pas if v > 120 else 0, VIOLET_SK if v > 140 else BLEU_SK)
+		Decoupe.etiquette(self, Vector2(8, 0), "KM/H", 22, BLANC, NOIR, 0.0, 149, 0)
+		_droit()
+
+
 ## Skate : figures du combo en cours, points et multiplicateur, puis le score encaissé ; grappin à portée
 func _skate(vp: Vector2) -> void:
 	var g: Grappin = heros.grappin
@@ -547,7 +617,7 @@ func _skate(vp: Vector2) -> void:
 	if not s.sur:
 		return
 	if s.record == 0 and s.noms.is_empty():
-		draw_set_transform(Vector2(vp.x * 0.5, 112), -0.012)
+		draw_set_transform(Vector2(vp.x * 0.5, 164 if monde.en_bas else 112), -0.012)
 		Decoupe.etiquette(self, Vector2.ZERO, "%s (TENIR) : OLLIE     EN L'AIR  %s : FIGURE     %s : GRAB     GAUCHE / DROITE : TOURNER" % [Touches.nom("saut"), Touches.nom("dash"), Touches.nom("glisse")], 22, NOIR, BLANC, 0.5, 120, 0, BLEU_SK)
 	if s.noms.is_empty():
 		if s.dernier_t > 0.0:

@@ -1,0 +1,527 @@
+# Kit du MONDE À L'ENVERS : ascenseur japonais, tours suspendues tête en bas, véhicules volants, mobilier de rue.
+#   blender -b --factory-startup --python make_envers.py -- <dossier .glb> [<dossier des rendus>]      (SEUL=a,b : seulement ceux-là)
+#
+# Façade vers -Y (Godot +Z). Les tours et l'arche pendent : leur origine est en HAUT (au plafond), elles descendent en z négatif.
+# Matières « ev_facade_* » : fenêtres dessinées en jeu par shaders/facade.gdshader. « ev_vitre » devient du verre.
+import bpy, bmesh, sys, os, math, random
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from lowpoly_base import *
+from lowpoly_base import _fin
+
+ARGS = sys.argv[sys.argv.index("--") + 1:]
+OUT = ARGS[0]
+RENDUS = ARGS[1] if len(ARGS) > 1 else ""
+
+COULEURS.update({"ev_nuit": (0.045, 0.04, 0.14), "ev_acier_f": (0.1, 0.11, 0.24), "ev_acier": (0.33, 0.38, 0.6), "ev_clair": (0.72, 0.78, 0.98),
+    "ev_bleu": (0.08, 0.2, 0.85), "ev_ciel": (0.2, 0.55, 1.0), "ev_violet": (0.34, 0.1, 0.8), "ev_lilas": (0.62, 0.42, 1.0), "ev_beton": (0.2, 0.2, 0.36),
+    "ev_vitre": (0.35, 0.65, 1.0), "ev_facade_a": (0.07, 0.09, 0.3), "ev_facade_b": (0.13, 0.07, 0.32), "ev_facade_c": (0.05, 0.16, 0.36), "ev_bois": (0.16, 0.12, 0.3),
+    "ev_holo": (0.3, 0.7, 1.0)})
+LUEURS.update({"ev_cyan": (0.2, 0.85, 1.0), "ev_neon": (0.12, 0.35, 1.0), "ev_neon_v": (0.55, 0.14, 1.0), "ev_mauve": (0.85, 0.3, 1.0), "ev_lune": (0.8, 0.88, 1.0)})
+FORCE.update({k: 1.8 for k in ("ev_cyan", "ev_neon", "ev_neon_v", "ev_mauve", "ev_lune")})
+R = random.Random(5)
+bloc, tube, cone = lp_bloc, lp_tube, lp_cone
+
+
+def prisme(nom, z0, z1, r0, r1, mat, n=6, tour0=0.0, tour1=0.0, sx=1.0, sy=1.0, cx=0.0, cy=0.0):
+    """tronçon de tour : n côtés, rayon et rotation différents en bas et en haut"""
+    bm = bmesh.new()
+    an = []
+    for z, r, t in ((z0, r0, tour0), (z1, r1, tour1)):
+        an.append([bm.verts.new((cx + math.cos(t + (k + 0.5) * math.tau / n) * r * sx, cy + math.sin(t + (k + 0.5) * math.tau / n) * r * sy, z)) for k in range(n)])
+    for k in range(n):
+        q = (k + 1) % n
+        bm.faces.new((an[0][k], an[0][q], an[1][q], an[1][k]))
+    bm.faces.new(an[0])
+    bm.faces.new(an[1])
+    return _fin(nom, bm, mat)
+
+
+def profil(nom, pts, x0, x1, mat, axe="x"):
+    """contour extrudé en largeur : pts = [(avant-arrière y, hauteur z)]"""
+    bm = bmesh.new()
+    a = [bm.verts.new((x0, y, z)) for y, z in pts]
+    b = [bm.verts.new((x1, y, z)) for y, z in pts]
+    n = len(pts)
+    for k in range(n):
+        bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
+    bm.faces.new(a)
+    bm.faces.new(b)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    return _fin(nom, bm, mat)
+
+
+def anneau(nom, z, r, ep, mat, n=12, haut=1.0):
+    for k in range(n):
+        a, b = k * math.tau / n, (k + 1) * math.tau / n
+        m = (a + b) * 0.5
+        bloc(nom, (math.cos(m) * r * math.cos(math.pi / n), math.sin(m) * r * math.cos(math.pi / n), z), (2 * r * math.sin(math.pi / n) + ep * 0.4, ep, haut), mat, rot=(0, 0, m + math.pi / 2))
+
+
+# ---------------------------------------------------------------- ascenseur
+
+def cabine():
+    """cabine de verre : 3 x 3 m, portes coulissantes à l'avant (-Y)"""
+    with Piece("cabine", (0, 0, 0)):
+        bloc("sol", (0, 0, 0.06), (3.0, 3.0, 0.12), "ev_acier_f")
+        bloc("tapis", (0, 0, 0.125), (2.5, 2.5, 0.02), "ev_nuit")
+        for k in range(3):                 # chevrons vers le bas, au sol
+            y = 0.55 - k * 0.5
+            for s in (-1, 1):
+                bloc("chevron", (s * 0.36, y, 0.14), (0.86, 0.15, 0.02), "ev_cyan" if k == 0 else ("ev_neon" if k == 1 else "ev_neon_v"), rot=(0, 0, s * 0.5))
+        for s in (-1, 1):
+            bloc("lisere", (s * 1.44, 0, 0.14), (0.06, 2.9, 0.05), "ev_neon")
+            for y in (-1.42, 1.42):
+                bloc("montant", (s * 1.42, y, 1.5), (0.16, 0.16, 2.8), "ev_acier_f")
+                bloc("neon", (s * 1.42, y * 1.05, 1.5), (0.06, 0.05, 2.7), "ev_cyan" if s < 0 else "ev_neon_v")
+            tube("main", (s * 1.33, -1.2, 1.0), (s * 1.33, 1.2, 1.0), 0.035, "ev_clair")
+        tube("main", (-1.2, 1.33, 1.0), (1.2, 1.33, 1.0), 0.035, "ev_clair")
+        bloc("plafond", (0, 0, 2.98), (3.0, 3.0, 0.2), "ev_acier_f")
+        bloc("lampe", (0, 0, 2.86), (1.7, 1.7, 0.05), "ev_lune")
+        bloc("cadre", (0, 0, 2.87), (1.95, 1.95, 0.03), "ev_neon")
+        # toit technique : poulies et câbles
+        bloc("treuil", (0, 0, 3.24), (1.3, 0.8, 0.34), "ev_acier")
+        for x in (-0.35, 0.0, 0.35):
+            tube("poulie", (x, -0.2, 3.5), (x, 0.2, 3.5), 0.16, "ev_clair", n=10)
+        bloc("dessous", (0, 0, -0.2), (2.2, 2.2, 0.4), "ev_nuit", effile=1.25)
+        prisme("reacteur", -0.55, -0.4, 0.7, 0.9, "ev_cyan", 8)
+        # pupitre de boutons
+        bloc("pupitre", (1.24, -1.0, 1.35), (0.1, 0.5, 0.9), "ev_acier")
+        for k in range(4):
+            for j in range(2):
+                tube("bouton", (1.18, -1.12 + j * 0.24, 1.07 + k * 0.19), (1.15, -1.12 + j * 0.24, 1.07 + k * 0.19), 0.06, "ev_mauve" if (k == 0 and j == 0) else "ev_lune", n=8)
+    with Piece("verre", (0, 0, 0)):
+        for s in (-1, 1):
+            bloc("vitre", (s * 1.45, 0, 1.5), (0.04, 2.7, 2.66), "ev_vitre")
+        bloc("vitre", (0, 1.45, 1.5), (2.7, 0.04, 2.66), "ev_vitre")
+    for s, nom in ((-1, "porte_g"), (1, "porte_d")):
+        with Piece(nom, (0, 0, 0)):
+            x = s * 0.67
+            bloc("cadre", (x, -1.46, 0.2), (1.3, 0.07, 0.12), "ev_acier")
+            bloc("cadre", (x, -1.46, 2.76), (1.3, 0.07, 0.12), "ev_acier")
+            for q in (-0.61, 0.61):
+                bloc("cadre", (x + q, -1.46, 1.48), (0.09, 0.07, 2.6), "ev_acier")
+            bloc("bande", (x, -1.47, 1.1), (1.2, 0.08, 0.07), "ev_cyan")
+            bloc("bande", (x, -1.47, 0.95), (1.2, 0.08, 0.05), "ev_neon_v")
+            bloc("vitre", (x, -1.45, 1.5), (1.14, 0.03, 2.4), "ev_vitre")
+
+
+def station():
+    """l'entrée au village : socle, gaine d'acier, portique moderne à toit courbe, bornes et enseigne"""
+    with Piece("station", (0, 0, 0)):
+        bloc("socle", (0, -0.6, -0.55), (7.0, 7.6, 1.1), "ev_beton")
+        bloc("dalle", (0, -0.6, 0.0), (6.6, 7.2, 0.06), "ev_acier_f")
+        for x in (-3.2, 3.2):
+            bloc("lisere", (x, -0.6, 0.03), (0.08, 7.2, 0.06), "ev_neon")
+        bloc("lisere", (0, -4.18, 0.03), (6.5, 0.08, 0.06), "ev_cyan")
+        for k in range(9):                 # bande tactile
+            for j in range(2):
+                prisme("plot", 0.03, 0.06, 0.07, 0.05, "ev_ciel", 6, cx=-1.2 + k * 0.3, cy=-2.35 - j * 0.28)
+        # gaine : arrière et côtés en lames d'acier, avec des jours
+        bloc("fond", (0, 1.85, 2.2), (3.9, 0.3, 4.4), "ev_nuit")
+        for s in (-1, 1):
+            for k in range(5):
+                bloc("lame", (s * 1.85, -1.4 + k * 0.72, 2.2), (0.22, 0.34, 4.4), "ev_acier_f")
+            bloc("filet", (s * 1.98, 0.0, 3.4), (0.06, 3.3, 0.1), "ev_neon_v" if s > 0 else "ev_neon")
+            # piliers du portique
+            bloc("pilier", (s * 2.2, -1.95, 2.35), (0.5, 0.5, 4.7), "ev_nuit", effile=0.86)
+            bloc("filet", (s * 2.2, -2.22, 2.3), (0.1, 0.04, 4.2), "ev_cyan" if s < 0 else "ev_neon_v")
+            bloc("base", (s * 2.2, -1.95, 0.16), (0.72, 0.72, 0.32), "ev_acier")
+        # linteau et tableau d'étage
+        bloc("linteau", (0, -1.95, 3.5), (4.1, 0.42, 0.75), "ev_nuit")
+        bloc("ecran", (0, -2.18, 3.5), (2.5, 0.05, 0.52), "ev_acier_f")
+        # toit : deux lames courbes qui remontent aux bouts
+        for k in range(9):
+            u = (k - 4) / 4.0
+            z = 4.75 + 0.62 * abs(u) ** 2.4
+            z2 = 4.75 + 0.62 * abs((k - 3.5) / 4.0) ** 2.4
+            if k < 8:
+                x0, x1 = -3.6 + k * 0.9, -3.6 + (k + 1) * 0.9
+                z0, z1 = 4.75 + 0.62 * abs((k - 4) / 4.0) ** 2.4, 4.75 + 0.62 * abs((k - 3) / 4.0) ** 2.4
+                a = math.atan2(z1 - z0, x1 - x0)
+                L = math.hypot(x1 - x0, z1 - z0) + 0.04
+                bloc("toit", ((x0 + x1) / 2, -0.35, (z0 + z1) / 2), (L, 5.4, 0.24), "ev_nuit", rot=(0, -a, 0))
+                bloc("rive", ((x0 + x1) / 2, -3.07, (z0 + z1) / 2 + 0.02), (L, 0.07, 0.1), "ev_cyan" if k < 4 else "ev_neon_v", rot=(0, -a, 0))
+                bloc("faite", ((x0 + x1) / 2, -0.35, (z0 + z1) / 2 + 0.24), (L, 1.1, 0.2), "ev_acier_f", rot=(0, -a, 0))
+        bloc("poutre", (0, -1.95, 4.35), (6.2, 0.3, 0.3), "ev_acier")
+        # enseigne verticale à gauche, sur son mât
+        bloc("mat", (-3.55, -2.3, 2.6), (0.18, 0.18, 5.2), "ev_acier")
+        bloc("caisson", (-3.55, -2.62, 3.2), (1.34, 0.26, 2.66), "ev_nuit")
+        # bornes lumineuses
+        for x in (-2.7, 2.7):
+            bloc("borne", (x, -3.7, 0.4), (0.28, 0.28, 0.8), "ev_acier_f")
+            bloc("feu", (x, -3.7, 0.86), (0.24, 0.24, 0.14), "ev_lune")
+        # banc
+        bloc("banc", (2.95, -0.6, 0.45), (0.55, 2.2, 0.1), "ev_lilas")
+        for y in (-1.4, 0.2):
+            bloc("pied", (2.95, y, 0.2), (0.4, 0.1, 0.4), "ev_acier")
+
+
+def distributeur():
+    """distributeur de boissons, tout en néon"""
+    with Piece("distributeur", (0, 0, 0)):
+        bloc("corps", (0, 0, 1.0), (1.15, 0.75, 1.94), "ev_bleu")
+        bloc("haut", (0, 0, 2.02), (1.2, 0.8, 0.1), "ev_nuit")
+        bloc("pied", (0, 0, 0.05), (1.0, 0.65, 0.1), "ev_nuit")
+        bloc("vitrine", (-0.08, -0.38, 1.42), (0.88, 0.04, 0.88), "ev_lune")
+        cs = ["ev_bleu", "ev_violet", "ev_ciel", "ev_lilas", "ev_nuit"]
+        for j in range(3):
+            for k in range(5):
+                tube("canette", (-0.44 + k * 0.18, -0.43, 1.1 + j * 0.28), (-0.44 + k * 0.18, -0.43, 1.28 + j * 0.28), 0.058, cs[(k + j * 2) % 5], n=7)
+            bloc("tablette", (-0.08, -0.43, 1.08 + j * 0.28), (0.88, 0.12, 0.025), "ev_acier")
+            bloc("prix", (-0.08, -0.5, 1.08 + j * 0.28), (0.84, 0.02, 0.03), "ev_neon")
+        bloc("monnaie", (0.48, -0.39, 1.2), (0.13, 0.05, 0.4), "ev_acier_f")
+        bloc("fente", (0.48, -0.42, 1.32), (0.07, 0.02, 0.05), "ev_mauve")
+        bloc("trappe", (-0.08, -0.39, 0.5), (0.8, 0.04, 0.26), "ev_nuit")
+        bloc("vague", (0, -0.385, 0.8), (1.14, 0.02, 0.1), "ev_cyan")
+
+
+# ---------------------------------------------------------------- tours suspendues
+
+def aiguille(z, l, x=0.0, y=0.0, r=1.2):
+    cone("antenne", (x, y, z), (x, y, z - l), r, "ev_acier", n=5)
+    bloc("feu", (x, y, z - l), (r * 1.3, r * 1.3, r * 1.3), "ev_mauve")
+
+
+def tour_a():
+    """gradins : trois pavés de plus en plus fins, arêtes de néon"""
+    with Piece("tour", (0, 0, 0)):
+        z = 6.0
+        for i, (w, h, m) in enumerate(((58, 150, "ev_facade_a"), (44, 110, "ev_facade_b"), (28, 84, "ev_facade_a"))):
+            bloc("corps", (0, 0, z - h / 2), (w, w * 0.8, h), m)
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    bloc("arete", (sx * w / 2, sy * w * 0.4, z - h / 2), (1.6, 1.6, h), "ev_nuit" if i != 1 else ("ev_neon" if sx > 0 else "ev_neon_v"))
+            z -= h
+            bloc("rebord", (0, 0, z), (w + 4, w * 0.8 + 4, 5), "ev_nuit")
+            bloc("filet", (0, 0, z - 1), (w + 4.8, w * 0.8 + 4.8, 1.0), "ev_cyan")
+            # appareils sous le rebord
+            for k in range(5):
+                bloc("clim", (R.uniform(-w * 0.4, w * 0.4), R.uniform(-w * 0.3, w * 0.3), z - 5), (5, 4, 6), "ev_beton")
+        aiguille(z, 60)
+        aiguille(z, 34, 8, 6, 0.8)
+
+
+def tour_b():
+    """hexagone vrillé, une bague de lumière à chaque étage de la vrille"""
+    with Piece("tour", (0, 0, 0)):
+        n = 11
+        for k in range(n):
+            z1, z0 = 6 - k * 34, 6 - (k + 1) * 34
+            r1, r0 = 32 - k * 1.5, 32 - (k + 1) * 1.5
+            prisme("corps", z0, z1, r0, r1, "ev_facade_b" if k % 3 else "ev_facade_c", 6, (k + 1) * 0.16, k * 0.16)
+            if k % 2:
+                prisme("bague", z0 - 1, z0 + 1, r0 + 1.6, r0 + 1.6, "ev_neon_v" if k % 4 == 1 else "ev_cyan", 6, (k + 1) * 0.16, (k + 1) * 0.16)
+        aiguille(6 - n * 34, 55, r=2.0)
+
+
+def tour_c():
+    """jumelles reliées par des passerelles"""
+    with Piece("tour", (0, 0, 0)):
+        for s, h, m in ((-1, 330, "ev_facade_a"), (1, 270, "ev_facade_c")):
+            bloc("corps", (s * 22, 0, 6 - h / 2), (24, 34, h), m)
+            bloc("nervure", (s * 22, -17.6, 6 - h / 2), (5, 1.6, h), "ev_nuit")
+            bloc("ligne", (s * 22, -18.6, 6 - h / 2), (1.2, 0.8, h - 6), "ev_neon" if s < 0 else "ev_neon_v")
+            bloc("ligne", (s * 22, 17.6, 6 - h / 2), (1.2, 0.8, h - 6), "ev_cyan")
+            bloc("coiffe", (s * 22, 0, 6 - h), (27, 37, 6), "ev_nuit")
+            aiguille(6 - h - 3, 40, s * 22, 0, 1.4)
+        for k in range(4):
+            z = -50 - k * 54
+            bloc("passerelle", (0, 0, z), (22, 9, 8), "ev_facade_b")
+            bloc("filet", (0, 0, z - 4.4), (22, 9.6, 0.9), "ev_cyan" if k % 2 else "ev_mauve")
+
+
+def tour_d():
+    """capsules : un noyau hérissé de logements préfabriqués à hublot"""
+    with Piece("tour", (0, 0, 0)):
+        bloc("noyau", (0, 0, -140), (26, 26, 292), "ev_nuit")
+        for z in range(18):
+            for f in range(4):
+                a = f * math.pi / 2
+                for j in (-1, 1):
+                    if R.random() < 0.13:
+                        continue
+                    d = 17 + R.choice((0, 0, 3, 6))
+                    u = j * 7.6
+                    c = (math.cos(a) * d - math.sin(a) * u, math.sin(a) * d + math.cos(a) * u, -8 - z * 15.6 - R.choice((0, 2)))
+                    m = R.choice(("ev_acier", "ev_acier", "ev_clair", "ev_ciel", "ev_lilas", "ev_beton"))
+                    bloc("capsule", c, (12, 13.6, 12.6), m, rot=(0, 0, a))
+                    h = (c[0] + math.cos(a) * 6.0, c[1] + math.sin(a) * 6.0, c[2])
+                    e = (c[0] + math.cos(a) * 6.5, c[1] + math.sin(a) * 6.5, c[2])
+                    tube("hublot", h, e, 4.2, "ev_cyan" if R.random() < 0.5 else ("ev_lune" if R.random() < 0.4 else ("ev_neon_v" if R.random() < 0.5 else "ev_nuit")), n=10)
+        for s in (-1, 1):
+            tube("tuyau", (s * 13.5, 13.5, 4), (s * 13.5, 13.5, -300), 1.3, "ev_acier")
+        aiguille(-286, 46, r=2.2)
+
+
+def tour_e():
+    """cristal : longue aiguille à facettes, anneaux flottants"""
+    with Piece("tour", (0, 0, 0)):
+        prisme("corps", -120, 6, 30, 22, "ev_facade_c", 5, 0.2, 0.0)
+        prisme("corps", -270, -120, 20, 30, "ev_facade_a", 5, 0.55, 0.2)
+        prisme("corps", -410, -270, 1.5, 20, "ev_facade_b", 5, 1.1, 0.55)
+        for z, r in ((-120, 31), (-270, 21)):
+            prisme("ceinture", z - 2.5, z + 2.5, r, r, "ev_nuit", 5, 0.2 if z == -120 else 0.55, 0.2 if z == -120 else 0.55)
+            prisme("ceinture", z - 0.7, z + 0.7, r + 0.7, r + 0.7, "ev_neon", 5, 0.2 if z == -120 else 0.55, 0.2 if z == -120 else 0.55)
+        for z, r, m in ((-185, 42, "ev_cyan"), (-225, 36, "ev_neon"), (-330, 27, "ev_neon_v")):
+            anneau("anneau", z, r, 1.6, m, 14, 2.4)
+        aiguille(-408, 26, r=0.9)
+
+
+def tour_f():
+    """pagode retournée : ses toits s'ouvrent vers le bas"""
+    with Piece("tour", (0, 0, 0)):
+        z = 6.0
+        for i in range(7):
+            w, h = 46 - i * 5, 40
+            bloc("corps", (0, 0, z - h / 2), (w, w, h), "ev_facade_b" if i % 2 else "ev_facade_a")
+            z -= h
+            # toit à l'envers : évasé au-dessus, pointes relevées vers le bas
+            prisme("toit", z - 3, z + 5, (w + 20) * 0.7071, (w + 1) * 0.7071, "ev_nuit", 4)
+            prisme("rive", z - 4.2, z - 3, (w + 21) * 0.7071, (w + 21) * 0.7071, ("ev_cyan", "ev_neon", "ev_neon_v")[i % 3], 4)
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    e = (w + 20) / 2
+                    cone("corne", (sx * e, sy * e, z - 1), (sx * (e + 4), sy * (e + 4), z - 9), 1.3, "ev_nuit", n=4)
+                    bloc("lanterne", (sx * (e - 1), sy * (e - 1), z - 7.5), (2.4, 2.4, 4), "ev_lune")
+        for k in range(6):
+            prisme("fleche", z - 14 - k * 7, z - 10 - k * 7, 5 - k * 0.6, 5 - k * 0.6, "ev_neon_v" if k % 2 else "ev_acier", 8)
+        tube("mat", (0, 0, z), (0, 0, z - 62), 1.1, "ev_acier")
+
+
+# ---------------------------------------------------------------- véhicules volants (avant vers -Y)
+
+def tuyere(x, y, z, r=0.3, m="ev_cyan"):
+    tube("tuyere", (x, y, z), (x, y + 0.3, z), r, "ev_nuit", n=8)
+    tube("flamme", (x, y + 0.28, z), (x, y + 0.36, z), r * 0.72, m, n=8)
+
+
+def socle_vol(x, y, r=0.42):
+    prisme("coussin", -0.12, 0.1, r * 0.8, r, "ev_nuit", 8, cx=x, cy=y)
+    prisme("coussin_l", -0.17, -0.12, r * 0.62, r * 0.7, "ev_neon", 8, cx=x, cy=y)
+
+
+def aero_auto():
+    """berline aérienne"""
+    with Piece("vehicule", (0, 0, 0)):
+        profil("caisse", [(-2.35, 0.3), (-2.3, 0.62), (-1.2, 0.85), (1.9, 0.98), (2.3, 0.85), (2.35, 0.35), (1.8, 0.1), (-1.9, 0.1)], -0.95, 0.95, "ev_bleu")
+        profil("bas", [(-2.42, 0.22), (-2.4, 0.4), (2.42, 0.46), (2.4, 0.2)], -1.0, 1.0, "ev_nuit")
+        profil("bulle", [(-1.15, 0.84), (-0.45, 1.32), (0.85, 1.36), (1.6, 0.98)], -0.74, 0.74, "ev_nuit")
+        bloc("toit", (0, 0.2, 1.36), (1.2, 1.1, 0.06), "ev_bleu")
+        bloc("phare", (0, -2.36, 0.55), (1.7, 0.05, 0.09), "ev_lune")
+        bloc("feu", (0, 2.36, 0.72), (1.75, 0.05, 0.1), "ev_mauve")
+        for s in (-1, 1):
+            bloc("aile", (s * 0.95, 1.95, 1.2), (0.07, 0.7, 0.55), "ev_ciel", rot=(0.35, 0, 0))
+            tuyere(s * 0.55, 2.3, 0.45, 0.19)
+            for y in (-1.45, 1.35):
+                socle_vol(s * 0.86, y)
+            bloc("filet", (s * 1.0, 0, 0.45), (0.03, 3.6, 0.05), "ev_cyan")
+
+
+def aero_camion():
+    """camion de livraison tout en caisse, façade décorée"""
+    with Piece("vehicule", (0, 0, 0)):
+        bloc("chassis", (0, 0.3, 0.25), (2.3, 7.2, 0.4), "ev_nuit")
+        bloc("caisse", (0, 1.3, 1.85), (2.4, 5.0, 2.8), "ev_violet")
+        for z in (0.55, 3.15):
+            bloc("filet", (0, 1.3, z), (2.46, 5.06, 0.1), "ev_cyan")
+        for s in (-1, 1):
+            for k in range(4):              # chevrons peints
+                bloc("chevron", (s * 1.22, 0.0 + k * 0.95, 1.55), (0.03, 0.26, 1.1), "ev_lilas" if k % 2 else "ev_ciel", rot=(0.6, 0, 0))
+                bloc("chevron", (s * 1.22, 0.0 + k * 0.95, 2.35), (0.03, 0.26, 1.1), "ev_lilas" if k % 2 else "ev_ciel", rot=(-0.6, 0, 0))
+        profil("cabine", [(-3.5, 0.4), (-3.4, 1.3), (-2.7, 2.35), (-1.35, 2.45), (-1.35, 0.4)], -1.12, 1.12, "ev_bleu")
+        profil("pare_brise", [(-3.45, 1.32), (-2.82, 2.24), (-2.76, 2.18), (-3.38, 1.26)], -0.98, 0.98, "ev_nuit")
+        bloc("visiere", (0, -2.5, 2.62), (2.3, 0.9, 0.42), "ev_nuit")
+        for k in range(5):
+            bloc("lampe", (-0.8 + k * 0.4, -2.97, 2.62), (0.22, 0.04, 0.2), "ev_lune" if k % 2 else "ev_mauve")
+        bloc("phare", (0, -3.52, 0.75), (1.9, 0.05, 0.16), "ev_lune")
+        for s in (-1, 1):
+            tuyere(s * 0.7, 3.85, 0.7, 0.3, "ev_neon_v")
+            for y in (-2.6, 0.6, 3.0):
+                socle_vol(s * 1.05, y, 0.55)
+
+
+def aero_moto():
+    """moto volante et son pilote"""
+    with Piece("vehicule", (0, 0, 0)):
+        profil("corps", [(-1.35, 0.35), (-1.0, 0.75), (-0.1, 0.85), (0.4, 0.62), (1.2, 0.85), (1.25, 0.5), (0.4, 0.2), (-0.9, 0.18)], -0.2, 0.2, "ev_violet")
+        bloc("carene", (0, -0.95, 0.52), (0.5, 0.7, 0.3), "ev_nuit", rot=(0.25, 0, 0))
+        bloc("phare", (0, -1.36, 0.55), (0.34, 0.05, 0.1), "ev_lune")
+        for s in (-1, 1):
+            bloc("aileron", (s * 0.38, 0.75, 0.42), (0.4, 0.5, 0.05), "ev_cyan")
+            tuyere(s * 0.22, 1.1, 0.42, 0.13, "ev_neon_v")
+        tube("guidon", (-0.4, -0.62, 0.98), (0.4, -0.62, 0.98), 0.03, "ev_acier")
+        # pilote
+        bloc("buste", (0, 0.05, 1.18), (0.42, 0.3, 0.62), "ev_nuit", rot=(0.55, 0, 0))
+        lp_boule("casque", (0, -0.18, 1.62), 0.2, "ev_ciel", sub=1)
+        bloc("visiere", (0, -0.34, 1.6), (0.26, 0.08, 0.1), "ev_mauve")
+        for s in (-1, 1):
+            tube("bras", (s * 0.24, -0.05, 1.35), (s * 0.34, -0.6, 1.0), 0.065, "ev_nuit")
+            tube("jambe", (s * 0.18, 0.25, 0.85), (s * 0.3, 0.05, 0.38), 0.09, "ev_bleu")
+        socle_vol(0, -0.9, 0.3)
+        socle_vol(0, 0.7, 0.34)
+
+
+def aero_bus():
+    """navette de transport en commun, longue et vitrée"""
+    with Piece("vehicule", (0, 0, 0)):
+        profil("caisse", [(-5.4, 0.4), (-5.2, 1.7), (-4.4, 2.7), (4.9, 2.7), (5.3, 2.2), (5.3, 0.4)], -1.3, 1.3, "ev_clair")
+        bloc("bas", (0, 0, 0.42), (2.7, 10.6, 0.4), "ev_bleu")
+        for s in (-1, 1):
+            bloc("baie", (s * 1.31, 0.3, 1.75), (0.04, 8.8, 0.95), "ev_cyan")
+            for k in range(8):
+                bloc("montant", (s * 1.33, -4.0 + k * 1.22, 1.75), (0.05, 0.13, 1.0), "ev_clair")
+            bloc("ligne", (s * 1.36, 0, 0.75), (0.04, 10.2, 0.1), "ev_neon_v")
+            tuyere(s * 0.8, 5.25, 0.9, 0.3)
+            for y in (-3.8, 0, 3.8):
+                socle_vol(s * 1.15, y, 0.6)
+        bloc("pare_brise", (0, -5.02, 1.95), (2.2, 0.1, 1.0), "ev_nuit", rot=(-0.68, 0, 0))
+        bloc("girouette", (0, -4.5, 2.75), (1.9, 0.5, 0.3), "ev_mauve")
+        bloc("phare", (0, -5.42, 0.85), (2.1, 0.06, 0.12), "ev_lune")
+
+
+def wagon():
+    """wagon du monorail suspendu : l'origine est au rail, la rame pend dessous"""
+    with Piece("wagon", (0, 0, 0)):
+        for y in (-4.0, 4.0):
+            bloc("chariot", (0, y, -0.1), (1.1, 1.8, 0.9), "ev_nuit")
+            bloc("bras", (0, y, -0.95), (0.35, 0.7, 1.1), "ev_acier")
+        profil("caisse", [(-7.2, -4.6), (-7.5, -3.2), (-6.8, -1.5), (6.8, -1.5), (7.5, -3.2), (7.2, -4.6)], -1.45, 1.45, "ev_clair")
+        bloc("toit", (0, 0, -1.42), (2.5, 13.2, 0.2), "ev_bleu")
+        bloc("jupe", (0, 0, -4.55), (2.96, 14.2, 0.36), "ev_bleu")
+        for s in (-1, 1):
+            bloc("baie", (s * 1.46, 0, -2.75), (0.05, 12.6, 1.15), "ev_lune")
+            for k in range(9):
+                bloc("montant", (s * 1.49, -6.0 + k * 1.5, -2.75), (0.05, 0.3 if k % 3 == 1 else 0.12, 1.25), "ev_bleu" if k % 3 == 1 else "ev_clair")
+            bloc("ligne", (s * 1.5, 0, -3.75), (0.04, 14.0, 0.14), "ev_neon_v")
+        for s in (-1, 1):
+            bloc("nez", (0, s * 7.33, -2.9), (2.4, 0.2, 1.1), "ev_nuit", rot=(s * 0.16, 0, 0))
+            bloc("phares", (0, s * 7.42, -3.9), (2.2, 0.12, 0.16), "ev_lune")
+
+
+# ---------------------------------------------------------------- mobilier
+
+def arche():
+    """portique de passage : pend du plafond par deux bras, ouverture de 20 m (origine : la route, au milieu)"""
+    with Piece("arche", (0, 0, 0)):
+        for s in (-1, 1):
+            bloc("jambe", (s * 10.6, 0, 5.2), (1.1, 1.5, 11.6), "ev_nuit", effile=0.8)
+            bloc("filet", (s * 9.98, -0.3, 5.0), (0.1, 0.3, 9.4), "ev_cyan" if s < 0 else "ev_neon_v")
+            bloc("bras", (s * 8.0, 0, 11.6), (5.6, 1.2, 0.8), "ev_acier_f", rot=(0, s * 0.35, 0))
+            tube("cable", (s * 5.0, 0, 12.4), (s * 7.0, 0, 60), 0.12, "ev_acier")
+        bloc("linteau", (0, 0, 11.2), (17, 1.3, 2.0), "ev_nuit")
+        for z in (10.1, 12.3):
+            bloc("filet", (0, -0.68, z), (16.4, 0.08, 0.16), "ev_cyan" if z < 11 else "ev_neon_v")
+        for k in range(7):
+            s = k - 3
+            bloc("feu", (s * 2.5, -0.7, 9.7), (0.5, 0.12, 0.5), "ev_lune" if k % 2 else "ev_mauve")
+
+
+def lampadaire():
+    with Piece("lampadaire", (0, 0, 0)):
+        bloc("pied", (0, 0, 0.2), (0.4, 0.4, 0.4), "ev_acier")
+        tube("mat", (0, 0, 0), (0, 0, 5.0), 0.09, "ev_nuit")
+        tube("col", (0, 0, 5.0), (0, -1.5, 5.7), 0.08, "ev_nuit")
+        bloc("tete", (0, -1.7, 5.68), (0.4, 1.1, 0.14), "ev_nuit")
+        bloc("lampe", (0, -1.7, 5.58), (0.28, 0.9, 0.06), "ev_lune")
+        bloc("bague", (0, 0, 2.6), (0.24, 0.24, 0.5), "ev_neon_v")
+
+
+def virage():
+    """panneau de virage : trois chevrons lumineux qui pointent vers +X (Godot +X)"""
+    with Piece("virage", (0, 0, 0)):
+        for x in (-1.4, 1.4):
+            tube("pied", (x, 0, 0), (x, 0, 1.2), 0.08, "ev_acier")
+        bloc("panneau", (0, 0, 1.9), (4.2, 0.18, 1.5), "ev_nuit")
+        for k in range(3):
+            for s in (-1, 1):
+                bloc("chevron", (-1.25 + k * 1.2, -0.12, 1.9 + s * 0.27), (0.95, 0.06, 0.2), ("ev_neon", "ev_neon_v", "ev_cyan")[k], rot=(0, s * 0.85, 0))
+
+
+def yatai():
+    """échoppe de nouilles : comptoir, auvent, rideau, tabourets"""
+    with Piece("yatai", (0, 0, 0)):
+        bloc("comptoir", (0, -0.6, 0.55), (4.0, 0.7, 1.1), "ev_bois")
+        bloc("plateau", (0, -0.75, 1.13), (4.3, 1.1, 0.1), "ev_lilas")
+        bloc("fond", (0, 1.3, 1.4), (4.0, 0.15, 2.8), "ev_nuit")
+        for s in (-1, 1):
+            bloc("poteau", (s * 1.95, -0.6, 1.5), (0.14, 0.14, 3.0), "ev_nuit")
+            bloc("cote", (s * 1.95, 0.45, 0.8), (0.1, 1.8, 1.6), "ev_bois")
+            lp_boule("lanterne", (s * 2.25, -1.55, 2.35), 0.3, "ev_mauve" if s < 0 else "ev_cyan", sz=1.3, sub=1)
+        profil("auvent", [(-1.75, 2.78), (-1.7, 2.95), (0.0, 3.45), (1.5, 3.1), (1.5, 2.95), (0.0, 3.28)], -2.4, 2.4, "ev_bleu")
+        bloc("rive", (0, -1.75, 2.84), (4.8, 0.06, 0.12), "ev_cyan")
+        for k in range(5):
+            bloc("rideau", (-1.52 + k * 0.76, -1.45, 2.42), (0.7, 0.04, 0.62), "ev_violet" if k % 2 else "ev_bleu", rot=(0.06, 0, 0))
+        bloc("etagere", (0, 1.15, 1.9), (3.6, 0.3, 0.07), "ev_lune")
+        for k in range(8):
+            tube("bouteille", (-1.6 + k * 0.45, 1.12, 1.94), (-1.6 + k * 0.45, 1.12, 2.3), 0.08, ("ev_ciel", "ev_lilas", "ev_clair")[k % 3], n=6)
+        prisme("marmite", 1.18, 1.62, 0.32, 0.36, "ev_acier", 10, cx=1.1, cy=-0.5)
+        for k in range(3):
+            prisme("bol", 1.18, 1.36, 0.12, 0.2, "ev_clair", 8, cx=-1.3 + k * 0.85, cy=-0.95)
+        for k in range(4):
+            tube("tabouret", (-1.5 + k, -1.95, 0), (-1.5 + k, -1.95, 0.62), 0.05, "ev_acier")
+            prisme("assise", 0.62, 0.74, 0.23, 0.23, "ev_ciel" if k % 2 else "ev_lilas", 8, cx=-1.5 + k, cy=-1.95)
+
+
+def koi():
+    """carpe géante en hologramme (60 m) : nage en jeu par le shader, tête vers -Y"""
+    with Piece("koi", (0, 0, 0)):
+        ys = [-30, -27, -21, -13, -4, 6, 15, 22]
+        rs = [0.8, 4.0, 6.6, 8.2, 8.4, 6.6, 3.8, 1.6]
+        bm = bmesh.new()
+        an = []
+        n = 10
+        for y, r in zip(ys, rs):
+            an.append([bm.verts.new((math.cos(k * math.tau / n) * r * 0.78, y, math.sin(k * math.tau / n) * r)) for k in range(n)])
+        for i in range(len(ys) - 1):
+            for k in range(n):
+                bm.faces.new((an[i][k], an[i][(k + 1) % n], an[i + 1][(k + 1) % n], an[i + 1][k]))
+        bm.faces.new(an[0])
+        bm.faces.new(an[-1])
+        _fin("corps", bm, "ev_holo")
+
+        def nageoire(pts, mat="ev_holo"):
+            b = bmesh.new()
+            v = [b.verts.new(p) for p in pts]
+            for k in range(1, len(v) - 1):
+                b.faces.new((v[0], v[k], v[k + 1]))
+            _fin("nageoire", b, mat)
+        for s in (-1, 1):
+            nageoire([(0, 20, 0), (s * 0.6, 30, s * 13), (s * 1.5, 37, s * 17), (s * 1.0, 35, s * 6), (0, 28, 0)])
+            nageoire([(s * 5, -15, -3), (s * 17, -9, -9), (s * 21, -1, -11), (s * 13, -4, -7), (s * 5.5, -8, -4)])
+            nageoire([(s * 3, 6, -5), (s * 9, 12, -11), (s * 5, 13, -7), (s * 2.5, 11, -5)])
+            tube("barbillon", (s * 2, -28, -2), (s * 5, -33, -7), 0.25, "ev_holo", n=4)
+            lp_boule("oeil", (s * 4.4, -24, 2.2), 1.0, "ev_lune", sub=1)
+        nageoire([(0, -12, 7.4), (0, -5, 15), (0, 5, 13.5), (0, 11, 7), (0, 8, 5.5)])
+
+
+OBJETS = [cabine, station, distributeur, tour_a, tour_b, tour_c, tour_d, tour_e, tour_f, aero_auto, aero_camion, aero_moto, aero_bus, wagon,
+          arche, lampadaire, virage, yatai, koi]
+os.makedirs(OUT, exist_ok=True)
+for fn in OBJETS:
+    if os.environ.get("SEUL") and fn.__name__ not in os.environ["SEUL"].split(","):
+        continue
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats_lp()
+    PARTS.clear()
+    PIECES.clear()
+    fn()
+    objs = list(PIECES.values())
+    exporter(objs, os.path.join(OUT, fn.__name__ + ".glb"))
+    print("ENVERS", fn.__name__, len(objs), "pièces", sum(len(o.data.polygons) for o in objs), "faces")
+    if RENDUS:
+        os.makedirs(RENDUS, exist_ok=True)
+        mn, mx = boite_englobante(objs)
+        studio(taille=(420, 420), echantillons=6)
+        k = 8.0 / max((mx - mn).length, 0.1)     # le studio est fait pour de petits objets
+        for o in objs:
+            o.scale = (k, k, k)
+            o.location *= k
+        bpy.context.view_layer.update()
+        mn, mx = boite_englobante(objs)
+        for o in objs:
+            o.location.z -= mn.z
+        bpy.context.view_layer.update()
+        c = (mn + mx) * 0.5
+        c.z -= mn.z
+        camera(c, 8.0 * 1.75, (mx - mn).z * 0.3, angle_deg=-32.0, focale=50)
+        rendre(os.path.join(RENDUS, fn.__name__ + ".png"))

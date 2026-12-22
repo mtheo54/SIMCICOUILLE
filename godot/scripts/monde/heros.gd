@@ -140,6 +140,12 @@ var _coup_duree := 0.4
 signal impact_sol(pos: Vector3, force: float)
 
 
+var fige := false                      # emporté par l'ascenseur : plus de physique
+var dessous := false                   # dans le monde à l'envers : ni relief, ni eau, ni bord du monde
+var refuge := Callable()               # où l'on revient quand on tombe dans le vide du dessous
+var vue_libre := 0.0                   # temps pendant lequel la caméra n'obéit qu'à la souris
+
+
 func preparer(g: GenMonde, camera: Camera3D) -> void:
 	gen = g
 	cam = camera
@@ -290,6 +296,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _tourner(d: Vector2) -> void:
+	if d.length_squared() > 1e-7:
+		vue_libre = 1.4
 	yaw_cam -= d.x
 	pitch_cam = clampf(pitch_cam - d.y * (-1.0 if Qualite.o.inverser_y else 1.0), -1.2, 0.7)
 
@@ -318,6 +326,18 @@ func _tenu_c() -> bool:
 func _physics_process(dt: float) -> void:
 	_t += dt
 	_anim_t += dt
+	vue_libre = maxf(vue_libre - dt, 0.0)
+	if fige:
+		# dans l'ascenseur : il ne fait que respirer
+		velocity = Vector3.ZERO
+		au_sol = true
+		_vitesse_plate = 0.0
+		_clic_saut = false
+		_clic_dash = false
+		_clic_c = false
+		_animer(dt, Vector3.ZERO)
+		_camera(dt)
+		return
 	var souhait := _souhait()
 	var bouge := souhait.length() > 0.1
 	var appui_saut := _clic_saut or force_saut
@@ -526,7 +546,7 @@ func _utiliser_grappin() -> void:
 
 func _finir_image(dt: float, souhait: Vector3) -> void:
 	_vitesse_plate = Vector2(velocity.x, velocity.z).length()
-	if gen:
+	if gen and not dessous:
 		# le monde finit dans les hautes montagnes ; et si l'on passe sous le sol, on revient en ville
 		position.x = clampf(position.x, -BORD, BORD)
 		position.z = clampf(position.z, -BORD, BORD)
@@ -631,7 +651,7 @@ func _lancer_frappe() -> void:
 		else:
 			var s := Vector3(d.x, 0, d.z).normalized()
 			var sol := global_position + s * 7.0
-			sol.y = _sol_sous() if gen == null else gen.hauteur(sol.x, sol.z)
+			sol.y = _sol_sous() if gen == null or dessous else gen.hauteur(sol.x, sol.z)
 			cible = sol
 	var col := Color(0.75, 0.45, 1.0)
 	var r := {}
@@ -889,7 +909,9 @@ func reapparaitre() -> void:
 	velocity = Vector3.ZERO
 	pique = false
 	_dash_t = 0.0
-	if gen:
+	if dessous and refuge.is_valid():
+		refuge.call()
+	elif gen:
 		global_position = Vector3(0, gen.hauteur(0, 32) + 1.0, 32)
 
 
@@ -897,7 +919,7 @@ func reapparaitre() -> void:
 func _nager(dt: float) -> void:
 	var fond := GenMonde.NIVEAU_EAU - 0.75
 	var avant := nage
-	nage = gen != null and position.y < fond + 0.15 and gen.hauteur(position.x, position.z) < fond
+	nage = gen != null and not dessous and position.y < fond + 0.15 and gen.hauteur(position.x, position.z) < fond
 	if not nage:
 		return
 	if not avant:
@@ -1384,11 +1406,13 @@ func _camera(dt: float) -> void:
 	# face à un gros boss, la caméra prend du champ et un peu de hauteur
 	_champ_boss = move_toward(_champ_boss, 1.0 if face_boss else 0.0, dt * 0.8)
 	var cible := global_position + Vector3.UP * (1.55 + 1.2 * _champ_boss)
+	if dessous:
+		cible += velocity * 0.055      # à 150 km/h, la caméra ne doit pas rester loin derrière
 	pivot_cam.global_position = pivot_cam.global_position.lerp(cible, 1.0 - exp(-dt * 14.0))
 	pivot_cam.rotation = Vector3(pitch_cam, yaw_cam, 0)
 	# en combat, la caméra passe à l'épaule (le viseur est dégagé) et recule pendant les grands sorts
 	var recul := 0.28 * _geste_rang * _geste_u if _geste != "" and not _geste_lache else 0.0
-	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + 6.0 * _champ_boss + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * 0.08, 1.0 - exp(-dt * 3.0))
+	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + 6.0 * _champ_boss + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * (0.02 if dessous else 0.08), 1.0 - exp(-dt * 3.0))
 	cam.fov = lerpf(cam.fov, float(Qualite.o.champ_vision) + 6.0 * _champ_boss + (clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6 if Qualite.o.fov_vitesse else 0.0), 1.0 - exp(-dt * 5.0))
 	_secousse = maxf(_secousse - dt * 1.5, 0.0)
 	var sx := _secousse * _secousse

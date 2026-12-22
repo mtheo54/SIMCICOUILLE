@@ -71,6 +71,10 @@ var _apercu_mat: ShaderMaterial
 var _sauve_t := 0.0
 
 
+var envers: Envers
+var record_descente := 0.0
+
+
 func preparer(h: Heros, camera: Camera3D, s: Sorts, m: Magie, ecran: Node3D) -> void:
 	heros = h
 	cam = camera
@@ -123,7 +127,7 @@ func sauver() -> void:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
 	Partie.ecrire({"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
-		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0})
+		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente": envers.record if envers else record_descente})
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -143,6 +147,7 @@ func _charger_partie(d: Dictionary) -> void:
 	choix = clampi(int(d.get("choix", 0)), 0, 5)
 	if heros and heros.skate:
 		heros.skate.record = int(d.get("skate", 0))
+	record_descente = float(d.get("descente", 0.0))
 	for id in d.get("boss", {}):
 		boss_vaincus[id] = int(d.boss[id])
 
@@ -582,7 +587,7 @@ func _tomber() -> void:
 	surcharge = 0.0
 	_invuln = 3.0
 	heros.reapparaitre()
-	arene.message("Tu t'es effondré. Retour sur la place de la ville.", Color(1, 0.55, 0.45))
+	arene.message("Tu t'es effondré." if heros.dessous else "Tu t'es effondré. Retour sur la place de la ville.", Color(1, 0.55, 0.45))
 	sauver()
 
 

@@ -27,6 +27,7 @@ const GRABS := {"neutre": "Indy", "gauche": "Melon", "droite": "Mute", "avant": 
 var h: Heros
 var sur := false
 var rails: Array = []                    # [Vector3 a, Vector3 b] : tout ce qui se glisse
+var vmax := VMAX                         # plus haut dans la grande descente
 var vit := 0.0                           # le long de la planche
 var cap := 0.0
 var etat := "sol"                        # sol, air, barre, chute
@@ -190,7 +191,7 @@ func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_
 		vit = -vit
 		cap += PI
 		switch = not switch
-	vit = minf(vit, VMAX)
+	vit = minf(vit, vmax)
 	if appui_dash and h.dash_charges >= 1.0:
 		h.dash_charges -= 1.0
 		vit = maxf(vit + 8.0, 21.0 * h.mult_vitesse)
@@ -305,7 +306,7 @@ func _en_l_air(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, app
 func _apres_glisse(avant: Vector3) -> void:
 	var sol := h.is_on_floor()
 	if sol:
-		_n = _n.slerp(h.get_floor_normal(), 0.6).normalized() if etat == "sol" else h.get_floor_normal()
+		_n = _n.lerp(h.get_floor_normal(), 0.6).normalized() if etat == "sol" else h.get_floor_normal()
 	if etat == "sol":
 		if not sol:
 			# petite bosse : on reste collé ; vraie rampe : on s'envole avec l'élan de la pente
@@ -364,7 +365,7 @@ func _reposer(avant: Vector3) -> void:
 	elif Vector2(avant.x, avant.z).length() > 1.5:
 		cap = atan2(avant.x, avant.z)
 	_vert = Vector3.ZERO
-	vit = clampf(plan.dot(_av().slide(_n).normalized()), 0.0, VMAX)
+	vit = clampf(plan.dot(_av().slide(_n).normalized()), 0.0, vmax)
 	_nez = 0.0
 	h.impact(-minf(0.45, -avant.y * 0.022))
 	h._atterri = clampf(-avant.y / 20.0, 0.2, 1.0)
@@ -372,7 +373,7 @@ func _reposer(avant: Vector3) -> void:
 	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.08, "poussiere", 8, 0.7)
 	if not noms.is_empty():
 		combo_t = 0.9
-		vit = minf(vit + 1.5, VMAX)               # une figure propre relance
+		vit = minf(vit + 1.5, vmax)               # une figure propre relance
 		if h.force_entree.y + (Touches.marche().y if h.actif else 0.0) < -0.3 and vit > 3.0:
 			_ajouter("Manual", 60)
 			_manual = 2.6
@@ -425,7 +426,7 @@ func _sur_barre(dt: float, appui_saut: bool) -> void:
 	var ab: Vector3 = _barre[1] - a
 	var L := ab.length()
 	var d := ab / L * _barre_sens
-	vit = clampf(vit - d.y * PESANTEUR * dt - 0.8 * dt, 5.0, VMAX)
+	vit = clampf(vit - d.y * PESANTEUR * dt - 0.8 * dt, 5.0, vmax)
 	_barre_s += _barre_sens * vit * dt
 	points += 220.0 * dt
 	combo_t = 0.9
@@ -634,7 +635,7 @@ func placer(dt: float) -> void:
 	var corps := Basis(Vector3.UP, h.modele.rotation.y)
 	var av := _av()
 	var cote := Vector3.UP.cross(av)
-	var redresse := Quaternion(Vector3.UP, Vector3.UP.slerp(_n, 0.7) if etat != "air" else Vector3.UP)
+	var redresse := Quaternion(Vector3.UP, Vector3.UP.lerp(_n, 0.7).normalized() if etat != "air" else Vector3.UP)
 	corps = Basis(redresse) * Basis(av, _penche * -0.42) * corps
 	var pivot := Vector3(0, 0.95, 0)
 	var salto := 0.0

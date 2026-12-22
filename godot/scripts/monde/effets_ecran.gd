@@ -66,6 +66,14 @@ func preparer(h: Heros, e: Environment, s: DirectionalLight3D) -> void:
 	cl.add_child(_rouge)
 
 
+## Autre monde, autre lumière : les effets repartent de cette ambiance
+func changer_ambiance(e: Environment) -> void:
+	if _tw_ombre:
+		_tw_ombre.kill()
+	env = e
+	_base = {"soleil": soleil.light_energy, "ambiance": e.ambient_light_energy, "ciel": e.background_energy_multiplier}
+
+
 func _plein(c: Color) -> ColorRect:
 	var r := ColorRect.new()
 	r.color = c

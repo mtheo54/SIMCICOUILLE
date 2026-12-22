@@ -78,6 +78,9 @@ var _t := 0.0
 var _batis: Array = []                 # [position Vector2, rayon] des bâtiments déjà posés
 var herbe: Herbe
 var _env: Environment
+var _we: WorldEnvironment
+var envers: Envers                     # le monde à l'envers, sous la ville
+var en_bas := false
 var menu: MenuJeu
 var _banc := -1.0                      # banc d'essai : temps écoulé (−1 : pas en cours)
 var _banc_ips: Array[float] = []
@@ -198,6 +201,17 @@ func construire(graine: int) -> void:
 	repaires.decorer()
 	heros.skate.rails = rails
 	quetes.preparer(self)
+	if envers == null:
+		envers = Envers.new()
+		add_child(envers)
+		envers.preparer(self)
+		envers.record = combat.record_descente
+		combat.envers = envers
+		heros.refuge = envers.relever
+	elif en_bas:
+		envers.sortir()
+	envers.gare = _poste
+	_poste.preparer(heros, "envers", true)
 	print("monde construit en %d ms" % (Time.get_ticks_msec() - t0))
 	_carte()
 
@@ -381,7 +395,9 @@ func _portees_terrain() -> void:
 
 ## Applique la qualité choisie à tout le monde (sans le regénérer)
 func appliquer_qualite() -> void:
-	Qualite.appliquer(get_viewport(), _env, _soleil, cam)
+	Qualite.appliquer(get_viewport(), envers.env if en_bas else _env, _soleil, cam)
+	if en_bas:
+		envers.regler()
 	_portees_terrain()
 	_regler_sol()
 	var ra: float = Qualite.v("portee_arbres")
@@ -585,6 +601,7 @@ func _ville() -> void:
 	poser("eglise", _sol(pe, 0.4), atan2(place.x - pe.x, place.y - pe.y))
 	_batis.append([pe, 12.0])
 	_batis.append([place, 20.0])
+	_ascenseur()
 	poser("puits", _sol(place, 0.1), 0.3)
 	tableau = poser("tableau_quetes", _sol(place + Vector2(4.6, 6.5), 0.1), 0.45)
 	for k in 7:
@@ -623,6 +640,38 @@ func _ville() -> void:
 		var vers := (place - p).normalized()
 		_maison(p, atan2(vers.x, vers.y) + rng.randf_range(-0.5, 0.5), rng)
 	print("ville : %d bâtiments" % _batis.size())
+
+
+## L'ascenseur du monde à l'envers, en bordure de la place du marché
+const POSTE := Vector2(-26.5, 16.5)
+
+func _ascenseur() -> void:
+	var a := Ascenseur.new()
+	_decor.add_child(a)
+	var h := -INF
+	for d in [Vector2(3.8, 0), Vector2(3.8, 3), Vector2(3.8, -3), Vector2(0, 0)]:
+		h = maxf(h, gen.hauteur(POSTE.x + d.x, POSTE.y + d.y))
+	a.position = Vector3(POSTE.x, h + 0.04, POSTE.y)
+	a.rotation.y = PI * 0.5                # portes vers la place
+	_batis.append([POSTE, 7.0])
+	_poste = a
+
+
+var _poste: Ascenseur
+
+
+## Passe d'un monde à l'autre : on cache et on endort ce qui ne sert plus
+func basculer_dessous(oui: bool) -> void:
+	en_bas = oui
+	heros.dessous = oui
+	_decor.visible = not oui
+	herbe.visible = not oui
+	for n in [menaces, repaires]:
+		n.visible = not oui
+		n.process_mode = Node.PROCESS_MODE_DISABLED if oui else Node.PROCESS_MODE_INHERIT
+	_we.environment = envers.env if oui else _env
+	interface.carte_ouverte = false
+	appliquer_qualite()
 
 
 ## Barres de chaque module, dans son repère
@@ -1131,6 +1180,7 @@ func _iles_flottantes() -> void:
 
 func _environnement() -> void:
 	var we := WorldEnvironment.new()
+	_we = we
 	var e := Environment.new()
 	var ciel := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
@@ -1240,9 +1290,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R and libre:
 		construire(randi() % 100000)
+	elif envers and envers.occupe:
+		return
 	elif Touches.appui(e, "libre"):
 		basculer_libre()
-	elif Touches.appui(e, "carte"):
+	elif Touches.appui(e, "carte") and not en_bas:
 		if libre:
 			carte.visible = not carte.visible
 		else:
@@ -1253,6 +1305,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif not libre and Touches.appui(e, "journal"):
 		combat.relacher()
 		journal.ouvrir(quetes.pres_du_tableau())
+	elif not libre and Touches.appui(e, "agir") and envers.agir():
+		pass
 	elif not libre and Touches.appui(e, "agir") and quetes.pres_du_tableau():
 		combat.relacher()
 		journal.ouvrir(true)
@@ -1273,6 +1327,8 @@ func _ambiance_musique(dt: float) -> void:
 	for s in sanctuaires:
 		if s.etat == "epreuve":
 			air = "sanctuaire"
+	if en_bas:
+		air = "envers"
 	if air != "monde" and Musique.trouver(air) == null:
 		air = "monde"
 	_t_musique = 6.0 if air != "monde" else 0.7
@@ -1307,9 +1363,12 @@ func _process(dt: float) -> void:
 		if is_instance_valid(p):
 			p.rotate_object_local(Vector3(0, 0, 1), dt * 0.9)
 	if heros and not libre:
-		herbe.suivre(heros.global_position)
-		_suivre_sol(heros.global_position)
-		_faune(dt)
+		if not en_bas:
+			herbe.suivre(heros.global_position)
+			_suivre_sol(heros.global_position)
+			_faune(dt)
+			if not envers.occupe:
+				interface.invite = "%s : DESCENDRE" % Touches.nom("agir") if _poste.pret() else ""
 		_ambiance_musique(dt)
 		hud.text = ""
 		return

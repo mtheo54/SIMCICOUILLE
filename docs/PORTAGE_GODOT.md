@@ -214,6 +214,27 @@ Sept boss, un par biome, dorment dans un repaire fixe pour un monde donné (têt
 - Grappin : débloqué par `combat.boss_vaincus` non vide, portée 48 m, utilisable en skate (le combo continue).
 - Modèles : `tools/blender/make_skate.py` ; modules du skatepark dans `make_monde.py`.
 
+### Le monde à l'envers (`scripts/envers/`)
+
+- **Ascenseur** (`ascenseur.gd`) au bord de la place du marché : cabine de verre à portes télescopiques, gare à toit
+  courbe, enseigne. `Envers.descendre()` joue le trajet (13 s) : le puits traverse la terre, la roche et les cristaux ;
+  à la sortie la ville semble debout, puis la vue se retourne et tout pend du plafond.
+- **La ville, SAKASA (逆街)** : posée 1500 m sous le monde du dessus, dans la même scène. Construite à la première descente
+  (environ 2 s), puis gardée. `Monde.basculer_dessous` cache et endort le dessus, échange l'`Environment` ; `heros.dessous`
+  coupe le relief, l'eau et les bords du monde. Pas de monstres en bas pour l'instant.
+- **La piste** (`piste.gd`) : 2,7 km qui ne font que descendre (588 m), décrits par `Piste.TRACE` (longueur, virage, pente,
+  creux). Une vrille autour d'une tour, un demi-tube, des lacets, deux sauts (`SAUTS`). Parapets glissables sur toute la
+  longueur, barres, plaques d'élan, 158 éclats de lune, dix portiques. Chrono dès le départ, record gardé dans la partie
+  (`descente`). Environ 1 min 25 en skate (188 km/h en pointe), 3 min 50 à pied.
+- Une chute de plus de 30 m sous la route : on repart d'où l'on était, avant l'élan s'il s'agit d'un saut manqué (`relever`).
+- **Décor** : environ 150 tours suspendues (6 modèles, `facade.gdshader` dessine les fenêtres), plafond quadrillé de rues,
+  80 véhicules sur 7 voies aériennes, monorail suspendu, deux carpes en hologramme, enseignes. Le ciel est en bas
+  (`ciel_envers.gdshader`). Presque tout est en `MultiMesh`.
+- Au terminus, deux cabines : retour au village, ou au départ de la piste.
+- En skate, si la souris ne bouge pas, la caméra se replace derrière la planche.
+- Musique : `assets/musique/envers.ogg` (ou mp3, wav). Modèles : `tools/blender/make_envers.py`. Enseignes et fresques :
+  `tools/envers/enseignes.py`. Police : Dela Gothic One, licence OFL (`assets/fonts/DelaGothicOne-LICENSE.txt`).
+
 ### Rangs, maîtrise et déblocage des sorts (`scripts/arene/maitrise.gd`)
 - **Rang (1 à 10)** = complexité du sort (nombre de runes dans la Forge) : 1 Débutant, 2 Apprenti, 3 Initié, 4 Adepte,
   5 Expert, 6 Maître, 7 Grand maître, 8 Archimage, 9 Légende, 10 Dieu. Il fixe la puissance de départ et la répartie.
