@@ -655,6 +655,13 @@ func _captures(dossier: String, scenario: String) -> void:
 		await _photo(dossier, "m1_main_charge")
 		await _attendre(inc_m * 0.38)
 		await _photo(dossier, "m2_main_pleine")
+	if liste.has("test"):
+		_cadrer(Vector3(0, 0.1, 6.0), 0.0, 16.0)
+		await _attendre(0.5)
+		Distorsion.lentille(Vector3(0, 1, -2), 8.0, 2.0, 5.0, null, 0.05)
+		await _attendre(0.5)
+		await _photo(dossier, "test_lentille")
+		_nettoyer()
 	if liste.has("tn"):
 		_nettoyer()
 		await _attendre(1.0)

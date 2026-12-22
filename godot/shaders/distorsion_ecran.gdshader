@@ -59,15 +59,18 @@ void fragment() {
 		}
 		vec2 d = (uv - L.xy) * asp;
 		float r = length(d);
-		float te = L.w;
-		float rr = max(r, te * 0.18);
+		float te = L.w * 1.2;
+		// masse « adoucie » (cœur diffus de rayon rc > te) : la lumière est courbée vers la masse et le centre
+		// n'est grossi qu'un peu (×1,6), sans repli, sans anneau dur ni image inversée (pas de « donut »)
+		float rc = te * 1.6;
+		float alpha = te * te * r / (r * r + rc * rc);
 		vec2 dir = d / max(r, 1e-5);
-		vec2 source = dir * (r - te * te / rr);
+		vec2 source = dir * (r - alpha);
 		float zone = abs(L.z);
 		float w = 1.0 - smoothstep(zone * 0.5, zone, r);
 		if (L.z < 0.0) {
 			// astre opaque (éclipse, trou noir) : on ne replie pas le fond à travers lui
-			w *= smoothstep(te * 0.85, te * 1.05, r);
+			w *= smoothstep(te * 0.3, te * 0.9, r);
 		}
 		dec += (source - d) * w / asp;
 	}
