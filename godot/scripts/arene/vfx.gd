@@ -274,7 +274,7 @@ static func eclair(parent: Node, a: Vector3, b: Vector3, couleur: Color, epaisse
 
 ## Chiffre de dégâts qui monte et s'efface au-dessus d'une cible
 static func nombre(parent: Node, pos: Vector3, valeur: float, couleur := Color(1.0, 0.92, 0.6)) -> void:
-	if valeur < 1.0:
+	if valeur < 1.0 or not Qualite.o.chiffres:
 		return
 	var l := Label3D.new()
 	l.text = str(int(round(valeur)))

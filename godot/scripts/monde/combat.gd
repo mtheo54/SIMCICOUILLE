@@ -249,21 +249,25 @@ func regler_vue(_i := false) -> void:
 # ---------------------------------------------------------------- entrées
 
 func entree(e: InputEvent) -> void:
-	if e is InputEventMouseButton:
-		if e.button_index == MOUSE_BUTTON_LEFT:
-			_clic = e.pressed
-			if e.pressed:
-				lancer()
-		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			_clic_d = e.pressed
-			if e.pressed:
-				frapper()
-		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			choisir((choix + 1) % 6)
-		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			choisir((choix + 5) % 6)
-	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_6:
-		choisir(e.physical_keycode - KEY_1)
+	if e is InputEventMouseMotion:
+		return
+	if Touches.appui(e, "sort"):
+		_clic = true
+		lancer()
+	elif Touches.relache(e, "sort"):
+		_clic = false
+	if Touches.appui(e, "arme"):
+		_clic_d = true
+		frapper()
+	elif Touches.relache(e, "arme"):
+		_clic_d = false
+	if Touches.appui(e, "sort_suivant"):
+		choisir((choix + 1) % 6)
+	elif Touches.appui(e, "sort_precedent"):
+		choisir((choix + 5) % 6)
+	for i in 6:
+		if Touches.appui(e, "sort%d" % (i + 1)):
+			choisir(i)
 
 
 func relacher() -> void:
@@ -604,7 +608,7 @@ func facteur_vitesse() -> float:
 func _montrer_zone() -> void:
 	var r := recette()
 	var g := geste(r)
-	_apercu.visible = (g == "ciel" or g == "sol") and heros.actif_combat() and heros.actif and not (grilles[choix] as Dictionary).is_empty() and maitrise.debloque(r)
+	_apercu.visible = Qualite.o.apercu and (g == "ciel" or g == "sol") and heros.actif_combat() and heros.actif and not (grilles[choix] as Dictionary).is_empty() and maitrise.debloque(r)
 	if not _apercu.visible:
 		return
 	var p: Vector3 = visee().point

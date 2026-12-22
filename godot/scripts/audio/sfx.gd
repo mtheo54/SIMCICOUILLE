@@ -33,10 +33,12 @@ func _ready() -> void:
 	print("Sons : %d bruitages Cymatics" % n)
 	for i in 8:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Interface"
 		add_child(p)
 		_flat.append(p)
 	for i in 12:
 		var p3 := AudioStreamPlayer3D.new()
+		p3.bus = "Effets"
 		p3.unit_size = 6.0
 		p3.max_distance = 60.0
 		add_child(p3)
@@ -123,6 +125,7 @@ func busker(parent: Node3D, pos: Vector3, group := "plaza") -> void:
 	if not has(group):
 		return
 	var p := AudioStreamPlayer3D.new()
+	p.bus = "Effets"
 	p.name = "MusicienDeRue"
 	p.unit_size = 10.0
 	p.max_distance = 90.0

@@ -65,6 +65,7 @@ static func jouer(parent: Node, nom: String, pos: Vector3, hauteur := 1.0, volum
 	if not _flux.has(nom):
 		_flux[nom] = _fabriquer(nom)
 	var a := AudioStreamPlayer3D.new()
+	a.bus = "Effets"
 	a.stream = _flux[nom]
 	a.pitch_scale = hauteur * randf_range(0.93, 1.07)
 	a.volume_db = volume + float(VOLUME.get(nom, -6.0))

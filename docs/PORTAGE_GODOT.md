@@ -48,14 +48,25 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 - **Écran d'accueil** (`scenes/accueil.tscn`, scène de lancement) : les quatre héros sur une île flottante, mer de
   nuages au couchant. Jouer mène au **choix du héros** (la caméra va vers lui, il montre son double saut) et à la
   graine du monde, transmises par `Partie`. Options, arène, ancienne ville, quitter.
-- **Pause** (Échap) : jeu figé et flouté ; reprendre, options, nouveau monde, banc d'essai, accueil, quitter.
-- Pièces communes : `ItemMenu` (ligne animée), `LigneReglage` (choix ou curseur), `PanneauOptions` ; souris, clavier
-  ou manette ; interface dessinée en 1600 × 900 et mise à l'échelle.
+- **Pause** (Échap ou Start, `menu_jeu.gd`, `tuile.gd`) : jeu figé et flouté, mosaïque de neuf grandes tuiles penchées ;
+  la plus grande montre le héros dans la pose où la pause l'a surpris. Pictogrammes : `tools/icones/make_menus.js`.
+- **Paramètres** (`ecran_reglages.gd`, `ligne_reglage.gd`), les mêmes à l'accueil et en pause : graphismes, écran, son,
+  commandes, jeu, confort. Chaque ligne a son explication ; la carte « Ta machine » dit ce que l'ordinateur accepte.
+- **Commandes** (`scripts/touches.gd`) : toutes les touches se redéfinissent (deux actions en conflit échangent) ; manette
+  prise en charge. Le reste du code demande `Touches.appui(evenement, "saut")` ou `Touches.tenu("saut")`, jamais une touche.
+- **Mise à l'échelle** (`scripts/materiel.gd`) : FSR 1.0, FSR 2.2 et MetalFX sont ceux de Godot 4.8. **FSR 4.1 n'est pas
+  actif** : la détection de carte est faite (Radeon RX 6000 à 9000, Ryzen AI, Windows, pilote 26.10.1), mais il manque un module natif
+  (GDExtension C++ chargeant les bibliothèques signées d'AMD) qui se déclarerait par le singleton `ModuleFSR4`. Tant
+  qu'il manque, l'option est sautée. Il doit être compilé et essayé sur un PC Windows avec une carte compatible.
+- **Son** : quatre volumes (bus Musique, Effets, Interface). **Musiques** : déposer les fichiers dans `assets/musique/`
+  (noms dans `LISEZMOI.md`), `scripts/audio/musique.gd` les joue avec un fondu.
+- **Style papier découpé** (`decoupe.gd`, `logos.gd`, `hud_monde.gd`) : interface en jeu, pause et paramètres. Les 124 logos
+  de sorts viennent de `tools/icones/make_icones.js`. Captures : `docs/captures/godot/interface/`.
 - **Quatre qualités** (bas, moyen, haut, ultra, enregistrées dans `user://reglages.cfg`) : rayon et densité de
   l'herbe, portée des arbres et du sous-bois, distance du contour noir, distance du relief du sol, paliers du
   terrain, ombres (portée et taille), anticrénelage, échelle de rendu, simplification automatique des maillages,
   distance de vue, nombre d'animaux et d'oiseaux, et un **léger brouillard** (plus présent en qualité basse pour
-  cacher une portée plus courte).
+  cacher une portée plus courte). Onze groupes de détails se règlent aussi à part (« Personnalisé »).
 - **Moins de triangles au loin** : le terrain a trois paliers par tronçon (facettes de 4 m, 8 m, 16 m, avec une
   jupe qui cache les fentes entre paliers) ; chaque arbre, rocher, buisson… a une version simplifiée (~35 % des
   faces, `*_lod.glb`, faite dans Blender) affichée sans contour au-delà de 60 à 260 m selon la qualité.

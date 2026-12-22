@@ -100,11 +100,13 @@ var _troncs: Array = []                # [x, z, rayon] des troncs et rochers (co
 var _animaux: Array[Animal] = []
 var _nuees: Array = []                 # [centre Vector3, Array[Animal]]
 var _t_faune := 0.0
+var _t_musique := 0.0
 var _rng_faune := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	Qualite.charger()
+	Qualite.fenetre()
 	var graine := Partie.graine if Partie.graine >= 0 else randi() % 100000
 	var dossier := ""
 	for a in OS.get_cmdline_user_args():
@@ -381,7 +383,7 @@ func appliquer_qualite() -> void:
 	if herbe:
 		herbe.regler(Qualite.v("herbe_rayon"), Qualite.v("herbe_densite"))
 	if cam:
-		cam.fov = Qualite.champ_vision
+		cam.fov = Qualite.o.champ_vision
 
 
 ## Un triangle : la normale mêle la facette (style low poly) et le relief lissé (on sent les volumes)
@@ -1140,26 +1142,39 @@ func _unhandled_input(e: InputEvent) -> void:
 		_pitch = clampf(_pitch - e.relative.y * 0.0025, -1.5, 1.5)
 	elif e is InputEventMouseButton and e.pressed and not (menu and menu.visible):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif e is InputEventKey and e.pressed and not e.echo:
-		match e.physical_keycode:
-			KEY_R:
-				if libre:
-					construire(randi() % 100000)
-			KEY_TAB, KEY_G:
-				if not libre:
-					combat.relacher()
-					forge.ouvrir()
-			KEY_I:
-				if not libre:
-					combat.relacher()
-					fiche.ouvrir()
-			KEY_F1:
-				basculer_libre()
-			KEY_M:
-				if libre:
-					carte.visible = not carte.visible
-				else:
-					interface.carte_ouverte = not interface.carte_ouverte
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R and libre:
+		construire(randi() % 100000)
+	elif Touches.appui(e, "libre"):
+		basculer_libre()
+	elif Touches.appui(e, "carte"):
+		if libre:
+			carte.visible = not carte.visible
+		else:
+			interface.carte_ouverte = not interface.carte_ouverte
+	elif not libre and Touches.appui(e, "forge"):
+		combat.relacher()
+		forge.ouvrir()
+	elif not libre and Touches.appui(e, "fiche"):
+		combat.relacher()
+		fiche.ouvrir()
+
+
+## Musique du monde, du combat ou du sanctuaire (celles qui manquent laissent la place à la musique du monde)
+func _ambiance_musique(dt: float) -> void:
+	_t_musique -= dt
+	if _t_musique > 0.0:
+		return
+	var air := "monde"
+	for n in get_tree().get_nodes_in_group("monstres"):
+		if (n as Monstre).alerte and not (n as Monstre).mort and n.global_position.distance_to(heros.global_position) < 45.0:
+			air = "combat"
+	for s in sanctuaires:
+		if s.etat == "epreuve":
+			air = "sanctuaire"
+	if air != "monde" and Musique.trouver(air) == null:
+		air = "monde"
+	_t_musique = 6.0 if air != "monde" else 0.7
+	Musique.jouer(get_tree(), air)
 
 
 func basculer_libre() -> void:
@@ -1193,6 +1208,7 @@ func _process(dt: float) -> void:
 		herbe.suivre(heros.global_position)
 		_suivre_sol(heros.global_position)
 		_faune(dt)
+		_ambiance_musique(dt)
 		hud.text = ""
 		return
 	var v := Vector3.ZERO
@@ -1605,7 +1621,7 @@ func _captures_sol(dossier: String) -> void:
 
 
 func _ips() -> String:
-	return "     %d img/s (%s)" % [Engine.get_frames_per_second(), Qualite.NOMS[Qualite.niveau]] if Qualite.afficher_ips else ""
+	return "     %d img/s (%s)" % [Engine.get_frames_per_second(), Qualite.nom_niveau()] if Qualite.o.afficher_ips else ""
 
 
 # ---------------------------------------------------------------------------------------------- banc d'essai
@@ -1651,7 +1667,7 @@ func _banc_pas(dt: float) -> void:
 	herbe.suivre(cam.global_position)
 	_suivre_sol(cam.global_position)
 	_faune(dt)
-	hud.text = "BANC D'ESSAI · qualité %s · %d / %d s · %d img/s" % [Qualite.NOMS[Qualite.niveau], int(_banc), int(BANC_DUREE), Engine.get_frames_per_second()]
+	hud.text = "BANC D'ESSAI · qualité %s · %d / %d s · %d img/s" % [Qualite.nom_niveau(), int(_banc), int(BANC_DUREE), Engine.get_frames_per_second()]
 	if _banc >= BANC_DUREE:
 		_banc = -1.0
 		var tri := _banc_ips.duplicate()
@@ -1662,13 +1678,13 @@ func _banc_pas(dt: float) -> void:
 		moy /= maxf(_banc_ips.size(), 1)
 		var bas1: float = tri[int(tri.size() * 0.01)] if tri.size() > 0 else 0.0
 		var mini: float = tri[0] if tri.size() > 0 else 0.0
-		var txt := "Banc d'essai (%s) : moyenne %d img/s · 1 %% les plus lentes %d img/s · minimum %d img/s" % [Qualite.NOMS[Qualite.niveau], int(moy), int(bas1), int(mini)]
+		var txt := "Banc d'essai (%s) : moyenne %d img/s · 1 %% les plus lentes %d img/s · minimum %d img/s" % [Qualite.nom_niveau(), int(moy), int(bas1), int(mini)]
 		print(txt)
 		var fa := FileAccess.open("user://banc_essai.txt", FileAccess.WRITE)
 		if fa:
 			fa.store_string(txt + "\n")
 		basculer_libre()
-		menu.resultat.text = txt
+		menu.resultat = txt
 		menu.ouvrir()
 
 

@@ -74,7 +74,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not visible or not (e is InputEventKey) or not e.pressed or e.echo:
 		return
 	var k: int = e.physical_keycode
-	if k == KEY_I or k == KEY_C or k == KEY_ESCAPE or k == KEY_TAB:
+	if k == Touches.de("fiche") or k == KEY_C or k == KEY_ESCAPE or k == KEY_TAB:
 		fermer()
 	get_viewport().set_input_as_handled()
 

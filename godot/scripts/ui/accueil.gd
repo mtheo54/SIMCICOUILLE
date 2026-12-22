@@ -55,6 +55,7 @@ var _soleil: DirectionalLight3D
 func _ready() -> void:
 	Qualite.charger()
 	Qualite.fenetre()
+	Musique.jouer(get_tree(), "accueil")
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ThemeOnirique.adapter(get_window())
@@ -266,7 +267,7 @@ func _interface() -> void:
 		v.add_child(ItemMenu.new("NOUVELLE PARTIE", _aller.bind("heros"), 44))
 	else:
 		v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 58))
-	v.add_child(ItemMenu.new("OPTIONS", _aller.bind("options"), 44))
+	v.add_child(ItemMenu.new("PARAMÈTRES", _aller.bind("options"), 44))
 	v.add_child(ItemMenu.new("ARÈNE DE COMBAT", _partir.bind("res://scenes/arene.tscn"), 44))
 	v.add_child(ItemMenu.new("ANCIENNE VILLE", _partir.bind("res://scenes/main.tscn"), 44))
 	v.add_child(ItemMenu.new("QUITTER", func(): get_tree().quit(), 44))
@@ -336,14 +337,10 @@ func _interface() -> void:
 		im.focus_entered.connect(_choisir.bind(i))
 		_points.add_child(im)
 	# --- options
-	var o := VBoxContainer.new()
-	o.position = Vector2(110, 60)
+	var o := EcranReglages.new()
 	r.add_child(o)
-	o.add_child(ThemeOnirique.texte("OPTIONS", 84, ThemeOnirique.OR, true))
-	var p := PanneauOptions.new()
-	p.change.connect(_regler)
-	o.add_child(p)
-	o.add_child(ItemMenu.new("RETOUR", _aller.bind("principal"), 38))
+	o.change.connect(_regler)
+	o.retour.connect(_aller.bind("principal"))
 	_ecrans["options"] = o
 	# fondu et chargement
 	_noir = ColorRect.new()
@@ -384,7 +381,10 @@ func _aller(nom: String) -> void:
 		"options":
 			_oeil = OEIL + Vector3(-0.9, 0.1, 0.6)
 			_vise = VISE + Vector3(-0.9, 0, 0)
-			(e.get_child(1) as PanneauOptions).premier.grab_focus()
+			e.position.x = 0.0
+			tw.kill()
+			create_tween().tween_property(e, "modulate:a", 1.0, 0.25)
+			(e as EcranReglages).ouvrir()
 
 
 func _choisir(i: int) -> void:
@@ -448,7 +448,7 @@ func _partir(scene: String, texte := "Chargement…") -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("ui_cancel") and _ecran != "principal":
+	if (e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B)) and _ecran != "principal":
 		ThemeOnirique.son(self, 480.0)
 		_aller("principal")
 
@@ -500,3 +500,10 @@ func _captures(dossier: String) -> void:
 		get_viewport().get_texture().get_image().save_png(dossier.path_join(e[0] + ".png"))
 		print("capture : ", e[0])
 	get_tree().quit()
+
+
+func _notification(n: int) -> void:
+	if n == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Qualite.son(false)
+	elif n == NOTIFICATION_APPLICATION_FOCUS_IN:
+		Qualite.son(true)

@@ -122,7 +122,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not visible or not (e is InputEventKey) or not e.pressed or e.echo:
 		return
 	var k: int = e.physical_keycode
-	if k == KEY_TAB or k == KEY_G or k == KEY_ESCAPE:
+	if k == KEY_TAB or k == Touches.de("forge") or k == KEY_ESCAPE:
 		fermer()
 	elif k >= KEY_1 and k <= KEY_6:
 		emplacement = k - KEY_1

@@ -68,6 +68,7 @@ static func son(parent: Node, note: float, duree := 0.09, volume := -16.0) -> vo
 		w.data = d
 		_sons[note] = w
 	var a := AudioStreamPlayer.new()
+	a.bus = "Interface"
 	a.stream = _sons[note]
 	a.volume_db = volume
 	a.process_mode = Node.PROCESS_MODE_ALWAYS

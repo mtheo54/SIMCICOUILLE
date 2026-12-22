@@ -26,6 +26,9 @@ var _choix_t := 0.0
 var _choix := -1
 var _biome := -1
 var _biome_t := 0.0
+var _ech := 1.0
+var _vie := VIE
+var _mana := MANA
 var _pas := 0                           # frémissement du papier (huit découpes par seconde)
 var _mal := 0.0                         # secousse quand on est blessé
 var _gonfle: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # agrandissement de chaque carte de sort
@@ -89,7 +92,11 @@ func _process(dt: float) -> void:
 	_choix_t = maxf(_choix_t - dt, 0.0)
 	_biome_t = maxf(_biome_t - dt, 0.0)
 	_mal = maxf(_mal - dt * 3.5, 0.0)
-	_pas = int(_t * 8.0)
+	_pas = int(_t * 8.0) if Qualite.o.fremissement else 0
+	_ech = float(Qualite.o.taille_hud)
+	scale = Vector2(_ech, _ech)
+	_vie = [VIE, Color(1.0, 0.55, 0.1), Color(1.0, 0.85, 0.15), Color(0.95, 0.95, 1.0)][Qualite.o.couleurs]
+	_mana = [MANA, MANA, Color(0.6, 0.3, 1.0), Color(0.15, 0.8, 0.9)][Qualite.o.couleurs]
 	if combat:
 		if heros.classe != _portrait_de:
 			_photographier(heros.classe)
@@ -144,7 +151,7 @@ func _losange(c: Vector2, r: float, col: Color, plein := true) -> void:
 func _draw() -> void:
 	if combat == null:
 		return
-	var vp := get_viewport_rect().size
+	var vp := get_viewport_rect().size / _ech
 	if carte_ouverte:
 		_carte(vp)
 		return
@@ -152,7 +159,9 @@ func _draw() -> void:
 	_viseur(vp * 0.5)
 	_etat_heros(vp)
 	_sorts(vp)
-	_boussole(vp)
+	if Qualite.o.boussole:
+		_boussole(vp)
+	_lieu(vp)
 	_epreuve(vp)
 
 
@@ -202,9 +211,9 @@ func _etat_heros(vp: Vector2) -> void:
 	Decoupe.gros(self, Vector2(40, 2), str(combat.niveau_heros()), 66, BLANC, NOIR, 18)
 	# vie
 	var k := combat.pv / combat.pv_max
-	var rouge := VIE
+	var rouge := _vie
 	if k < 0.3:
-		rouge = BLANC if fmod(_t * 5.0, 1.0) < 0.35 else VIE
+		rouge = BLANC if fmod(_t * 5.0, 1.0) < 0.35 else _vie
 	_repere(Vector2(236, vp.y - 128), -0.05)
 	_jauge(300, 32, k, rouge, 7, _pv)
 	if combat.bouclier_pv > 0.0:
@@ -213,7 +222,7 @@ func _etat_heros(vp: Vector2) -> void:
 	Decoupe.gros(self, Vector2(200, 27), "/ %d" % int(combat.pv_max), 24, BLANC, NOIR, 9, HORIZONTAL_ALIGNMENT_RIGHT, 96)
 	# mana
 	_repere(Vector2(228, vp.y - 72), -0.05)
-	_jauge(236, 17, combat.mana / combat.mana_max, MANA, 11)
+	_jauge(236, 17, combat.mana / combat.mana_max, _mana, 11)
 	Decoupe.gros(self, Vector2(8, 20), str(int(combat.mana)), 30, BLANC, NOIR, 10)
 	# dash : trois coups de ciseaux
 	for i in heros.charges_max:
@@ -242,7 +251,7 @@ func _etat_heros(vp: Vector2) -> void:
 		_jauge(220, 12, u, c, 19)
 		Decoupe.etiquette(self, Vector2(0, -8), "SURCHAUFFE !" if combat.bloque > 0.0 else "SURCHARGE", 21, NOIR, c, 0.0, 21, _pas)
 		_droit()
-	if Qualite.afficher_ips:
+	if Qualite.o.afficher_ips:
 		_texte(Vector2(vp.x - 344, 36), "%d img/s" % Engine.get_frames_per_second(), 18, ThemeOnirique.DOUX, HORIZONTAL_ALIGNMENT_RIGHT, 310)
 
 
@@ -270,13 +279,13 @@ func _sorts(vp: Vector2) -> void:
 		draw_set_transform(Vector2(vp.x - 30 + saut * 60.0, vp.y - 214), 0.035)
 		Decoupe.etiquette(self, Vector2.ZERO, String(rec.nom).to_upper(), 42, NOIR, BLANC, 1.0, 23 + combat.choix, _pas, Color(rec.couleur).darkened(0.05))
 		var a := 0.0
-		for t in [["%d MANA" % int(combat.cout_sort(rec)), BLANC, MANA.darkened(0.25)], ["MAÎTRISE %d" % combat.maitrise.niveau(String(rec.nom)), BLANC, NOIR], ["RANG %d  %s" % [rang, Maitrise.nom_rang(rang).to_upper()], NOIR if cr.get_luminance() > 0.35 else BLANC, cr]]:
+		for t in [["%d MANA" % int(combat.cout_sort(rec)), BLANC, _mana.darkened(0.25)], ["MAÎTRISE %d" % combat.maitrise.niveau(String(rec.nom)), BLANC, NOIR], ["RANG %d  %s" % [rang, Maitrise.nom_rang(rang).to_upper()], NOIR if cr.get_luminance() > 0.35 else BLANC, cr]]:
 			a -= Decoupe.etiquette(self, Vector2(a - 6, 22), t[0], 19, t[1], t[2], 1.0, 29 + int(a), 0) + 4.0
 		_droit()
 	# l'arme
 	draw_set_transform(Vector2(vp.x - 30, vp.y - 20), -0.035)
 	var l := Decoupe.etiquette(self, Vector2.ZERO, "%s  %d" % [String(combat.arme()[0]).to_upper(), combat.maitrise.niveau(combat.nom_arme())], 25, BLANC, NOIR, 1.0, 37, 0)
-	Decoupe.etiquette(self, Vector2(-l - 4, 0), "CLIC DROIT", 17, NOIR, OR, 1.0, 39, 0)
+	Decoupe.etiquette(self, Vector2(-l - 4, 0), Touches.nom("arme"), 17, NOIR, OR, 1.0, 39, 0)
 	_droit()
 
 
@@ -369,7 +378,7 @@ func _monstres(vp: Vector2) -> void:
 		var tete := m.global_position + Vector3.UP * (1.1 if m.petit else 1.9)
 		if d > 32.0 or not (m.alerte or m.pv < m.pv_max) or cam.is_position_behind(tete):
 			continue
-		var p := cam.unproject_position(tete)
+		var p := cam.unproject_position(tete) / _ech
 		var a := clampf((32.0 - d) / 8.0, 0.0, 1.0)
 		draw_colored_polygon(Decoupe.biais(p + Vector2(-40, -3), 80, 15, 5), Color(BLANC, a))
 		draw_colored_polygon(Decoupe.biais(p + Vector2(-37, -1), 75, 11, 4), Color(NOIR, a))
@@ -397,7 +406,10 @@ func _boussole(vp: Vector2) -> void:
 		var e := angle_difference(0.0, atan2(-h.x, h.z) + heros.yaw_cam)
 		if absf(e) < 1.15:
 			Decoupe.etiquette(self, c + Vector2(e / 1.15 * demi, 48), "VILLE", 18, BLANC, NOIR, 0.5, 79, 0)
-	# nouveau lieu : une grande bande traverse l'écran
+
+
+## Nouveau lieu : une grande bande traverse l'écran
+func _lieu(vp: Vector2) -> void:
 	if _biome_t > 0.0 and _biome >= 0:
 		var e := 1.0 - minf((3.5 - _biome_t) / 0.28, 1.0)
 		var z := pow(maxf(1.0 - _biome_t / 0.3, 0.0), 2.0)
@@ -434,7 +446,7 @@ func _carte(vp: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([h + av * 17, h - av * 10 + dr * 11, h - av * 4, h - av * 10 - dr * 11]), Color(1, 0.3, 0.2))
 	draw_polyline(PackedVector2Array([h + av * 17, h - av * 10 + dr * 11, h - av * 4, h - av * 10 - dr * 11, h + av * 17]), Color.WHITE, 2.0, true)
 	Decoupe.etiquette(self, Vector2(r.end.x, r.end.y + 62), "MONDE N° %d" % monde.gen.graine, 21, BLANC, NOIR, 1.0, 81, 0)
-	Decoupe.etiquette(self, Vector2(r.position.x, r.end.y + 62), "M : FERMER", 21, NOIR, OR, 0.0, 83, 0)
+	Decoupe.etiquette(self, Vector2(r.position.x, r.end.y + 62), "%s : FERMER" % Touches.nom("carte"), 21, NOIR, OR, 0.0, 83, 0)
 
 
 # ---------------------------------------------------------------- messages (aussi par-dessus la Forge)

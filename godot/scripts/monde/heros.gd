@@ -261,35 +261,30 @@ func _unhandled_input(e: InputEvent) -> void:
 	if combat:
 		combat.entree(e)
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw_cam -= e.relative.x * 0.0025 * Qualite.sensibilite
-		pitch_cam = clampf(pitch_cam - e.relative.y * 0.0025 * Qualite.sensibilite, -1.2, 0.7)
-	elif e is InputEventKey and e.pressed and not e.echo:
-		match e.physical_keycode:
-			KEY_SPACE:
-				_clic_saut = true
-			KEY_SHIFT:
-				_clic_dash = true
-			KEY_C, KEY_CTRL:
-				_clic_c = true
-			KEY_K:
-				if combat:
-					# K échange les deux classes du duo (tenue, arme et double saut suivent la première)
-					combat.changer_duo(0, combat.duo[1])
-				else:
-					changer_classe(CLASSES[(CLASSES.find(classe) + 1) % CLASSES.size()])
+		_tourner(e.relative * 0.0025 * float(Qualite.o.sensibilite))
+	elif Touches.appui(e, "saut"):
+		_clic_saut = true
+	elif Touches.appui(e, "dash"):
+		_clic_dash = true
+	elif Touches.appui(e, "glisse"):
+		_clic_c = true
+	elif Touches.appui(e, "classes"):
+		if combat:
+			# échange les deux classes du duo (tenue, arme et double saut suivent la première)
+			combat.changer_duo(0, combat.duo[1])
+		else:
+			changer_classe(CLASSES[(CLASSES.find(classe) + 1) % CLASSES.size()])
+
+
+func _tourner(d: Vector2) -> void:
+	yaw_cam -= d.x
+	pitch_cam = clampf(pitch_cam - d.y * (-1.0 if Qualite.o.inverser_y else 1.0), -1.2, 0.7)
 
 
 func _souhait() -> Vector3:
 	var v := force_entree
 	if actif:
-		if Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-			v.y += 1
-		if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-			v.y -= 1
-		if Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-			v.x -= 1
-		if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-			v.x += 1
+		v += Touches.marche()
 	if v.length() > 1.0:
 		v = v.normalized()
 	var avant := Vector3(-sin(yaw_cam), 0, -cos(yaw_cam))
@@ -298,11 +293,11 @@ func _souhait() -> Vector3:
 
 
 func _tenu_saut() -> bool:
-	return force_saut_tenu or (actif and Input.is_physical_key_pressed(KEY_SPACE))
+	return force_saut_tenu or (actif and Touches.tenu("saut"))
 
 
 func _tenu_c() -> bool:
-	return force_c_tenu or (actif and (Input.is_physical_key_pressed(KEY_C) or Input.is_physical_key_pressed(KEY_CTRL)))
+	return force_c_tenu or (actif and Touches.tenu("glisse"))
 
 
 # ---------------------------------------------------------------------------------------------- physique
@@ -839,7 +834,8 @@ func actif_combat() -> bool:
 
 
 func secouer(f: float) -> void:
-	_secousse = maxf(_secousse, minf(f, 0.9))
+	Touches.vibrer(f, 0.12 + f * 0.25)
+	_secousse = maxf(_secousse, minf(f, 0.9) * float(Qualite.o.secousses))
 
 
 func reapparaitre() -> void:
@@ -1311,14 +1307,16 @@ func _genoux(k: float) -> void:
 func _camera(dt: float) -> void:
 	if cam == null or cam.get_parent() != bras_cam:
 		return
+	if actif:
+		_tourner(Touches.regard() * 3.4 * float(Qualite.o.sens_manette) * dt)
 	var cible := global_position + Vector3.UP * 1.55
 	pivot_cam.global_position = pivot_cam.global_position.lerp(cible, 1.0 - exp(-dt * 14.0))
 	pivot_cam.rotation = Vector3(pitch_cam, yaw_cam, 0)
 	# en combat, la caméra passe à l'épaule (le viseur est dégagé) et recule pendant les grands sorts
 	var recul := 0.28 * _geste_rang * _geste_u if _geste != "" and not _geste_lache else 0.0
-	bras_cam.spring_length = lerpf(bras_cam.spring_length, 4.6 + recul + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * 0.08, 1.0 - exp(-dt * 3.0))
-	cam.fov = lerpf(cam.fov, Qualite.champ_vision + clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6, 1.0 - exp(-dt * 5.0))
+	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * 0.08, 1.0 - exp(-dt * 3.0))
+	cam.fov = lerpf(cam.fov, float(Qualite.o.champ_vision) + (clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6 if Qualite.o.fov_vitesse else 0.0), 1.0 - exp(-dt * 5.0))
 	_secousse = maxf(_secousse - dt * 1.5, 0.0)
 	var sx := _secousse * _secousse
-	cam.h_offset = (0.75 if combat else 0.0) + randf_range(-1, 1) * sx * 0.5
+	cam.h_offset = ((0.75 if Qualite.o.epaule == 0 else -0.75) if combat else 0.0) + randf_range(-1, 1) * sx * 0.5
 	cam.v_offset = randf_range(-1, 1) * sx * 0.5

@@ -1,6 +1,7 @@
 class_name MenuJeu
 extends CanvasLayer
-## Pause (Échap) : le jeu se fige et se floute, les choix glissent depuis la gauche.
+## Pause (Échap) : le jeu se fige et se floute, et une mosaïque de grandes tuiles penchées claque à l'écran.
+## La grande tuile montre le héros figé dans son mouvement. Les paramètres sont dans EcranReglages.
 
 const FLOU := """shader_type canvas_item;
 uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_linear_mipmap;
@@ -12,18 +13,23 @@ void fragment() {
 		c += textureLod(ecran, SCREEN_UV + vec2(cos(a), sin(a) * 1.7) * sqrt(float(i) + 0.5) * 0.0035 * k, 2.2 * k).rgb;
 	}
 	c = c / 12.0;
-	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.8, 0.8, 1.05), 0.35 * k) * (1.0 - 0.38 * k);
+	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.75, 0.7, 1.1), 0.6 * k) * (1.0 - 0.45 * k);
 	COLOR = vec4(c, 1.0);
 }"""
 
+const PENTE := Tuile.PENTE
+const BAS := 806.0                      # ligne du bas de la mosaïque : toutes les pentes s'alignent dessus
+
 var monde: Node
-var resultat: Label
+var resultat := ""                      # compte rendu du banc d'essai
 var _voile: ColorRect
-var _noir: ColorRect                    # derrière les options
-var _liste: VBoxContainer
-var _options: Control
-var _info: Label
+var _toile: Control
+var _tuiles: Array[Tuile] = []
+var _reglages: EcranReglages
+var _photo: SubViewport
+var _pose: Node3D
 var _k := 0.0
+var _t := 0.0
 
 
 func _ready() -> void:
@@ -40,65 +46,132 @@ func _ready() -> void:
 	sm.shader.code = FLOU
 	_voile.material = sm
 	racine.add_child(_voile)
-	var d := ThemeOnirique.degrade(Color(ThemeOnirique.NUIT, 0.92), Color(ThemeOnirique.NUIT, 0.0))
-	d.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	d.offset_right = 900
-	racine.add_child(d)
-	_noir = ColorRect.new()
-	_noir.color = Color(ThemeOnirique.NUIT, 0.6)
-	_noir.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_noir.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	racine.add_child(_noir)
-	_liste = VBoxContainer.new()
-	_liste.position = Vector2(110, 150)
-	_liste.add_theme_constant_override("separation", 4)
-	racine.add_child(_liste)
-	_liste.add_child(ThemeOnirique.texte("PAUSE", 96, ThemeOnirique.OR, true))
-	_info = ThemeOnirique.texte("", 21, ThemeOnirique.DOUX)
-	_liste.add_child(_info)
-	var e := Control.new()
-	e.custom_minimum_size.y = 26
-	_liste.add_child(e)
-	_liste.add_child(ItemMenu.new("REPRENDRE", fermer))
-	_liste.add_child(ItemMenu.new("OPTIONS", _voir_options))
-	_liste.add_child(ItemMenu.new("NOUVEAU MONDE", _nouveau_monde))
-	_liste.add_child(ItemMenu.new("BANC D'ESSAI", _banc))
-	_liste.add_child(ItemMenu.new("ACCUEIL", func():
-		get_tree().paused = false
-		get_tree().change_scene_to_file("res://scenes/accueil.tscn")))
-	_liste.add_child(ItemMenu.new("QUITTER", func(): get_tree().quit()))
-	resultat = ThemeOnirique.texte("", 21, Color(0.65, 1.0, 0.75))
-	resultat.custom_minimum_size = Vector2(560, 0)
-	resultat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_liste.add_child(resultat)
-	var o := PanneauOptions.new()
-	o.change.connect(func(): if monde: monde.appliquer_qualite())
-	o.add_child(ItemMenu.new("RETOUR", _voir_options, 38))
-	_options = o
-	_options.position = Vector2(110, 120)
-	_options.visible = false
-	racine.add_child(_options)
+	_toile = Control.new()
+	_toile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_toile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toile.draw.connect(_dessin)
+	racine.add_child(_toile)
+	_studio()
+	# [nom, pictogramme, couleur, aide, action, x, y, largeur, hauteur] (x mesuré sur la ligne du bas)
+	for d in [
+		["REPRENDRE", "reprendre", Color(1.0, 0.16, 0.3), "Retourner dans le monde", fermer, 46, 176, 518, 630],
+		["FORGE", "forge", Color(1.0, 0.5, 0.1), "Fabriquer et choisir tes six sorts", _ouvrir_forge, 578, 176, 296, 216],
+		["FICHE", "fiche", Color(0.56, 0.28, 1.0), "Tes deux classes, leurs niveaux et leur avantage commun", _ouvrir_fiche, 888, 176, 296, 216],
+		["CARTE", "carte", Color(0.1, 0.72, 0.42), "Voir tout le monde du dessus", _ouvrir_carte, 1198, 176, 296, 216],
+		["PARAMÈTRES", "reglages", Color(0.2, 0.45, 1.0), "Graphismes, écran, son, touches, jeu et confort", _voir_reglages, 578, 408, 606, 222],
+		["NOUVEAU MONDE", "monde", Color(0.0, 0.68, 0.75), "Partir dans un autre monde généré, avec tes sorts et tes niveaux", _nouveau_monde, 1198, 408, 296, 222],
+		["BANC D'ESSAI", "banc", Color(0.93, 0.66, 0.05), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 296, 160],
+		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 888, 646, 296, 160],
+		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 1198, 646, 296, 160],
+	]:
+		var t := Tuile.new(d[0], d[1], d[2], d[3], d[4])
+		t.position = Vector2(d[5] + (BAS - d[6] - d[8]) * PENTE, d[6])
+		t.size = Vector2(d[7] + d[8] * PENTE, d[8])
+		t.venue = Vector2(-700, 0) if _tuiles.is_empty() else [Vector2(0, -500), Vector2(900, 0), Vector2(0, 500)][(_tuiles.size() - 1) / 3 if _tuiles.size() != 5 else 1]
+		_toile.add_child(t)
+		_tuiles.append(t)
+	_tuiles[0].image = _photo.get_texture()
+	_reglages = EcranReglages.new()
+	_reglages.visible = false
+	_reglages.change.connect(func():
+		if monde:
+			monde.appliquer_qualite())
+	_reglages.retour.connect(_voir_reglages)
+	racine.add_child(_reglages)
 	visible = false
 
 
-func _voir_options() -> void:
-	_options.visible = not _options.visible
-	_liste.visible = not _options.visible
-	_noir.visible = _options.visible
-	if _options.visible:
-		_options.modulate.a = 0.0
-		create_tween().tween_property(_options, "modulate:a", 1.0, 0.2)
-		(_options as PanneauOptions).premier.grab_focus()
+## Petit studio photo : le héros, copié dans la pose où la pause l'a surpris
+func _studio() -> void:
+	_photo = SubViewport.new()
+	_photo.size = Vector2i(900, 900)
+	_photo.own_world_3d = true
+	_photo.transparent_bg = true
+	_photo.msaa_3d = Viewport.MSAA_4X
+	_photo.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_photo)
+	var soleil := DirectionalLight3D.new()
+	soleil.rotation = Vector3(-0.6, 0.7, 0)
+	soleil.light_energy = 0.62
+	_photo.add_child(soleil)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_CLEAR_COLOR
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.75, 0.72, 0.9)
+	we.environment.ambient_light_energy = 0.5
+	_photo.add_child(we)
+	var cam := Camera3D.new()
+	cam.fov = 27.0
+	_photo.add_child(cam)
+	cam.position = Vector3(0, 1.05, 4.9)
+	cam.look_at(Vector3(0, 0.93, 0))
+
+
+func _photographier() -> void:
+	if _pose:
+		_pose.queue_free()
+		_pose = null
+	if monde == null or monde.heros == null or monde.heros.corps == null:
+		return
+	_pose = monde.heros.corps.duplicate()
+	_pose.transform = Transform3D.IDENTITY
+	_photo.add_child(_pose)
+
+
+func _voir_reglages() -> void:
+	var on := not _reglages.visible
+	_toile.visible = not on
+	if on:
+		_reglages.ouvrir()
+	else:
+		_reglages.visible = false
+		_tuiles[4].grab_focus()
 
 
 func _process(dt: float) -> void:
 	if not visible:
 		return
-	_k = move_toward(_k, 1.0, dt * 5.0)
-	var e := 1.0 - pow(1.0 - _k, 3.0)
-	(_voile.material as ShaderMaterial).set_shader_parameter("k", e)
-	_liste.position.x = lerpf(20.0, 110.0, e)
-	_liste.modulate.a = e
+	_t += dt
+	_k = minf(_k + dt, 2.0)
+	(_voile.material as ShaderMaterial).set_shader_parameter("k", 1.0 - pow(1.0 - clampf(_k * 5.0, 0.0, 1.0), 3.0))
+	var choisie := -1
+	for i in _tuiles.size():
+		if _tuiles[i].has_focus():
+			choisie = i
+	for i in _tuiles.size():
+		_tuiles[i].entree = clampf((_k - i * 0.028) / 0.22, 0.0, 1.0)
+		_tuiles[i].terne = move_toward(_tuiles[i].terne, 1.0 if choisie >= 0 and choisie != i else 0.0, dt * 7.0)
+	if _pose:
+		_pose.rotation.y = 0.3 + sin(_t * 0.7) * 0.35
+	_toile.queue_redraw()
+
+
+func _dessin() -> void:
+	var vp := _toile.size
+	var pas := int(_t * 8.0) if Qualite.o.fremissement else 0
+	var e := 1.0 - pow(1.0 - clampf(_k / 0.2, 0.0, 1.0), 3.0)
+	# deux grandes bandes en travers du fond
+	_toile.draw_colored_polygon(PackedVector2Array([Vector2(vp.x * 0.62, -10), Vector2(vp.x + 20, -10), Vector2(vp.x + 20, vp.y * 0.5), Vector2(vp.x * 0.35 * e, vp.y + 10), Vector2(-20, vp.y + 10)]), Color(Decoupe.NOIR, 0.55))
+	_toile.draw_set_transform(Vector2(50 - (1.0 - e) * 600.0, 150), -0.05)
+	Decoupe.etiquette(_toile, Vector2.ZERO, "PAUSE", 98, Decoupe.NOIR, Decoupe.BLANC, 0.0, 7, pas, Color(1.0, 0.16, 0.3))
+	_toile.draw_set_transform(Vector2.ZERO)
+	if monde and monde.combat:
+		var x := vp.x - 40.0
+		for t in [["MONDE N° %d" % monde.gen.graine, Decoupe.BLANC, Decoupe.NOIR], ["QUALITÉ " + Qualite.nom_niveau().to_upper(), Decoupe.BLANC, Decoupe.NOIR], [Specialites.titre(monde.combat.duo[0], monde.combat.duo[1]).to_upper(), Decoupe.NOIR, Decoupe.BLANC], ["NIVEAU %d" % monde.combat.niveau_heros(), Decoupe.NOIR, ThemeOnirique.OR]]:
+			x -= Decoupe.etiquette(_toile, Vector2(x, 118), t[0], 27, t[1], t[2], 1.0, String(t[0]).length()) + 8.0
+	# bande d'aide
+	_toile.draw_colored_polygon(PackedVector2Array([Vector2(-10, 832), Vector2(vp.x + 10, 824), Vector2(vp.x + 10, vp.y + 10), Vector2(-10, vp.y + 10)]), Color(Decoupe.NOIR, 0.94))
+	var f := ThemeOnirique.gras()
+	var aide := ""
+	for t in _tuiles:
+		if t.has_focus():
+			aide = t.aide
+			_toile.draw_colored_polygon(Decoupe.biais(Vector2(50, 846), 13, 36, 7), t.couleur)
+	if resultat != "" and _tuiles[0].has_focus():
+		aide = resultat
+	_toile.draw_string(f, Vector2(82, 876), aide, HORIZONTAL_ALIGNMENT_LEFT, vp.x - 420, 30, Decoupe.BLANC)
+	_toile.draw_string(ThemeOnirique.normal(), Vector2(vp.x - 340, 874), "ÉCHAP : REPRENDRE", HORIZONTAL_ALIGNMENT_RIGHT, 300, 22, Color(Decoupe.BLANC, 0.65))
 
 
 func ouvrir() -> void:
@@ -107,34 +180,71 @@ func ouvrir() -> void:
 		monde.combat.relacher()
 		monde.combat.sauver()
 	_k = 0.0
-	_options.visible = false
-	_liste.visible = true
-	_noir.visible = false
+	_reglages.visible = false
+	_toile.visible = true
+	_photographier()
+	_photo.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if monde and monde.gen:
-		_info.text = "Monde n° %d     %s     Qualité %s" % [monde.gen.graine, Specialites.titre(monde.combat.duo[0], monde.combat.duo[1]), Qualite.NOMS[Qualite.niveau]]
-	_liste.get_child(3).grab_focus()
+	_tuiles[0].grab_focus()
 
 
 func fermer() -> void:
 	visible = false
+	_photo.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE:
+	var echap: bool = e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE
+	var start: bool = e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START
+	var rond: bool = visible and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B
+	if echap or start or rond:
 		if monde and (monde.forge.visible or monde.fiche.visible):
 			return                     # Échap ferme d'abord la Forge ou la fiche
+		if _reglages._choisie and is_instance_valid(_reglages._choisie) and _reglages._choisie._ecoute:
+			return                     # Échap annule d'abord la touche qu'on redéfinit
 		if not visible:
-			ouvrir()
-		elif _options.visible:
-			_voir_options()
-			_liste.get_child(4).grab_focus()
+			if monde and monde.interface and monde.interface.carte_ouverte:
+				monde.interface.carte_ouverte = false
+			else:
+				ouvrir()
+		elif _reglages.visible:
+			_voir_reglages()
 		else:
 			fermer()
 		get_viewport().set_input_as_handled()
+
+
+func _notification(n: int) -> void:
+	if n == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Qualite.son(false)
+	elif n == NOTIFICATION_APPLICATION_FOCUS_IN:
+		Qualite.son(true)
+
+
+func _ouvrir_forge() -> void:
+	fermer()
+	if monde and not monde.libre:
+		monde.forge.ouvrir()
+
+
+func _ouvrir_fiche() -> void:
+	fermer()
+	if monde and not monde.libre:
+		monde.fiche.ouvrir()
+
+
+func _ouvrir_carte() -> void:
+	fermer()
+	if monde and not monde.libre:
+		monde.interface.carte_ouverte = true
+
+
+func _accueil() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/accueil.tscn")
 
 
 func _nouveau_monde() -> void:

@@ -91,12 +91,13 @@ func impact(pos: Vector3, force := 1) -> void:
 		c = cam.unproject_position(pos) / get_viewport().get_visible_rect().size
 	_mat.set_shader_parameter("centre", c.clamp(Vector2.ZERO, Vector2.ONE))
 	_mat.set_shader_parameter("graine", randf() * 100.0)
-	_impact.visible = true
+	_impact.visible = Qualite.o.flashs
 	hitstop(0.08 if force == 1 else 0.15)
 
 
 func hitstop(d: float) -> void:
-	_stop = maxf(_stop, d)
+	if Qualite.o.arret_image:
+		_stop = maxf(_stop, d)
 
 
 func secousse(a: float, pos := Vector3.INF) -> void:
@@ -118,7 +119,7 @@ func blessure(a: float) -> void:
 
 
 func flash_ecran(a: float) -> void:
-	_blanc.color.a = a
+	_blanc.color.a = a if Qualite.o.flashs else minf(a, 0.12)
 
 
 func teinte(c: Color, duree: float) -> void:

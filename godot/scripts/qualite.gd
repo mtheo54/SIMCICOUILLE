@@ -1,6 +1,7 @@
 class_name Qualite
 extends RefCounted
-## Réglages graphiques : quatre préréglages (bas, moyen, haut, ultra), enregistrés dans user://reglages.cfg.
+## Tous les réglages du jeu, enregistrés dans user://reglages.cfg.
+## Graphismes : quatre préréglages (bas, moyen, haut, ultra), et chaque groupe de détails réglable à part.
 ## Chaque préréglage règle la densité et la portée de l'herbe, les distances d'affichage (arbres, sous-bois,
 ## contours, détails du sol), les paliers de détail du terrain, les ombres, l'anticrénelage, la résolution,
 ## le nombre d'animaux et un léger brouillard (plus présent en qualité basse, pour cacher la portée plus courte).
@@ -22,7 +23,6 @@ const VALEURS := {
 	"lod_terrain": [110.0, 170.0, 260.0, 400.0], # facettes de 4 m jusque-là, puis 8 m, puis 16 m (× 3)
 	"ombres": [0.0, 120.0, 220.0, 320.0],        # portée des ombres du soleil ; 0 = sans
 	"ombres_taille": [1024, 2048, 4096, 8192],
-	"msaa": [0, 1, 2, 2],                        # désactivé, 2×, 4×, 4×
 	"echelle_rendu": [0.75, 0.9, 1.0, 1.0],
 	"animaux": [18, 32, 55, 80],
 	"monstres": [9, 13, 18, 26],
@@ -30,58 +30,171 @@ const VALEURS := {
 	"brouillard": [0.0017, 0.0012, 0.0008, 0.0005],
 	"lod_maillages": [4.0, 2.5, 1.5, 0.75],     # seuil de simplification automatique des maillages (pixels)
 	"lointain": [900.0, 1400.0, 2200.0, 3000.0], # distance de vue de la caméra
+	"halo": [0, 1, 1, 1],                        # halos autour des lumières vives
 	"ssao": [0, 0, 1, 1],                        # ombre dans les recoins (occlusion ambiante à l'écran)
 	"flou_lointain": [0.0, 0.0, 0.02, 0.03],     # léger flou des lointains (profondeur de champ)
 }
 
+## Chaque détail peut avoir son propre niveau : [groupe, nom, explication, coût (0 à 3)]
+const GROUPES := [
+	["herbe", "Herbe", "Densité des brins et distance jusqu'où l'herbe pousse autour de toi.", 3],
+	["vegetation", "Arbres et sous-bois", "Distance d'affichage des arbres, buissons, fleurs et rochers.", 2],
+	["terrain", "Détail du terrain", "Finesse du relief au loin et distance de vue.", 2],
+	["sol", "Relief du sol", "Vrai relief des pavés, dalles et mottes autour du héros.", 2],
+	["ombres", "Ombres", "Portée et netteté des ombres du soleil.", 3],
+	["occlusion", "Ombres de contact", "Assombrit les recoins et le pied des objets.", 2],
+	["contour", "Contour dessiné", "Distance jusqu'où les formes sont cernées de noir.", 1],
+	["halo", "Halos de lumière", "Les sorts et les lumières vives débordent un peu.", 1],
+	["flou", "Flou des lointains", "Léger flou sur le paysage très éloigné.", 1],
+	["brouillard", "Clarté de l'air", "Plus c'est haut, moins il y a de brume au loin.", 0],
+	["vie", "Vie sauvage et monstres", "Nombre d'animaux, d'oiseaux et de monstres autour de toi.", 2],
+]
+const GROUPE_DE := {
+	"herbe_rayon": "herbe", "herbe_densite": "herbe", "portee_arbres": "vegetation", "lod_arbres": "vegetation", "portee_sous_bois": "vegetation",
+	"lod_terrain": "terrain", "lod_maillages": "terrain", "lointain": "terrain", "details_sol": "sol", "sol_rayon": "sol", "sol_maille": "sol",
+	"ombres": "ombres", "ombres_taille": "ombres", "ssao": "occlusion", "contour": "contour", "halo": "halo", "flou_lointain": "flou",
+	"brouillard": "brouillard", "animaux": "vie", "monstres": "vie", "nuees": "vie",
+}
+const ANTICRENELAGE := ["Selon le niveau", "Aucun", "FXAA", "SMAA", "MSAA 2×", "MSAA 4×", "MSAA 8×", "TAA"]
+const METHODES := ["auto", "natif", "fsr1", "fsr2", "metalfx", "fsr4"]
+const NOMS_METHODES := ["Automatique", "Aucune", "FSR 1.0", "FSR 2.2", "MetalFX", "FSR 4.1"]
+const TAILLES := [1.0, 0.667, 0.59, 0.5, 0.333]
+const NOMS_TAILLES := ["Native (100 %)", "Qualité (67 %)", "Équilibré (59 %)", "Performance (50 %)", "Ultra perf. (33 %)"]
+const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440), Vector2i(3840, 2160)]
+const IPS := [0, 30, 45, 60, 75, 90, 120, 144, 165, 240]
+
+## Toutes les autres options, avec leur valeur de départ
+const DEFAUTS := {
+	"anticrenelage": 0, "methode": "auto", "taille_rendu": 1, "nettete": 0.5, "champ_vision": 72.0, "fov_vitesse": true,
+	"fenetre": 0, "resolution": 2, "ecran": 0, "synchro": 1, "ips_max": 0, "luminosite": 1.0, "contraste": 1.0, "saturation": 1.0,
+	"volume": 0.8, "musique": 0.8, "effets": 1.0, "interface": 0.8, "muet_fond": true,
+	"sensibilite": 1.0, "sens_manette": 1.0, "inverser_y": false, "vibrations": true,
+	"secousses": 1.0, "arret_image": true, "chiffres": true, "apercu": true, "epaule": 0, "distance_cam": 4.6, "afficher_ips": true, "boussole": true,
+	"taille_hud": 1.0, "flashs": true, "distorsion": 1.0, "fremissement": true, "couleurs": 0,
+}
+
 static var niveau := 2
-static var sensibilite := 1.0
-static var volume := 0.8                 # volume général (0 à 1)
-static var champ_vision := 72.0
-static var afficher_ips := true
-static var plein_ecran := false
-static var synchro := true
+static var detail := {}                  # groupe → niveau choisi à part (sinon celui du préréglage)
+static var o := DEFAUTS.duplicate()
 static var _charge := false
 
 
 static func v(cle: String):
-	return VALEURS[cle][niveau]
+	return VALEURS[cle][detail.get(GROUPE_DE.get(cle, ""), niveau)]
+
+
+static func nom_niveau() -> String:
+	return NOMS[niveau] if detail.is_empty() else "Personnalisé"
 
 
 static func charger() -> void:
 	if _charge:
 		return
 	_charge = true
+	for b in ["Musique", "Effets", "Interface"]:
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	var cf := ConfigFile.new()
-	if cf.load(FICHIER) == OK:
-		niveau = clampi(int(cf.get_value("graphismes", "niveau", 2)), 0, 3)
-		sensibilite = float(cf.get_value("commandes", "sensibilite", 1.0))
-		champ_vision = float(cf.get_value("graphismes", "champ_vision", 72.0))
-		plein_ecran = bool(cf.get_value("graphismes", "plein_ecran", false))
-		synchro = bool(cf.get_value("graphismes", "synchro", true))
-		volume = clampf(float(cf.get_value("son", "volume", 0.8)), 0.0, 1.0)
-		afficher_ips = bool(cf.get_value("graphismes", "afficher_ips", true))
+	var ok := cf.load(FICHIER) == OK
+	Touches.charger(cf)
+	if not ok:
+		return
+	niveau = clampi(int(cf.get_value("graphismes", "niveau", 2)), 0, 3)
+	for g in GROUPES:
+		var n := int(cf.get_value("detail", g[0], -1))
+		if n >= 0 and n <= 3:
+			detail[g[0]] = n
+	for k in DEFAUTS:
+		var val = cf.get_value("options", k, DEFAUTS[k])
+		if typeof(val) == typeof(DEFAUTS[k]):
+			o[k] = val
+	# réglages de l'ancienne version du fichier
+	if not cf.has_section("options"):
+		o.sensibilite = float(cf.get_value("commandes", "sensibilite", 1.0))
+		o.champ_vision = float(cf.get_value("graphismes", "champ_vision", 72.0))
+		o.fenetre = 1 if bool(cf.get_value("graphismes", "plein_ecran", false)) else 0
+		o.volume = float(cf.get_value("son", "volume", 0.8))
+		o.afficher_ips = bool(cf.get_value("graphismes", "afficher_ips", true))
+	if not METHODES.has(o.methode):
+		o.methode = "auto"
 
 
 static func sauver() -> void:
 	var cf := ConfigFile.new()
-	cf.set_value("son", "volume", volume)
 	cf.set_value("graphismes", "niveau", niveau)
-	cf.set_value("graphismes", "champ_vision", champ_vision)
-	cf.set_value("graphismes", "afficher_ips", afficher_ips)
-	cf.set_value("graphismes", "plein_ecran", plein_ecran)
-	cf.set_value("graphismes", "synchro", synchro)
-	cf.set_value("commandes", "sensibilite", sensibilite)
+	for g in detail:
+		cf.set_value("detail", g, detail[g])
+	for k in o:
+		cf.set_value("options", k, o[k])
+	Touches.sauver(cf)
 	cf.save(FICHIER)
 
 
 static func fenetre() -> void:
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
-	var m := DisplayServer.WINDOW_MODE_FULLSCREEN if plein_ecran else DisplayServer.WINDOW_MODE_WINDOWED
+	son(true)
+	Distorsion.reglage = o.distorsion
+	Engine.max_fps = IPS[clampi(o.ips_max, 0, IPS.size() - 1)]
+	if DisplayServer.get_name() == "headless":
+		return
+	var mode: int = [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][o.fenetre]
 	var actuel := DisplayServer.window_get_mode()
-	if (actuel == DisplayServer.WINDOW_MODE_FULLSCREEN) != plein_ecran:
-		DisplayServer.window_set_mode(m)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if synchro else DisplayServer.VSYNC_DISABLED)
+	if o.ecran < DisplayServer.get_screen_count() and DisplayServer.window_get_current_screen() != o.ecran and o.ecran > 0:
+		DisplayServer.window_set_current_screen(o.ecran)
+	if o.fenetre == 0:
+		if actuel == DisplayServer.WINDOW_MODE_FULLSCREEN or actuel == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+			DisplayServer.window_set_mode(mode)
+	elif actuel != mode:
+		DisplayServer.window_set_mode(mode)
+	DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE, DisplayServer.VSYNC_MAILBOX][o.synchro])
+
+
+## Taille de la fenêtre (seulement quand on la choisit : on ne redimensionne pas ce que le joueur a étiré)
+static func redimensionner() -> void:
+	if o.fenetre != 0 or DisplayServer.get_name() == "headless":
+		return
+	var e := DisplayServer.window_get_current_screen()
+	var t: Vector2i = RESOLUTIONS[o.resolution]
+	t = t.min(DisplayServer.screen_get_usable_rect(e).size)
+	DisplayServer.window_set_size(t)
+	DisplayServer.window_set_position(DisplayServer.screen_get_position(e) + (DisplayServer.screen_get_size(e) - t) / 2)
+
+
+static func son(active: bool) -> void:
+	var muet: bool = o.muet_fond and not active
+	for b in [["Master", o.volume], ["Musique", o.musique], ["Effets", o.effets], ["Interface", o.interface]]:
+		var i := AudioServer.get_bus_index(b[0])
+		if i >= 0:
+			AudioServer.set_bus_volume_db(i, linear_to_db(maxf(float(b[1]) * float(b[1]), 0.00001)))
+	AudioServer.set_bus_mute(0, muet)
+
+
+## [méthode réellement utilisée, échelle du rendu]
+static func echelle() -> Array:
+	var m: String = o.methode
+	if m == "auto":
+		var e: float = VALEURS.echelle_rendu[niveau]
+		return ["fsr1" if e < 1.0 and Materiel.verdict("fsr1")[0] else "natif", e]
+	if m == "natif" or not Materiel.verdict(m)[0]:
+		return ["natif", 1.0]
+	return [m, TAILLES[o.taille_rendu]]
+
+
+static func _lissage(vp: Viewport) -> void:
+	var a: int = o.anticrenelage
+	if a == 0:
+		a = [2, 4, 5, 5][niveau]
+	vp.msaa_3d = {4: Viewport.MSAA_2X, 5: Viewport.MSAA_4X, 6: Viewport.MSAA_8X}.get(a, Viewport.MSAA_DISABLED)
+	vp.screen_space_aa = {2: Viewport.SCREEN_SPACE_AA_FXAA, 3: Viewport.SCREEN_SPACE_AA_SMAA}.get(a, Viewport.SCREEN_SPACE_AA_DISABLED)
+	vp.use_taa = a == 7 or (o.anticrenelage == 0 and niveau >= 2)
+	var e := echelle()
+	vp.scaling_3d_scale = e[1]
+	vp.scaling_3d_mode = {"fsr1": Viewport.SCALING_3D_MODE_FSR, "fsr2": Viewport.SCALING_3D_MODE_FSR2, "metalfx": Viewport.SCALING_3D_MODE_METALFX_TEMPORAL}.get(e[0], Viewport.SCALING_3D_MODE_BILINEAR)
+	vp.fsr_sharpness = 2.0 * (1.0 - float(o.nettete))
+	if e[0] in ["fsr2", "metalfx"]:       # ils lissent déjà les bords
+		vp.use_taa = false
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 
 
 ## paramètres globaux des shaders (déclarés dans project.godot, section shader_globals)
@@ -94,15 +207,17 @@ static func appliquer(vp: Viewport, env: Environment, soleil: DirectionalLight3D
 	_globale("contour_portee", v("contour"))
 	_globale("details_portee", v("details_sol"))
 	if vp:
-		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][v("msaa")]
+		_lissage(vp)
 		vp.msaa_2d = Viewport.MSAA_4X if niveau >= 1 else Viewport.MSAA_2X   # interface aux bords nets
-		vp.scaling_3d_scale = v("echelle_rendu")
 		vp.mesh_lod_threshold = v("lod_maillages")
-		vp.use_taa = niveau >= 2
 	if env:
 		env.fog_density = v("brouillard")
-		env.fog_aerial_perspective = 0.55 + 0.1 * (3 - niveau)
-		env.glow_enabled = niveau >= 1
+		env.fog_aerial_perspective = 0.55 + 0.1 * (3 - int(detail.get("brouillard", niveau)))
+		env.glow_enabled = v("halo") == 1
+		env.adjustment_enabled = o.luminosite != 1.0 or o.contraste != 1.0 or o.saturation != 1.0
+		env.adjustment_brightness = o.luminosite
+		env.adjustment_contrast = o.contraste
+		env.adjustment_saturation = o.saturation
 		env.ssao_enabled = v("ssao") == 1
 		env.ssao_radius = 1.6
 		env.ssao_intensity = 2.2
@@ -111,7 +226,7 @@ static func appliquer(vp: Viewport, env: Environment, soleil: DirectionalLight3D
 	if soleil:
 		soleil.shadow_enabled = v("ombres") > 0.0
 		soleil.directional_shadow_max_distance = maxf(v("ombres"), 1.0)
-		RenderingServer.directional_shadow_atlas_set_size(v("ombres_taille"), niveau >= 2)
+		RenderingServer.directional_shadow_atlas_set_size(v("ombres_taille"), v("ombres_taille") >= 4096)
 	if cam:
 		cam.far = v("lointain")
 		var ca := cam.attributes as CameraAttributesPractical
