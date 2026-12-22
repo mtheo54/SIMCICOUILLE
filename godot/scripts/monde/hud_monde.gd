@@ -590,6 +590,12 @@ func _envers(vp: Vector2) -> void:
 		Decoupe.etiquette(self, Vector2.ZERO, Envers.temps(e.chrono), 58, NOIR, BLANC, 0.5, 145, _pas if e.phase == "course" else 0, BLEU_SK)
 		Decoupe.etiquette(self, Vector2(0, 38), "ÉCLATS %d/%d" % [e.eclats, e.total_eclats()] + ("    RECORD %s" % Envers.temps(e.record) if e.record > 0.0 else ""), 21, BLANC, NOIR, 0.5, 146, 0)
 		_droit()
+	elif e.planetes.ici >= 0:
+		var i := e.planetes.ici
+		draw_set_transform(Vector2(vp.x * 0.5, 72), -0.03)
+		Decoupe.etiquette(self, Vector2.ZERO, Planetes.LISTE[i].nom, 44, NOIR, BLANC, 0.5, 148, _pas, VIOLET_SK if i % 2 else BLEU_SK)
+		Decoupe.etiquette(self, Vector2(0, 34), "ÉCLATS %d/8" % e.planetes.compte[i], 21, BLANC, NOIR, 0.5, 149, 0)
+		_droit()
 	elif not heros.skate.sur:
 		draw_set_transform(Vector2(vp.x * 0.5, 62), -0.02)
 		Decoupe.etiquette(self, Vector2.ZERO, "%s : MONTE SUR TON SKATE ET DESCENDS" % Touches.nom("skate"), 28, NOIR, BLANC, 0.5, 147, _pas, BLEU_SK)

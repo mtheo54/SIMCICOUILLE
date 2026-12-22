@@ -1,4 +1,4 @@
-# Kit du MONDE À L'ENVERS : ascenseur japonais, tours suspendues tête en bas, véhicules volants, mobilier de rue.
+# Kit du MONDE À L'ENVERS : ascenseur d'immeuble, petites planètes, tours suspendues tête en bas, véhicules volants, mobilier de rue.
 #   blender -b --factory-startup --python make_envers.py -- <dossier .glb> [<dossier des rendus>]      (SEUL=a,b : seulement ceux-là)
 #
 # Façade vers -Y (Godot +Z). Les tours et l'arche pendent : leur origine est en HAUT (au plafond), elles descendent en z négatif.
@@ -16,6 +16,12 @@ COULEURS.update({"ev_nuit": (0.045, 0.04, 0.14), "ev_acier_f": (0.1, 0.11, 0.24)
     "ev_bleu": (0.08, 0.2, 0.85), "ev_ciel": (0.2, 0.55, 1.0), "ev_violet": (0.34, 0.1, 0.8), "ev_lilas": (0.62, 0.42, 1.0), "ev_beton": (0.2, 0.2, 0.36),
     "ev_vitre": (0.35, 0.65, 1.0), "ev_facade_a": (0.07, 0.09, 0.3), "ev_facade_b": (0.13, 0.07, 0.32), "ev_facade_c": (0.05, 0.16, 0.36), "ev_bois": (0.16, 0.12, 0.3),
     "ev_holo": (0.3, 0.7, 1.0)})
+# ascenseur d'immeuble : rien de spectaculaire, exprès
+COULEURS.update({"im_inox": (0.5, 0.53, 0.57), "im_inox_c": (0.63, 0.66, 0.7), "im_inox_f": (0.27, 0.29, 0.33), "im_chrome": (0.8, 0.83, 0.86), "im_bois": (0.5, 0.29, 0.15),
+    "im_lino": (0.2, 0.23, 0.26), "im_miroir": (0.5, 0.63, 0.7), "im_reflet": (0.86, 0.92, 0.95), "im_noir": (0.025, 0.027, 0.035), "im_crepi": (0.74, 0.66, 0.5),
+    "im_beton": (0.4, 0.4, 0.39), "im_dalle": (0.52, 0.51, 0.48), "im_bleu": (0.07, 0.16, 0.34), "im_rouge": (0.7, 0.06, 0.05), "im_rouge_b": (0.55, 0.22, 0.12),
+    "im_vert": (0.1, 0.36, 0.14), "im_paille": (0.3, 0.2, 0.1)})
+LUEURS.update({"im_neon": (1.0, 0.98, 0.9), "im_neon_f": (0.95, 0.85, 0.6), "im_voyant": (1.0, 0.45, 0.08)})
 LUEURS.update({"ev_cyan": (0.2, 0.85, 1.0), "ev_neon": (0.12, 0.35, 1.0), "ev_neon_v": (0.55, 0.14, 1.0), "ev_mauve": (0.85, 0.3, 1.0), "ev_lune": (0.8, 0.88, 1.0)})
 FORCE.update({k: 1.8 for k in ("ev_cyan", "ev_neon", "ev_neon_v", "ev_mauve", "ev_lune")})
 R = random.Random(5)
@@ -60,100 +66,158 @@ def anneau(nom, z, r, ep, mat, n=12, haut=1.0):
 # ---------------------------------------------------------------- ascenseur
 
 def cabine():
-    """cabine de verre : 3 x 3 m, portes coulissantes à l'avant (-Y)"""
+    """cabine d'immeuble, toute simple : 3 x 3 m, inox, stratifié bois, miroir, main courante, néon ; portes à l'avant (-Y)"""
     with Piece("cabine", (0, 0, 0)):
-        bloc("sol", (0, 0, 0.06), (3.0, 3.0, 0.12), "ev_acier_f")
-        bloc("tapis", (0, 0, 0.125), (2.5, 2.5, 0.02), "ev_nuit")
-        for k in range(3):                 # chevrons vers le bas, au sol
-            y = 0.55 - k * 0.5
-            for s in (-1, 1):
-                bloc("chevron", (s * 0.36, y, 0.14), (0.86, 0.15, 0.02), "ev_cyan" if k == 0 else ("ev_neon" if k == 1 else "ev_neon_v"), rot=(0, 0, s * 0.5))
+        bloc("sol", (0, 0, 0.06), (3.0, 3.0, 0.12), "im_inox_f")
+        bloc("lino", (0, 0, 0.125), (2.8, 2.8, 0.02), "im_lino")
+        for s in (-1, 1):                  # parois : stratifié en bas, inox en haut, plinthe
+            bloc("paroi", (s * 1.46, 0, 1.5), (0.08, 3.0, 2.8), "im_inox")
+            for y in (-0.7, 0.7):
+                bloc("panneau", (s * 1.4, y, 0.62), (0.05, 1.3, 0.8), "im_bois")
+                bloc("panneau", (s * 1.4, y, 1.85), (0.05, 1.3, 1.45), "im_bois")
+            bloc("plinthe", (s * 1.39, 0, 0.17), (0.05, 2.8, 0.1), "im_inox_f")
+            tube("main", (s * 1.3, -1.2, 1.06), (s * 1.3, 1.2, 1.06), 0.03, "im_chrome")
+            for y in (-1.0, 0.0, 1.0):
+                tube("patte", (s * 1.42, y, 1.06), (s * 1.3, y, 1.06), 0.022, "im_chrome")
+        bloc("paroi", (0, 1.46, 1.5), (3.0, 0.08, 2.8), "im_inox")
+        bloc("panneau", (0, 1.4, 0.62), (2.7, 0.05, 0.8), "im_bois")
+        bloc("plinthe", (0, 1.39, 0.17), (2.8, 0.05, 0.1), "im_inox_f")
+        bloc("cadre", (0, 1.405, 1.88), (2.3, 0.04, 1.42), "im_inox_f")
+        bloc("miroir", (0, 1.385, 1.88), (2.2, 0.03, 1.32), "im_miroir")
+        for x, l in ((-0.45, 0.16), (-0.15, 0.06), (0.62, 0.1)):
+            bloc("reflet", (x, 1.367, 1.88), (l, 0.012, 1.2), "im_reflet", rot=(0, 0.42, 0))
+        tube("main", (-1.2, 1.3, 1.06), (1.2, 1.3, 1.06), 0.03, "im_chrome")
+        # façade : deux trumeaux et un bandeau au-dessus des portes
         for s in (-1, 1):
-            bloc("lisere", (s * 1.44, 0, 0.14), (0.06, 2.9, 0.05), "ev_neon")
-            for y in (-1.42, 1.42):
-                bloc("montant", (s * 1.42, y, 1.5), (0.16, 0.16, 2.8), "ev_acier_f")
-                bloc("neon", (s * 1.42, y * 1.05, 1.5), (0.06, 0.05, 2.7), "ev_cyan" if s < 0 else "ev_neon_v")
-            tube("main", (s * 1.33, -1.2, 1.0), (s * 1.33, 1.2, 1.0), 0.035, "ev_clair")
-        tube("main", (-1.2, 1.33, 1.0), (1.2, 1.33, 1.0), 0.035, "ev_clair")
-        bloc("plafond", (0, 0, 2.98), (3.0, 3.0, 0.2), "ev_acier_f")
-        bloc("lampe", (0, 0, 2.86), (1.7, 1.7, 0.05), "ev_lune")
-        bloc("cadre", (0, 0, 2.87), (1.95, 1.95, 0.03), "ev_neon")
-        # toit technique : poulies et câbles
-        bloc("treuil", (0, 0, 3.24), (1.3, 0.8, 0.34), "ev_acier")
-        for x in (-0.35, 0.0, 0.35):
-            tube("poulie", (x, -0.2, 3.5), (x, 0.2, 3.5), 0.16, "ev_clair", n=10)
-        bloc("dessous", (0, 0, -0.2), (2.2, 2.2, 0.4), "ev_nuit", effile=1.25)
-        prisme("reacteur", -0.55, -0.4, 0.7, 0.9, "ev_cyan", 8)
-        # pupitre de boutons
-        bloc("pupitre", (1.24, -1.0, 1.35), (0.1, 0.5, 0.9), "ev_acier")
-        for k in range(4):
+            bloc("trumeau", (s * 1.21, -1.44, 1.5), (0.58, 0.1, 2.8), "im_inox")
+        bloc("bandeau", (0, -1.44, 2.64), (1.9, 0.1, 0.5), "im_inox")
+        bloc("afficheur", (0, -1.375, 2.64), (0.62, 0.04, 0.26), "im_noir")
+        bloc("seuil", (0, -1.46, 0.13), (1.9, 0.14, 0.03), "im_chrome")
+        bloc("plafond", (0, 0, 2.94), (3.0, 3.0, 0.12), "im_inox_f")
+        for x in (-0.6, 0.6):
+            bloc("neon", (x, 0, 2.865), (0.5, 2.0, 0.04), "im_neon")
+        # colonne de boutons
+        bloc("colonne", (1.36, -0.98, 1.42), (0.06, 0.36, 1.25), "im_inox_f")
+        for k in range(5):
             for j in range(2):
-                tube("bouton", (1.18, -1.12 + j * 0.24, 1.07 + k * 0.19), (1.15, -1.12 + j * 0.24, 1.07 + k * 0.19), 0.06, "ev_mauve" if (k == 0 and j == 0) else "ev_lune", n=8)
-    with Piece("verre", (0, 0, 0)):
-        for s in (-1, 1):
-            bloc("vitre", (s * 1.45, 0, 1.5), (0.04, 2.7, 2.66), "ev_vitre")
-        bloc("vitre", (0, 1.45, 1.5), (2.7, 0.04, 2.66), "ev_vitre")
+                tube("bouton", (1.33, -1.06 + j * 0.16, 1.02 + k * 0.17), (1.305, -1.06 + j * 0.16, 1.02 + k * 0.17), 0.05, "im_voyant" if (k == 0 and j == 0) else "im_chrome", n=8)
+        tube("alarme", (1.33, -0.98, 1.92), (1.305, -0.98, 1.92), 0.06, "im_rouge", n=8)
+        # dehors : caisson nu, poutrelles, treuil et câbles
+        for z in (0.35, 1.5, 2.65):
+            for s in (-1, 1):
+                bloc("raidisseur", (s * 1.52, 0, z), (0.06, 3.0, 0.1), "im_inox_f")
+            bloc("raidisseur", (0, 1.52, z), (3.0, 0.06, 0.1), "im_inox_f")
+        for x in (-0.95, 0.95):
+            bloc("longeron", (x, 0, 3.06), (0.16, 3.0, 0.14), "im_noir")
+        bloc("treuil", (0, 0, 3.2), (1.9, 0.4, 0.2), "im_noir")
+        for x in (-0.35, 0.0, 0.35):
+            tube("poulie", (x, -0.16, 3.42), (x, 0.16, 3.42), 0.16, "im_chrome", n=10)
+        bloc("dessous", (0, 0, -0.12), (2.6, 2.6, 0.24), "im_noir")
     for s, nom in ((-1, "porte_g"), (1, "porte_d")):
         with Piece(nom, (0, 0, 0)):
-            x = s * 0.67
-            bloc("cadre", (x, -1.46, 0.2), (1.3, 0.07, 0.12), "ev_acier")
-            bloc("cadre", (x, -1.46, 2.76), (1.3, 0.07, 0.12), "ev_acier")
-            for q in (-0.61, 0.61):
-                bloc("cadre", (x + q, -1.46, 1.48), (0.09, 0.07, 2.6), "ev_acier")
-            bloc("bande", (x, -1.47, 1.1), (1.2, 0.08, 0.07), "ev_cyan")
-            bloc("bande", (x, -1.47, 0.95), (1.2, 0.08, 0.05), "ev_neon_v")
-            bloc("vitre", (x, -1.45, 1.5), (1.14, 0.03, 2.4), "ev_vitre")
+            x = s * 0.46
+            bloc("vantail", (x, -1.46, 1.27), (0.91, 0.06, 2.26), "im_inox_c")
+            bloc("chant", (s * 0.02, -1.465, 1.27), (0.035, 0.07, 2.26), "im_noir")
+            bloc("hublot", (x, -1.465, 1.6), (0.2, 0.075, 0.86), "im_noir")
+            bloc("vitre", (x, -1.465, 1.6), (0.13, 0.085, 0.78), "im_neon_f")
+            bloc("bas", (x, -1.465, 0.28), (0.86, 0.07, 0.22), "im_inox_f")
 
 
 def station():
-    """l'entrée au village : socle, gaine d'acier, portique moderne à toit courbe, bornes et enseigne"""
+    """l'entrée au village : un bout de palier d'immeuble, crépi beige, toit plat, porte inox, boîtes aux lettres"""
     with Piece("station", (0, 0, 0)):
-        bloc("socle", (0, -0.6, -0.55), (7.0, 7.6, 1.1), "ev_beton")
-        bloc("dalle", (0, -0.6, 0.0), (6.6, 7.2, 0.06), "ev_acier_f")
-        for x in (-3.2, 3.2):
-            bloc("lisere", (x, -0.6, 0.03), (0.08, 7.2, 0.06), "ev_neon")
-        bloc("lisere", (0, -4.18, 0.03), (6.5, 0.08, 0.06), "ev_cyan")
-        for k in range(9):                 # bande tactile
-            for j in range(2):
-                prisme("plot", 0.03, 0.06, 0.07, 0.05, "ev_ciel", 6, cx=-1.2 + k * 0.3, cy=-2.35 - j * 0.28)
-        # gaine : arrière et côtés en lames d'acier, avec des jours
-        bloc("fond", (0, 1.85, 2.2), (3.9, 0.3, 4.4), "ev_nuit")
+        bloc("socle", (0, -0.6, -0.55), (7.0, 7.6, 1.1), "im_beton")
+        bloc("dalle", (0, -0.6, 0.0), (6.7, 7.3, 0.06), "im_dalle")
+        for k in range(1, 5):
+            bloc("joint", (0, -4.2 + k * 1.46, 0.031), (6.7, 0.04, 0.01), "im_beton")
+        for x in (-1.7, 0.0, 1.7):
+            bloc("joint", (x, -0.6, 0.031), (0.04, 7.3, 0.01), "im_beton")
+        # murs
+        bloc("fond", (0, 1.95, 1.95), (4.9, 0.4, 3.9), "im_crepi")
         for s in (-1, 1):
-            for k in range(5):
-                bloc("lame", (s * 1.85, -1.4 + k * 0.72, 2.2), (0.22, 0.34, 4.4), "ev_acier_f")
-            bloc("filet", (s * 1.98, 0.0, 3.4), (0.06, 3.3, 0.1), "ev_neon_v" if s > 0 else "ev_neon")
-            # piliers du portique
-            bloc("pilier", (s * 2.2, -1.95, 2.35), (0.5, 0.5, 4.7), "ev_nuit", effile=0.86)
-            bloc("filet", (s * 2.2, -2.22, 2.3), (0.1, 0.04, 4.2), "ev_cyan" if s < 0 else "ev_neon_v")
-            bloc("base", (s * 2.2, -1.95, 0.16), (0.72, 0.72, 0.32), "ev_acier")
-        # linteau et tableau d'étage
-        bloc("linteau", (0, -1.95, 3.5), (4.1, 0.42, 0.75), "ev_nuit")
-        bloc("ecran", (0, -2.18, 3.5), (2.5, 0.05, 0.52), "ev_acier_f")
-        # toit : deux lames courbes qui remontent aux bouts
+            bloc("mur", (s * 2.1, 0.0, 1.95), (0.7, 3.6, 3.9), "im_crepi")
+            bloc("jambage", (s * 1.62, -1.72, 1.95), (1.36, 0.3, 3.9), "im_crepi")
+            bloc("soubassement", (s * 1.75, -1.89, 0.3), (1.52, 0.06, 0.6), "im_beton")
+            bloc("soubassement", (s * 2.47, 0.1, 0.3), (0.06, 4.0, 0.6), "im_beton")
+            bloc("chambranle", (s * 1.02, -1.83, 1.27), (0.16, 0.22, 2.5), "im_inox")
+        bloc("linteau", (0, -1.72, 3.2), (1.9, 0.3, 1.4), "im_crepi")
+        bloc("chambranle", (0, -1.83, 2.55), (2.2, 0.22, 0.16), "im_inox")
+        bloc("seuil", (0, -1.72, 0.05), (1.9, 0.36, 0.06), "im_chrome")
+        bloc("afficheur", (0, -1.89, 2.86), (0.7, 0.06, 0.3), "im_noir")
+        bloc("plaque", (0, -1.885, 3.3), (1.75, 0.04, 0.32), "im_bleu")
+        # toit plat, acrotère, petite casquette au-dessus de la porte
+        bloc("toit", (0, 0.05, 3.95), (5.2, 4.3, 0.16), "im_beton")
+        bloc("gravier", (0, 0.05, 4.05), (4.8, 3.9, 0.06), "im_dalle")
+        for s in (-1, 1):
+            bloc("acrotere", (s * 2.52, 0.05, 4.12), (0.16, 4.3, 0.22), "im_beton")
+        for y in (-2.02, 2.12):
+            bloc("acrotere", (0, y, 4.12), (5.2, 0.16, 0.22), "im_beton")
+        bloc("casquette", (0, -2.35, 3.62), (3.0, 1.1, 0.12), "im_beton")
+        bloc("machinerie", (0.7, 0.6, 4.45), (1.7, 1.5, 0.8), "im_crepi")
+        bloc("grille", (0.7, -0.17, 4.48), (1.0, 0.05, 0.42), "im_noir")
+        for k in range(4):
+            bloc("lame", (0.7, -0.2, 4.34 + k * 0.095), (0.96, 0.04, 0.03), "im_inox", rot=(0.5, 0, 0))
+        bloc("plafonnier", (0, -2.35, 3.53), (0.5, 0.5, 0.07), "im_neon")
+        # bouton d'appel
+        bloc("platine", (1.42, -1.89, 1.25), (0.2, 0.05, 0.42), "im_inox_c")
+        tube("bouton", (1.42, -1.9, 1.33), (1.42, -1.945, 1.33), 0.06, "im_voyant", n=10)
+        tube("bouton", (1.42, -1.9, 1.17), (1.42, -1.945, 1.17), 0.05, "im_chrome", n=10)
+        # boîtes aux lettres
+        bloc("boites", (-1.95, -1.95, 1.5), (0.95, 0.2, 0.86), "im_inox_f")
+        for j in range(3):
+            for k in range(2):
+                c = (-2.17 + k * 0.45, -2.06, 1.22 + j * 0.28)
+                bloc("boite", c, (0.41, 0.04, 0.24), "im_inox_c")
+                bloc("fente", (c[0], c[1] - 0.02, c[2] + 0.06), (0.26, 0.02, 0.025), "im_noir")
+                bloc("nom", (c[0] - 0.06, c[1] - 0.02, c[2] - 0.05), (0.18, 0.02, 0.05), "im_reflet")
+        # plante en pot, paillasson, poubelle
+        prisme("pot", 0.03, 0.5, 0.22, 0.3, "im_rouge_b", 8, cx=2.35, cy=-2.4)
         for k in range(9):
-            u = (k - 4) / 4.0
-            z = 4.75 + 0.62 * abs(u) ** 2.4
-            z2 = 4.75 + 0.62 * abs((k - 3.5) / 4.0) ** 2.4
-            if k < 8:
-                x0, x1 = -3.6 + k * 0.9, -3.6 + (k + 1) * 0.9
-                z0, z1 = 4.75 + 0.62 * abs((k - 4) / 4.0) ** 2.4, 4.75 + 0.62 * abs((k - 3) / 4.0) ** 2.4
-                a = math.atan2(z1 - z0, x1 - x0)
-                L = math.hypot(x1 - x0, z1 - z0) + 0.04
-                bloc("toit", ((x0 + x1) / 2, -0.35, (z0 + z1) / 2), (L, 5.4, 0.24), "ev_nuit", rot=(0, -a, 0))
-                bloc("rive", ((x0 + x1) / 2, -3.07, (z0 + z1) / 2 + 0.02), (L, 0.07, 0.1), "ev_cyan" if k < 4 else "ev_neon_v", rot=(0, -a, 0))
-                bloc("faite", ((x0 + x1) / 2, -0.35, (z0 + z1) / 2 + 0.24), (L, 1.1, 0.2), "ev_acier_f", rot=(0, -a, 0))
-        bloc("poutre", (0, -1.95, 4.35), (6.2, 0.3, 0.3), "ev_acier")
-        # enseigne verticale à gauche, sur son mât
-        bloc("mat", (-3.55, -2.3, 2.6), (0.18, 0.18, 5.2), "ev_acier")
-        bloc("caisson", (-3.55, -2.62, 3.2), (1.34, 0.26, 2.66), "ev_nuit")
-        # bornes lumineuses
-        for x in (-2.7, 2.7):
-            bloc("borne", (x, -3.7, 0.4), (0.28, 0.28, 0.8), "ev_acier_f")
-            bloc("feu", (x, -3.7, 0.86), (0.24, 0.24, 0.14), "ev_lune")
-        # banc
-        bloc("banc", (2.95, -0.6, 0.45), (0.55, 2.2, 0.1), "ev_lilas")
-        for y in (-1.4, 0.2):
-            bloc("pied", (2.95, y, 0.2), (0.4, 0.1, 0.4), "ev_acier")
+            t = k * 2.4
+            cone("feuille", (2.35, -2.4, 0.45), (2.35 + math.cos(t) * (0.25 + 0.03 * k), -2.4 + math.sin(t) * (0.25 + 0.03 * k), 1.0 + 0.09 * k), 0.09, "im_vert", n=5)
+        bloc("paillasson", (0, -2.55, 0.045), (1.5, 0.8, 0.04), "im_paille")
+
+
+def arbre_lune():
+    """petit arbre des planètes : tronc courbe, boules bleues et violettes"""
+    with Piece("arbre_lune", (0, 0, 0)):
+        tube("tronc", (0, 0, -0.3), (0.12, 0, 1.0), 0.17, "ev_bois", n=6)
+        tube("tronc", (0.12, 0, 0.95), (-0.05, 0.05, 2.0), 0.12, "ev_bois", n=6)
+        tube("branche", (0.1, 0, 1.2), (0.7, 0.1, 1.8), 0.07, "ev_bois", n=5)
+        lp_boule("feuillage", (-0.1, 0.05, 2.6), 0.95, "ev_violet", sub=1)
+        lp_boule("feuillage", (0.75, 0.1, 2.15), 0.55, "ev_lilas", sub=1)
+        lp_boule("feuillage", (-0.65, -0.3, 2.15), 0.5, "ev_bleu", sub=1)
+        for k in range(5):
+            t = k * 1.9
+            lp_boule("fruit", (math.cos(t) * 0.8, math.sin(t) * 0.8, 2.2 + 0.17 * k), 0.1, "ev_cyan", sub=1)
+
+
+def cristal():
+    """touffe de cristaux"""
+    with Piece("cristal", (0, 0, 0)):
+        for k in range(6):
+            t, l = k * 1.31, (2.0, 1.1, 1.5, 0.8, 1.2, 0.9)[k]
+            d = 0.0 if k == 0 else 0.38
+            a = (math.cos(t) * d, math.sin(t) * d, -0.2)
+            b = (math.cos(t) * d * (1.0 + l * 0.9), math.sin(t) * d * (1.0 + l * 0.9), l)
+            cone("pointe", a, b, 0.26 if k == 0 else 0.18, ("ev_cyan", "ev_lilas", "ev_neon", "ev_ciel", "ev_neon_v", "ev_lilas")[k], n=5)
+
+
+def maisonnette():
+    """une seule petite maison, de travers, avec sa cheminée et sa fenêtre allumée"""
+    with Piece("maisonnette", (0, 0, 0)):
+        bloc("murs", (0, 0, 1.1), (2.8, 2.4, 2.6), "ev_lilas", effile=1.12)
+        profil("toit", [(-1.85, 2.3), (-1.75, 2.55), (0, 4.1), (1.75, 2.55), (1.85, 2.3), (0, 3.75)], -1.85, 1.85, "ev_bleu")
+        profil("pignon", [(-1.35, 2.3), (0, 3.78), (1.35, 2.3)], -1.45, 1.45, "ev_lilas")
+        bloc("porte", (-0.5, -1.26, 0.85), (0.8, 0.1, 1.7), "ev_violet")
+        tube("poignee", (-0.25, -1.36, 0.85), (-0.25, -1.3, 0.85), 0.05, "ev_lune", n=6)
+        bloc("cadre", (0.72, -1.29, 1.5), (0.86, 0.08, 0.86), "ev_nuit")
+        bloc("fenetre", (0.72, -1.33, 1.5), (0.7, 0.06, 0.7), "ev_lune")
+        bloc("croisillon", (0.72, -1.37, 1.5), (0.06, 0.04, 0.7), "ev_nuit")
+        bloc("croisillon", (0.72, -1.37, 1.5), (0.7, 0.04, 0.06), "ev_nuit")
+        bloc("cheminee", (0.85, 0.5, 3.6), (0.42, 0.42, 1.3), "ev_violet")
+        bloc("chapeau", (0.85, 0.5, 4.28), (0.56, 0.56, 0.12), "ev_nuit")
+        bloc("marche", (-0.5, -1.55, 0.05), (1.1, 0.5, 0.3), "ev_acier")
 
 
 def distributeur():
@@ -494,7 +558,7 @@ def koi():
         nageoire([(0, -12, 7.4), (0, -5, 15), (0, 5, 13.5), (0, 11, 7), (0, 8, 5.5)])
 
 
-OBJETS = [cabine, station, distributeur, tour_a, tour_b, tour_c, tour_d, tour_e, tour_f, aero_auto, aero_camion, aero_moto, aero_bus, wagon,
+OBJETS = [cabine, station, distributeur, arbre_lune, cristal, maisonnette, tour_a, tour_b, tour_c, tour_d, tour_e, tour_f, aero_auto, aero_camion, aero_moto, aero_bus, wagon,
           arche, lampadaire, virage, yatai, koi]
 os.makedirs(OUT, exist_ok=True)
 for fn in OBJETS:

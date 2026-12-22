@@ -108,7 +108,7 @@ func monter() -> void:
 	h.floor_snap_length = 0.6
 	h.impact(0.3)
 	Bruits.jouer(h, "os", h.global_position, 1.6, -6.0)
-	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.15, "magie", 14, 0.7, Color(0.4, 0.55, 1.0))
+	Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.15, "magie", 14, 0.7, Color(0.4, 0.55, 1.0))
 
 
 func descendre() -> void:
@@ -123,7 +123,7 @@ func descendre() -> void:
 	h.modele.position = Vector3(0, 0.07, 0)
 	h.modele.rotation = Vector3(0, h.modele.rotation.y, 0)
 	h._cap = cap
-	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.15, "magie", 10, 0.6, Color(0.6, 0.4, 1.0))
+	Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.15, "magie", 10, 0.6, Color(0.6, 0.4, 1.0))
 
 
 func _av() -> Vector3:
@@ -149,7 +149,7 @@ func physique(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu
 			_au_tapis(dt)
 	if etat != "barre":
 		var avant := h.velocity
-		h.move_and_slide()
+		h.bouger()
 		_apres_glisse(avant)
 	h.au_sol = etat == "sol" or etat == "barre"
 	h._cap = cap if h._regard_t <= 0.0 and h._geste == "" else h._cap
@@ -172,7 +172,7 @@ func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_
 			vit = move_toward(vit, 0.0, 26.0 * dt)
 			_frein = minf(_frein + dt * 12.0, 1.0)
 			if fmod(_t, 0.08) < dt:
-				Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.08, "poussiere", 4, 0.6)
+				Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.08, "poussiere", 4, 0.6)
 		else:
 			var rapide := lerpf(4.2, 1.7, clampf(vit / 28.0, 0.0, 1.0)) if vit > 2.5 else 9.0
 			vise = clampf(ang * 1.6, -1.0, 1.0)
@@ -201,7 +201,7 @@ func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_
 		Bruits.jouer(h, "dash", h.global_position)
 		if h.combat:
 			h.combat.a_dashe()
-		Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.1, "magie", 22, 0.8, Color(0.4, 0.55, 1.0))
+		Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.1, "magie", 22, 0.8, Color(0.4, 0.55, 1.0))
 	# manual : le combo vit tant que l'équilibre tient
 	if _manual > 0.0:
 		_manual -= dt
@@ -235,7 +235,7 @@ func _ollie(force: float) -> void:
 	_nez = 0.75
 	h.impact(0.35)
 	Bruits.jouer(h, "os", h.global_position, 1.9, -5.0)
-	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.1, "poussiere", 6, 0.5)
+	Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.1, "poussiere", 6, 0.5)
 
 
 func _decoller() -> void:
@@ -306,11 +306,11 @@ func _en_l_air(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, app
 func _apres_glisse(avant: Vector3) -> void:
 	var sol := h.is_on_floor()
 	if sol:
-		_n = _n.lerp(h.get_floor_normal(), 0.6).normalized() if etat == "sol" else h.get_floor_normal()
+		_n = _n.lerp(h.n_sol(), 0.6).normalized() if etat == "sol" else h.n_sol()
 	if etat == "sol":
 		if not sol:
 			# petite bosse : on reste collé ; vraie rampe : on s'envole avec l'élan de la pente
-			var d := h.global_position.y - h._sol_sous()
+			var d := h._haut_du_sol()
 			if d > 0.35 or avant.y > 3.0:
 				h.velocity = _av().slide(_n).normalized() * vit
 				_decoller()
@@ -323,7 +323,7 @@ func _apres_glisse(avant: Vector3) -> void:
 		# un mur ou un arbre : on perd la vitesse perdue par le choc
 		var reel := h.velocity.length()
 		var prevu := avant.length()
-		var face := h.get_wall_normal() if h.is_on_wall() else Vector3.ZERO
+		var face := h.n_mur() if h.is_on_wall() else Vector3.ZERO
 		if prevu > 5.0 and reel < prevu * 0.5 and face != Vector3.ZERO and face.y < 0.15 and _n.y > 0.8:
 			if prevu > 17.0:
 				_tomber()
@@ -355,7 +355,7 @@ func _reposer(avant: Vector3) -> void:
 	vrille = 0.0
 	_grab = ""
 	etat = "sol"
-	_n = h.get_floor_normal()
+	_n = h.n_sol()
 	# la chute dans le sens de la pente devient de la vitesse
 	var plan := avant.slide(_n)
 	if _vert != Vector3.ZERO:
@@ -370,7 +370,7 @@ func _reposer(avant: Vector3) -> void:
 	h.impact(-minf(0.45, -avant.y * 0.022))
 	h._atterri = clampf(-avant.y / 20.0, 0.2, 1.0)
 	Bruits.jouer(h, "os", h.global_position, 1.3, -3.0)
-	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.08, "poussiere", 8, 0.7)
+	Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.08, "poussiere", 8, 0.7)
 	if not noms.is_empty():
 		combo_t = 0.9
 		vit = minf(vit + 1.5, vmax)               # une figure propre relance
@@ -382,10 +382,15 @@ func _reposer(avant: Vector3) -> void:
 # ---------------------------------------------------------------- barres
 
 func _chercher_barre(brut: Vector2) -> void:
-	var p := h.global_position
+	var o := h.global_position
+	var inv := h.grav.transposed()
 	for r in rails:
-		var a: Vector3 = r[0]
-		var b: Vector3 = r[1]
+		if (r[0] as Vector3).distance_squared_to(o) > 900.0:
+			continue
+		# tout se compare dans le repère de la pesanteur du héros
+		var p := Vector3.ZERO
+		var a: Vector3 = inv * ((r[0] as Vector3) - o)
+		var b: Vector3 = inv * ((r[1] as Vector3) - o)
 		var ab := b - a
 		var u := (p - a).dot(ab) / ab.length_squared()
 		if u < 0.0 or u > 1.0:
@@ -398,7 +403,7 @@ func _chercher_barre(brut: Vector2) -> void:
 		var v := Vector3(h.velocity.x, 0, h.velocity.z)
 		if v.length() > 2.0 and absf(v.normalized().dot(d)) < 0.35:
 			continue
-		_barre = [a, b]
+		_barre = [r[0], r[1]]
 		_barre_sens = 1.0 if h.velocity.dot(d) >= 0.0 else -1.0
 		_barre_s = u * ab.length()
 		vit = maxf(v.length(), 8.0)
@@ -417,7 +422,7 @@ func _chercher_barre(brut: Vector2) -> void:
 		etat = "barre"
 		_nez = 0.0
 		h.secouer(0.1)
-		Bruits.jouer(h, "lame", q, 0.8, 0.0)
+		Bruits.jouer(h, "lame", o, 0.8, 0.0)
 		return
 
 
@@ -425,7 +430,7 @@ func _sur_barre(dt: float, appui_saut: bool) -> void:
 	var a: Vector3 = _barre[0]
 	var ab: Vector3 = _barre[1] - a
 	var L := ab.length()
-	var d := ab / L * _barre_sens
+	var d := h.grav.transposed() * (ab / L) * _barre_sens
 	vit = clampf(vit - d.y * PESANTEUR * dt - 0.8 * dt, 5.0, vmax)
 	_barre_s += _barre_sens * vit * dt
 	points += 220.0 * dt
@@ -442,11 +447,14 @@ func _sur_barre(dt: float, appui_saut: bool) -> void:
 		# une autre barre dans le prolongement ?
 		for r in rails:
 			for k in 2:
-				if (r[k] as Vector3).distance_to(h.global_position) < 0.5 and r != _barre and ((r[1 - k] - r[k]) as Vector3).normalized().dot(d) > 0.5:
+				if (r[k] as Vector3).distance_to(h.global_position) > 0.5 or r == _barre:
+					continue
+				var dr: Vector3 = h.grav.transposed() * ((r[1 - k] as Vector3) - (r[k] as Vector3))
+				if dr.normalized().dot(d) > 0.5:
 					_barre = [r[0], r[1]]
 					_barre_sens = 1.0 if k == 0 else -1.0
 					_barre_s = 0.0 if k == 0 else (r[1] - r[0]).length()
-					cap = atan2((r[1 - k] - r[k]).x, (r[1 - k] - r[k]).z)
+					cap = atan2(dr.x, dr.z)
 					return
 	if appui_saut or fini:
 		_decoller()
@@ -510,7 +518,7 @@ func _tomber() -> void:
 	h.secouer(0.35)
 	h.impact(-0.5)
 	Bruits.jouer(h, "choc", h.global_position, 1.0, -2.0)
-	Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * 0.2, "poussiere", 22, 1.1)
+	Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.2, "poussiere", 22, 1.1)
 
 
 ## Il roule par terre, puis remonte aussitôt sur sa planche
@@ -667,7 +675,7 @@ func placer(dt: float) -> void:
 		pique_ = -0.06
 	pb = pb * Basis(Vector3.RIGHT, pique_) * Basis(Vector3.BACK, _penche * -0.3)
 	var leve := 0.0
-	var p := h.global_position
+	var p := Vector3.ZERO
 	if not _fig.is_empty() and _fig[5] == 0.0:
 		var u := clampf(_fig_t / float(_fig[2]), 0.0, 1.0)
 		pb = pb * Basis(Vector3.UP, float(_fig[4]) * TAU * u) * Basis(Vector3.BACK, float(_fig[3]) * TAU * u)
@@ -679,11 +687,11 @@ func placer(dt: float) -> void:
 		p += pivot + tourne * (Vector3.UP * 0.3 - pivot)
 	if etat == "chute":
 		# la planche roule à côté de lui
-		p = h.global_position - av * 0.9 + cote * 0.7 + Vector3.UP * (0.25 + 0.3 * sin(_chute_t * 7.0))
+		p = -av * 0.9 + cote * 0.7 + Vector3.UP * (0.25 + 0.3 * sin(_chute_t * 7.0))
 		pb = Basis(Vector3.UP, cap + _chute_t * 9.0) * Basis(Vector3.BACK, _chute_t * 11.0)
 		visible = true
 	var ech := 1.12 * (1.0 - clampf(_apparition / 0.3, 0.0, 1.0) * 0.7)
-	global_transform = Transform3D(pb.orthonormalized().scaled(Vector3.ONE * ech), p + Vector3.UP * (0.03 + leve))
+	global_transform = Transform3D(h.grav, h.global_position) * Transform3D(pb.orthonormalized().scaled(Vector3.ONE * ech), p + Vector3.UP * (0.03 + leve))
 	for r in _roues:
 		r.rotate_object_local(Vector3.RIGHT, vit * dt / 0.065 if etat != "barre" else 0.0)
 

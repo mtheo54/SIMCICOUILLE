@@ -39,6 +39,11 @@ var classe := "aventurier"
 var gen: GenMonde
 var cam: Camera3D
 var pivot_cam: Node3D
+var grav := Basis.IDENTITY               # repère de la pesanteur : grav.y est le « haut » du héros
+var haut_vise := Vector3.UP              # vers quoi il tourne
+var droit := true                        # le haut est le vrai haut
+var en_vol := false                      # lancé d'une planète à l'autre (avec fige)
+var _grav_cam := Basis.IDENTITY          # la caméra suit avec un temps de retard
 var bras_cam: SpringArm3D
 var modele: Node3D                         # tourné vers la direction de course
 var salto: Node3D                          # pivot des saltos (au bassin)
@@ -72,7 +77,7 @@ var glisse := false
 var _glisse_dir := Vector3.FORWARD
 var _glisse_vit := 0.0
 var pique := false
-var _pique_depuis := 0.0
+var _pique_depuis := Vector3.ZERO
 var _ecrase_t := -9.0
 var _ecrase_h := 0.0
 var _mur_n := Vector3.ZERO
@@ -327,10 +332,11 @@ func _physics_process(dt: float) -> void:
 	_t += dt
 	_anim_t += dt
 	vue_libre = maxf(vue_libre - dt, 0.0)
+	_tourner_gravite(dt)
 	if fige:
 		# dans l'ascenseur : il ne fait que respirer
-		velocity = Vector3.ZERO
-		au_sol = true
+		velocity = Vector3(0, 2, 0) if en_vol else Vector3.ZERO
+		au_sol = not en_vol
 		_vitesse_plate = 0.0
 		_clic_saut = false
 		_clic_dash = false
@@ -366,7 +372,7 @@ func _physics_process(dt: float) -> void:
 		_dash_t = 0.0
 		if absf(velocity.x) + absf(velocity.z) > 1.0:
 			_cap = lerp_angle(_cap, atan2(velocity.x, velocity.z), 1.0 - exp(-dt * 12.0))
-		move_and_slide()
+		bouger()
 		au_sol = false
 		if skate.sur:
 			skate.recaler()
@@ -377,12 +383,12 @@ func _physics_process(dt: float) -> void:
 		skate.physique(dt, souhait, brut, appui_saut, _tenu_saut(), appui_dash, _tenu_c())
 		_finir_image(dt, souhait)
 		return
-	var hauteur_sol := position.y - _sol_sous()
+	var hauteur_sol := _haut_du_sol()
 
 	# écrasement (en l'air) et glissade (au sol)
 	if appui_c and not au_sol and not pique and hauteur_sol > 0.8:
 		pique = true
-		_pique_depuis = position.y
+		_pique_depuis = global_position
 		_anim_en("ecrasement")
 		_dash_t = 0.0
 		velocity = Vector3(0, -PIQUE, 0)
@@ -393,7 +399,7 @@ func _physics_process(dt: float) -> void:
 		glisse = true
 		_glisse_vit = maxf(GLISSE, v2.length())
 		impact(-0.25)
-		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.1, "poussiere", 10, 0.6)
+		Vfx.gerbe(get_parent(), global_position + grav.y * 0.1, "poussiere", 10, 0.6)
 	if glisse and not veut_glisser:
 		glisse = false
 
@@ -414,7 +420,7 @@ func _physics_process(dt: float) -> void:
 		_anim_en("dash")
 		impact(0.25)
 		_secousse = maxf(_secousse, 0.15)
-		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.9, "magie", 18, 0.7, Color(0.55, 0.9, 1.0))
+		Vfx.gerbe(get_parent(), global_position + grav.y * 0.9, "magie", 18, 0.7, Color(0.55, 0.9, 1.0))
 
 	if appui_saut:
 		_tampon = 0.12
@@ -437,7 +443,7 @@ func _physics_process(dt: float) -> void:
 		velocity.z = _glisse_dir.z * _glisse_vit
 		_cap = atan2(_glisse_dir.x, _glisse_dir.z)
 		if int(_t * 25.0) % 2 == 0:
-			Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.05, "poussiere", 2, 0.4)
+			Vfx.gerbe(get_parent(), global_position + grav.y * 0.05, "poussiere", 2, 0.4)
 	elif _dash_t > 0.0:
 		_dash_t -= dt
 		velocity.x = _dash_vit.x
@@ -496,13 +502,13 @@ func _physics_process(dt: float) -> void:
 			var rebond := 0.0
 			if _t - _ecrase_t < 0.25:
 				rebond = minf(20.0, _ecrase_h * REBOND + 6.0)
-				Vfx.onde(get_parent(), global_position + Vector3.UP * 0.2, Color(1.0, 0.45, 0.25), 4.0, 0.4)
+				Vfx.onde(get_parent(), global_position + grav.y * 0.2, Color(1.0, 0.45, 0.25), 4.0, 0.4, grav.y)
 			velocity.y = SAUT + rebond
 			_decoller()
 			glisse = false
 			_anim_en("saut")
 			impact(0.35)
-			Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.1, "poussiere", 6, 0.5)
+			Vfx.gerbe(get_parent(), global_position + grav.y * 0.1, "poussiere", 6, 0.5)
 		elif _mur_n != Vector3.ZERO and _sauts_mur < SAUTS_MUR:
 			velocity = Vector3(_mur_n.x * MUR_POUSSE, MUR_HAUT, _mur_n.z * MUR_POUSSE)
 			_sauts_mur += 1
@@ -511,7 +517,7 @@ func _physics_process(dt: float) -> void:
 			_cap = atan2(_mur_n.x, _mur_n.z)
 			_anim_en("mur")
 			impact(-0.3)
-			Vfx.gerbe(get_parent(), global_position - _mur_n * 0.35 + Vector3.UP * 0.9, "poussiere", 8, 0.6)
+			Vfx.gerbe(get_parent(), global_position - grav * _mur_n * 0.35 + grav.y * 0.9, "poussiere", 8, 0.6)
 		elif _sauts_air > 0:
 			_sauts_air -= 1
 			_tampon = 0.0
@@ -527,7 +533,7 @@ func _physics_process(dt: float) -> void:
 
 	var avant_sol := au_sol
 	var chute := velocity.y
-	move_and_slide()
+	bouger()
 	au_sol = is_on_floor()
 	if au_sol and not avant_sol:
 		_atterrir(chute)
@@ -569,10 +575,99 @@ func _avant() -> Vector3:
 	return Vector3(sin(_cap), 0, cos(_cap))
 
 
-func _sol_sous() -> float:
-	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 60.0, 1)
+## Distance au sol, dans le sens de la pesanteur (60 m : rien dessous)
+func _haut_du_sol() -> float:
+	var q := PhysicsRayQueryParameters3D.create(global_position + grav.y * 0.5, global_position - grav.y * 60.0, 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	return (r.position as Vector3).y if not r.is_empty() else position.y - 60.0
+	return (global_position - (r.position as Vector3)).dot(grav.y) if not r.is_empty() else 60.0
+
+
+# ---------------------------------------------------------------------------------------------- pesanteur
+# Le héros porte son propre « haut » (grav.y). Vitesse, cap et visée de la caméra sont exprimés dans ce repère ; dans le
+# monde du dessus, c'est le repère ordinaire et rien ne change. En bas, la route qui se vrille et les petites planètes le
+# font tourner (voir Envers.haut_en).
+
+func avant_monde() -> Vector3:
+	return grav * _avant()
+
+
+## move_and_slide, la vitesse étant exprimée dans le repère de la pesanteur
+func bouger() -> void:
+	if droit:
+		up_direction = Vector3.UP
+		move_and_slide()
+		return
+	velocity = grav * velocity
+	up_direction = grav.y
+	move_and_slide()
+	velocity = grav.transposed() * velocity
+
+
+func n_sol() -> Vector3:
+	return grav.transposed() * get_floor_normal()
+
+
+func n_mur() -> Vector3:
+	return grav.transposed() * get_wall_normal()
+
+
+func _tourner_gravite(dt: float) -> void:
+	if droit and haut_vise == Vector3.UP:
+		if dessous:
+			_grav_cam = _grav_cam.slerp(grav, 1.0 - exp(-dt * 6.0)).orthonormalized()
+		return
+	var a := grav.y.angle_to(haut_vise)
+	if a > 0.00001:
+		_basculer(a * (1.0 - exp(-dt * (24.0 if au_sol else 7.0))) if a > 0.002 else a)
+	if haut_vise == Vector3.UP and grav.y.distance_to(Vector3.UP) < 0.0001:
+		_redresser()
+	_grav_cam = _grav_cam.slerp(grav, 1.0 - exp(-dt * 6.0)).orthonormalized()
+
+
+## Fait tourner le repère de l'angle a vers haut_vise, par le plus court chemin (le cap et la caméra suivent)
+func _basculer(a: float) -> void:
+	var axe := grav.y.cross(haut_vise)
+	if axe.length() < 0.001:
+		axe = grav * Vector3(-sin(yaw_cam), 0, -cos(yaw_cam))          # demi-tour complet : autour du regard
+	var neuf := (Basis(axe.normalized(), a) * grav).orthonormalized()
+	if not au_sol:
+		velocity = neuf.transposed() * (grav * velocity)                # en l'air, l'élan ne tourne pas avec le repère
+	grav = neuf
+	droit = false
+	global_basis = grav
+
+
+## Le haut est redevenu le vrai haut : on range ce qui reste de rotation dans les caps
+func _redresser() -> void:
+	var o := atan2(grav.z.x, grav.z.z)
+	var r := Basis(Vector3.UP, o)
+	yaw_cam += o
+	_cap += o
+	_cap_vise += o
+	velocity = r * velocity
+	_dash_vit = r * _dash_vit
+	_glisse_dir = r * _glisse_dir
+	modele.rotation.y += o
+	if skate:
+		skate.cap += o
+		skate._vert = r * skate._vert
+		skate._n = r * skate._n
+	_grav_cam = (_grav_cam * r.transposed()).orthonormalized()
+	grav = Basis.IDENTITY
+	droit = true
+	global_basis = grav
+
+
+## Pesanteur imposée d'un coup (réapparition, trajets) ; coupe : la caméra ne fait pas de transition
+func gravite_nette(haut: Vector3, coupe := true) -> void:
+	haut_vise = haut
+	var a := grav.y.angle_to(haut)
+	if a > 0.00001:
+		_basculer(a)
+	if haut == Vector3.UP and not droit:
+		_redresser()
+	if coupe:
+		_grav_cam = grav
 
 
 func _sonder_mur() -> Vector3:
@@ -582,12 +677,12 @@ func _sonder_mur() -> Vector3:
 	for k in 8:
 		var a := k * TAU / 8.0
 		var d := Vector3(cos(a), 0, sin(a))
-		var o := global_position + Vector3.UP * 0.9
-		var q := PhysicsRayQueryParameters3D.create(o, o + d * 0.75, 1)
+		var o := global_position + grav.y * 0.9
+		var q := PhysicsRayQueryParameters3D.create(o, o + grav * d * 0.75, 1)
 		var r := esp.intersect_ray(q)
 		if r.is_empty():
 			continue
-		var n: Vector3 = r.normal
+		var n: Vector3 = grav.transposed() * (r.normal as Vector3)
 		if absf(n.y) > 0.55:
 			continue
 		var dist := o.distance_to(r.position)
@@ -609,7 +704,7 @@ func _double_saut() -> void:
 			_salto_tours = -1.0               # salto arrière
 			_anim_en("salto")
 			impact(0.4)
-			Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.6, "magie", 14, 0.6, Color(0.4, 1.0, 0.85))
+			Vfx.gerbe(get_parent(), global_position + grav.y * 0.6, "magie", 14, 0.6, Color(0.4, 1.0, 0.85))
 		"magicien":
 			velocity.y = DOUBLE + 0.5
 			_anim_en("frappe")
@@ -639,19 +734,22 @@ func _couper_reacteur() -> void:
 ## Magicien : le SORT CHOISI part du bâton et frappe le sol là où l'on vise (sinon droit devant, en bas).
 ## Il coûte un tiers de sa mana ; verrouillé ou sans mana, c'est une simple décharge arcanique.
 func _lancer_frappe() -> void:
-	var depart := global_position + Vector3.UP * 1.6 + _avant() * 0.3
-	var cible := global_position + _avant() * 5.0 + Vector3.DOWN * 2.0
+	var depart := global_position + grav.y * 1.6 + avant_monde() * 0.3
+	var cible := global_position + avant_monde() * 5.0 - grav.y * 2.0
 	if cam:
 		var o := cam.global_position
 		var d := -cam.global_basis.z
 		var q := PhysicsRayQueryParameters3D.create(o, o + d * 40.0, 1)
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
-		if not r.is_empty() and (r.position as Vector3).y < global_position.y:
+		if not r.is_empty() and (r.position as Vector3 - global_position).dot(grav.y) < 0.0:
 			cible = r.position
 		else:
-			var s := Vector3(d.x, 0, d.z).normalized()
+			var s := d.slide(grav.y).normalized()
 			var sol := global_position + s * 7.0
-			sol.y = _sol_sous() if gen == null or dessous else gen.hauteur(sol.x, sol.z)
+			if gen == null or dessous:
+				sol -= grav.y * _haut_du_sol()
+			else:
+				sol.y = gen.hauteur(sol.x, sol.z)
 			cible = sol
 	var col := Color(0.75, 0.45, 1.0)
 	var r := {}
@@ -699,7 +797,7 @@ func _mitrailler(dt: float) -> void:
 	var esp := get_world_3d().direct_space_state
 	for b in _canons:
 		var o := b.global_position
-		var d := (Vector3.DOWN * 1.0 + _avant() * 0.35 + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12))).normalized()
+		var d := grav * (Vector3.DOWN + _avant() * 0.35 + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12))).normalized()
 		var q := PhysicsRayQueryParameters3D.create(o, o + d * 60.0, 1)
 		var r := esp.intersect_ray(q)
 		var fin: Vector3 = r.position if not r.is_empty() else o + d * 60.0
@@ -746,7 +844,7 @@ func _atterrir(chute: float) -> void:
 	if pique:
 		pique = false
 		_ecrase_t = _t
-		_ecrase_h = maxf(0.0, _pique_depuis - position.y)
+		_ecrase_h = maxf(0.0, (_pique_depuis - global_position).dot(grav.y))
 		velocity.x = 0.0
 		velocity.z = 0.0
 		_anim_en("impact")
@@ -754,9 +852,9 @@ func _atterrir(chute: float) -> void:
 		impact(-0.6)
 		_secousse = maxf(_secousse, 0.25 + minf(_ecrase_h / 40.0, 0.4))
 		var r := 1.5 + minf(2.5, _ecrase_h / 5.0)
-		Vfx.onde(get_parent(), global_position + Vector3.UP * 0.15, Color(1.0, 0.45, 0.25), r * 2.0, 0.45)
-		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.2, "poussiere", 24, 1.0 + r * 0.3)
-		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.2, "etincelles", 16, 0.8)
+		Vfx.onde(get_parent(), global_position + grav.y * 0.15, Color(1.0, 0.45, 0.25), r * 2.0, 0.45, grav.y)
+		Vfx.gerbe(get_parent(), global_position + grav.y * 0.2, "poussiere", 24, 1.0 + r * 0.3)
+		Vfx.gerbe(get_parent(), global_position + grav.y * 0.2, "etincelles", 16, 0.8)
 		impact_sol.emit(global_position, r)
 		for c in get_tree().get_nodes_in_group("cibles"):
 			if c is Cible and (c as Cible).point_proche(global_position).distance_to(global_position) < r * 1.6 and c.has_method("subir"):
@@ -764,7 +862,7 @@ func _atterrir(chute: float) -> void:
 	elif chute < -6.0:
 		_atterri = clampf(-chute / 20.0, 0.2, 1.0)
 		impact(-minf(0.5, -chute * 0.02))
-		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.1, "poussiere", 10 if chute < -12.0 else 5, 0.7)
+		Vfx.gerbe(get_parent(), global_position + grav.y * 0.1, "poussiere", 10 if chute < -12.0 else 5, 0.7)
 		if chute < -11.0:
 			_anim_en("atterrissage")
 
@@ -773,15 +871,16 @@ func _atterrir(chute: float) -> void:
 
 func main() -> Vector3:
 	if squelette == null:
-		return global_position + Vector3.UP * 1.3
+		return global_position + grav.y * 1.3
 	# le magicien lance par la pointe de son bâton (main droite), les autres par la main gauche
 	var n := "main_d" if classe == "magicien" else "main_g"
 	var t := squelette.global_transform * squelette.get_bone_global_pose(_idx[n])
-	return t.origin + (t.basis * _rest_g[n].inverse() * Vector3(0, 0.95, 0) if classe == "magicien" else _avant() * 0.15)
+	return t.origin + (t.basis * _rest_g[n].inverse() * Vector3(0, 0.95, 0) if classe == "magicien" else avant_monde() * 0.15)
 
 
 func regarder(p: Vector3) -> void:
-	_cap_vise = atan2(p.x - global_position.x, p.z - global_position.z)
+	var d := grav.transposed() * (p - global_position)
+	_cap_vise = atan2(d.x, d.z)
 	_regard_t = 0.45
 
 
@@ -850,7 +949,7 @@ func _arc(i: int) -> void:
 ## Mitrailleuses du scientifique : tir direct vers la visée
 func tirer(point: Vector3, degats: float) -> void:
 	for b in _canons:
-		var o := global_position + Vector3.UP * 1.25 + (b.global_position - global_position) * Vector3(1, 0, 1) + _avant() * 0.4
+		var o := global_position + grav.y * 1.25 + (b.global_position - global_position).slide(grav.y) + avant_monde() * 0.4
 		var d := (point - o).normalized() + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.012
 		var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + d * 60.0, 1 | 4))
 		var fin: Vector3 = h.position if not h.is_empty() else o + d * 60.0
@@ -866,7 +965,7 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> void:
 	if combat and not combat.subir(degats, impulsion, propre):
 		return
 	var k := 0.4 if combat and combat.a("policier") else 1.0
-	velocity += impulsion * 0.8 * k
+	velocity += grav.transposed() * impulsion * 0.8 * k
 	impact(-0.2)
 	secouer(0.25)
 
@@ -883,7 +982,7 @@ func proteger(montant: float, duree: float, mat: ShaderMaterial) -> void:
 
 ## Gravité d'un sort (trou noir…) : elle tire aussi le héros
 func attirer(v: Vector3) -> void:
-	velocity += v
+	velocity += grav.transposed() * v
 
 
 func cinematique(_a: float, _b: float) -> void:
@@ -1405,11 +1504,11 @@ func _camera(dt: float) -> void:
 		_tourner(Touches.regard() * 3.4 * float(Qualite.o.sens_manette) * dt)
 	# face à un gros boss, la caméra prend du champ et un peu de hauteur
 	_champ_boss = move_toward(_champ_boss, 1.0 if face_boss else 0.0, dt * 0.8)
-	var cible := global_position + Vector3.UP * (1.55 + 1.2 * _champ_boss)
+	var cible := global_position + grav.y * (1.55 + 1.2 * _champ_boss)
 	if dessous:
-		cible += velocity * 0.055      # à 150 km/h, la caméra ne doit pas rester loin derrière
+		cible += grav * velocity * 0.055      # à 150 km/h, la caméra ne doit pas rester loin derrière
 	pivot_cam.global_position = pivot_cam.global_position.lerp(cible, 1.0 - exp(-dt * 14.0))
-	pivot_cam.rotation = Vector3(pitch_cam, yaw_cam, 0)
+	pivot_cam.global_basis = _grav_cam * Basis.from_euler(Vector3(pitch_cam, yaw_cam, 0))
 	# en combat, la caméra passe à l'épaule (le viseur est dégagé) et recule pendant les grands sorts
 	var recul := 0.28 * _geste_rang * _geste_u if _geste != "" and not _geste_lache else 0.0
 	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + 6.0 * _champ_boss + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * (0.02 if dessous else 0.08), 1.0 - exp(-dt * 3.0))

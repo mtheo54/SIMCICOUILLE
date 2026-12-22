@@ -1,10 +1,11 @@
 class_name Ascenseur
 extends Node3D
-## L'ascenseur de verre : portes télescopiques qui s'ouvrent quand on approche, cabine où l'on entre vraiment.
-## Au village il est logé dans sa gare (toit courbe, enseigne) ; en bas, la cabine est posée sur le quai.
+## Un ascenseur d'immeuble tout ce qu'il y a de plus banal : inox, stratifié, miroir, néon. Les portes s'ouvrent quand on
+## approche et l'on entre vraiment dans la cabine. Au village il est dans son édicule en crépi ; en bas, posé sur le quai.
 
-const POLICE := "res://assets/fonts/dela_lat.ttf"
-const POLICE_JP := "res://assets/fonts/dela_jp.ttf"
+const POLICE := "res://assets/fonts/bc-800.woff2"
+
+const BLANC := Color(1.0, 0.97, 0.88)
 
 var vers := "envers"                     # envers, village, depart
 var heros: Heros
@@ -12,22 +13,16 @@ var bloque := false                      # portes tenues fermées (trajet)
 var ouvert := 0.0
 var cabine: Node3D
 var lampe: OmniLight3D
+var ecran: Label3D                       # l'étage, au-dessus des portes
 var _portes: Array[Node3D] = []
 var _corps_portes: CollisionShape3D
 var _t := 0.0
 
 
-static func police() -> Font:
-	var f: FontFile = load(POLICE)
-	if f.fallbacks.is_empty():
-		f.fallbacks = [load(POLICE_JP)]
-	return f
-
-
 static func texte(t: String, taille: float, c: Color) -> Label3D:
 	var l := Label3D.new()
 	l.text = t
-	l.font = police()
+	l.font = load(POLICE)
 	l.font_size = 96
 	l.pixel_size = taille / 96.0
 	l.outline_size = 0
@@ -44,54 +39,44 @@ func preparer(h: Heros, dest: String, gare: bool) -> void:
 	add_child(cabine)
 	habiller(cabine)
 	_portes = [cabine.find_child("porte_g", true, false), cabine.find_child("porte_d", true, false)]
-	_solide(cabine, ["cabine", "verre"])
+	_solide(cabine, ["cabine"])
 	var sb := StaticBody3D.new()
 	cabine.add_child(sb)
 	_corps_portes = CollisionShape3D.new()
 	var b := BoxShape3D.new()
-	b.size = Vector3(2.7, 2.7, 0.12)
+	b.size = Vector3(1.9, 2.5, 0.12)
 	_corps_portes.shape = b
 	_corps_portes.position = Vector3(0, 1.5, 1.46)
 	sb.add_child(_corps_portes)
 	lampe = OmniLight3D.new()
 	lampe.position = Vector3(0, 2.5, 0)
-	lampe.omni_range = 9.0
-	lampe.light_energy = 1.6
-	lampe.light_color = Color(0.7, 0.8, 1.0)
+	lampe.omni_range = 5.0
+	lampe.light_energy = 1.2
+	lampe.light_color = BLANC
 	cabine.add_child(lampe)
+	ecran = texte("RC", 0.24, Color(1.0, 0.38, 0.12))
+	ecran.position = Vector3(0, 2.64, 1.35)
+	ecran.rotation.y = PI
+	cabine.add_child(ecran)
 	if gare:
 		var g: Node3D = (load("res://assets/envers/station.glb") as PackedScene).instantiate()
 		add_child(g)
 		habiller(g)
 		_solide(g, ["station"])
 		_rampe()
-		var t := texte("昇降機  ↓", 0.36, Color(0.45, 0.95, 1.0))
-		t.position = Vector3(0, 3.5, 2.23)
-		add_child(t)
-		for f in 2:
-			var e := MeshInstance3D.new()
-			var q := QuadMesh.new()
-			q.size = Vector2(1.2, 2.4)
-			e.mesh = q
-			e.material_override = panneau(12 if f else 1)
-			e.position = Vector3(-3.55, 3.2, 2.62 + (0.145 if f == 0 else -0.145))
-			e.rotation.y = 0.0 if f == 0 else PI
-			add_child(e)
+		for l in [["ASCENSEUR", 0.26, Color(0.95, 0.96, 1.0), Vector3(0, 3.3, 1.92)], ["RC", 0.25, Color(1.0, 0.38, 0.12), Vector3(0, 2.86, 1.93)]]:
+			var t := texte(l[0], l[1], l[2])
+			t.position = l[3]
+			add_child(t)
 		var o := OmniLight3D.new()
-		o.position = Vector3(0, 3.6, 3.6)
-		o.omni_range = 9.0
-		o.light_energy = 1.3
-		o.light_color = Color(0.45, 0.5, 1.0)
+		o.position = Vector3(0, 3.2, 2.9)
+		o.omni_range = 5.0
+		o.light_energy = 0.7
+		o.light_color = Color(1.0, 0.95, 0.82)
 		add_child(o)
-		var d: Node3D = (load("res://assets/envers/distributeur.glb") as PackedScene).instantiate()
-		d.position = Vector3(2.75, 0.03, 2.9)
-		d.rotation.y = -0.25
-		add_child(d)
-		habiller(d)
-		_solide(d, ["distributeur"])
 	else:
-		var t := texte({"village": "地上 ↑ VILLAGE", "depart": "始点 ↑ DÉPART"}[dest], 0.34, Color(0.45, 0.95, 1.0) if dest == "village" else Color(0.8, 0.5, 1.0))
-		t.position = Vector3(0, 3.42, 1.52)
+		var t := texte({"village": "VILLAGE", "depart": "DÉPART"}[dest], 0.3, Color(0.1, 0.12, 0.17))
+		t.position = Vector3(0, 2.64, 1.5)
 		cabine.add_child(t)
 
 
@@ -102,7 +87,7 @@ func _rampe() -> void:
 	b.size = Vector3(6.4, 0.3, 3.4)
 	mi.mesh = b
 	var sm := StandardMaterial3D.new()
-	sm.albedo_color = Color(0.2, 0.2, 0.36)
+	sm.albedo_color = Color(0.62, 0.62, 0.6)
 	mi.material_override = Toon._toon(sm, b, 0.01, false, true)
 	var a := atan2(0.75, 3.3)
 	mi.rotation.x = a
@@ -115,17 +100,6 @@ func _rampe() -> void:
 	cs.shape = f
 	corps.add_child(cs)
 	mi.add_child(corps)
-
-
-## Une case de la planche d'enseignes, lumineuse
-static func panneau(i: int) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_texture = load("res://assets/envers/enseignes.png")
-	m.uv1_scale = Vector3(0.125, 0.25, 1)
-	m.uv1_offset = Vector3((i % 8) * 0.125, (i / 8) * 0.25, 0)
-	m.albedo_color = Color(1.15, 1.15, 1.15)
-	return m
 
 
 static var _verre: StandardMaterial3D
@@ -188,7 +162,7 @@ func _physics_process(dt: float) -> void:
 		var k := ouvert * ouvert * (3.0 - 2.0 * ouvert)
 		for i in 2:
 			var s := -1.0 if i == 0 else 1.0
-			_portes[i].position.x = s * 1.3 * 0.9 * k
+			_portes[i].position.x = s * 0.92 * 0.9 * k
 			_portes[i].scale.x = 1.0 - 0.9 * k
 		_corps_portes.disabled = ouvert > 0.6
 

@@ -216,14 +216,20 @@ Sept boss, un par biome, dorment dans un repaire fixe pour un monde donné (têt
 
 ### Le monde à l'envers (`scripts/envers/`)
 
-- **Ascenseur** (`ascenseur.gd`) au bord de la place du marché : cabine de verre à portes télescopiques, gare à toit
-  courbe, enseigne. `Envers.descendre()` joue le trajet (13 s) : le puits traverse la terre, la roche et les cristaux ;
-  à la sortie la ville semble debout, puis la vue se retourne et tout pend du plafond.
+- **Ascenseur** (`ascenseur.gd`) au bord de la place du marché : un ascenseur d'immeuble banal, exprès (édicule en crépi,
+  inox, stratifié, miroir, boîtes aux lettres). `Envers.descendre()` joue le trajet (13 s) : dans la cabine le néon saute et
+  le héros se retrouve au plafond ; dehors la ville semble debout, puis la vue se retourne et tout pend du plafond.
+- **La pesanteur** : le héros porte son repère, `Heros.grav` (colonne y = son « haut »). Vitesse, cap et visée sont exprimés
+  dans ce repère ; au-dessus il vaut l'identité et rien ne change. `Envers` choisit à chaque image `heros.haut_vise` : le
+  haut de la planète la plus proche (`Planetes.haut`), celui de la route (`Piste.haut_pesanteur`), sinon le vrai haut.
+  Quand on ajoute du code au héros ou au skate : `grav * v` pour passer au monde, `grav.transposed() * v` pour en revenir.
+- **Les planètes** (`planetes.gd`) : cinq autour du quai (boule, anneau, dé, galet, petite lune), dont on fait le tour à pied
+  ou en skate. Tremplins de l'une à l'autre, huit éclats chacune. Ajouter une planète : une ligne dans `LISTE`.
 - **La ville, SAKASA (逆街)** : posée 1500 m sous le monde du dessus, dans la même scène. Construite à la première descente
   (environ 2 s), puis gardée. `Monde.basculer_dessous` cache et endort le dessus, échange l'`Environment` ; `heros.dessous`
   coupe le relief, l'eau et les bords du monde. Pas de monstres en bas pour l'instant.
 - **La piste** (`piste.gd`) : 2,7 km qui ne font que descendre (588 m), décrits par `Piste.TRACE` (longueur, virage, pente,
-  creux). Une vrille autour d'une tour, un demi-tube, des lacets, deux sauts (`SAUTS`). Parapets glissables sur toute la
+  creux, vrille). Deux tonneaux complets, 285 m tête en bas dans les lacets, une spirale autour d'une tour, un demi-tube, des lacets, deux sauts (`SAUTS`). Parapets glissables sur toute la
   longueur, barres, plaques d'élan, 158 éclats de lune, dix portiques. Chrono dès le départ, record gardé dans la partie
   (`descente`). Environ 1 min 25 en skate (188 km/h en pointe), 3 min 50 à pied.
 - Une chute de plus de 30 m sous la route : on repart d'où l'on était, avant l'élan s'il s'agit d'un saut manqué (`relever`).

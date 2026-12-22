@@ -526,8 +526,8 @@ func frapper() -> void:
 
 
 func _toucher(deg: float, portee: float, fort: bool, n: int) -> void:
-	var av := heros._avant()
-	var o := heros.global_position + Vector3.UP * 0.9
+	var av := heros.avant_monde()
+	var o := heros.global_position + heros.grav.y * 0.9
 	var touches := 0
 	for c in sorts.dans_sphere(o + av * portee * 0.55, portee * 0.75):
 		if c is Cible and not (c as Cible).mort:

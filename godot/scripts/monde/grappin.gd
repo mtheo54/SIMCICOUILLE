@@ -90,7 +90,7 @@ func appuyer() -> void:
 
 
 func _main() -> Vector3:
-	return h.global_position + Vector3.UP * 1.25 + h._avant() * 0.3
+	return h.global_position + h.grav.y * 1.25 + h.avant_monde() * 0.3
 
 
 func lacher(elan := false) -> void:
@@ -120,16 +120,16 @@ func physique(dt: float, appui_saut: bool) -> bool:
 		"tire":
 			_t += dt
 			if is_instance_valid(_cible):
-				_but = _cible.point_proche(h.global_position + Vector3.UP)
+				_but = _cible.point_proche(h.global_position + h.grav.y)
 			_p = _but
-			var d := _but - (h.global_position + Vector3.UP * 0.9)
+			var d := _but - (h.global_position + h.grav.y * 0.9)
 			var l := d.length()
 			if appui_saut:
 				lacher(true)
 			elif l < 1.9 or _t > 2.2 or (_t > 0.35 and h.velocity.length() < 3.0):
 				lacher(l < 1.9)
 			else:
-				h.velocity = h.velocity.lerp(d / l * VITESSE + Vector3.UP * 1.5, 1.0 - exp(-dt * 9.0))
+				h.velocity = h.velocity.lerp(h.grav.transposed() * (d / l * VITESSE) + Vector3.UP * 1.5, 1.0 - exp(-dt * 9.0))
 		"retour":
 			_p = _p.move_toward(_main(), 120.0 * dt)
 			if _p.distance_to(_main()) < 0.6:

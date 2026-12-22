@@ -7,15 +7,16 @@ extends RefCounted
 const PAS := 3.0
 const LARGE := 8.0                       # demi-largeur
 const LIEN := 30                         # échantillons par tronçon de collision (90 m)
-## [longueur, virage en degrés (+ : à gauche), pente, creux (0 plat, 1 demi-tube)]
+## [longueur, virage en degrés (+ : à gauche), pente, creux (0 plat, 1 demi-tube), vrille en degrés (la route tourne
+## sur elle-même, et la pesanteur avec elle)]
 const TRACE := [
-	[36, 0, 0.05, 0.0], [130, 0, 0.30, 0.0], [120, 62, 0.17, 0.0], [84, 0, 0.24, 0.0], [132, -100, 0.17, 0.0], [120, 38, 0.27, 0.0],
+	[36, 0, 0.05, 0.0], [130, 0, 0.30, 0.0], [120, 62, 0.17, 0.0, 212], [84, 0, 0.24, 0.0, 148], [132, -100, 0.17, 0.0], [120, 38, 0.27, 0.0],
 	[150, 0, 0.27, 0.0],                                                                          # premier saut
 	[110, 48, 0.18, 0.0], [70, -10, 0.2, 0.0], [318, -400, 0.2, 0.0], [90, 20, 0.22, 0.0],           # la vrille autour d'une tour
-	[230, 42, 0.2, 1.0], [90, 0, 0.26, 0.25],                                                      # le demi-tube
-	[95, -60, 0.16, 0.0], [95, 62, 0.18, 0.0], [95, -60, 0.18, 0.0], [95, 58, 0.18, 0.0],            # les lacets
+	[230, 42, 0.2, 1.0], [90, 0, 0.26, 0.25, 180],                                                 # le demi-tube
+	[95, -60, 0.16, 0.0], [95, 62, 0.18, 0.0], [95, -60, 0.18, 0.0], [95, 58, 0.18, 0.0, -180],      # les lacets, tête en bas
 	[170, 0, 0.32, 0.0],                                                                          # deuxième saut
-	[140, -70, 0.18, 0.0], [120, 40, 0.2, 0.6], [150, 10, 0.3, 0.0], [60, 0, 0.12, 0.0], [40, 0, 0.03, 0.0]]
+	[140, -70, 0.18, 0.0, -194], [120, 40, 0.2, 0.6, -166], [150, 10, 0.3, 0.0], [60, 0, 0.12, 0.0], [40, 0, 0.03, 0.0]]
 ## sauts : [distance du bord, longueur du vide]
 const SAUTS := [[712.0, 24.0], [2150.0, 27.0]]
 
@@ -27,6 +28,8 @@ var haut := PackedVector3Array()
 var courbe := PackedFloat32Array()       # radians par mètre (+ : à gauche)
 var creux := PackedFloat32Array()
 var pente := PackedFloat32Array()
+var vrille := PackedFloat32Array()       # tour de la route sur elle-même, cumulé (radians)
+var cote := PackedVector3Array()         # la droite, sans dévers ni vrille (circulation, monorail)
 var longueur := 0.0
 
 
@@ -34,16 +37,20 @@ func _init() -> void:
 	var c0 := PackedFloat32Array()
 	var p0 := PackedFloat32Array()
 	var h0 := PackedFloat32Array()
+	var v0 := PackedFloat32Array()
 	for t in TRACE:
 		var k := roundi(float(t[0]) / PAS)
 		for i in k:
 			c0.append(deg_to_rad(float(t[1])) / (k * PAS))
 			p0.append(float(t[2]))
 			h0.append(float(t[3]))
+			v0.append(deg_to_rad(float(t[4])) / k if t.size() > 4 else 0.0)
 	n = c0.size()
 	courbe = _lisser(c0, 6)
 	pente = _lisser(p0, 6)
 	creux = _lisser(h0, 7)
+	v0 = _lisser(v0, 5)
+	var vr := 0.0
 	var cap := 0.0
 	var p := Vector3.ZERO
 	for i in n:
@@ -53,7 +60,10 @@ func _init() -> void:
 		var d := a.cross(Vector3.UP).normalized()
 		var h := d.cross(a)
 		var roulis := clampf(courbe[i] * 17.0, -0.3, 0.3) * (1.0 - creux[i] * 0.7)
-		h = h.rotated(a, -roulis)                # le virage est relevé vers l'extérieur
+		h = h.rotated(a, -roulis - vr)           # le virage est relevé vers l'extérieur
+		vrille.append(vr)
+		vr += v0[i]
+		cote.append(d)
 		haut.append(h)
 		droite.append(a.cross(h).normalized())
 		p += Vector3(-sin(cap), -pente[i], -cos(cap)) * PAS
@@ -79,6 +89,19 @@ func repere(s: float) -> Array:
 	var i := int(f)
 	var u := f - i
 	return [pos[i].lerp(pos[i + 1], u), avant[i].lerp(avant[i + 1], u).normalized(), droite[i].lerp(droite[i + 1], u).normalized(), haut[i].lerp(haut[i + 1], u).normalized()]
+
+
+## Le « haut » de la pesanteur sur la route : le vrai haut, tourné comme la route. La pente continue donc de tirer vers
+## le bas de la piste, même tête en bas. x : écart à l'axe (en vrille, les bords montent ou descendent)
+func haut_pesanteur(s: float, x := 0.0) -> Vector3:
+	var f := clampf(s / PAS, 0.0, n - 1.001)
+	var i := int(f)
+	var dv := vrille[i + 1] - vrille[i]
+	var v := vrille[i] + dv * (f - i)
+	if absf(dv) < 0.00001 and absf(wrapf(v, -PI, PI)) < 0.001:
+		return Vector3.UP
+	var a := avant[i].lerp(avant[i + 1], f - i).normalized()
+	return Vector3.UP.rotated(a, -v).rotated(cote[i].rotated(a, -v), atan(x * dv / PAS))
 
 
 ## Hauteur du profil en travers (u de −1 à 1)

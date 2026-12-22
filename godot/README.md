@@ -26,6 +26,7 @@ F5 ouvre l'accueil. **Continuer / Nouvelle partie** mènent au monde du dessus ;
 | en skate | Espace tenu puis relâché : ollie · en l'air Maj + direction : figure · C + direction : grab · gauche / droite : tourner · S à la réception : manual · au sol C : se baisser, Maj : grand élan |
 | A (AZERTY) | grappin, après le premier gros boss |
 | E dans l'ascenseur (place du marché) | descendre dans le monde à l'envers ; E pendant le trajet : passer |
+| E sur un tremplin (monde à l'envers) | s'envoler vers la planète suivante |
 | Échap / F1 | pause et paramètres / caméra libre |
 
 Toutes ces touches se changent dans Paramètres, Commandes. Manette acceptée. Musiques : voir `assets/musique/LISEZMOI.md`.

@@ -199,7 +199,7 @@ static func mat_lumiere(couleur: Color, alpha := 1.0) -> StandardMaterial3D:
 
 
 ## Onde de choc : anneau au sol qui s'élargit
-static func onde(parent: Node, pos: Vector3, couleur: Color, rayon_fin: float, duree := 0.5) -> void:
+static func onde(parent: Node, pos: Vector3, couleur: Color, rayon_fin: float, duree := 0.5, axe := Vector3.UP) -> void:
 	var m := MeshInstance3D.new()
 	var t := TorusMesh.new()
 	t.inner_radius = 0.9
@@ -211,6 +211,8 @@ static func onde(parent: Node, pos: Vector3, couleur: Color, rayon_fin: float, d
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(m)
 	m.global_position = pos
+	if axe.y < 0.9999:
+		m.quaternion = Quaternion(Vector3.UP, axe) if axe.y > -0.9999 else Quaternion(Vector3.RIGHT, PI)
 	m.scale = Vector3(0.2, 0.05, 0.2)
 	var tw := m.create_tween().set_parallel(true)
 	tw.tween_property(m, "scale", Vector3(rayon_fin, 0.05 * rayon_fin, rayon_fin), duree).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)

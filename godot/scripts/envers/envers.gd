@@ -2,6 +2,7 @@ class_name Envers
 extends Node3D
 ## LE MONDE À L'ENVERS (SAKASA, 逆街) : sous la terre des hommes, une ville futuriste pend du plafond, tête en bas.
 ## Le ciel, les étoiles et la lune sont EN BAS. Une seule route, qui ne fait que descendre entre les tours.
+## La pesanteur n'y est pas la même partout : elle suit la route quand celle-ci se vrille, et de petites planètes ont la leur.
 ## Tout est construit à la première descente, puis gardé (invisible) quand on remonte.
 
 const FOND := -1500.0                    # altitude du quai de départ
@@ -21,6 +22,7 @@ const MODELES := ["aero_auto", "aero_auto", "aero_auto", "aero_moto", "aero_cami
 const ELANS := [[66.0, 0.0], [250.0, 0.45], [668.0, 0.0], [905.0, 0.0], [1300.0, -0.35], [1590.0, 0.0], [2098.0, 0.0], [2420.0, 0.0]]
 const BARRES := [[150.0, 172.0, -0.3], [330.0, 356.0, 0.35], [560.0, 590.0, -0.35], [800.0, 824.0, 0.0], [1296.0, 1320.0, 0.3], [1625.0, 1652.0, 0.0],
 	[1830.0, 1852.0, 0.3], [2250.0, 2280.0, -0.3], [2470.0, 2500.0, 0.3]]
+const DEHORS := 4.75                     # moment du trajet où l'on voit la cabine de l'extérieur
 const PASSAGES := [30.0, 420.0, 690.0, 930.0, 1290.0, 1530.0, 1690.0, 2060.0, 2240.0, 2560.0]
 
 var monde: Monde
@@ -36,6 +38,8 @@ var cab_retour: Ascenseur
 var gare: Ascenseur                      # celui du village
 var voile: Ascenseur.Voile
 var cam: Camera3D
+var planetes: Planetes
+var mesh_eclat: Mesh
 
 # descente
 var s := 0.0
@@ -130,6 +134,9 @@ func construire() -> void:
 	_mobilier()
 	_circulation()
 	_poser_eclats()
+	planetes = Planetes.new()
+	add_child(planetes)
+	planetes.preparer(self)
 	for i in rails.size():
 		rails[i] = [rails[i][0] + position, rails[i][1] + position]
 	print("monde à l'envers construit en %d ms (%d m de descente)" % [Time.get_ticks_msec() - t0, int(-piste.pos[piste.n - 1].y)])
@@ -359,9 +366,10 @@ func _route() -> void:
 			rails.append([p0, p1])
 			var d := p1 - p0
 			var n := _boite(self, (p0 + p1) * 0.5, Vector3(0.12, 0.12, d.length() + 0.05), _toon(MAUVE, 1.3), false)     # sans choc : à cette vitesse, ce serait trop punitif
-			n.basis = Basis.looking_at(d.normalized(), Vector3.UP)
+			var h: Vector3 = piste.repere(a0)[3]
+			n.basis = Basis.looking_at(d.normalized(), h)
 			for p in [p0, p1]:
-				_boite(self, p + Vector3.DOWN * 0.36, Vector3(0.09, 0.66, 0.09), _toon(Color(0.35, 0.4, 0.65)), false)
+				_boite(self, p - h * 0.36, Vector3(0.09, 0.66, 0.09), _toon(Color(0.35, 0.4, 0.65)), false).basis = n.basis
 			a0 = a1
 
 
@@ -438,12 +446,11 @@ func _cabine(q: Node3D, x: float, dest: String) -> Ascenseur:
 	a.position = Vector3(x, 0, 31)
 	a.rotation.y = PI
 	a.preparer(heros, dest, false)
-	# seuil et montants de la gaine
-	var m := _toon(Color(0.07, 0.06, 0.2))
+	# les deux rails de guidage
+	var m := _toon(Color(0.3, 0.31, 0.38))
 	for c in [-1.0, 1.0]:
-		_boite(q, Vector3(x + c * 1.95, 3.0, 32.0), Vector3(0.5, 6.0, 1.0), m)
-		_boite(q, Vector3(x + c * 1.95, 3.0, 31.46), Vector3(0.12, 5.8, 0.05), _toon(CYAN if c < 0 else VIOLET, 1.6), false)
-		_boite(q, Vector3(x + c * 1.95, 90.0, 32.0), Vector3(0.12, 170.0, 0.12), m, false)
+		_boite(q, Vector3(x + c * 1.8, 3.0, 32.0), Vector3(0.3, 6.0, 0.4), m)
+		_boite(q, Vector3(x + c * 1.8, 90.0, 32.0), Vector3(0.12, 170.0, 0.12), m, false)
 	return a
 
 
@@ -467,8 +474,10 @@ func _quais() -> void:
 	var infos := []
 	for q in [dep, fin]:
 		for k in 6:
+			if q == dep and k % 3 == 1:
+				continue                     # passage libre pour s'envoler vers les planètes
 			var x := (-1.0 if k < 3 else 1.0) * 24.5
-			ts.append((q as Node3D).transform * Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(6.0, 12.0, 1.0)), Vector3(x, 9.0, 8.0 + (k % 3) * 11.0)))
+			ts.append((q as Node3D).transform * Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(6.0, 12.0, 1.0)), Vector3(x, 9.0, (5.0 if q == dep else 8.0) + (k % 3) * (13.0 if q == dep else 11.0))))
 			infos.append(Color(float([1, 7, 28, 4, 12, 23][k]), 0.1 * k, 0, 0))
 	_enseignes(ts, infos)
 
@@ -603,6 +612,8 @@ func _tours() -> void:
 		var ech := rng.randf_range(0.72, 1.0) if pres else rng.randf_range(0.8, 1.35)
 		var r: float = RAYONS[ty] * ech
 		var ok := q.distance_to(Vector2(0, 31)) > r + 30.0
+		for l in Planetes.LISTE:
+			ok = ok and q.distance_to(Vector2(l.c.x, l.c.z)) > r + 24.0
 		if ok:
 			for t in places:
 				if Vector2(t[0], t[1]).distance_squared_to(q) < pow(r + float(t[2]) + (16.0 if pres else 52.0), 2.0):
@@ -677,6 +688,9 @@ func _mobilier() -> void:
 		if piste.dans_vide(i * Piste.PAS, 4.0):
 			continue
 		for c in [-1.0, 1.0]:
+			# en vrille, le câble du bord bas traverserait la chaussée
+			if absf(sin(piste.vrille[i])) > 0.3 and piste.droite[i].y * c < 0.0:
+				continue
 			var p: Vector3 = piste.pos[i] + piste.droite[i] * c * (Piste.LARGE + 0.6) + piste.haut[i] * piste.profil(1.0, piste.creux[i])
 			var h: float = plafond(p.z) + 10.0 - p.y
 			ts.append(Transform3D(Basis.from_scale(Vector3(1, h, 1)), p + Vector3.UP * h * 0.5))
@@ -686,8 +700,9 @@ func _mobilier() -> void:
 	for sp in PASSAGES:
 		var r := piste.repere(sp)
 		var i := int(sp / Piste.PAS)
-		var a := Vector3(r[1].x, 0, r[1].z).normalized()
-		ar.append(Transform3D(Basis(Vector3.UP.cross(-a), Vector3.UP, -a), r[0] + Vector3.UP * piste.profil(1.0, piste.creux[i]) * 0.6))
+		var h := piste.haut_pesanteur(sp)
+		var a := (r[1] as Vector3).slide(h).normalized()
+		ar.append(Transform3D(Basis(h.cross(-a), h, -a), r[0] + h * piste.profil(1.0, piste.creux[i]) * 0.6))
 	_multi(maillage("arche"), ar)
 	# panneaux de virage, à l'extérieur des courbes serrées
 	var vi := []
@@ -697,11 +712,12 @@ func _mobilier() -> void:
 		if absf(c) > 0.0085 and not piste.dans_vide(i * Piste.PAS, 6.0):
 			var ext := signf(c)                 # virage à gauche : panneau à droite, chevrons vers la gauche
 			var p := piste.pos[i] + piste.droite[i] * ext * (Piste.LARGE + 1.3) + piste.haut[i] * (piste.profil(1.0, piste.creux[i]) + 0.45)
-			var a := Vector3(-piste.avant[i].x, 0, -piste.avant[i].z).normalized().rotated(Vector3.UP, -ext * 0.75)
-			var b := Basis(Vector3.UP.cross(a), Vector3.UP, a)
+			var h := piste.haut_pesanteur(i * Piste.PAS)
+			var a := (-piste.avant[i]).slide(h).normalized().rotated(h, -ext * 0.75)
+			var b := Basis(h.cross(a), h, a)
 			if ext > 0.0:
 				b = b * Basis(Vector3(0, 0, 1), PI)          # retourné : les chevrons pointent de l'autre côté
-				p += Vector3.UP * 3.1
+				p += h * 3.1
 			vi.append(Transform3D(b, p))
 			i += 7
 		else:
@@ -715,8 +731,7 @@ func _mobilier() -> void:
 		var q := []
 		for j in [k, k + 2]:
 			var p := _voie(j * Piste.PAS, -19.0, 16.0)
-			var d := piste.droite[j]
-			d = Vector3(d.x, 0, d.z).normalized()
+			var d := piste.cote[j]
 			q.append([p - d * 0.45 + Vector3.UP * 0.9, p + d * 0.45 + Vector3.UP * 0.9, p + d * 0.45, p - d * 0.45])
 		for f in 4:
 			for v in [q[0][f], q[1][f], q[1][(f + 1) % 4], q[0][f], q[1][(f + 1) % 4], q[0][(f + 1) % 4]]:
@@ -738,7 +753,7 @@ func _voie(d: float, cote: float, h: float) -> Vector3:
 	var f := clampf(d / Piste.PAS, 0.0, piste.n - 1.001)
 	var i := int(f)
 	var u := f - i
-	var r := piste.droite[i].lerp(piste.droite[i + 1], u)
+	var r := piste.cote[i].lerp(piste.cote[i + 1], u)
 	return piste.pos[i].lerp(piste.pos[i + 1], u) + Vector3(r.x, 0, r.z).normalized() * cote + Vector3.UP * h
 
 
@@ -797,7 +812,7 @@ func _rouler(dt: float) -> void:
 		var f := d / Piste.PAS
 		var i := mini(int(f), piste.n - 2)
 		var u := f - i
-		var r := piste.droite[i].lerp(piste.droite[i + 1], u)
+		var r := piste.cote[i].lerp(piste.cote[i + 1], u)
 		var p := piste.pos[i].lerp(piste.pos[i + 1], u) + r * (float(vo[0]) + float(v[5])) + Vector3.UP * (float(vo[1]) + sin(_t * 1.3 + float(v[6])) * 0.5)
 		var z := piste.avant[i].lerp(piste.avant[i + 1], u) * sens
 		var x := Vector3.UP.cross(z).normalized()
@@ -848,6 +863,7 @@ func _poser_eclats() -> void:
 	mat.shader = Shader.new()
 	mat.shader.code = "shader_type spatial;\nrender_mode unshaded;\nvarying float k;\nvoid vertex() {\n\tfloat a = TIME * 2.6 + MODEL_MATRIX[3].x + MODEL_MATRIX[3].z;\n\tmat2 r = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));\n\tVERTEX.xz = r * VERTEX.xz;\n\tVERTEX.y += sin(a * 0.8) * 0.12;\n\tk = NORMAL.x * cos(a) + NORMAL.y * 0.5;\n}\nvoid fragment() {\n\tALBEDO = mix(vec3(0.3, 0.75, 1.0), vec3(1.0, 1.0, 1.0), step(0.1, k)) * 1.35;\n}\n"
 	m.material = mat
+	mesh_eclat = m
 	var ts := []
 	for e in _eclats:
 		ts.append(Transform3D(Basis.IDENTITY, e[1]))
@@ -866,6 +882,7 @@ func _remettre() -> void:
 	s = 0.0
 	_sol_s = 0.0
 	nouveau = false
+	planetes.remettre()
 	for i in _eclats.size():
 		_mm_eclats.set_instance_transform(i, Transform3D(Basis.IDENTITY, _eclats[i][1]))
 		_eclats[i].resize(2)
@@ -880,16 +897,31 @@ func _physics_process(dt: float) -> void:
 	_rouler(dt)
 	if occupe:
 		return
+	if not planetes.vol.is_empty():
+		planetes.voler(dt)
+		return
 	var p := to_local(heros.global_position)
+	var pl := planetes.chercher(p)
 	s = piste.proche(p, s if p.distance_to(piste.repere(s)[0]) < 130.0 else -1.0)
 	profondeur = maxf(-p.y, 0.0)
 	passage_t = maxf(passage_t - dt, 0.0)
 	_elan_libre = maxf(_elan_libre - dt, 0.0)
 	var r := piste.repere(s)
-	var sur_piste := p.z < -1.0 and s < piste.longueur - 2.0
+	var sur_piste := pl < 0 and p.z < -1.0 and s < piste.longueur - 2.0
+	var o: Vector3 = p - r[0]
+	var h := Vector3.UP
+	if pl >= 0:
+		h = planetes.haut(pl, p)
+	elif sur_piste:
+		h = piste.haut_pesanteur(s, clampf(o.dot(r[2]), -9.0, 9.0))
+	heros.haut_vise = h
 	if heros.au_sol and sur_piste:
 		_sol_s = s
-	if p.y < r[0].y - 30.0:
+	if heros.au_sol and pl < 0:
+		planetes.derniere = -1
+	planetes.ramasser(p)
+	# tombé : sous la route, dans le sens où il tombe
+	if pl < 0 and (o.dot(h) < (-30.0 if h.y > 0.99 else -13.0) or (h.y < 0.99 and o.length() > 45.0)):
 		relever()
 		return
 	_course(dt, p, sur_piste)
@@ -921,12 +953,12 @@ func _course(dt: float, p: Vector3, sur_piste: bool) -> void:
 			continue
 		if e[0] > s + 8.0:
 			break
-		if (e[1] as Vector3).distance_to(p + Vector3.UP * 0.9) < 2.0:
+		if (e[1] as Vector3).distance_to(p + heros.grav.y * 0.9) < 2.0:
 			e.append(true)
 			eclats += 1
 			_mm_eclats.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), e[1]))
 			Bruits.jouer(heros, "gemme", heros.global_position, 1.0 + 0.04 * (eclats % 12), -2.0)
-			Vfx.gerbe(self, heros.global_position + Vector3.UP, "magie", 8, 0.5, CYAN)
+			Vfx.gerbe(self, heros.global_position + heros.grav.y, "magie", 8, 0.5, CYAN)
 			if heros.skate.sur:
 				heros.skate.points += 20.0 if not heros.skate.noms.is_empty() else 0.0
 	# plaques d'élan
@@ -938,11 +970,12 @@ func _course(dt: float, p: Vector3, sur_piste: bool) -> void:
 				if heros.skate.sur:
 					heros.skate.vit = clampf(heros.skate.vit + 13.0, 40.0, heros.skate.vmax)
 				else:
-					heros.velocity += Vector3(a.x, 0, a.z) * 22.0
+					var al := heros.grav.transposed() * a
+					heros.velocity += Vector3(al.x, 0, al.z) * 22.0
 				heros.secouer(0.25)
 				heros.impact(0.35)
 				Bruits.jouer(heros, "dash", heros.global_position, 0.7, 4.0)
-				Vfx.onde(self, heros.global_position + Vector3.UP * 0.2, CYAN, 4.0, 0.35)
+				Vfx.onde(self, heros.global_position + heros.grav.y * 0.2, CYAN, 4.0, 0.35, heros.grav.y)
 
 
 func _arriver() -> void:
@@ -965,6 +998,8 @@ func _invites() -> void:
 	for a in [cab_depart, cab_village, cab_retour]:
 		if a.pret():
 			t = "%s : %s" % [Touches.nom("agir"), "REMONTER AU VILLAGE" if a.vers == "village" else "RETOURNER AU DÉPART"]
+	if t == "" and planetes.invite() != "":
+		t = "%s : %s" % [Touches.nom("agir"), planetes.invite()]
 	monde.interface.invite = t
 
 
@@ -974,7 +1009,7 @@ func _suivre_skate(dt: float, a: Vector3) -> void:
 		return
 	var k := 1.0 - exp(-dt * 1.9)
 	heros.yaw_cam = lerp_angle(heros.yaw_cam, heros.skate.cap + PI, k)
-	heros.pitch_cam = lerpf(heros.pitch_cam, clampf(asin(clampf(a.y, -1.0, 1.0)) - 0.1, -0.6, 0.1), k)
+	heros.pitch_cam = lerpf(heros.pitch_cam, clampf(asin(clampf(a.dot(heros.grav.y), -1.0, 1.0)) - 0.1, -0.6, 0.1), k)
 
 
 ## Tombé dans le vide : on repart d'où l'on était (ou de l'élan avant le saut manqué)
@@ -989,11 +1024,18 @@ func relever() -> void:
 	heros.velocity = Vector3.ZERO
 	heros.pique = false
 	heros._dash_t = 0.0
-	if phase == "pret":
+	if phase == "pret" and planetes.derniere >= 0:
+		# tombé d'une planète : on y revient, près du tremplin suivant
+		var t: Dictionary = planetes.tremplins[planetes.derniere]
+		heros.gravite_nette(t.hb)
+		heros.global_position = to_global(t.b + (t.hb as Vector3) * 0.4)
+	elif phase == "pret":
+		heros.gravite_nette(Vector3.UP)
 		heros.global_position = to_global(Vector3(0, 0.3, 12))
 		heros.yaw_cam = 0.0
 	else:
-		var a: Vector3 = piste.repere(d)[1]
+		heros.gravite_nette(piste.haut_pesanteur(d))
+		var a: Vector3 = heros.grav.transposed() * (piste.repere(d)[1] as Vector3)
 		heros.global_position = to_global(piste.point(d, 0.0, 0.4))
 		heros.yaw_cam = atan2(-a.x, -a.z)
 		heros.pitch_cam = -0.3
@@ -1002,10 +1044,10 @@ func relever() -> void:
 		if skate:
 			heros.velocity = a * 14.0
 			heros.skate.monter()
-	heros.pivot_cam.global_position = heros.global_position + Vector3.UP * 1.55
+	heros.pivot_cam.global_position = heros.global_position + heros.grav.y * 1.55
 	monde.ecran.flash_ecran(0.6)
 	Bruits.jouer(heros, "cristal", heros.global_position)
-	Vfx.gerbe(self, heros.global_position + Vector3.UP, "magie", 40, 1.2, VIOLET)
+	Vfx.gerbe(self, heros.global_position + heros.grav.y, "magie", 40, 1.2, VIOLET)
 
 
 # ================================================================ trajets
@@ -1023,7 +1065,7 @@ func agir() -> bool:
 				"depart":
 					retour_depart()
 			return true
-	return false
+	return visible and construit and planetes.decoller()
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -1084,6 +1126,7 @@ func descendre() -> void:
 func entrer() -> void:
 	construire()
 	_remettre()
+	heros.gravite_nette(Vector3.UP)
 	visible = true
 	monde.basculer_dessous(true)
 	heros.skate.rails = rails
@@ -1100,6 +1143,9 @@ func entrer() -> void:
 
 func sortir() -> void:
 	visible = false
+	planetes.vol = {}
+	heros.en_vol = false
+	heros.gravite_nette(Vector3.UP)
 	heros.skate.rails = monde.rails
 	heros.skate.vmax = Skate.VMAX
 	monde._soleil.rotation = _soleil[0]
@@ -1111,6 +1157,9 @@ func sortir() -> void:
 
 func arriver(a: Ascenseur) -> void:
 	a.cabine.position.y = 0.0
+	a.ecran.text = "RC"
+	heros.en_vol = false
+	heros.gravite_nette(Vector3.UP)
 	heros.global_position = a.cabine.to_global(Vector3(0, 0.15, 0))
 	heros.velocity = Vector3.ZERO
 	heros._cap = a.global_rotation.y
@@ -1124,22 +1173,20 @@ func arriver(a: Ascenseur) -> void:
 	Bruits.jouer(a, "sonnette", heros.global_position)
 
 
-## La descente : la cabine traverse la terre ; en sortant de la roche on voit une ville debout…
-## puis la vue se retourne, et tout pend du plafond.
+## La descente. D'abord dans la cabine, filmée du coin du plafond : le néon saute, la pesanteur lâche et le héros se
+## retrouve debout au plafond. Puis dehors : une ville debout… la vue se retourne, et tout pend du plafond.
 func _trajet() -> void:
 	var a := cab_depart
 	a.bloque = true
-	a.lampe.omni_range = 22.0
-	a.lampe.light_energy = 4.5
-	a.lampe.light_color = Color(1.0, 0.95, 0.9)
 	var haut := plafond(31.0) + 6.0
 	var y0 := haut + 128.0
 	cam.make_current()
-	cam.fov = 62.0
+	cam.fov = 88.0
 	monde.interface.trajet = 0.0
 	var t := 0.0
 	var duree := 13.0
 	var fondu := false
+	var avant := a.cabine.global_basis.z
 	while t < duree and not _passer:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
@@ -1151,17 +1198,36 @@ func _trajet() -> void:
 			var u := clampf((t - 5.0) / (duree - 5.0), 0.0, 1.0)
 			y = haut * pow(1.0 - u, 1.75)
 		a.cabine.position.y = y
-		heros.global_position = a.cabine.to_global(Vector3(0, 0.15, 0))
-		# dans le puits, la caméra reste contre la paroi ; dehors, elle s'écarte et la cabine laisse voir la ville
-		var dehors := smoothstep(4.4, 7.6, t)
-		var ang := 0.5 + t * 0.1
-		var ray := lerpf(6.3, 15.0, dehors)
-		# le demi-tour commence dans la roche, tenu à la sortie, puis la vue se remet d'aplomb
-		var roulis := PI * smoothstep(2.6, 4.6, t) + PI * smoothstep(7.9, 9.9, t)
-		var c := Vector3(0, y + 1.5, 31.0)
-		cam.position = c + Vector3(sin(ang) * ray, lerpf(1.2, 4.5, dehors), cos(ang) * ray)
-		var vise := c.lerp(c + Vector3(0, -6.0, -40.0), dehors * 0.7)
-		cam.basis = Basis.looking_at((vise - cam.position).normalized(), Vector3.UP) * Basis(Vector3(0, 0, 1), roulis)
+		a.ecran.text = "-%d" % clampi(int(t / duree * 99.0) + 1, 1, 99)
+		if t < DEHORS:
+			# il décolle, bascule, puis ses pieds trouvent le plafond
+			var k := smoothstep(2.0, 4.0, t)
+			var h := Vector3.UP.rotated(avant, PI * k)
+			heros.en_vol = k > 0.02 and k < 0.98
+			heros.gravite_nette(h, false)
+			heros.global_position = a.cabine.to_global(Vector3(0, lerpf(1.05, 1.92, k), 0)) - h * 0.9
+			var saute := (t > 1.8 and t < 2.2) or (t > 4.0 and t < DEHORS - 0.1)
+			a.lampe.light_energy = 0.0 if t > DEHORS - 0.1 else (1.2 if not saute or randf() > 0.4 else 0.15)
+			var c := Vector3(1.12, 2.62, 1.12)
+			var tangue := sin(t * 23.0) * 0.004 + sin(t * 9.0) * 0.006
+			cam.global_transform = a.cabine.global_transform * Transform3D(Basis.looking_at(Vector3(-0.28, 1.25, -0.35) - c, Vector3.UP) * Basis(Vector3(0, 0, 1), tangue), c)
+		else:
+			if heros.en_vol or not heros.droit:
+				heros.en_vol = false
+				heros.gravite_nette(Vector3.UP)
+				cam.fov = 62.0
+				a.lampe.light_energy = 1.2
+			heros.global_position = a.cabine.to_global(Vector3(0, 0.15, 0))
+			# dans le puits, la caméra reste contre la paroi ; dehors, elle s'écarte et la cabine laisse voir la ville
+			var dehors := smoothstep(4.4, 7.6, t)
+			var ang := 0.5 + t * 0.1
+			var ray := lerpf(6.3, 15.0, dehors)
+			# la vue est déjà retournée quand on sort de la roche, puis elle se remet d'aplomb
+			var roulis := PI + PI * smoothstep(7.9, 9.9, t)
+			var c := Vector3(0, y + 1.5, 31.0)
+			cam.position = c + Vector3(sin(ang) * ray, lerpf(1.2, 4.5, dehors), cos(ang) * ray)
+			var vise := c.lerp(c + Vector3(0, -6.0, -40.0), dehors * 0.7)
+			cam.basis = Basis.looking_at((vise - cam.position).normalized(), Vector3.UP) * Basis(Vector3(0, 0, 1), roulis)
 		monde.interface.trajet = t / duree
 		if not fondu and t > 0.05:
 			fondu = true
@@ -1170,9 +1236,7 @@ func _trajet() -> void:
 		if voile.k < 1.0 or voile.k > 1.99:
 			voile.k = 0.0
 			await voile.aller(1.0, 0.35)
-	a.lampe.omni_range = 9.0
-	a.lampe.light_energy = 1.6
-	a.lampe.light_color = Color(0.7, 0.8, 1.0)
+	a.lampe.light_energy = 1.2
 	monde.interface.trajet = -1.0
 	voile.k = 1.0
 	voile.aller(2.0, 0.5)
