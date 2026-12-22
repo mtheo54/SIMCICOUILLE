@@ -4,7 +4,7 @@ render_mode use_quarter_res_pass;
 uniform vec3 lueur : source_color = vec3(0.16, 0.12, 0.34);
 uniform vec3 haut : source_color = vec3(0.006, 0.009, 0.025);
 uniform vec3 brume : source_color = vec3(0.05, 0.07, 0.17);
-uniform vec3 vers_lune = vec3(0.05, 0.55, -0.83);
+uniform vec3 vers_lune = vec3(0.17, 0.43, -0.89);
 uniform float presence = 1.0;             // 0 quand Monsieur Lune est descendu en ville
 uniform float couvert = 0.55;
 uniform float eclair = 0.0;

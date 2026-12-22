@@ -4,7 +4,7 @@ extends Node3D
 ## héros, où qu'il aille. Quand on monte à l'observatoire (Cite.LUNE), il descend se battre : BossLune prend alors les commandes.
 ## Modèle de rayon 1, tourné vers +Z, creux du croissant vers +X (tools/cite/lune.py).
 
-const DIR := Vector3(0.05, 0.55, -0.83) # au bout de l'avenue, comme dans ciel.gdshader : on descend vers elle
+const DIR := Vector3(0.17, 0.43, -0.89) # au bout de l'avenue, comme dans ciel.gdshader : on descend vers elle
 const LOIN := 2550.0
 const TAILLE := 680.0                    # rayon au ciel : une trentaine de degrés d'un bout à l'autre
 

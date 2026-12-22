@@ -224,23 +224,33 @@ Une vraie ville réaliste, de nuit, bâtie sur une pente : on y circule libremen
 - **La pesanteur** : le héros porte son repère, `Heros.grav` (colonne y = son « haut »). Elle ne tourne que pendant le trajet.
   Quand on ajoute du code au héros ou au skate : `grav * v` pour passer au monde, `grav.transposed() * v` pour en revenir.
 - **La ville** (`cite.gd`) : posée 1500 m sous le monde du dessus, dans la même scène, construite à la première descente
-  (environ 3 s) puis gardée. 7 avenues qui plongent, 17 rues à plat, 6 × 16 îlots en terrasse, 191 m de dénivelé, 805 lampes.
+  (environ 3 s) puis gardée. 7 avenues qui plongent, 20 rues à plat, 6 × 19 îlots en terrasse, 227 m de dénivelé, 1110 lampes.
   `Cite.sol(x, z)` donne la chaussée, `Cite.sol_net(x, z)` le trottoir ou la terrasse.
-  `Cite.QUARTIERS` : centre néon, vieux quartier, jardins noyés, ateliers, quartier gelé, belvédère (ambiance, brume, météo).
+  `Cite.QUARTIERS` : centre néon, vieux quartier, jardins noyés, ateliers, **les Bas-Fonds**, quartier gelé, belvédère
+  (ambiance, brume, météo).
+- **La crasse** : la chaussée s'use toute seule (`rue.gdshader` : tronçons d'âges différents, rustines, tranchées, faïençage,
+  nids-de-poule, taches). `Cite._salir_avenue`, `_salir_traverse`, `_ruelle` et `_murs` posent bouches d'égout, vapeur, tags,
+  affiches, déchets ; `_devanture` et `_gargote` les chevalets, bannières et terrasses des restaurants. `misere(p)` (shader)
+  dit où la ville est pauvre : les Bas-Fonds et les deux lisières. Tirages à part (`sale`) : on peut salir sans déplacer la ville.
 - **Matières** (`matieres.gd`) : les modèles nomment leurs matières, `Matieres.habiller` les remplace (photo, vitre avec pièce
   derrière, façade de nuit, néon, écran). `cite_pluie` (paramètre global de shader) mouille le sol : 1 en bas, 0 en haut.
 - **Circulation** (`circulation.gd`) : bus, taxis, voitures, camions et motos volants. On peut se poser sur le toit des bus lents.
-- **Descente** : franchir le départ lance un chrono jusqu'au belvédère (`descente_9`), 179 éclats cachés (`eclats_cite`).
+- **Descente** : franchir le départ lance un chrono jusqu'au belvédère (`descente_10`), 213 éclats cachés (`eclats_cite_2`).
 - **Robots** (`robots/robot.gd`, corps dans `automate.gd` : pattes à deux os, pieds plantés au sol, éclatement en débris) :
   guetteur (drone à visée laser), limier (chien qui bondit), milicien (bouclier de face, canon chargé), tisseuse (araignée
   électrique). Ajouter une espèce : `Robot.MODELES`, un comportement `_nom`, un groupe dans `Rondes.GROUPES`.
 - **Patrouilles** (`robots/rondes.gd`) : un groupe par lieu autour du héros, retour après 4 min, plafond lié au réglage « monstres ».
 - **Boss** (`Boss.FICHES_BAS`) : KAITAÏ-09, démolisseur de 17 m, dans le chantier des ateliers (`boss_colosse.gd`) : après
   quelques attaques il surchauffe et encaisse 1,7 fois plus. TETSURYŪ, dragon d'acier, sur le belvédère (`boss_chaine.gd`,
-  forme `dragon`) : rayon continu, missiles, charge. Marqués d'un crâne sur la jauge de descente ; retour après 10 min.
+  forme `dragon`) : rayon continu, missiles, charge. MONSIEUR LUNE (`boss_lune.gd`), plus de 70 m d'une corne à l'autre. Marqués d'un crâne sur la jauge de descente ; retour après 10 min.
+- **Monsieur Lune** (`lune.gd`) : le croissant du ciel est un vrai modèle, posé très loin au bout de l'avenue, dont les yeux
+  suivent le héros. Quand on monte à l'observatoire (`Cite.LUNE`, au bout de la 15e rue), `BossLune` en prend les commandes et le
+  fait descendre : regard brûlant, larmes de roche, morsure (dents coincées, il encaisse 1,8 fois plus), marée et vagues à
+  sauter, lames en croissant. Vaincu, il remonte dormir les yeux fermés. `lune.au_ciel` règle aussi le halo de `ciel.gdshader`.
 - `Danger.ville` : vrai en bas ; zones et projectiles se posent alors sur le sol de la ville.
 - Musique : `assets/musique/envers.ogg` (ou mp3, wav).
-- **Sources** : `tools/cite/*.py` (Blender : immeubles, mobilier, vehicules, robots ; planches : enseignes, marquages),
+- **Sources** : `tools/cite/*.py` (Blender : immeubles, bas_fonds, rue, mobilier, vehicules, robots, lune, observatoire ; planches :
+  enseignes, panneaux, marquages),
   `tools/prep_cite.py` (matériaux ambientCG, CC0), `tools/blender/make_envers.py` (cabine et station).
   Lettrages : Zen Kaku Gothic New et Yuji Syuku (Google Fonts, licence OFL).
 

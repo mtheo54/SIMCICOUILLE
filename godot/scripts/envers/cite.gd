@@ -182,6 +182,16 @@ func pose(r: int, nom: String, p: Vector3, rot := 0.0, incl := 0.0, dur := true)
 
 
 func _poser_lots() -> void:
+	# pas de table dans un distributeur : on retire les terrasses qui tombent sur un appareil déjà posé
+	var pris := []
+	for r in _lots:
+		for t in _lots[r].get("distributeur", []):
+			pris.append(t.origin)
+	for r in _lots:
+		if _lots[r].has("terrasse"):
+			_lots[r]["terrasse"] = _lots[r]["terrasse"].filter(func(t: Transform3D) -> bool: return not pris.any(func(o: Vector3) -> bool: return o.distance_squared_to(t.origin) < 3.6))
+			if _lots[r]["terrasse"].is_empty():
+				_lots[r].erase("terrasse")
 	for r in _lots:
 		for nom in _lots[r]:
 			var l: Array = _lots[r][nom]

@@ -553,12 +553,12 @@ func _souffle_noir(dt: float, h: Vector3) -> void:
 
 ## Dragon d'acier : lueurs du corps et rayon de la gueule
 func _allumer() -> void:
-	for i in [0, 6, 13, 20]:
+	for i in [0, 4, 9, 14, 19, 23]:
 		var o := OmniLight3D.new()
 		# au-dessus et au-dessous du corps en alternance : l'acier se découpe sur la nuit
 		o.light_color = Color(0.7, 0.75, 1.0) if i % 2 == 0 else fiche.couleur
-		o.light_energy = 45.0
-		o.omni_range = 10.0 * _g
+		o.light_energy = 75.0
+		o.omni_range = 13.0 * _g
 		o.light_volumetric_fog_energy = 0.1
 		o.position = Vector3(0.6, 1.9 if i % 2 == 0 else -1.9, 1.6 if i == 0 else 0.0)
 		o.shadow_enabled = false

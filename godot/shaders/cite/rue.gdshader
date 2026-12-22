@@ -79,7 +79,7 @@ void fragment() {
 	if (fat > 0.01) m1 = mailles(pm.xz * 6.5 + vec2(bruit(pm.xz * 4.0), bruit(pm.xz * 4.0 + 9.0)) * 1.1);
 	float fai = smoothstep(0.1, 0.02, m1.x) * fat * (0.55 + 0.45 * bruit(pm.xz * 2.1));
 	c *= 1.0 - 0.8 * max(fis * (1.0 - rust), fai);
-	c *= mix(1.0, 0.86 + 0.2 * m1.y, fat);
+	c *= mix(1.0, 0.93 + 0.09 * m1.y, fat);
 	coule = max(coule, colm);
 	c = mix(c, vec3(0.012, 0.012, 0.014), coule * 0.9);
 	c *= 1.0 - joint * 0.7;
@@ -137,7 +137,7 @@ void fragment() {
 	r = mix(r, 0.02, fl);
 	n = mix(n, vec3(0.5, 0.5, 1.0), fl * 0.96);
 	n.xy += clamp(pente_t * vec2(-1.0, 1.0) * 0.09, vec2(-0.42), vec2(0.42)) * (1.0 - fl);
-	n.xy += (m1.y - 0.5) * vec2(0.09, 0.06) * fat;
+	n.xy += (m1.y - 0.5) * vec2(0.016, 0.012) * fat;
 	float loin = smoothstep(26.0, 8.0, length(VERTEX));
 	n.xy += rides(pm.xz, TIME) * 0.11 * loin * mou * (0.35 + 0.65 * fl);
 	// boue, sable et poussière des Bas-Fonds, qui s'amassent sur les bords
