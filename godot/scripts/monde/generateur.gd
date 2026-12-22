@@ -33,7 +33,11 @@ var graine := 0
 var h := PackedFloat32Array()          # hauteurs, N × N
 var couleur := PackedColorArray()      # couleur de chaque sommet
 var biome := PackedByteArray()         # biome dominant de chaque sommet
+var ao := PackedFloat32Array()         # occlusion des creux : < 1 dans les vallons, > 1 sur les crêtes
 var marque := PackedByteArray()        # 0 rien, 1 route, 2 rue pavée, 3 place, 4 champ, 5 eau perchée (lac, bassin)
+## voies à 1 m près : distance signée au bord, 3 octets par mètre carré (rue pavée, place, route) ; 0.5 = bord, 1/8 par mètre
+const VOIES := int(TAILLE)
+var voies := PackedByteArray()
 var h_ville := 6.0
 var routes: Array = []                 # polylignes (Array de Vector2) des routes de campagne
 var rues: Array = []                   # segments [a, b] des rues de la ville
@@ -302,6 +306,8 @@ func generer() -> void:
 	biome.resize(N * N)
 	marque.resize(N * N)
 	marque.fill(0)
+	voies.resize(VOIES * VOIES * 3)
+	voies.fill(0)
 	var wc := poids(0, 0)
 	h_ville = maxf(hauteur_brute(0, 0, wc), NIVEAU_EAU + 7.0)
 	var rng := RandomNumberGenerator.new()
@@ -326,7 +332,87 @@ func generer() -> void:
 	_tracer_ville()
 	_tracer_routes(rng)
 	_colorier(rng)
+	_occlusion()
 	print("monde : graine %d, %d × %d sommets, %d ms" % [graine, N, N, Time.get_ticks_msec() - t0])
+
+
+## Ombre des creux : on compare chaque sommet à la moyenne du relief autour (8 m et 24 m)
+func _occlusion() -> void:
+	ao.resize(N * N)
+	for j in N:
+		for i in N:
+			var k := j * N + i
+			var s1 := 0.0
+			var s2 := 0.0
+			var n1 := 0
+			var n2 := 0
+			for d in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+				var a: Vector2i = Vector2i(i, j) + d
+				var b: Vector2i = Vector2i(i, j) + d * 3
+				if a.x >= 0 and a.x < N and a.y >= 0 and a.y < N:
+					s1 += h[a.y * N + a.x]
+					n1 += 1
+				if b.x >= 0 and b.x < N and b.y >= 0 and b.y < N:
+					s2 += h[b.y * N + b.x]
+					n2 += 1
+			var creux := (h[k] - s1 / maxf(n1, 1)) * 0.06 + (h[k] - s2 / maxf(n2, 1)) * 0.02
+			ao[k] = clampf(1.0 + creux, 0.62, 1.12)
+
+
+## Normale lissée du relief en un sommet
+func normale(i: int, j: int) -> Vector3:
+	var a := h[j * N + clampi(i - 1, 0, N - 1)]
+	var b := h[j * N + clampi(i + 1, 0, N - 1)]
+	var c := h[clampi(j - 1, 0, N - 1) * N + i]
+	var d := h[clampi(j + 1, 0, N - 1) * N + i]
+	return Vector3(a - b, 2.0 * PAS, c - d).normalized()
+
+
+## Part d'une matière (1 route, 2 rue, 3 place) : 0.5 au bord, plus de 0.5 dedans
+func part(x: float, z: float, m: int) -> float:
+	var canal: int = [2, 2, 0, 1][m]
+	var fx := clampf(x + TAILLE * 0.5 - 0.5, 0.0, VOIES - 1.001)
+	var fz := clampf(z + TAILLE * 0.5 - 0.5, 0.0, VOIES - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var k := (j * VOIES + i) * 3 + canal
+	var l := VOIES * 3
+	return lerpf(lerpf(voies[k], voies[k + 3], fx - i), lerpf(voies[k + l], voies[k + l + 3], fx - i), fz - j) / 255.0
+
+
+## Trace une voie (segment, demi-largeur) dans la carte à 1 m ; a = b donne un disque
+func _voie(a: Vector2, b: Vector2, largeur: float, canal: int) -> void:
+	var marge := largeur + 5.0
+	var d := TAILLE * 0.5
+	for j in range(maxi(int(minf(a.y, b.y) - marge + d), 0), mini(int(maxf(a.y, b.y) + marge + d), VOIES)):
+		for i in range(maxi(int(minf(a.x, b.x) - marge + d), 0), mini(int(maxf(a.x, b.x) + marge + d), VOIES)):
+			var q := Vector2(i + 0.5 - d, j + 0.5 - d)
+			var v := 0.5 + (largeur - q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b))) / 8.0
+			if v <= 0.0:
+				continue
+			var k := (j * VOIES + i) * 3 + canal
+			voies[k] = maxi(voies[k], int(minf(v, 1.0) * 255.0))
+
+
+## Cartes lues par les shaders du sol : hauteurs, couleur + occlusion, champs, voies
+func textures() -> Dictionary:
+	var coul := PackedByteArray()
+	coul.resize(N * N * 4)
+	var champ := PackedByteArray()
+	champ.resize(N * N)
+	for k in N * N:
+		var c := couleur[k]
+		coul[k * 4] = int(clampf(c.r, 0.0, 1.0) * 255.0)
+		coul[k * 4 + 1] = int(clampf(c.g, 0.0, 1.0) * 255.0)
+		coul[k * 4 + 2] = int(clampf(c.b, 0.0, 1.0) * 255.0)
+		coul[k * 4 + 3] = int(ao[k] / 1.25 * 255.0)
+		champ[k] = 255 if marque[k] == 4 else 0
+	return {
+		"t_hauteur": ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, h.to_byte_array())),
+		"t_couleur": ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, coul)),
+		"t_champ": ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_R8, champ)),
+		"t_voies": ImageTexture.create_from_image(Image.create_from_data(VOIES, VOIES, false, Image.FORMAT_RGB8, voies)),
+	}
 
 
 func idx(x: float, z: float) -> int:
@@ -364,6 +450,7 @@ func pente(x: float, z: float) -> float:
 
 
 func _peindre_segment(a: Vector2, b: Vector2, largeur: float, m: int, aplanir := 0.0) -> void:
+	_voie(a, b, largeur, 0 if m == 2 else 2)
 	var L := a.distance_to(b)
 	var n := int(ceil(L / (PAS * 0.5))) + 1
 	for s in n:
@@ -393,6 +480,7 @@ func _tracer_ville() -> void:
 		rues.append([p, vers])
 		_peindre_segment(p * 1.15, vers, 3.5, 2)
 	# place du marché
+	_voie(place, place, 20.0, 1)
 	for dj in range(-6, 7):
 		for di in range(-6, 7):
 			var q := place + Vector2(di, dj) * PAS
@@ -469,10 +557,4 @@ func _colorier(rng: RandomNumberGenerator) -> void:
 			match marque[k]:
 				5:
 					c = C_FOND.lerp(C_SABLE, 0.5)
-				1:
-					c = C_ROUTE
-				2:
-					c = C_PAVE
-				3:
-					c = C_PAVE.lightened(0.1)
 			couleur[k] = c

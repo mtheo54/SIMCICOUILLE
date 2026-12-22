@@ -1,125 +1,446 @@
 extends Node3D
-## Écran d'accueil : les quatre héros sur un îlot d'herbe (ils respirent, regardent autour d'eux), la caméra
-## tourne lentement ; à gauche : jouer au monde du dessus, arène de combat, ancienne ville, qualité, quitter.
+## Écran d'accueil. Les quatre héros attendent sur une île flottante, au-dessus d'une mer de nuages au couchant.
+##   Principal : jouer, options, arène, ancienne ville, quitter
+##   Héros : la caméra va vers le héros choisi, qui montre son double saut ; graine du monde ; entrer
+## Souris, clavier (flèches, Entrée, Échap) ou manette.
+
+const HEROS := [
+	{"classe": "aventurier", "nom": "AVENTURIER", "role": "Épée au poing, à l'aise partout", "saut": "Vrille", "texte": "Un second élan rapide, dans n'importe quelle direction."},
+	{"classe": "magicien", "nom": "MAGICIEN", "role": "Bâton, chapeau et mauvais caractère", "saut": "Frappe magique", "texte": "Un sort frappe le sol là où tu vises et te propulse en l'air."},
+	{"classe": "athlete", "nom": "ATHLÈTE", "role": "Le plus haut, le plus loin", "saut": "Salto arrière", "texte": "Un salto groupé qui monte plus haut que les autres."},
+	{"classe": "scientifique", "nom": "SCIENTIFIQUE", "role": "La gravité est une suggestion", "saut": "Réacteur dorsal", "texte": "Tiens Espace pour voler, les mitrailleuses arrosent le sol."},
+]
+const TITRE := """shader_type canvas_item;
+void fragment() {
+	float y = clamp((SCREEN_UV.y - 0.12) / 0.2, 0.0, 1.0);
+	vec3 c = mix(vec3(1.0, 0.95, 0.75), vec3(1.0, 0.56, 0.32), y);
+	float r = abs(fract(SCREEN_UV.x * 0.9 + SCREEN_UV.y * 0.35 - TIME * 0.13) - 0.5);
+	c += vec3(0.6, 0.55, 0.45) * smoothstep(0.06, 0.0, r);
+	COLOR = vec4(c, texture(TEXTURE, UV).a * COLOR.a);
+}"""
 
 var _cam: Camera3D
 var _t := 0.0
-var _herosx: Array[Heros] = []
+var _heros: Array[Heros] = []
+var _nuages: Array[MeshInstance3D] = []
+var _iles: Array[Node3D] = []
+var _ecrans := {}
+var _ecran := ""
+var _choix := 0
+var _demo := 0.0
+const OEIL := Vector3(-2.6, 2.3, 12.6)
+const VISE := Vector3(-2.6, 1.35, 0)
+var _oeil := OEIL
+var _vise := VISE
+var _nom: Label
+var _role: Label
+var _saut: Label
+var _saut_texte: Label
+var _points: Control
+var _graine: LineEdit
+var _noir: ColorRect
+var _charge: Label
+var _env: Environment
+var _soleil: DirectionalLight3D
 
 
 func _ready() -> void:
 	Qualite.charger()
+	Qualite.fenetre()
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	ThemeOnirique.adapter(get_window())
 	_decor()
 	_interface()
+	_aller("principal")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--captures="):
-			await get_tree().create_timer(2.5).timeout
-			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png(a.substr(11).path_join("accueil.png"))
-			get_tree().quit()
+			_captures(a.substr(11))
+
+
+# ---------------------------------------------------------------------------------------------- décor
+
+func _objet(nom: String, pos: Vector3, e: float, rot := 0.0) -> Node3D:
+	var o: Node3D = (load("res://assets/monde/%s.glb" % nom) as PackedScene).instantiate()
+	add_child(o)
+	o.position = pos
+	o.scale = Vector3.ONE * e
+	o.rotation.y = rot
+	Toon.appliquer(o, 0.012, false)
+	return o
 
 
 func _decor() -> void:
-	var we := WorldEnvironment.new()
-	var e := Environment.new()
-	var ciel := Sky.new()
+	_env = Environment.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.26, 0.5, 0.92)
-	sm.sky_horizon_color = Color(0.85, 0.75, 0.9)
-	sm.ground_horizon_color = Color(0.85, 0.75, 0.9)
-	sm.ground_bottom_color = Color(0.3, 0.35, 0.5)
-	ciel.sky_material = sm
-	e.background_mode = Environment.BG_SKY
-	e.sky = ciel
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.5
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 0.95
-	e.glow_enabled = true
-	e.glow_intensity = 0.3
-	we.environment = e
+	sm.sky_top_color = Color(0.13, 0.16, 0.42)
+	sm.sky_horizon_color = Color(1.0, 0.56, 0.42)
+	sm.sky_curve = 0.22
+	sm.ground_horizon_color = Color(1.0, 0.56, 0.42)
+	sm.ground_bottom_color = Color(0.42, 0.26, 0.5)
+	sm.sun_angle_max = 14.0
+	sm.sun_curve = 0.06
+	_env.sky = Sky.new()
+	_env.sky.sky_material = sm
+	_env.background_mode = Environment.BG_SKY
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color(0.5, 0.42, 0.75)
+	_env.ambient_light_energy = 0.55
+	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.tonemap_white = 1.8
+	_env.fog_enabled = true
+	_env.fog_light_color = Color(0.98, 0.58, 0.5)
+	_env.fog_density = 0.0045
+	_env.fog_sky_affect = 0.0
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.5
+	var we := WorldEnvironment.new()
+	we.environment = _env
 	add_child(we)
-	var soleil := DirectionalLight3D.new()
-	soleil.rotation = Vector3(-0.8, 0.9, 0)
-	soleil.light_energy = 1.1
-	soleil.shadow_enabled = true
-	add_child(soleil)
-	Qualite.appliquer(get_viewport(), null, null, null)
-	# îlot d'herbe flottant
-	var sol := StaticBody3D.new()
+	_soleil = DirectionalLight3D.new()
+	_soleil.rotation = Vector3(-0.42, 2.45, 0)
+	_soleil.light_color = Color(1.0, 0.72, 0.48)
+	_soleil.light_energy = 1.0
+	_soleil.shadow_enabled = true
+	_soleil.directional_shadow_max_distance = 40.0
+	add_child(_soleil)
+	# lumière de face, douce et froide, pour lire les visages
+	var face := DirectionalLight3D.new()
+	face.rotation = Vector3(-0.5, -0.5, 0)
+	face.light_color = Color(0.72, 0.76, 1.0)
+	face.light_energy = 0.55
+	add_child(face)
+	# l'île des héros (l'objet flottant du monde), un sol solide dessous
+	_objet("ile_flottante", Vector3(0, -0.4, 0), 1.0)
+	var corps := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var cy := CylinderShape3D.new()
-	cy.radius = 7.0
-	cy.height = 1.0
+	cy.radius = 7.4
 	cs.shape = cy
-	cs.position.y = -0.5
-	sol.add_child(cs)
-	add_child(sol)
-	var ile: Node3D = (load("res://assets/monde/ile_flottante.glb") as PackedScene).instantiate()
-	add_child(ile)
-	ile.position.y = -0.4
-	Toon.appliquer(ile, 0.02, false)
-	for d in [["arbre_rond", Vector3(-2.0, -0.1, -5.5), 1.0], ["cerisier", Vector3(5.5, -0.1, -4.5), 0.9], ["champi_geant", Vector3(-4.5, -0.1, -2.5), 0.6],
-			["buisson_fleuri", Vector3(5.0, -0.1, 1.0), 0.9], ["fleurs", Vector3(3.5, -0.1, 3.0), 1.1], ["fleurs", Vector3(-0.5, -0.1, 3.2), 1.0]]:
-		var o: Node3D = (load("res://assets/monde/%s.glb" % d[0]) as PackedScene).instantiate()
-		add_child(o)
-		o.position = d[1]
-		o.scale = Vector3.ONE * float(d[2])
-		Toon.appliquer(o, 0.02, false)
-	# les quatre héros
-	var classes := ["magicien", "aventurier", "athlete", "scientifique"]
-	for i in classes.size():
+	cs.position.y = -1.0
+	corps.add_child(cs)
+	add_child(corps)
+	for d in [["cerisier", Vector3(5.6, -0.05, -3.0), 1.0, 0.4], ["arbre_rond", Vector3(0.9, -0.05, -5.6), 0.85, 1.0], ["sapin", Vector3(3.1, -0.05, -6.2), 0.6, 0.0],
+			["rocher", Vector3(5.6, 0.0, 0.6), 0.7, 0.5], ["buisson_fleuri", Vector3(4.4, -0.05, 1.4), 0.6, 0.0], ["champignons", Vector3(-1.9, -0.02, 2.5), 1.4, 0.0],
+			["fougere", Vector3(-2.6, -0.02, -1.6), 1.0, 0.0], ["souche", Vector3(-3.9, -0.02, 0.4), 0.8, 0.0], ["lanterne", Vector3(4.9, -0.02, -0.6), 0.75, 2.6],
+			["fleurs", Vector3(1.4, 0.0, 2.6), 0.8, 0.0], ["fleurs", Vector3(3.2, 0.0, 2.3), 0.7, 1.0], ["fleurs", Vector3(-0.6, 0.0, -2.0), 0.8, 2.0]]:
+		_objet(d[0], d[1], d[2], d[3])
+	# au loin : îles, château
+	for d in [[Vector3(-30, -3.5, -62), 1.3], [Vector3(34, -1.5, -80), 1.5], [Vector3(2, 1.5, -118), 1.6], [Vector3(66, 6, -120), 1.8], [Vector3(-66, 5, -112), 1.8]]:
+		var i := _objet("ile_flottante", d[0], d[1])
+		_iles.append(i)
+		for a in [["sapin", Vector3(-5.0, 0.2, 1.0)], ["arbre_automne", Vector3(5.2, 0.2, -1.0)], ["cerisier", Vector3(-3.4, 0.2, 3.4)]]:
+			var o := _objet(a[0], Vector3.ZERO, 1.0)
+			o.reparent(i, false)
+			o.position = a[1]
+	var ch := _objet("donjon", Vector3(34, -1.4, -80), 0.6, 0.6)
+	ch.name = "chateau"
+	# mer de nuages
+	var nm := StandardMaterial3D.new()
+	nm.albedo_color = Color(1.0, 0.88, 0.9)
+	nm.roughness = 1.0
+	nm.emission_enabled = true
+	nm.emission = Color(0.55, 0.32, 0.42)
+	nm.emission_energy_multiplier = 0.35
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var sph := SphereMesh.new()
+	sph.radial_segments = 14
+	sph.rings = 7
+	sph.material = nm
+	for i in 170:
+		var m := MeshInstance3D.new()
+		m.mesh = sph
+		var z := rng.randf_range(-170, 4)
+		m.position = Vector3(rng.randf_range(-1.0, 1.0) * (45.0 - z * 0.9), -13.5 + z * 0.02 + rng.randf_range(-1.5, 1.5), z)
+		var e := rng.randf_range(9, 24)
+		m.scale = Vector3(e, e * rng.randf_range(0.35, 0.55), e)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_nuages.append(m)
+	# lucioles
+	var gp := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(8, 2.5, 6)
+	pm.gravity = Vector3(0, 0.05, 0)
+	pm.initial_velocity_max = 0.3
+	pm.spread = 180.0
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.4
+	pm.scale_min = 0.4
+	pm.color = Color(1.0, 0.85, 0.45)
+	gp.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.07, 0.07)
+	q.material = Vfx.mat_particule(true)
+	gp.draw_pass_1 = q
+	gp.amount = 70
+	gp.lifetime = 7.0
+	gp.preprocess = 7.0
+	gp.position = Vector3(0, 2.0, 0)
+	add_child(gp)
+	for i in HEROS.size():
 		var h := Heros.new()
 		add_child(h)
 		var muette := Camera3D.new()
 		add_child(muette)
 		h.preparer(null, muette)
 		h.actif = false
-		h.changer_classe(classes[i])
-		h.position = Vector3(-0.9 + i * 1.5, 0.2, 0.3 - absf(i - 1.5) * 0.4)
-		h._cap = (i - 1.5) * 0.18
-		_herosx.append(h)
+		h.changer_classe(HEROS[i].classe)
+		h.position = _place(i) + Vector3.UP * 0.1
+		h._cap = [0.25, 0.1, -0.05, -0.2][i]
+		h._t = i * 1.7
+		_heros.append(h)
 	_cam = Camera3D.new()
-	_cam.fov = 45.0
+	_cam.fov = 38.0
 	add_child(_cam)
 	_cam.make_current()
+	_cam.position = _oeil + Vector3(0, 1.2, 4.0)
+	_regler()
+
+
+func _place(i: int) -> Vector3:
+	return Vector3([-1.3, 0.35, 1.95, 3.45][i], 0.0, [0.7, 0.1, 0.2, 0.8][i])
+
+
+func _regler() -> void:
+	Qualite.appliquer(get_viewport(), null, null, null)
+	_env.ssao_enabled = Qualite.v("ssao") == 1
+	_soleil.shadow_enabled = Qualite.v("ombres") > 0.0
+
+
+# ---------------------------------------------------------------------------------------------- interface
+
+func _espace(h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.y = h
+	return c
 
 
 func _interface() -> void:
 	var cl := CanvasLayer.new()
 	add_child(cl)
-	var racine := MarginContainer.new()
-	racine.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	racine.add_theme_constant_override("margin_left", 60)
-	racine.add_theme_constant_override("margin_top", 60)
-	racine.theme = ThemeOnirique.creer()
-	cl.add_child(racine)
+	var r := Control.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cl.add_child(r)
+	var g := ThemeOnirique.degrade(Color(ThemeOnirique.NUIT, 0.88), Color(ThemeOnirique.NUIT, 0.0))
+	g.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	g.offset_right = 950
+	r.add_child(g)
+	var b := ThemeOnirique.degrade(Color(ThemeOnirique.NUIT, 0.0), Color(ThemeOnirique.NUIT, 0.75), true)
+	b.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	b.offset_top = -190
+	r.add_child(b)
+	# --- principal
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	racine.add_child(v)
-	var t := ThemeOnirique.titre("ONIRIQUE", 64)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_theme_constant_override("separation", 4)
+	v.position = Vector2(110, 90)
+	r.add_child(v)
+	var t := ThemeOnirique.texte("ONIRIQUE", 168, Color.WHITE, true)
+	t.remove_theme_color_override("font_shadow_color")
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = TITRE
+	t.material = m
 	v.add_child(t)
-	v.add_child(ThemeOnirique.texte("Le monde du dessus : magie, villes médiévales, biomes au hasard.", 17))
-	v.add_child(Control.new())
-	v.add_child(ThemeOnirique.bouton("Jouer : monde du dessus", func(): get_tree().change_scene_to_file("res://scenes/monde.tscn"), 380))
-	v.add_child(ThemeOnirique.bouton("Arène de combat", func(): get_tree().change_scene_to_file("res://scenes/arene.tscn"), 380))
-	v.add_child(ThemeOnirique.bouton("Ancienne ville", func(): get_tree().change_scene_to_file("res://scenes/main.tscn"), 380))
-	v.add_child(ThemeOnirique.texte("QUALITÉ", 15, ThemeOnirique.ACCENT))
-	var q := ThemeOnirique.choix_qualite(func(): Qualite.appliquer(get_viewport(), null, null, null))
-	v.add_child(q)
-	v.add_child(ThemeOnirique.bouton("Quitter", func(): get_tree().quit(), 380))
+	v.add_child(ThemeOnirique.texte("Le monde du dessus t'attend", 30, ThemeOnirique.DOUX))
+	v.add_child(_espace(56))
+	v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 58))
+	v.add_child(ItemMenu.new("OPTIONS", _aller.bind("options"), 44))
+	v.add_child(ItemMenu.new("ARÈNE DE COMBAT", _partir.bind("res://scenes/arene.tscn"), 44))
+	v.add_child(ItemMenu.new("ANCIENNE VILLE", _partir.bind("res://scenes/main.tscn"), 44))
+	v.add_child(ItemMenu.new("QUITTER", func(): get_tree().quit(), 44))
+	_ecrans["principal"] = v
+	# --- choix du héros
+	var h := VBoxContainer.new()
+	h.add_theme_constant_override("separation", 2)
+	h.position = Vector2(110, 110)
+	r.add_child(h)
+	h.add_child(ThemeOnirique.texte("Choisis ton héros", 28, ThemeOnirique.DOUX))
+	_nom = ThemeOnirique.texte("", 112, ThemeOnirique.TEXTE, true)
+	h.add_child(_nom)
+	_role = ThemeOnirique.texte("", 30, ThemeOnirique.OR)
+	h.add_child(_role)
+	h.add_child(_espace(26))
+	_saut = ThemeOnirique.texte("", 32, ThemeOnirique.TEXTE, true)
+	h.add_child(_saut)
+	_saut_texte = ThemeOnirique.texte("", 25, ThemeOnirique.DOUX)
+	_saut_texte.custom_minimum_size = Vector2(500, 74)
+	_saut_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	h.add_child(_saut_texte)
+	h.add_child(_espace(14))
+	var ligne := HBoxContainer.new()
+	ligne.add_theme_constant_override("separation", 16)
+	ligne.add_child(ThemeOnirique.texte("Graine du monde", 24, ThemeOnirique.DOUX))
+	_graine = LineEdit.new()
+	_graine.placeholder_text = "au hasard"
+	_graine.max_length = 9
+	_graine.custom_minimum_size = Vector2(190, 46)
+	_graine.add_theme_font_override("font", ThemeOnirique.normal())
+	_graine.add_theme_font_size_override("font_size", 24)
+	for e in [["normal", 0.3], ["focus", 1.0]]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(1, 1, 1, 0.07)
+		s.border_color = Color(ThemeOnirique.OR, e[1])
+		s.border_width_bottom = 3
+		s.content_margin_left = 12
+		_graine.add_theme_stylebox_override(e[0], s)
+	ligne.add_child(_graine)
+	h.add_child(ligne)
+	h.add_child(_espace(20))
+	h.add_child(ItemMenu.new("ENTRER DANS LE MONDE", _jouer, 50))
+	h.add_child(ItemMenu.new("RETOUR", _aller.bind("principal"), 38))
+	_ecrans["heros"] = h
+	# repères des quatre héros, en bas à droite
+	_points = Control.new()
+	_points.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_points.position = Vector2(-760, -112)
+	r.add_child(_points)
+	for i in HEROS.size():
+		var im := ItemMenu.new(HEROS[i].nom, _choisir.bind(i), 26)
+		im.custom_minimum_size = Vector2(170, 40)
+		im.position = Vector2(i * 180, 0)
+		im.focus_entered.connect(_choisir.bind(i))
+		_points.add_child(im)
+	# --- options
+	var o := VBoxContainer.new()
+	o.position = Vector2(110, 60)
+	r.add_child(o)
+	o.add_child(ThemeOnirique.texte("OPTIONS", 84, ThemeOnirique.OR, true))
+	var p := PanneauOptions.new()
+	p.change.connect(_regler)
+	o.add_child(p)
+	o.add_child(ItemMenu.new("RETOUR", _aller.bind("principal"), 38))
+	_ecrans["options"] = o
+	# fondu et chargement
+	_noir = ColorRect.new()
+	_noir.color = ThemeOnirique.NUIT
+	_noir.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_noir.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_child(_noir)
+	_charge = ThemeOnirique.texte("", 40, ThemeOnirique.OR, true)
+	_charge.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_charge.position = Vector2(110, -120)
+	_noir.add_child(_charge)
+	create_tween().tween_property(_noir, "modulate:a", 0.0, 1.0)
+
+
+func _aller(nom: String) -> void:
+	_ecran = nom
+	for n in _ecrans:
+		var e: Control = _ecrans[n]
+		e.visible = n == nom
+	_points.visible = nom == "heros"
+	for h in _heros:
+		h.visible = nom != "heros"
+	var e: Control = _ecrans[nom]
+	e.position.x = 60.0
+	e.modulate.a = 0.0
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(e, "position:x", 110.0, 0.45)
+	tw.tween_property(e, "modulate:a", 1.0, 0.35)
+	match nom:
+		"principal":
+			_oeil = OEIL
+			_vise = VISE
+			(e.get_child(3) as Control).grab_focus()
+		"heros":
+			_choix = -1
+			(_points.get_child(HEROS.map(func(x): return x.classe).find(Partie.classe)) as Control).grab_focus()
+		"options":
+			_oeil = OEIL + Vector3(-0.9, 0.1, 0.6)
+			_vise = VISE + Vector3(-0.9, 0, 0)
+			(e.get_child(1) as PanneauOptions).premier.grab_focus()
+
+
+func _choisir(i: int) -> void:
+	if i == _choix:
+		return
+	_choix = i
+	var d: Dictionary = HEROS[i]
+	Partie.classe = d.classe
+	_nom.text = d.nom
+	_role.text = d.role
+	_saut.text = "Double saut : " + d.saut
+	_saut_texte.text = d.texte
+	var p := _place(i)
+	_oeil = p + Vector3(-1.05, 1.35, 5.2)
+	_vise = p + Vector3(-1.05, 1.05, 0)
+	_demo = 0.8
+	# seul le héros choisi reste en scène
+	for j in _heros.size():
+		_heros[j].visible = j == i
+
+
+func _jouer() -> void:
+	var g := _graine.text.strip_edges()
+	Partie.graine = int(g) if g.is_valid_int() else (hash(g) % 100000 if g != "" else -1)
+	_partir("res://scenes/monde.tscn", "Création du monde…")
+
+
+func _partir(scene: String, texte := "Chargement…") -> void:
+	_charge.text = texte
+	_noir.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tw := create_tween()
+	tw.tween_property(_noir, "modulate:a", 1.0, 0.45)
+	tw.tween_interval(0.1)
+	tw.tween_callback(func():
+		if not scene.ends_with("monde.tscn"):
+			ThemeOnirique.adapter(get_window(), false)
+		get_tree().change_scene_to_file(scene))
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel") and _ecran != "principal":
+		ThemeOnirique.son(self, 480.0)
+		_aller("principal")
 
 
 func _process(dt: float) -> void:
 	_t += dt
-	var a := sin(_t * 0.12) * 0.5
-	_cam.position = Vector3(sin(a) * 9.5 - 1.6, 1.9, cos(a) * 9.5)
-	_cam.look_at(Vector3(-1.6, 1.15, 0), Vector3.UP)
-	# de temps en temps, un héros saute sur place
-	for i in _herosx.size():
-		var h := _herosx[i]
-		if _t > 3.0 and h.au_sol and fmod(_t + i * 2.3, 9.0) < dt:
+	var f := 1.0 - exp(-dt * 3.2)
+	var derive := Vector3(sin(_t * 0.21) * 0.22, sin(_t * 0.31) * 0.07, 0)
+	# la caméra monte avec le héros qui saute
+	var saut := Vector3.UP * (_heros[_choix].position.y * 0.95 if _ecran == "heros" and _choix >= 0 else 0.0)
+	_cam.position = _cam.position.lerp(_oeil + derive + saut, 1.0 - exp(-dt * (6.0 if _ecran == "heros" else 3.2)))
+	var cible: Vector3 = _cam.get_meta("vise", _vise)
+	cible = cible.lerp(_vise + saut, 1.0 - exp(-dt * 9.0))
+	_cam.set_meta("vise", cible)
+	_cam.look_at(cible)
+	for i in _iles.size():
+		_iles[i].position.y += sin(_t * 0.4 + i * 1.9) * dt * 0.35
+	for m in _nuages:
+		m.position.x += dt * 0.35
+		if m.position.x > 45.0 - m.position.z * 0.9:
+			m.position.x = -45.0 + m.position.z * 0.9
+	# le héros choisi montre son double saut, puis recommence de temps en temps
+	if _ecran == "heros" and _choix >= 0:
+		var h := _heros[_choix]
+		var avant := _demo
+		_demo -= dt
+		if avant > 0.0 and _demo <= 0.0:
 			h.force_saut = true
+		if avant > -0.32 and _demo <= -0.32:
+			h.force_saut = true
+			h.force_saut_tenu = true
+		if _demo < -0.75:
+			h.force_saut_tenu = false
+		if _demo < -6.0:
+			_demo = 0.3
+	for i in _heros.size():
+		if _ecran != "heros" or i != _choix:
+			_heros[i].force_saut_tenu = false
+
+
+func _captures(dossier: String) -> void:
+	for e in [["accueil", ""], ["menu_heros", "heros"], ["menu_options", "options"]]:
+		if e[1] != "":
+			_aller(e[1])
+			if e[1] == "heros":
+				(_points.get_child(1) as Control).grab_focus()
+		await get_tree().create_timer(2.2 if e[1] != "heros" else 1.5).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dossier.path_join(e[0] + ".png"))
+		print("capture : ", e[0])
+	get_tree().quit()

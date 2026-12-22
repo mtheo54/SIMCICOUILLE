@@ -45,10 +45,12 @@ L'Arène (`index.html`, `js/`) sert de maquette jouable. Ce document dit comment
 Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour la lancer : ouvrir la scène dans l'éditeur et faire F6, ou `godot --path godot res://scenes/arene.tscn`.
 
 ### Accueil, menu, qualité (`scripts/qualite.gd`, `scripts/ui/`)
-- **Écran d'accueil** (`scenes/accueil.tscn`, scène de lancement) : les quatre héros sur un îlot d'herbe ; jouer au
-  monde du dessus, arène de combat, ancienne ville, qualité, quitter.
-- **Menu en jeu** (Échap, met en pause) : reprendre, nouveau monde (graine ou au hasard), qualité, champ de vision,
-  sensibilité de la souris, affichage des images par seconde, banc d'essai, touches, accueil, quitter.
+- **Écran d'accueil** (`scenes/accueil.tscn`, scène de lancement) : les quatre héros sur une île flottante, mer de
+  nuages au couchant. Jouer mène au **choix du héros** (la caméra va vers lui, il montre son double saut) et à la
+  graine du monde, transmises par `Partie`. Options, arène, ancienne ville, quitter.
+- **Pause** (Échap) : jeu figé et flouté ; reprendre, options, nouveau monde, banc d'essai, accueil, quitter.
+- Pièces communes : `ItemMenu` (ligne animée), `LigneReglage` (choix ou curseur), `PanneauOptions` ; souris, clavier
+  ou manette ; interface dessinée en 1600 × 900 et mise à l'échelle.
 - **Quatre qualités** (bas, moyen, haut, ultra, enregistrées dans `user://reglages.cfg`) : rayon et densité de
   l'herbe, portée des arbres et du sous-bois, distance du contour noir, distance du relief du sol, paliers du
   terrain, ombres (portée et taille), anticrénelage, échelle de rendu, simplification automatique des maillages,
@@ -99,10 +101,11 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
   caisse, charrette, lanterne ; arbres (rond, haut, automne, sombre, mort), sapins (et enneigés), cactus,
   palmier, buisson, rochers (4), roseaux, fleurs, herbe, champignons géants, cristaux, île flottante.
   Primitives communes avec le bestiaire dans `lowpoly_base.py`.
-- **Sol en relief** (`shaders/terrain_toon.gdshader`) : pavés arrondis et joints dans les rues, grandes dalles
-  à joints décalés (avec fissures) sur la place, terre battue et graviers sur les routes, sillons dans les champs,
-  strates dans la roche, scintillement de la neige ; dans l'herbe : touffes sombres, trèfles, petites fleurs,
-  cailloux, terre. Le relief est calculé exactement (pente des détails), les détails s'estompent au loin.
+- **Sol en vrai relief** (`shaders/sol.gdshaderinc`) : autour du joueur, un maillage fin (`sol_proche.gdshader`, un
+  point tous les 20 à 50 cm sur 16 à 32 m selon la qualité, sans en Bas) est soulevé par la carte graphique : mottes,
+  routes creusées avec ornières et talus, sillons. Les voies sont tracées à 1 m près (`GenMonde.voies`, distance
+  signée au bord). Pavés, dalles et cailloux sont de vrais objets (`Herbe._pierres`). Occlusion des creux, éclairage
+  en quatre paliers, occlusion à l'écran et léger flou des lointains en Haut et Ultra.
 - **Densité** : végétation en deux étages par case de 4 m (arbres et gros rochers, puis sous-bois : fougères,
   souches, troncs couchés, champignons, cailloux, herbes hautes, fleurs), forêts serrées (~50 % des cases),
   roseaux et nénuphars au bord de l'eau ; chaque plante a sa teinte (instances colorées) ; ~48 000 objets en

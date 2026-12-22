@@ -1,116 +1,106 @@
 class_name MenuJeu
 extends CanvasLayer
-## Menu du monde (Échap) : reprendre, nouveau monde (graine), qualité, champ de vision, sensibilité de la souris,
-## affichage des images par seconde, banc d'essai, touches, retour à l'accueil, quitter. Le jeu est en pause.
+## Pause (Échap) : le jeu se fige et se floute, les choix glissent depuis la gauche.
+
+const FLOU := """shader_type canvas_item;
+uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform float k = 0.0;
+void fragment() {
+	vec3 c = vec3(0.0);
+	for (int i = 0; i < 12; i++) {
+		float a = float(i) * 2.4;
+		c += textureLod(ecran, SCREEN_UV + vec2(cos(a), sin(a) * 1.7) * sqrt(float(i) + 0.5) * 0.0035 * k, 2.2 * k).rgb;
+	}
+	c = c / 12.0;
+	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.8, 0.8, 1.05), 0.35 * k) * (1.0 - 0.38 * k);
+	COLOR = vec4(c, 1.0);
+}"""
 
 var monde: Node
-var _panneau: PanelContainer
-var _touches: Label
-var _graine: LineEdit
 var resultat: Label
+var _voile: ColorRect
+var _liste: VBoxContainer
+var _options: Control
+var _info: Label
+var _k := 0.0
 
 
 func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var fond := ColorRect.new()
-	fond.color = Color(0.02, 0.02, 0.05, 0.55)
-	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(fond)
-	var centre := CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	centre.theme = ThemeOnirique.creer()
-	add_child(centre)
-	_panneau = PanelContainer.new()
-	centre.add_child(_panneau)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	_panneau.add_child(v)
-	v.add_child(ThemeOnirique.titre("PAUSE", 38))
-	v.add_child(_centrer(ThemeOnirique.bouton("Reprendre", fermer)))
-	# nouveau monde
-	var h := HBoxContainer.new()
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_theme_constant_override("separation", 8)
-	_graine = LineEdit.new()
-	_graine.placeholder_text = "graine (vide : au hasard)"
-	_graine.custom_minimum_size = Vector2(230, 44)
-	h.add_child(_graine)
-	h.add_child(ThemeOnirique.bouton("Nouveau monde", _nouveau_monde, 200))
-	v.add_child(h)
-	v.add_child(ThemeOnirique.texte("QUALITÉ", 15, ThemeOnirique.ACCENT))
-	v.add_child(ThemeOnirique.choix_qualite(func(): if monde: monde.appliquer_qualite()))
-	v.add_child(_curseur("Champ de vision", 60.0, 100.0, Qualite.champ_vision, func(x):
-		Qualite.champ_vision = x
-		Qualite.sauver()
-		if monde and monde.cam:
-			monde.cam.fov = x))
-	v.add_child(_curseur("Sensibilité de la souris", 0.3, 2.5, Qualite.sensibilite, func(x):
-		Qualite.sensibilite = x
-		Qualite.sauver()))
-	var ips := CheckBox.new()
-	ips.text = "Afficher les images par seconde"
-	ips.button_pressed = Qualite.afficher_ips
-	ips.toggled.connect(func(b):
-		Qualite.afficher_ips = b
-		Qualite.sauver())
-	v.add_child(_centrer(ips))
-	var h2 := HBoxContainer.new()
-	h2.alignment = BoxContainer.ALIGNMENT_CENTER
-	h2.add_theme_constant_override("separation", 8)
-	h2.add_child(ThemeOnirique.bouton("Banc d'essai (30 s)", _banc, 260))
-	h2.add_child(ThemeOnirique.bouton("Touches", func(): _touches.visible = not _touches.visible, 160))
-	v.add_child(h2)
-	resultat = ThemeOnirique.texte("", 15, Color(0.6, 1.0, 0.7))
-	resultat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(resultat)
-	_touches = ThemeOnirique.texte("ZQSD / WASD : courir   ·   Espace : sauter (deux fois : double saut de classe ; contre un mur : saut mural)\nMaj : dash   ·   C ou Ctrl : glissade (au sol) / écrasement (en l'air)   ·   souris : caméra\nK : changer de classe   ·   F1 : caméra libre   ·   M : carte   ·   Échap : ce menu", 14)
-	_touches.visible = false
-	v.add_child(_touches)
-	var h3 := HBoxContainer.new()
-	h3.alignment = BoxContainer.ALIGNMENT_CENTER
-	h3.add_theme_constant_override("separation", 8)
-	h3.add_child(ThemeOnirique.bouton("Accueil", func():
+	ThemeOnirique.adapter(get_window())
+	var racine := Control.new()
+	racine.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(racine)
+	_voile = ColorRect.new()
+	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = FLOU
+	_voile.material = sm
+	racine.add_child(_voile)
+	var d := ThemeOnirique.degrade(Color(ThemeOnirique.NUIT, 0.92), Color(ThemeOnirique.NUIT, 0.0))
+	d.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	d.offset_right = 900
+	racine.add_child(d)
+	_liste = VBoxContainer.new()
+	_liste.position = Vector2(110, 150)
+	_liste.add_theme_constant_override("separation", 4)
+	racine.add_child(_liste)
+	_liste.add_child(ThemeOnirique.texte("PAUSE", 96, ThemeOnirique.OR, true))
+	_info = ThemeOnirique.texte("", 21, ThemeOnirique.DOUX)
+	_liste.add_child(_info)
+	var e := Control.new()
+	e.custom_minimum_size.y = 26
+	_liste.add_child(e)
+	_liste.add_child(ItemMenu.new("REPRENDRE", fermer))
+	_liste.add_child(ItemMenu.new("OPTIONS", _voir_options))
+	_liste.add_child(ItemMenu.new("NOUVEAU MONDE", _nouveau_monde))
+	_liste.add_child(ItemMenu.new("BANC D'ESSAI", _banc))
+	_liste.add_child(ItemMenu.new("ACCUEIL", func():
 		get_tree().paused = false
-		get_tree().change_scene_to_file("res://scenes/accueil.tscn"), 200))
-	h3.add_child(ThemeOnirique.bouton("Quitter", func(): get_tree().quit(), 200))
-	v.add_child(h3)
+		get_tree().change_scene_to_file("res://scenes/accueil.tscn")))
+	_liste.add_child(ItemMenu.new("QUITTER", func(): get_tree().quit()))
+	resultat = ThemeOnirique.texte("", 21, Color(0.65, 1.0, 0.75))
+	resultat.custom_minimum_size = Vector2(560, 0)
+	resultat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_liste.add_child(resultat)
+	var o := PanneauOptions.new()
+	o.change.connect(func(): if monde: monde.appliquer_qualite())
+	_options = o
+	_options.position = Vector2(740, 110)
+	_options.visible = false
+	racine.add_child(_options)
 	visible = false
 
 
-func _centrer(c: Control) -> CenterContainer:
-	var cc := CenterContainer.new()
-	cc.add_child(c)
-	return cc
+func _voir_options() -> void:
+	_options.visible = not _options.visible
+	if _options.visible:
+		_options.modulate.a = 0.0
+		create_tween().tween_property(_options, "modulate:a", 1.0, 0.2)
+		(_options as PanneauOptions).premier.grab_focus()
 
 
-func _curseur(nom: String, a: float, b: float, val: float, quand: Callable) -> HBoxContainer:
-	var h := HBoxContainer.new()
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_theme_constant_override("separation", 12)
-	var l := ThemeOnirique.texte(nom, 15)
-	l.custom_minimum_size = Vector2(210, 0)
-	h.add_child(l)
-	var s := HSlider.new()
-	s.min_value = a
-	s.max_value = b
-	s.step = 0.05 if b < 10.0 else 1.0
-	s.value = val
-	s.custom_minimum_size = Vector2(260, 24)
-	var lv := ThemeOnirique.texte("%.2f" % val if b < 10.0 else "%d°" % int(val), 15)
-	lv.custom_minimum_size = Vector2(60, 0)
-	s.value_changed.connect(func(x):
-		lv.text = "%.2f" % x if b < 10.0 else "%d°" % int(x)
-		quand.call(x))
-	h.add_child(s)
-	h.add_child(lv)
-	return h
+func _process(dt: float) -> void:
+	if not visible:
+		return
+	_k = move_toward(_k, 1.0, dt * 5.0)
+	var e := 1.0 - pow(1.0 - _k, 3.0)
+	(_voile.material as ShaderMaterial).set_shader_parameter("k", e)
+	_liste.position.x = lerpf(20.0, 110.0, e)
+	_liste.modulate.a = e
 
 
 func ouvrir() -> void:
 	visible = true
+	_k = 0.0
+	_options.visible = false
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if monde and monde.gen:
+		_info.text = "Monde n° %d     %s     Qualité %s" % [monde.gen.graine, String(monde.heros.classe).capitalize(), Qualite.NOMS[Qualite.niveau]]
+	_liste.get_child(3).grab_focus()
 
 
 func fermer() -> void:
@@ -119,22 +109,22 @@ func fermer() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _unhandled_input(e: InputEvent) -> void:
+func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE:
-		if visible:
-			fermer()
-		else:
+		if not visible:
 			ouvrir()
+		elif _options.visible:
+			_options.visible = false
+			_liste.get_child(4).grab_focus()
+		else:
+			fermer()
 		get_viewport().set_input_as_handled()
 
 
 func _nouveau_monde() -> void:
-	var g := randi() % 100000
-	if _graine.text.strip_edges().is_valid_int():
-		g = int(_graine.text.strip_edges())
 	fermer()
 	if monde:
-		monde.construire(g)
+		monde.construire(randi() % 100000)
 
 
 func _banc() -> void:

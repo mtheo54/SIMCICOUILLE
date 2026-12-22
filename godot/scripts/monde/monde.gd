@@ -93,7 +93,7 @@ var _rng_faune := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	Qualite.charger()
-	var graine := randi() % 100000
+	var graine := Partie.graine if Partie.graine >= 0 else randi() % 100000
 	var dossier := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--graine="):
@@ -153,6 +153,7 @@ func construire(graine: int) -> void:
 		heros = Heros.new()
 		add_child(heros)
 		heros.preparer(gen, cam)
+		heros.changer_classe(Partie.classe)
 	else:
 		heros.gen = gen
 	heros.global_position = Vector3(0, gen.hauteur(0, 32) + 1.0, 32)
@@ -169,6 +170,7 @@ func _terrain() -> void:
 	var nb := (GenMonde.N - 1) / TRONCON
 	var N := GenMonde.N
 	_troncons.clear()
+	_sol_proche(mat)
 	for cj in nb:
 		for ci in nb:
 			# trois paliers : facettes de 4 m (près), 8 m, 16 m (loin) ; les paliers lointains ont une jupe
@@ -198,6 +200,8 @@ func _terrain() -> void:
 	_decor.add_child(corps)
 
 
+var sol: MeshInstance3D
+var _mat_sol: ShaderMaterial
 var _troncons: Array = []              # [MeshInstance3D × 3] par tronçon de terrain
 var _vegetaux: Array = []              # [MultiMeshInstance3D, portée de base, rôle] : "pres", "loin", "seul"
 
@@ -221,18 +225,9 @@ func _troncon(ci: int, cj: int, saut: int) -> ArrayMesh:
 			var b := Vector3(a.x + p, gen.h[kb], a.z)
 			var c := Vector3(a.x, gen.h[kc], a.z + p)
 			var d := Vector3(a.x + p, gen.h[kd], a.z + p)
-			var ca: Color = gen.couleur[k]
-			var cb: Color = gen.couleur[kb]
-			var cc: Color = gen.couleur[kc]
-			var cd: Color = gen.couleur[kd]
-			var var1 := 1.0 + ((hash(k) % 100) / 100.0 - 0.5) * 0.08
-			var var2 := 1.0 + ((hash(k * 7 + 3) % 100) / 100.0 - 0.5) * 0.08
-			if saut == 1:
-				_tri(st, a, b, d, ((ca + cb + cd) / 3.0) * var1, _poids_sol(k), _poids_sol(kb), _poids_sol(kd))
-				_tri(st, a, d, c, ((ca + cd + cc) / 3.0) * var2, _poids_sol(k), _poids_sol(kd), _poids_sol(kc))
-			else:
-				_tri(st, a, b, d, ((ca + cb + cd) / 3.0) * var1)
-				_tri(st, a, d, c, ((ca + cd + cc) / 3.0) * var2)
+			var ns := [gen.normale(i, j), gen.normale(i + saut, j), gen.normale(i, j + saut), gen.normale(i + saut, j + saut)]
+			_tri(st, a, b, d, ns[0], ns[1], ns[3])
+			_tri(st, a, d, c, ns[0], ns[3], ns[2])
 	if saut > 1:
 		# jupe sur les quatre bords
 		var bords := []
@@ -248,11 +243,9 @@ func _troncon(ci: int, cj: int, saut: int) -> ArrayMesh:
 			var hw: float = gen.h[w.y * N + w.x]
 			var pu := Vector3(-demi + u.x * GenMonde.PAS, hu, -demi + u.y * GenMonde.PAS)
 			var pw := Vector3(-demi + w.x * GenMonde.PAS, hw, -demi + w.y * GenMonde.PAS)
-			var col: Color = gen.couleur[u.y * N + u.x]
 			var bas := Vector3.DOWN * 6.0
 			for v in [pu, pw, pw + bas, pu, pw + bas, pu + bas]:
 				st.set_normal(Vector3.UP)
-				st.set_color(col)
 				st.add_vertex(v)
 	return st.commit()
 
@@ -274,6 +267,7 @@ func _portees_terrain() -> void:
 func appliquer_qualite() -> void:
 	Qualite.appliquer(get_viewport(), _env, _soleil, cam)
 	_portees_terrain()
+	_regler_sol()
 	var ra: float = Qualite.v("portee_arbres")
 	var rl: float = Qualite.v("lod_arbres")
 	var sb: float = Qualite.v("portee_sous_bois")
@@ -296,37 +290,48 @@ func appliquer_qualite() -> void:
 		cam.fov = Qualite.champ_vision
 
 
-## Matière du sol à un sommet : (pavés, dalles, route, champ)
-func _poids_sol(k: int) -> Vector4:
-	match gen.marque[k]:
-		1:
-			return Vector4(0, 0, 1, 0)
-		2:
-			return Vector4(1, 0, 0, 0)
-		3:
-			return Vector4(0, 1, 0, 0)
-		4:
-			return Vector4(0, 0, 0, 1)
-	return Vector4.ZERO
-
-
-func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color, wa := Vector4.ZERO, wb := Vector4.ZERO, wc := Vector4.ZERO) -> void:
+## Un triangle : la normale mêle la facette (style low poly) et le relief lissé (on sent les volumes)
+func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
 	var n := (c - a).cross(b - a).normalized()
-	if n.y < 0.0:
-		var t := b
-		b = c
-		c = t
-		var tw := wb
-		wb = wc
-		wc = tw
-		n = -n
-	for v in [[a, wa], [b, wb], [c, wc]]:
-		var w: Vector4 = v[1]
-		st.set_normal(n)
-		st.set_color(col)
-		st.set_uv(Vector2(w.x, w.y))
-		st.set_uv2(Vector2(w.z, w.w))
+	for v in [[a, na], [b, nb], [c, nc]]:
+		st.set_normal(n.lerp(v[1], 0.55).normalized())
 		st.add_vertex(v[0])
+
+
+## Cartes du monde données aux deux matériaux du sol, et maillage fin (vrai relief) qui suit le joueur
+func _sol_proche(mat: ShaderMaterial) -> void:
+	_mat_sol = ShaderMaterial.new()
+	_mat_sol.shader = load("res://shaders/sol_proche.gdshader")
+	var t := gen.textures()
+	for m in [mat, _mat_sol]:
+		for nom in t:
+			m.set_shader_parameter(nom, t[nom])
+		m.set_shader_parameter("taille", GenMonde.TAILLE)
+		m.set_shader_parameter("pas", GenMonde.PAS)
+	sol = MeshInstance3D.new()
+	sol.material_override = _mat_sol
+	sol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_decor.add_child(sol)
+
+
+func _regler_sol() -> void:
+	var r: float = Qualite.v("sol_rayon")
+	sol.visible = r > 0.0
+	if r <= 0.0:
+		return
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(r, r) * 2.0
+	pm.subdivide_width = int(r * 2.0 / float(Qualite.v("sol_maille"))) - 1
+	pm.subdivide_depth = pm.subdivide_width
+	sol.mesh = pm
+	sol.custom_aabb = AABB(Vector3(-r, -100, -r), Vector3(r * 2.0, 400, r * 2.0))
+	_mat_sol.set_shader_parameter("rayon", r)
+
+
+func _suivre_sol(pos: Vector3) -> void:
+	if sol:
+		# la grille avance par mètres entiers : les bosses restent fixes sous les pieds
+		sol.position = Vector3(roundf(pos.x), 0.0, roundf(pos.z))
 
 
 func _eau() -> void:
@@ -1005,6 +1010,9 @@ func _carte() -> void:
 		for i in N:
 			var k := j * N + i
 			var c: Color = gen.couleur[k]
+			var m := gen.marque[k]
+			if m >= 1 and m <= 3:
+				c = GenMonde.C_ROUTE if m == 1 else GenMonde.C_PAVE
 			if gen.h[k] < GenMonde.NIVEAU_EAU:
 				c = Color(0.25, 0.55, 0.88)
 			# ombrage du relief
@@ -1074,11 +1082,11 @@ func _process(dt: float) -> void:
 			p.rotate_object_local(Vector3(0, 0, 1), dt * 0.9)
 	if heros and not libre:
 		herbe.suivre(heros.global_position)
+		_suivre_sol(heros.global_position)
 		_faune(dt)
 		var b := gen.biome_en(heros.global_position.x, heros.global_position.z)
-		hud.text = "MONDE DU DESSUS · graine %d · %s · %s · %d m/s · dash %d/3%s%s\nZQSD courir · Espace sauter (2× : double saut de classe, contre un mur : saut mural) · Maj dash · C glissade / écrasement · K classe · F1 caméra libre · M carte · R nouveau monde · Échap menu" % [
-			gen.graine, GenMonde.NOMS[b], heros.classe, int(heros._vitesse_plate), int(heros.dash_charges),
-			(" · réacteur %d %%" % int(heros.carburant / Heros.CARBURANT * 100.0)) if heros.classe == "scientifique" else "", _ips()]
+		hud.text = "%s     Dash %s%s%s" % [GenMonde.NOMS[b], "◆".repeat(int(heros.dash_charges)) + "◇".repeat(3 - int(heros.dash_charges)),
+			("     Réacteur %d %%" % int(heros.carburant / Heros.CARBURANT * 100.0)) if heros.classe == "scientifique" else "", _ips()]
 		return
 	var v := Vector3.ZERO
 	if Input.is_physical_key_pressed(KEY_W):
@@ -1099,6 +1107,7 @@ func _process(dt: float) -> void:
 		return
 	if herbe:
 		herbe.suivre(cam.position)
+		_suivre_sol(cam.position)
 	if gen:
 		_faune(dt)
 	cam.rotation = Vector3(_pitch, _yaw, 0)
@@ -1155,10 +1164,14 @@ func _trouver(b: int) -> Vector2:
 
 func _captures(dossier: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dossier)
-	if not "--heros" in OS.get_cmdline_user_args() and not libre:
+	if not "--heros" in OS.get_cmdline_user_args() and not "--jeu" in OS.get_cmdline_user_args() and not libre:
 		basculer_libre()
 	if "--heros" in OS.get_cmdline_user_args():
 		await _captures_heros(dossier)
+		get_tree().quit()
+		return
+	if "--jeu" in OS.get_cmdline_user_args():
+		await _captures_jeu(dossier)
 		get_tree().quit()
 		return
 	if "--qualite" in OS.get_cmdline_user_args():
@@ -1485,7 +1498,7 @@ func _captures_sol(dossier: String) -> void:
 
 
 func _ips() -> String:
-	return " · %d img/s (%s)" % [Engine.get_frames_per_second(), Qualite.NOMS[Qualite.niveau]] if Qualite.afficher_ips else ""
+	return "     %d img/s (%s)" % [Engine.get_frames_per_second(), Qualite.NOMS[Qualite.niveau]] if Qualite.afficher_ips else ""
 
 
 # ---------------------------------------------------------------------------------------------- banc d'essai
@@ -1529,6 +1542,7 @@ func _banc_pas(dt: float) -> void:
 	var c: Vector3 = (pts[i][1] as Vector3).lerp(pts[i + 1][1], f)
 	_placer_camera(p, c)
 	herbe.suivre(cam.global_position)
+	_suivre_sol(cam.global_position)
 	_faune(dt)
 	hud.text = "BANC D'ESSAI · qualité %s · %d / %d s · %d img/s" % [Qualite.NOMS[Qualite.niveau], int(_banc), int(BANC_DUREE), Engine.get_frames_per_second()]
 	if _banc >= BANC_DUREE:
@@ -1576,3 +1590,35 @@ func _captures_qualite(dossier: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dossier.path_join("menu.png"))
 	print("capture : menu")
+
+
+## Ce que voit vraiment le joueur : dans la rue, dans l'herbe après avoir marché, puis la pause
+func _captures_jeu(dossier: String) -> void:
+	var porte: Vector2 = gen.portes[0][0]
+	var p := porte * 0.62
+	_poser_heros(p, atan2(-porte.x, -porte.y), "aventurier")
+	heros.pitch_cam = -0.35
+	herbe.suivre(heros.global_position, true)
+	_suivre_sol(heros.global_position)
+	await _attendre(1.0)
+	await _photo_vite(dossier, "j1_rue")
+	# test : en avançant image par image, les tuiles proches passent bien au niveau de détail maximal
+	var q := porte * 1.75
+	for i in 80:
+		var r := p.lerp(q, i / 79.0)
+		herbe.suivre(Vector3(r.x, 0, r.y))
+	for i in 80:
+		herbe.suivre(Vector3(q.x, 0, q.y))
+	var c := Vector2i(int(floor(q.x / Herbe.TUILE)), int(floor(q.y / Herbe.TUILE)))
+	var pire := 0
+	for dj in [-1, 0, 1]:
+		for di in [-1, 0, 1]:
+			pire = maxi(pire, int(herbe._niveaux[c + Vector2i(di, dj)]))
+	print("test tuiles en marchant : ", "OK" if pire == 0 else "ÉCHEC (niveau %d)" % pire)
+	_poser_heros(q, atan2(porte.x, porte.y), "magicien")
+	heros.pitch_cam = -0.3
+	await _attendre(1.0)
+	await _photo_vite(dossier, "j2_route")
+	menu.ouvrir()
+	await _attendre(0.6)
+	await _photo_vite(dossier, "j3_pause")

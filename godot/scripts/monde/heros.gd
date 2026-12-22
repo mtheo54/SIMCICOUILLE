@@ -125,6 +125,7 @@ func preparer(g: GenMonde, camera: Camera3D) -> void:
 	cs.position.y = 0.85
 	add_child(cs)
 	modele = Node3D.new()
+	modele.position.y = 0.07          # les pieds sur les mottes et les pavés, pas dedans
 	add_child(modele)
 	salto = Node3D.new()
 	salto.position.y = 0.85

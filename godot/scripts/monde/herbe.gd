@@ -11,10 +11,16 @@ var densite := 1.0
 const DENSITE := [6.0, 2.6, 1.1]  # touffes de 5 brins par m² : tuiles proches, moyennes, lointaines
 
 var gen: GenMonde
+var _niveaux := {}                # Vector2i -> niveau de détail de la tuile (0 proche, 2 loin)
 var _tuiles := {}                 # Vector2i -> MultiMeshInstance3D
 var _attente: Array[Vector2i] = []
 var _mesh: ArrayMesh
 var _mat: ShaderMaterial
+# détails du sol en vrai relief (près du joueur) : pavés, dalles, cailloux
+var _pave: ArrayMesh
+var _dalle: ArrayMesh
+var _caillou: ArrayMesh
+var _mat_pierre: ShaderMaterial
 
 ## [couleurs de base], hauteur min, hauteur max, densité relative
 const STYLE := {
@@ -49,6 +55,52 @@ func preparer(g: GenMonde) -> void:
 		_mesh = _touffe()
 		_mat = ShaderMaterial.new()
 		_mat.shader = load("res://shaders/herbe_brins.gdshader")
+		_pave = _bloc([[0.0, 0.15, 0.12], [0.055, 0.15, 0.12], [0.1, 0.105, 0.08]])
+		_dalle = _bloc([[0.0, 0.675, 0.425], [0.05, 0.675, 0.425], [0.075, 0.645, 0.4]])
+		_caillou = _bloc([[0.0, 0.075, 0.065], [0.035, 0.1, 0.085], [0.07, 0.085, 0.07], [0.095, 0.045, 0.04]], 0.25)
+		_mat_pierre = ShaderMaterial.new()
+		_mat_pierre.shader = load("res://shaders/toon.gdshader")
+		_mat_pierre.set_shader_parameter("couleur", Color(1, 1, 1))
+		_mat_pierre.set_shader_parameter("grain", 0.12)
+
+
+## Bloc biseauté (pavé, dalle, caillou) : anneaux [hauteur, demi-largeur, demi-profondeur], facettes plates
+func _bloc(anneaux: Array, torsion := 0.0) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var coins := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	var pts: Array = []
+	for r in anneaux:
+		var anneau: Array[Vector3] = []
+		for ci in 4:
+			var c: Vector2 = coins[ci]
+			var t := torsion * float(r[0]) * (1.0 if ci % 2 == 0 else -1.0)
+			anneau.append(Vector3(c.x * float(r[1]) + t, float(r[0]), c.y * float(r[2])))
+		pts.append(anneau)
+	var tri := func(a: Vector3, b: Vector3, c: Vector3):
+		var n := (b - a).cross(c - a).normalized()
+		# Godot affiche les faces dont les sommets tournent dans le sens horaire vues de l'extérieur
+		if n.dot((a + b + c) / 3.0 - Vector3(0, 0.03, 0)) < 0.0:
+			n = -n
+		else:
+			var x := b
+			b = c
+			c = x
+		for v in [a, b, c]:
+			st.set_normal(n)
+			st.add_vertex(v)
+	for r in pts.size() - 1:
+		for ci in 4:
+			var a: Vector3 = pts[r][ci]
+			var b: Vector3 = pts[r][(ci + 1) % 4]
+			var c: Vector3 = pts[r + 1][(ci + 1) % 4]
+			var d: Vector3 = pts[r + 1][ci]
+			tri.call(a, b, c)
+			tri.call(a, c, d)
+	var h: Array = pts[pts.size() - 1]
+	tri.call(h[0], h[1], h[2])
+	tri.call(h[0], h[2], h[3])
+	return st.commit()
 
 
 ## Une touffe de 3 brins effilés (hauteur 1, mise à l'échelle par instance)
@@ -83,7 +135,8 @@ func suivre(pos: Vector3, tout_de_suite := false) -> void:
 		for di in range(-rayon, rayon + 1):
 			var t := c + Vector2i(di, dj)
 			voulues[t] = true
-			if not _tuiles.has(t) and not _attente.has(t):
+			# tuile absente, ou chargée de loin et dont on s'est rapproché : à (re)construire
+			if (not _tuiles.has(t) or int(_niveaux[t]) > _niveau_pour(t - c)) and not _attente.has(t):
 				_attente.append(t)
 	for t in _tuiles.keys():
 		if not voulues.has(t):
@@ -95,9 +148,22 @@ func suivre(pos: Vector3, tout_de_suite := false) -> void:
 	var n := _attente.size() if tout_de_suite else mini(2, _attente.size())
 	for i in n:
 		var t: Vector2i = _attente.pop_front()
-		var dist := (t - c).length()
-		_tuiles[t] = _construire(t, 0 if dist <= 1.5 else (1 if dist <= 3.0 else 2))
-	_attente = _attente
+		var niv := _niveau_pour(t - c)
+		if _tuiles.has(t):
+			(_tuiles[t] as Node).queue_free()
+		var noeud := Node3D.new()
+		add_child(noeud)
+		var herbe := _construire(t, niv)
+		herbe.reparent(noeud, false)
+		if niv <= 1:
+			_pierres(t, noeud)
+		_tuiles[t] = noeud
+		_niveaux[t] = niv
+
+
+func _niveau_pour(ecart: Vector2i) -> int:
+	var d := ecart.length()
+	return 0 if d <= 1.5 else (1 if d <= 3.0 else 2)
 
 
 func _construire(t: Vector2i, niveau: int) -> MultiMeshInstance3D:
@@ -113,7 +179,9 @@ func _construire(t: Vector2i, niveau: int) -> MultiMeshInstance3D:
 		var z := z0 + rng.randf() * TUILE
 		var k := gen.idx(x, z)
 		var m: int = gen.marque[k]
-		if m == 1 or m == 2 or m == 3 or m == 5:
+		# l'herbe s'arrête au bord exact des rues et des routes (avec quelques brins qui débordent)
+		var debord := 0.5 + rng.randf_range(-0.05, 0.02)
+		if m == 5 or gen.part(x, z, 1) > debord or gen.part(x, z, 2) > 0.48 or gen.part(x, z, 3) > 0.48:
 			continue
 		var hh := gen.hauteur(x, z)
 		if hh < GenMonde.NIVEAU_EAU + 0.2 or hh > 64.0:
@@ -142,7 +210,7 @@ func _construire(t: Vector2i, niveau: int) -> MultiMeshInstance3D:
 			clampf(col.v * rng.randf_range(0.8, 1.15), 0.0, 1.0))
 		var l := haut * rng.randf_range(0.8, 1.2)
 		var bs := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(l * 0.9, haut, l * 0.9))
-		ts.append(Transform3D(bs, Vector3(x, hh - 0.05, z)))
+		ts.append(Transform3D(bs, Vector3(x, hh + 0.03, z)))
 		cs.append(col.srgb_to_linear())
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -158,3 +226,85 @@ func _construire(t: Vector2i, niveau: int) -> MultiMeshInstance3D:
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
 	return mmi
+
+
+## Pavés, dalles et cailloux en relief sur une tuile (là où le sol est une rue, la place, une route, de l'herbe)
+func _pierres(t: Vector2i, parent: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(t) ^ (gen.graine * 7 + 1)
+	var x0 := t.x * TUILE
+	var z0 := t.y * TUILE
+	var a_rue := false
+	var a_place := false
+	var a_route := false
+	for j in range(0, 7):
+		for i in range(0, 7):
+			var m: int = gen.marque[gen.idx(x0 + i * 4.0, z0 + j * 4.0)]
+			a_rue = a_rue or m == 2
+			a_place = a_place or m == 3
+			a_route = a_route or m == 1
+	var lots := {"pave": [[], []], "dalle": [[], []], "caillou": [[], []]}
+	if a_rue:
+		# pavés en quinconce, chacun un peu tourné, plus ou moins haut, d'une teinte différente
+		var pas := Vector2(0.33, 0.27)       # même appareil que dans sol.gdshaderinc
+		for j in range(int(floor(z0 / pas.y)), int(ceil((z0 + TUILE) / pas.y))):
+			var decal := 0.5 if j % 2 != 0 else 0.0
+			for i in range(int(floor(x0 / pas.x)), int(ceil((x0 + TUILE) / pas.x)) + 1):
+				var x := (i + 0.5 - decal) * pas.x
+				var z := (j + 0.5) * pas.y
+				if x < x0 or x >= x0 + TUILE or z < z0 or z >= z0 + TUILE:
+					continue
+				if gen.part(x, z, 2) < 0.49 or gen.part(x, z, 3) > 0.5:
+					continue
+				var b := Basis(Vector3.UP, rng.randf_range(-0.15, 0.15)).scaled(Vector3(rng.randf_range(0.85, 1.05), rng.randf_range(0.7, 1.3), rng.randf_range(0.85, 1.05)))
+				b = Basis(Vector3(1, 0, 0), rng.randf_range(-0.05, 0.05)) * b
+				lots.pave[0].append(Transform3D(b, Vector3(x, gen.hauteur(x, z) - 0.03, z)))
+				var g := rng.randf_range(0.46, 0.66)
+				var chaud := rng.randf_range(-0.04, 0.05)
+				lots.pave[1].append(Color(g + chaud, g, g - chaud).srgb_to_linear())
+	if a_place:
+		# dalles alignées sur le dessin du sol (appareil à joints décalés)
+		for j in range(int(floor(z0 / 0.9)), int(ceil((z0 + TUILE) / 0.9))):
+			var decal := 0.5 if j % 2 != 0 else 0.0
+			for i in range(int(floor(x0 / 1.4)) - 1, int(ceil((x0 + TUILE) / 1.4)) + 1):
+				var x := (i + 0.5 - decal) * 1.4
+				var z := (j + 0.5) * 0.9
+				if x < x0 or x >= x0 + TUILE or z < z0 or z >= z0 + TUILE or gen.part(x, z, 3) < 0.5:
+					continue
+				var b := Basis(Vector3(1, 0, 0), rng.randf_range(-0.025, 0.025)) * Basis(Vector3(0, 0, 1), rng.randf_range(-0.025, 0.025))
+				lots.dalle[0].append(Transform3D(b, Vector3(x, gen.hauteur(x, z) - 0.02 + rng.randf_range(-0.012, 0.012), z)))
+				var g := rng.randf_range(0.6, 0.78)
+				lots.dalle[1].append(Color(g + 0.04, g + 0.01, g - 0.05).srgb_to_linear())
+	# cailloux : nombreux sur les routes, quelques-uns dans l'herbe
+	var n := int(TUILE * TUILE * (1.6 if a_route else 0.12))
+	for i in n:
+		var x := x0 + rng.randf() * TUILE
+		var z := z0 + rng.randf() * TUILE
+		var sur_route := gen.part(x, z, 1) > 0.5
+		if a_route and not sur_route and rng.randf() > 0.08:
+			continue
+		var m: int = gen.marque[gen.idx(x, z)]
+		if m == 2 or m == 3 or m == 5 or gen.hauteur(x, z) < GenMonde.NIVEAU_EAU + 0.2:
+			continue
+		var s := (0.45 + pow(rng.randf(), 4.0) * 1.5) * (0.8 if sur_route else 1.4)
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.6, 1.1), s * rng.randf_range(0.8, 1.2)))
+		lots.caillou[0].append(Transform3D(b, Vector3(x, gen.hauteur(x, z) + (0.03 if sur_route else 0.07), z)))
+		var g := rng.randf_range(0.42, 0.62)
+		lots.caillou[1].append(Color(g + 0.03, g, g - 0.03).srgb_to_linear())
+	for nom in lots:
+		var ts: Array = lots[nom][0]
+		if ts.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = {"pave": _pave, "dalle": _dalle, "caillou": _caillou}[nom]
+		mm.instance_count = ts.size()
+		for i in ts.size():
+			mm.set_instance_transform(i, ts[i])
+			mm.set_instance_color(i, lots[nom][1][i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = _mat_pierre
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		parent.add_child(mmi)

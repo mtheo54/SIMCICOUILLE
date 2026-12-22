@@ -1,111 +1,84 @@
 class_name ThemeOnirique
 extends RefCounted
-## Thème commun des menus : panneaux sombres arrondis, boutons qui s'éclairent au survol, accent doré.
+## Style commun des menus : polices Barlow Condensed, or et nuit, petits sons d'interface fabriqués par code.
 
-const ACCENT := Color(1.0, 0.78, 0.35)
-const FOND := Color(0.07, 0.06, 0.12, 0.88)
-const TEXTE := Color(0.96, 0.94, 0.9)
+const OR := Color(1.0, 0.8, 0.42)
+const TEXTE := Color(0.97, 0.95, 0.92)
+const DOUX := Color(0.8, 0.8, 0.88, 0.85)
+const NUIT := Color(0.035, 0.03, 0.08)
 
-
-static func _boite(fond: Color, bord: Color, rayon := 12, epaisseur := 2) -> StyleBoxFlat:
-	var b := StyleBoxFlat.new()
-	b.bg_color = fond
-	b.border_color = bord
-	b.set_border_width_all(epaisseur)
-	b.set_corner_radius_all(rayon)
-	b.content_margin_left = 18
-	b.content_margin_right = 18
-	b.content_margin_top = 10
-	b.content_margin_bottom = 10
-	return b
+static var _sons := {}
 
 
-static func creer() -> Theme:
-	var t := Theme.new()
-	t.default_font_size = 19
-	t.set_color("font_color", "Label", TEXTE)
-	t.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.8))
-	t.set_constant("outline_size", "Label", 4)
-	t.set_stylebox("panel", "PanelContainer", _boite(FOND, Color(1, 1, 1, 0.12), 18))
-	t.set_stylebox("normal", "Button", _boite(Color(0.16, 0.14, 0.26, 0.95), Color(1, 1, 1, 0.12)))
-	t.set_stylebox("hover", "Button", _boite(Color(0.3, 0.24, 0.45, 1.0), ACCENT))
-	t.set_stylebox("pressed", "Button", _boite(Color(0.45, 0.33, 0.12, 1.0), ACCENT))
-	t.set_stylebox("focus", "Button", _boite(Color(0, 0, 0, 0), ACCENT, 12, 2))
-	t.set_stylebox("disabled", "Button", _boite(Color(0.12, 0.12, 0.16, 0.8), Color(1, 1, 1, 0.05)))
-	t.set_color("font_color", "Button", TEXTE)
-	t.set_color("font_hover_color", "Button", Color(1, 1, 1))
-	t.set_color("font_pressed_color", "Button", Color(1, 0.95, 0.8))
-	t.set_stylebox("normal", "LineEdit", _boite(Color(0.1, 0.09, 0.16, 1.0), Color(1, 1, 1, 0.18), 10))
-	t.set_stylebox("focus", "LineEdit", _boite(Color(0.1, 0.09, 0.16, 1.0), ACCENT, 10))
-	t.set_color("font_color", "LineEdit", TEXTE)
-	t.set_stylebox("slider", "HSlider", _boite(Color(0.2, 0.18, 0.3, 1.0), Color(0, 0, 0, 0), 4, 0))
-	t.set_stylebox("grabber_area", "HSlider", _boite(ACCENT.darkened(0.2), Color(0, 0, 0, 0), 4, 0))
-	t.set_stylebox("grabber_area_highlight", "HSlider", _boite(ACCENT, Color(0, 0, 0, 0), 4, 0))
-	t.set_color("font_color", "CheckBox", TEXTE)
-	return t
+static func gras() -> Font:
+	return load("res://assets/fonts/bc-800.woff2")
 
 
-static func titre(texte: String, taille := 44) -> Label:
-	var l := Label.new()
-	l.text = texte
-	l.add_theme_font_size_override("font_size", taille)
-	l.add_theme_color_override("font_color", ACCENT)
-	l.add_theme_constant_override("outline_size", 8)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return l
+static func normal() -> Font:
+	return load("res://assets/fonts/bc-600.woff2")
 
 
-static func texte(t: String, taille := 16, couleur := Color(0.85, 0.83, 0.8)) -> Label:
+## L'interface est dessinée pour 1600 × 900 et s'adapte à toutes les fenêtres (la 3D reste en pleine résolution)
+static func adapter(w: Window, oui := true) -> void:
+	w.content_scale_size = Vector2i(1600, 900) if oui else Vector2i.ZERO
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if oui else Window.CONTENT_SCALE_MODE_DISABLED
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+
+
+static func texte(t: String, taille := 22, couleur := TEXTE, epais := false) -> Label:
 	var l := Label.new()
 	l.text = t
+	l.add_theme_font_override("font", gras() if epais else normal())
 	l.add_theme_font_size_override("font_size", taille)
 	l.add_theme_color_override("font_color", couleur)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
 
-static func bouton(t: String, action: Callable, largeur := 320) -> Button:
-	var b := Button.new()
-	b.text = t
-	b.custom_minimum_size = Vector2(largeur, 48)
-	b.pressed.connect(action)
-	return b
+## Dégradé sombre d'un bord à l'autre (pour lire le texte sur la 3D)
+static func degrade(de: Color, vers: Color, vertical := false) -> TextureRect:
+	var g := Gradient.new()
+	g.set_color(0, de)
+	g.set_color(1, vers)
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_to = Vector2(0, 1) if vertical else Vector2(1, 0)
+	var tr := TextureRect.new()
+	tr.texture = gt
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
 
 
-## Ligne de choix de la qualité (Bas, Moyen, Haut, Ultra) + description
-static func choix_qualite(quand_change: Callable) -> VBoxContainer:
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	var desc := texte("", 14)
-	desc.custom_minimum_size = Vector2(560, 0)
-	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var groupe := ButtonGroup.new()
-	for i in 4:
-		var b := Button.new()
-		b.text = Qualite.NOMS[i]
-		b.toggle_mode = true
-		b.button_group = groupe
-		b.custom_minimum_size = Vector2(130, 44)
-		b.button_pressed = i == Qualite.niveau
-		b.pressed.connect(func():
-			Qualite.niveau = i
-			Qualite.sauver()
-			desc.text = description(i)
-			quand_change.call())
-		h.add_child(b)
-	desc.text = description(Qualite.niveau)
-	v.add_child(h)
-	v.add_child(desc)
-	return v
+## Petit son d'interface : deux harmoniques qui s'éteignent
+static func son(parent: Node, note: float, duree := 0.09, volume := -16.0) -> void:
+	if not _sons.has(note):
+		var w := AudioStreamWAV.new()
+		w.format = AudioStreamWAV.FORMAT_16_BITS
+		w.mix_rate = 22050
+		var n := int(22050 * duree)
+		var d := PackedByteArray()
+		d.resize(n * 2)
+		for i in n:
+			var t := i / 22050.0
+			var env := exp(-t * 45.0) * minf(t * 900.0, 1.0)
+			d.encode_s16(i * 2, int((sin(TAU * note * t) * 0.7 + sin(TAU * note * 2.01 * t) * 0.3) * env * 30000.0))
+		w.data = d
+		_sons[note] = w
+	var a := AudioStreamPlayer.new()
+	a.stream = _sons[note]
+	a.volume_db = volume
+	a.process_mode = Node.PROCESS_MODE_ALWAYS
+	parent.add_child(a)
+	a.finished.connect(a.queue_free)
+	a.play()
 
 
 static func description(i: int) -> String:
 	var V := Qualite.VALEURS
-	return "Herbe : %d m autour de toi · arbres jusqu'à %d m (simplifiés au-delà de %d m) · relief du sol : %s · ombres : %s · brouillard %s · %d animaux" % [
-		(int(V["herbe_rayon"][i]) * 2 + 1) * 12, int(V["portee_arbres"][i]), int(V["lod_arbres"][i]),
-		("non" if V["details_sol"][i] == 0.0 else "%d m" % int(V["details_sol"][i])),
-		("non" if V["ombres"][i] == 0.0 else "%d m" % int(V["ombres"][i])),
-		["marqué", "léger", "très léger", "à peine"][i], int(V["animaux"][i])]
+	return "Herbe à %d m, arbres à %d m. Sol en relief : %s. Ombres : %s. %d animaux." % [
+		int((float(V["herbe_rayon"][i]) + 0.5) * 24.0), int(V["portee_arbres"][i]),
+		("non" if V["sol_rayon"][i] == 0.0 else "%d m autour de toi" % int(V["sol_rayon"][i])),
+		("non" if V["ombres"][i] == 0.0 else "%d m" % int(V["ombres"][i])), int(V["animaux"][i])]
