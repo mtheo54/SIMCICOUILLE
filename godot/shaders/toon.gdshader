@@ -16,6 +16,7 @@ uniform float grain = 0.09;         // grain de la « peinture »
 uniform float recoit_ombres = 1.0;   // 0 pour les bras en vue première personne
 
 varying vec3 p_obj;
+varying vec3 v_teinte;     // teinte par instance (MultiMesh : chaque arbre un peu différent), blanc sinon
 varying float v_ombres;
 varying vec3 n_monde;
 
@@ -35,12 +36,13 @@ float bruit(vec3 x) {
 
 void vertex() {
 	p_obj = VERTEX;
+	v_teinte = COLOR.rgb;
 	v_ombres = recoit_ombres;
 	n_monde = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
-	vec3 c = couleur.rgb;
+	vec3 c = couleur.rgb * v_teinte;
 	if (a_texture) {
 		c *= texture(tex, UV).rgb;
 	}

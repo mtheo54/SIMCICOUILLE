@@ -33,11 +33,15 @@ var graine := 0
 var h := PackedFloat32Array()          # hauteurs, N × N
 var couleur := PackedColorArray()      # couleur de chaque sommet
 var biome := PackedByteArray()         # biome dominant de chaque sommet
-var marque := PackedByteArray()        # 0 rien, 1 route, 2 rue pavée, 3 place, 4 champ (pas de végétation)
+var marque := PackedByteArray()        # 0 rien, 1 route, 2 rue pavée, 3 place, 4 champ, 5 eau perchée (lac, bassin)
 var h_ville := 6.0
 var routes: Array = []                 # polylignes (Array de Vector2) des routes de campagne
 var rues: Array = []                   # segments [a, b] des rues de la ville
 var portes: Array = []                 # [position Vector2, angle]
+var plateaux: Array = []               # [centre Vector2, rayon, hauteur, phase1, phase2] : mesas à falaises
+## chutes d'eau : {haut: Vector3, bas: Vector3, dir: Vector2, largeur, lac: [Vector3, rayon] ou [], bassin: [Vector3, rayon] ou [],
+## canal: [Vector3 début, Vector3 fin] ou []}
+var cascades: Array = []
 
 var _relief := FastNoiseLite.new()
 var _onde := FastNoiseLite.new()
@@ -75,6 +79,21 @@ func _init(g: int) -> void:
 	_magie.frequency = 1.0 / 430.0
 	_magie.fractal_octaves = 2
 	_dune.frequency = 1.0 / 90.0
+	# plateaux à falaises (hors de la ville et des bords)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = g + 77
+	var essais := 0
+	while plateaux.size() < 9 and essais < 500:
+		essais += 1
+		var c := Vector2(rng.randf_range(-560, 560), rng.randf_range(-560, 560))
+		if c.length() < 330.0:
+			continue
+		var loin := true
+		for pl in plateaux:
+			if c.distance_to(pl[0]) < 190.0:
+				loin = false
+		if loin:
+			plateaux.append([c, rng.randf_range(45.0, 85.0), rng.randf_range(20.0, 38.0), rng.randf() * TAU, rng.randf() * TAU])
 
 
 ## Poids des biomes en un point (somme = 1)
@@ -141,11 +160,129 @@ func hauteur_brute(x: float, z: float, w: PackedFloat32Array) -> float:
 	for i in 7:
 		if w[i] > 0.001:
 			hh += w[i] * _h_biome(i, x, z, base)
+	# plateaux : bord découpé, falaise presque verticale sur deux facettes
+	for pl in plateaux:
+		var c: Vector2 = pl[0]
+		var d := Vector2(x, z).distance_to(c)
+		if d > float(pl[1]) * 1.5 + 10.0:
+			continue
+		hh += float(pl[2]) * _plateau_k(pl, x, z) * (1.0 + _bosse.get_noise_2d(x, z) * 0.04)
 	# bord du monde : une couronne de grandes montagnes
 	var bord := maxf(absf(x), absf(z))
 	var kb := smoothstep(TAILLE * 0.5 - 140.0, TAILLE * 0.5 - 10.0, bord)
 	hh += kb * (90.0 + maxf(_crete.get_noise_2d(x * 1.7, z * 1.7), 0.0) * 120.0)
 	return hh
+
+
+func rayon_plateau(pl: Array, ang: float) -> float:
+	return float(pl[1]) * (1.0 + 0.2 * sin(3.0 * ang + float(pl[3])) + 0.1 * sin(5.0 * ang + float(pl[4])))
+
+
+func _plateau_k(pl: Array, x: float, z: float) -> float:
+	var v := Vector2(x, z) - (pl[0] as Vector2)
+	var r := rayon_plateau(pl, v.angle())
+	return smoothstep(r + 5.0, r - 2.0, v.length())
+
+
+func _creuser(c: Vector2, rayon: float, niveau_fond: float, m := 5) -> void:
+	var r := int(ceil(rayon / PAS)) + 1
+	for dj in range(-r, r + 1):
+		for di in range(-r, r + 1):
+			var q := c + Vector2(di, dj) * PAS
+			var d := q.distance_to(c)
+			if d > rayon:
+				continue
+			var k := idx(q.x, q.y)
+			var f := lerpf(niveau_fond, h[k], smoothstep(rayon * 0.45, rayon, d))
+			h[k] = minf(h[k], f)
+			if d < rayon * 0.8:
+				marque[k] = m
+
+
+## Lacs perchés et chutes d'eau des plateaux, sources des montagnes (après le relief, avant les couleurs)
+func _cascades(rng: RandomNumberGenerator) -> void:
+	cascades.clear()
+	for pl in plateaux:
+		var c: Vector2 = pl[0]
+		var haut := hauteur(c.x, c.y)
+		var ang := rng.randf() * TAU
+		var dirn := Vector2(cos(ang), sin(ang))
+		# bord de la falaise dans cette direction
+		var bord := c
+		for s in 200:
+			var q := c + dirn * float(s)
+			if hauteur(q.x, q.y) < haut - float(pl[2]) * 0.5:
+				break
+			bord = q
+		var pl_lac := c + dirn * (c.distance_to(bord) * 0.42)
+		var niveau := haut - 1.0
+		_creuser(pl_lac, 14.0, niveau - 3.5)
+		# canal du lac jusqu'au bord
+		var debut := pl_lac + dirn * 10.0
+		var fin := bord - dirn * 1.0
+		var L := debut.distance_to(fin)
+		for s in int(L / 2.0) + 1:
+			var q := debut.lerp(fin, float(s) * 2.0 / maxf(L, 1.0))
+			for o in [-2.0, 0.0, 2.0]:
+				var qq: Vector2 = q + Vector2(-dirn.y, dirn.x) * float(o)
+				var k := idx(qq.x, qq.y)
+				h[k] = minf(h[k], niveau - 1.0)
+				marque[k] = 5
+		var pied := bord + dirn * 9.0
+		var hb := hauteur(pied.x, pied.y)
+		var bassin := []
+		var niveau_bas := hb - 0.7
+		if hb < NIVEAU_EAU + 1.0:
+			niveau_bas = NIVEAU_EAU
+		else:
+			_creuser(pied + dirn * 3.0, 11.0, hb - 3.0)
+			bassin = [Vector3(pied.x + dirn.x * 3.0, niveau_bas, pied.y + dirn.y * 3.0), 10.0]
+		cascades.append({"haut": Vector3(bord.x, niveau - 0.2, bord.y), "bas": Vector3(pied.x, niveau_bas, pied.y), "dir": dirn,
+			"largeur": rng.randf_range(5.0, 8.0), "lac": [Vector3(pl_lac.x, niveau - 0.3, pl_lac.y), 13.0], "bassin": bassin,
+			"canal": [Vector3(debut.x, niveau - 0.3, debut.y), Vector3(fin.x, niveau - 0.3, fin.y)]})
+	# sources des montagnes : là où la roche tombe de plus de 18 m en quelques mètres
+	var trouvees: Array[Vector2] = []
+	for j in range(-60, 61, 2):
+		for i in range(-60, 61, 2):
+			if trouvees.size() >= 7:
+				break
+			var p := Vector2(i, j) * 12.0 + Vector2(rng.randf_range(-5, 5), rng.randf_range(-5, 5))
+			if absf(p.x) > TAILLE * 0.5 - 170.0 or absf(p.y) > TAILLE * 0.5 - 170.0 or p.length() < 300.0:
+				continue
+			if biome_en(p.x, p.y) != B.MONTAGNE:
+				continue
+			var hp := hauteur(p.x, p.y)
+			var g := Vector2(hauteur(p.x + 3, p.y) - hauteur(p.x - 3, p.y), hauteur(p.x, p.y + 3) - hauteur(p.x, p.y - 3))
+			if g.length() < 0.01:
+				continue
+			var dirn := -g.normalized()
+			var q := p + dirn * 10.0
+			if hp - hauteur(q.x, q.y) < 18.0 or hp > 70.0:
+				continue
+			var proche := false
+			for t in trouvees:
+				if t.distance_to(p) < 180.0:
+					proche = true
+			if proche:
+				continue
+			# on descend la pente jusqu'au pied
+			var pied := q
+			for s in 15:
+				var r := pied + dirn * 4.0
+				if hauteur(pied.x, pied.y) - hauteur(r.x, r.y) < 1.0:
+					break
+				pied = r
+			var hb := hauteur(pied.x, pied.y)
+			var bassin := []
+			var niveau_bas := hb - 0.6
+			if hb < NIVEAU_EAU + 1.0:
+				niveau_bas = NIVEAU_EAU
+			else:
+				_creuser(pied + dirn * 2.0, 9.0, hb - 2.5)
+				bassin = [Vector3(pied.x + dirn.x * 2.0, niveau_bas, pied.y + dirn.y * 2.0), 8.0]
+			trouvees.append(p)
+			cascades.append({"haut": Vector3(p.x, hp - 0.3, p.y), "bas": Vector3(pied.x, niveau_bas, pied.y), "dir": dirn,
+				"largeur": rng.randf_range(3.0, 5.0), "lac": [], "bassin": bassin, "canal": []})
 
 
 func _flatten_ville(x: float, z: float, hh: float) -> float:
@@ -185,6 +322,7 @@ func generer() -> void:
 					best = b
 			biome[k] = best
 			couleur[k] = c
+	_cascades(rng)
 	_tracer_ville()
 	_tracer_routes(rng)
 	_colorier(rng)
@@ -329,6 +467,8 @@ func _colorier(rng: RandomNumberGenerator) -> void:
 					c = cc.darkened(0.12 if bande else 0.0)
 					marque[k] = 4
 			match marque[k]:
+				5:
+					c = C_FOND.lerp(C_SABLE, 0.5)
 				1:
 					c = C_ROUTE
 				2:

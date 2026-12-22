@@ -30,8 +30,12 @@ var _vpenche := Vector3.ZERO
 var penche_cible := Vector3.ZERO     # inclinaison globale (vitesse, coup reçu)
 
 
-func charger(nom: String, toon := true) -> bool:
-	var chemin := "res://assets/arsenal/lowpoly/%s.glb" % nom
+const NOMS_PIECES := ["corps", "tete", "bras_g", "bras_d", "pied_g", "pied_d", "aile_g", "aile_d", "queue", "echarpe", "baton",
+	"patte_ag", "patte_ad", "patte_arg", "patte_ard"]
+
+
+func charger(nom: String, toon := true, dossier := "res://assets/arsenal/lowpoly") -> bool:
+	var chemin := "%s/%s.glb" % [dossier, nom]
 	if not _scenes.has(chemin):
 		if not ResourceLoader.exists(chemin):
 			return false
@@ -40,7 +44,7 @@ func charger(nom: String, toon := true) -> bool:
 	add_child(m)
 	for n in m.find_children("*", "Node3D", true, false):
 		var nn := String(n.name)
-		if nn in ["corps", "tete", "bras_g", "bras_d", "pied_g", "pied_d", "aile_g", "aile_d", "queue", "echarpe", "baton"]:
+		if nn in NOMS_PIECES:
 			pieces[nn] = n
 			_repos[nn] = (n as Node3D).transform
 			_etat[nn] = {"r": Vector3.ZERO, "vr": Vector3.ZERO, "d": Vector3.ZERO, "vd": Vector3.ZERO, "e": Vector3.ONE, "ve": Vector3.ZERO,

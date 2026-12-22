@@ -57,12 +57,25 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
   bordées de maisons à colombages, puis le reste de la ville un peu de travers. Routes de campagne qui
   partent des portes en évitant l'eau et les pentes, hameaux le long des routes, champs en bandes de labour,
   moulins qui tournent, îles flottantes qui dérivent au-dessus de la forêt enchantée.
-- **Kit Blender** (`tools/blender/make_monde.py`, 38 objets originaux) : maisons à colombages (3), maison en
+- **Kit Blender** (`tools/blender/make_monde.py`, 51 objets originaux, dont chêne géant, bouleau, saule, cerisier, arbre magique, fougère, souche, tronc couché, nénuphar…) : maisons à colombages (3), maison en
   pierre, tour, rempart, porte de ville, donjon, église, puits, moulin (pales à part), échoppes, tonneau,
   caisse, charrette, lanterne ; arbres (rond, haut, automne, sombre, mort), sapins (et enneigés), cactus,
   palmier, buisson, rochers (4), roseaux, fleurs, herbe, champignons géants, cristaux, île flottante.
   Primitives communes avec le bestiaire dans `lowpoly_base.py`.
-- Végétation en MultiMesh par région de 320 m avec distance d'affichage par type ; bâtiments avec collision.
+- **Densité** : végétation en deux étages par case de 4 m (arbres et gros rochers, puis sous-bois : fougères,
+  souches, troncs couchés, champignons, cailloux, herbes hautes, fleurs), forêts serrées (~50 % des cases),
+  roseaux et nénuphars au bord de l'eau ; chaque plante a sa teinte (instances colorées) ; ~48 000 objets en
+  MultiMesh par région de 320 m, avec une distance d'affichage par type. Bâtiments avec collision.
+- **Herbe en brins** (`herbe.gd`, `shaders/herbe_brins.gdshader`) : touffes de 5 brins de hauteurs et de
+  couleurs différentes selon le biome (verts, jaunes, olive, lavande et turquoise dans la forêt enchantée),
+  blé doré dans les champs ; tuiles de 24 m chargées autour de la caméra (6 touffes/m² tout près), vent en vagues.
+- **Plateaux à falaises** (9 mesas au bord découpé) avec **lac perché**, canal et **chute d'eau** qui tombe dans
+  un bassin ; **sources** qui jaillissent des falaises de montagne ; ruban d'eau animé (`shaders/cascade.gdshader`),
+  embruns au pied.
+- **Faune** (`tools/blender/make_faune.py`, `animal.gd`) : cerf, lapin, renard, sanglier, ours, mouton, oiseaux
+  (bleus, rouges). Une cinquantaine d'animaux vivent autour de la caméra selon le biome (moutons en troupeaux près
+  des champs, cerfs en harde…) : ils broutent, se promènent, lèvent la tête vers toi, s'enfuient au galop
+  (le lapin par bonds) ; 7 nuées d'oiseaux tournent au-dessus, battements et vols planés.
 - Pour l'instant on le survole en caméra libre (ZQSD, Espace/Ctrl, Maj, M : carte) ; le personnage en
   troisième personne arrive à l'étape suivante. Captures : `-- --graine=1234 --captures=<dossier>`.
 

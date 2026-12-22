@@ -501,11 +501,133 @@ def ile_flottante():
         lp_cone("cristal", (-1.5, 1.5, -10.0), (-1.8, 1.7, -13.0), 0.9, "m_cristal", n=5, r2=0.0)
 
 
+# ----------------------------------------------------------------------------- flore dense (sous-bois, variétés)
+
+def chene_geant():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("tronc", (0, 0, 0), (0.2, 0.1, 4.5), 0.85, "m_tronc", n=7, r2=0.45)
+        for k in range(4):
+            a = k * 1.57 + 0.4
+            lp_cone("racine", (0, 0, 0.6), (math.cos(a) * 1.4, math.sin(a) * 1.4, -0.1), 0.35, "m_tronc", n=5, r2=0.12)
+            lp_tube("branche", (0.1, 0, 3.6), (math.cos(a) * 2.6, math.sin(a) * 2.6, 5.6), 0.22, "m_tronc", n=5)
+        for k in range(7):
+            a = k * 0.9
+            rr = 0.0 if k == 0 else 2.6
+            lp_boule("feuilles", (math.cos(a) * rr, math.sin(a) * rr, 6.6 + (1.2 if k == 0 else R.uniform(-0.4, 0.6))), R.uniform(2.0, 2.7),
+                     "m_feuille", sz=0.8, sub=1, bruit=0.18, graine=40 + k)
+
+
+def bouleau():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("tronc", (0, 0, 0), (0.15, 0, 6.0), 0.2, "m_tissu_bl", n=6, r2=0.1)
+        for k in range(6):
+            lp_bloc("tache", (0.0, -0.2, 0.6 + k * 0.85), (0.22, 0.06, 0.1), "lp_noir", rot=(0, 0, k * 1.1))
+        for k in range(4):
+            lp_boule("feuilles", (R.uniform(-0.6, 0.6), R.uniform(-0.6, 0.6), 4.6 + k * 0.55), R.uniform(0.9, 1.3), "m_feuille_c", sz=1.1, sub=1, bruit=0.2, graine=50 + k)
+
+
+def saule():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("tronc", (0, 0, 0), (0.3, 0, 3.4), 0.5, "m_tronc", n=6, r2=0.3)
+        lp_boule("dome", (0.3, 0, 4.3), 2.6, "m_feuille_c", sz=0.6, sub=1, bruit=0.12, graine=60)
+        for k in range(14):
+            a = k * TAU_ / 14
+            x, y = 0.3 + math.cos(a) * 2.4, math.sin(a) * 2.4
+            lp_cone("rideau", (x, y, 4.2), (x * 1.08, y * 1.08, R.uniform(0.6, 1.6)), 0.45, "m_feuille", n=4, r2=0.12)
+
+
+def cerisier():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("tronc", (0, 0, 0), (-0.3, 0, 2.8), 0.32, "m_tronc", n=6, r2=0.18)
+        lp_tube("branche", (-0.2, 0, 2.2), (1.2, 0.3, 3.4), 0.12, "m_tronc", n=4)
+        for k in range(5):
+            a = k * 1.3
+            lp_boule("fleurs", (math.cos(a) * 1.2, math.sin(a) * 1.2, 3.8 + R.uniform(-0.3, 0.5)), R.uniform(1.1, 1.5), "lp_rose", sz=0.8, sub=1, bruit=0.2, graine=70 + k)
+
+
+def arbre_magique():
+    with Piece("corps", (0, 0, 0)):
+        pts = [V((0, 0, 0)), V((0.5, 0.2, 1.5)), V((-0.3, 0.1, 3.0)), V((0.4, -0.2, 4.4))]
+        for a, b in zip(pts, pts[1:]):
+            lp_tube("tronc", a, b, 0.35, "lp_violet", n=6)
+        for k in range(5):
+            a = k * 1.25
+            lp_boule("feuilles", (0.4 + math.cos(a) * 1.5, -0.2 + math.sin(a) * 1.5, 4.8 + R.uniform(-0.4, 0.6)), R.uniform(0.9, 1.3),
+                     "m_champi_t" if k % 2 else "m_cristal", sz=0.8, sub=1, bruit=0.2, graine=80 + k)
+
+
+def fougere():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(7):
+            a = k * TAU_ / 7 + R.uniform(-0.2, 0.2)
+            lp_bloc("feuille", (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.32), (0.9, 0.22, 0.04), "m_feuille_f" if k % 2 else "m_feuille",
+                    rot=(0, -0.6, a))
+
+
+def souche():
+    with Piece("corps", (0, 0, 0)):
+        lp_cone("souche", (0, 0, 0), (0, 0, 0.7), 0.55, "m_tronc", n=7, r2=0.45)
+        lp_cone("coeur", (0, 0, 0.69), (0, 0, 0.72), 0.4, "m_bois_c", n=7, r2=0.4)
+        lp_boule("mousse", (0.3, 0.2, 0.5), 0.25, "m_feuille", sz=0.5, sub=1)
+        lp_boule("champi", (-0.45, 0.1, 0.25), 0.12, "lp_rouge", sz=0.5, sub=1)
+
+
+def tronc_couche():
+    with Piece("corps", (0, 0, 0)):
+        lp_tube("tronc", (-2.0, 0, 0.35), (2.0, 0.2, 0.4), 0.38, "m_tronc", n=7)
+        lp_cone("bout", (2.0, 0.2, 0.4), (2.05, 0.2, 0.4), 0.38, "m_bois_c", n=7, r2=0.38)
+        for k in range(3):
+            lp_boule("mousse", (-1.2 + k * 1.1, 0.05, 0.72), 0.3, "m_feuille", sz=0.45, sub=1, graine=k)
+        lp_tube("branche", (0.5, 0.1, 0.6), (0.9, -0.6, 1.2), 0.08, "m_tronc", n=4)
+
+
+def champignons():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(5):
+            x, y = R.uniform(-0.35, 0.35), R.uniform(-0.35, 0.35)
+            h = R.uniform(0.12, 0.3)
+            lp_cone("pied", (x, y, 0), (x, y, h), 0.035, "m_pied_c", n=4)
+            lp_cone("chapeau", (x, y, h - 0.03), (x, y, h + 0.08), R.uniform(0.07, 0.13), "lp_rouge" if k % 2 == 0 else "lp_orange", n=6)
+
+
+def pierres():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(5):
+            lp_boule("pierre", (R.uniform(-0.6, 0.6), R.uniform(-0.6, 0.6), 0.05), R.uniform(0.1, 0.25), "m_roche", sz=0.6, sub=1, bruit=0.25, graine=90 + k)
+
+
+def nenuphar():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(3):
+            x, y = R.uniform(-0.8, 0.8), R.uniform(-0.8, 0.8)
+            lp_cone("feuille", (x, y, 0.0), (x, y, 0.03), R.uniform(0.3, 0.5), "m_feuille", n=7, r2=R.uniform(0.3, 0.5))
+        lp_cone("fleur", (0.1, 0.1, 0.0), (0.1, 0.1, 0.22), 0.16, "lp_rose", n=5, r2=0.06)
+
+
+def herbe_haute():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(9):
+            x, y = R.uniform(-0.4, 0.4), R.uniform(-0.4, 0.4)
+            lp_cone("brin", (x, y, 0), (x * 1.8, y * 1.8, R.uniform(0.8, 1.4)), 0.05, "m_chaume" if k % 3 == 0 else "m_herbe", n=3)
+
+
+def buisson_fleuri():
+    with Piece("corps", (0, 0, 0)):
+        for k in range(3):
+            lp_boule("buisson", (R.uniform(-0.4, 0.4), R.uniform(-0.4, 0.4), 0.5), R.uniform(0.55, 0.75), "m_feuille_f", sz=0.8, sub=1, bruit=0.15, graine=100 + k)
+        for k in range(8):
+            lp_boule("fleur", (R.uniform(-0.7, 0.7), R.uniform(-0.7, 0.7), R.uniform(0.5, 1.05)), 0.11, R.choice(["lp_jaune", "m_tissu_bl", "lp_violet"]), sub=1)
+
+
+TAU_ = math.tau
+OBJETS_FLORE = [chene_geant, bouleau, saule, cerisier, arbre_magique, fougere, souche, tronc_couche, champignons, pierres,
+                nenuphar, herbe_haute, buisson_fleuri]
+
 OBJETS = [maison_a, maison_b, maison_c, maison_pierre, tour, rempart, porte_ville, donjon, eglise, puits, moulin,
           echoppe_r, echoppe_b, tonneau, caisse, charrette, lanterne,
           arbre_rond, arbre_haut, arbre_automne, arbre_sombre, sapin, sapin_neige, arbre_mort, cactus, palmier, buisson,
           rocher, rocher_grand, rocher_desert, rocher_neige, roseaux, fleurs, herbe, champi_geant, champi_geant_t, cristaux,
-          ile_flottante]
+          ile_flottante] + OBJETS_FLORE
 
 os.makedirs(OUT, exist_ok=True)
 seul = os.environ.get("SEUL", "")

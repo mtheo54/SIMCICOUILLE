@@ -214,6 +214,12 @@ Les outils communs (matières, lofts, balayages, sphères bosselées, cristaux, 
 blender -b --factory-startup --python godot/tools/blender/make_monde.py -- godot/assets/monde [<dossier des rendus>]
 ```
 
+**Faune du monde** (cerf, lapin, renard, sanglier, ours, mouton, oiseaux, en pièces animables) :
+
+```
+blender -b --factory-startup --python godot/tools/blender/make_faune.py -- godot/assets/faune [<dossier des rendus>]
+```
+
 **Bestiaire low poly** (designs originaux, en pièces détachées animées par code dans le jeu) :
 
 ```

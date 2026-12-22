@@ -13,22 +13,48 @@ extends Node3D
 const TRONCON := 20                    # facettes par côté d'un tronçon de terrain (20 × 4 m = 80 m)
 const REGION := 320.0                  # côté d'une région de végétation (m)
 
-## Végétation : [objet, probabilité par case de 4 m, échelle min, échelle max, contour, distance d'affichage]
-const FLORE := {
-	GenMonde.B.PRAIRIE: [["arbre_rond", 0.01, 0.8, 1.3, true, 900.0], ["arbre_haut", 0.007, 0.8, 1.2, true, 900.0], ["buisson", 0.012, 0.7, 1.3, true, 260.0],
-		["fleurs", 0.035, 0.8, 1.4, false, 110.0], ["herbe", 0.09, 0.8, 1.5, false, 70.0], ["rocher", 0.004, 0.5, 1.4, true, 500.0]],
-	GenMonde.B.FORET: [["arbre_rond", 0.08, 0.9, 1.5, true, 900.0], ["arbre_haut", 0.09, 0.9, 1.6, true, 900.0], ["arbre_automne", 0.04, 0.9, 1.4, true, 900.0],
-		["sapin", 0.035, 0.8, 1.4, true, 900.0], ["buisson", 0.03, 0.7, 1.3, true, 260.0], ["herbe", 0.05, 0.8, 1.4, false, 70.0],
-		["fleurs", 0.01, 0.8, 1.2, false, 110.0], ["rocher", 0.006, 0.5, 1.5, true, 500.0]],
-	GenMonde.B.MARAIS: [["arbre_sombre", 0.04, 0.8, 1.4, true, 900.0], ["arbre_mort", 0.025, 0.8, 1.5, true, 700.0], ["herbe", 0.05, 0.8, 1.5, false, 70.0],
-		["champi_geant_t", 0.003, 0.6, 1.2, true, 600.0], ["buisson", 0.015, 0.7, 1.2, true, 260.0]],
-	GenMonde.B.DESERT: [["cactus", 0.02, 0.7, 1.5, true, 700.0], ["rocher_desert", 0.01, 0.6, 1.8, true, 700.0], ["arbre_mort", 0.002, 0.7, 1.2, true, 600.0]],
-	GenMonde.B.TOUNDRA: [["sapin_neige", 0.05, 0.8, 1.5, true, 900.0], ["rocher_neige", 0.01, 0.6, 1.5, true, 700.0], ["arbre_mort", 0.004, 0.7, 1.2, true, 600.0]],
-	GenMonde.B.MONTAGNE: [["sapin", 0.03, 0.8, 1.6, true, 900.0], ["rocher", 0.02, 0.6, 2.0, true, 700.0], ["rocher_grand", 0.006, 0.6, 1.6, true, 900.0],
-		["herbe", 0.03, 0.8, 1.3, false, 70.0]],
-	GenMonde.B.ENCHANTEE: [["champi_geant", 0.03, 0.7, 1.6, true, 900.0], ["champi_geant_t", 0.035, 0.7, 1.5, true, 800.0], ["cristaux", 0.025, 0.6, 1.8, true, 800.0],
-		["arbre_sombre", 0.025, 0.8, 1.4, true, 900.0], ["fleurs", 0.05, 0.8, 1.5, false, 110.0], ["herbe", 0.05, 0.8, 1.4, false, 70.0]],
+## Végétation en deux étages par case de 4 m : HAUT (arbres, gros rochers…) puis BAS (sous-bois, fleurs, cailloux…).
+## [objet, probabilité par case, échelle min, échelle max]
+const HAUT := {
+	GenMonde.B.PRAIRIE: [["arbre_rond", 0.03, 0.8, 1.3], ["arbre_haut", 0.02, 0.8, 1.3], ["chene_geant", 0.006, 0.8, 1.2], ["cerisier", 0.01, 0.8, 1.2],
+		["bouleau", 0.012, 0.8, 1.3], ["buisson", 0.035, 0.7, 1.3], ["buisson_fleuri", 0.025, 0.7, 1.2], ["rocher", 0.008, 0.5, 1.4]],
+	GenMonde.B.FORET: [["arbre_rond", 0.14, 0.9, 1.5], ["arbre_haut", 0.14, 0.9, 1.6], ["chene_geant", 0.035, 0.8, 1.3], ["arbre_automne", 0.06, 0.9, 1.4],
+		["bouleau", 0.06, 0.9, 1.4], ["sapin", 0.05, 0.8, 1.5], ["buisson", 0.05, 0.7, 1.3], ["rocher", 0.01, 0.5, 1.5]],
+	GenMonde.B.MARAIS: [["saule", 0.06, 0.8, 1.3], ["arbre_sombre", 0.08, 0.8, 1.4], ["arbre_mort", 0.05, 0.8, 1.5], ["champi_geant_t", 0.01, 0.6, 1.2],
+		["buisson", 0.04, 0.7, 1.2]],
+	GenMonde.B.DESERT: [["cactus", 0.035, 0.7, 1.6], ["rocher_desert", 0.02, 0.6, 1.8], ["arbre_mort", 0.006, 0.7, 1.2]],
+	GenMonde.B.TOUNDRA: [["sapin_neige", 0.14, 0.8, 1.6], ["rocher_neige", 0.02, 0.6, 1.6], ["arbre_mort", 0.01, 0.7, 1.2], ["bouleau", 0.02, 0.7, 1.1]],
+	GenMonde.B.MONTAGNE: [["sapin", 0.09, 0.8, 1.6], ["rocher", 0.04, 0.6, 2.0], ["rocher_grand", 0.012, 0.6, 1.6], ["bouleau", 0.015, 0.8, 1.2]],
+	GenMonde.B.ENCHANTEE: [["champi_geant", 0.06, 0.7, 1.7], ["champi_geant_t", 0.07, 0.7, 1.6], ["cristaux", 0.04, 0.6, 1.9],
+		["arbre_magique", 0.07, 0.8, 1.5], ["arbre_sombre", 0.03, 0.8, 1.4]],
 }
+const BAS := {
+	GenMonde.B.PRAIRIE: [["fleurs", 0.18, 0.8, 1.5], ["herbe_haute", 0.14, 0.7, 1.3], ["pierres", 0.02, 0.7, 1.4], ["champignons", 0.006, 0.8, 1.3]],
+	GenMonde.B.FORET: [["fougere", 0.32, 0.7, 1.6], ["buisson", 0.04, 0.6, 1.1], ["champignons", 0.04, 0.8, 1.4], ["souche", 0.025, 0.7, 1.3],
+		["tronc_couche", 0.015, 0.7, 1.2], ["pierres", 0.03, 0.7, 1.4], ["herbe_haute", 0.1, 0.6, 1.1], ["fleurs", 0.04, 0.7, 1.2]],
+	GenMonde.B.MARAIS: [["roseaux", 0.12, 0.8, 1.4], ["herbe_haute", 0.15, 0.8, 1.5], ["fougere", 0.08, 0.7, 1.4], ["champignons", 0.04, 0.8, 1.4],
+		["souche", 0.02, 0.7, 1.2], ["tronc_couche", 0.02, 0.7, 1.2]],
+	GenMonde.B.DESERT: [["pierres", 0.05, 0.7, 1.6], ["herbe_haute", 0.01, 0.5, 0.9]],
+	GenMonde.B.TOUNDRA: [["pierres", 0.04, 0.7, 1.5], ["herbe_haute", 0.02, 0.5, 0.9]],
+	GenMonde.B.MONTAGNE: [["pierres", 0.08, 0.7, 1.8], ["herbe_haute", 0.12, 0.6, 1.0], ["fleurs", 0.06, 0.6, 1.1], ["fougere", 0.05, 0.6, 1.2]],
+	GenMonde.B.ENCHANTEE: [["fleurs", 0.18, 0.8, 1.6], ["champignons", 0.08, 0.8, 1.6], ["fougere", 0.06, 0.7, 1.4], ["herbe_haute", 0.05, 0.7, 1.2]],
+}
+## distance d'affichage et contour par objet (par défaut : 1000 m, contour)
+const PORTEE := {"fleurs": 140.0, "herbe_haute": 140.0, "pierres": 120.0, "champignons": 110.0, "fougere": 200.0, "souche": 260.0,
+	"tronc_couche": 300.0, "buisson": 380.0, "buisson_fleuri": 380.0, "roseaux": 220.0, "nenuphar": 220.0}
+const SANS_CONTOUR := ["fleurs", "herbe_haute", "pierres", "champignons", "roseaux", "nenuphar"]
+## Faune par biome : [espèce, poids, taille du groupe min, max]
+const FAUNE := {
+	GenMonde.B.PRAIRIE: [["lapin", 3.0, 1, 3], ["renard", 1.0, 1, 1], ["cerf", 1.0, 2, 3]],
+	GenMonde.B.FORET: [["cerf", 3.0, 2, 4], ["sanglier", 2.0, 1, 3], ["renard", 1.5, 1, 1], ["ours", 0.6, 1, 1], ["lapin", 1.5, 1, 2]],
+	GenMonde.B.MARAIS: [["sanglier", 2.0, 1, 3], ["lapin", 1.0, 1, 2]],
+	GenMonde.B.DESERT: [["lapin", 1.0, 1, 2], ["renard", 0.5, 1, 1]],
+	GenMonde.B.TOUNDRA: [["renard", 1.5, 1, 2], ["cerf", 1.5, 2, 3]],
+	GenMonde.B.MONTAGNE: [["cerf", 1.5, 1, 3], ["ours", 1.0, 1, 1], ["lapin", 1.0, 1, 2]],
+	GenMonde.B.ENCHANTEE: [["lapin", 2.0, 2, 3], ["cerf", 2.0, 1, 3]],
+}
+const NB_ANIMAUX := 55
+const NB_NUEES := 7
 const MAISONS := ["maison_a", "maison_b", "maison_c", "maison_a", "maison_b", "maison_c", "maison_pierre"]
 
 var gen: GenMonde
@@ -44,6 +70,11 @@ var _yaw := 0.0
 var _pitch := -0.3
 var _t := 0.0
 var _batis: Array = []                 # [position Vector2, rayon] des bâtiments déjà posés
+var herbe: Herbe
+var _animaux: Array[Animal] = []
+var _nuees: Array = []                 # [centre Vector3, Array[Animal]]
+var _t_faune := 0.0
+var _rng_faune := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -78,6 +109,8 @@ func construire(graine: int) -> void:
 	_iles.clear()
 	_pales.clear()
 	_batis.clear()
+	_animaux.clear()
+	_nuees.clear()
 	gen = GenMonde.new(graine)
 	gen.generer()
 	var t0 := Time.get_ticks_msec()
@@ -85,8 +118,14 @@ func construire(graine: int) -> void:
 	_eau()
 	_ville()
 	_campagne()
+	_cascades()
 	_vegetation()
 	_iles_flottantes()
+	if herbe == null:
+		herbe = Herbe.new()
+		add_child(herbe)
+	herbe.preparer(gen)
+	_rng_faune.seed = graine + 99
 	print("monde construit en %d ms" % (Time.get_ticks_msec() - t0))
 	_carte()
 	_placer_camera(Vector3(170, gen.h_ville + 90, 210), Vector3(0, gen.h_ville, 0))
@@ -399,69 +438,81 @@ func _campagne() -> void:
 func _vegetation() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen.graine + 5
-	var lots := {}            # "région:objet" -> Array[Transform3D]
+	var lots := {}            # "région:objet" -> [Array[Transform3D], Array[Color]]
 	var N := GenMonde.N
 	var demi := GenMonde.TAILLE * 0.5
 	for j in N - 1:
 		for i in N - 1:
 			var k := j * N + i
-			if gen.marque[k] != 0:
+			var m: int = gen.marque[k]
+			if m != 0 and m != 4:
 				continue
-			var x := -demi + (i + rng.randf()) * GenMonde.PAS
-			var z := -demi + (j + rng.randf()) * GenMonde.PAS
-			var r := Vector2(x, z).length()
-			if r < GenMonde.R_PLATEAU:
-				continue
-			var hh := gen.hauteur(x, z)
 			var b: int = gen.biome[k]
-			var p := -1.0
-			var liste: Array = FLORE[b]
-			# roseaux au bord de l'eau, partout
-			if hh > GenMonde.NIVEAU_EAU - 0.3 and hh < GenMonde.NIVEAU_EAU + 0.8 and rng.randf() < 0.12:
-				_ajouter(lots, "roseaux", x, z, hh, rng, 0.8, 1.3)
-				continue
-			if hh < GenMonde.NIVEAU_EAU + 0.4:
-				continue
-			for e in liste:
-				if rng.randf() >= float(e[1]):
+			for etage in 2:
+				var x := -demi + (i + rng.randf()) * GenMonde.PAS
+				var z := -demi + (j + rng.randf()) * GenMonde.PAS
+				if Vector2(x, z).length() < GenMonde.R_PLATEAU:
 					continue
-				var nom: String = e[0]
-				if p < 0.0:
-					p = gen.pente(x, z)
-				if p > 0.9 and nom != "rocher" and nom != "rocher_grand":
+				var hh := gen.hauteur(x, z)
+				# bord de l'eau : roseaux et nénuphars
+				if etage == 1 and hh > GenMonde.NIVEAU_EAU - 1.5 and hh < GenMonde.NIVEAU_EAU + 0.8:
+					var r := rng.randf()
+					if hh < GenMonde.NIVEAU_EAU - 0.3 and r < 0.08 and b != GenMonde.B.DESERT and b != GenMonde.B.TOUNDRA:
+						_ajouter(lots, "nenuphar", x, z, GenMonde.NIVEAU_EAU + 0.05, rng, 0.8, 1.4)
+					elif hh >= GenMonde.NIVEAU_EAU - 0.3 and r < 0.3:
+						_ajouter(lots, "roseaux", x, z, hh, rng, 0.8, 1.4)
 					continue
-				if hh > 72.0 and nom == "sapin":
-					nom = "sapin_neige"
-				if b == GenMonde.B.DESERT and nom == "cactus" and hh < GenMonde.NIVEAU_EAU + 2.0:
-					nom = "palmier"
-				_ajouter(lots, nom, x, z, hh, rng, float(e[2]), float(e[3]))
-				break
+				if hh < GenMonde.NIVEAU_EAU + 0.4:
+					continue
+				if m == 4 and etage == 0:
+					continue          # pas d'arbres dans les champs, mais des fleurs sur les bords
+				var liste: Array = (HAUT if etage == 0 else BAS)[b]
+				var p := -1.0
+				var tirage := rng.randf()
+				var cumul := 0.0
+				for e in liste:
+					cumul += float(e[1])
+					if tirage >= cumul:
+						continue
+					var nom: String = e[0]
+					if p < 0.0:
+						p = gen.pente(x, z)
+					if p > 0.9 and not nom.begins_with("rocher") and nom != "pierres":
+						break
+					if hh > 66.0 and nom == "sapin":
+						nom = "sapin_neige"
+					if b == GenMonde.B.DESERT and nom == "cactus" and hh < GenMonde.NIVEAU_EAU + 2.5:
+						nom = "palmier"
+					_ajouter(lots, nom, x, z, hh, rng, float(e[2]), float(e[3]))
+					break
+	# nénuphars sur les lacs perchés et les bassins
+	for c in gen.cascades:
+		for eau in [c.lac, c.bassin]:
+			if (eau as Array).is_empty():
+				continue
+			var ce: Vector3 = eau[0]
+			for n in 5:
+				var a := rng.randf() * TAU
+				var d := rng.randf_range(2.0, float(eau[1]) * 0.8)
+				_ajouter(lots, "nenuphar", ce.x + cos(a) * d, ce.z + sin(a) * d, ce.y + 0.05, rng, 0.7, 1.2)
 	var total := 0
 	for cle in lots:
-		var morceaux := String(cle).split(":")
-		var nom := morceaux[1]
-		var contour := true
-		var portee := 900.0
-		for b in FLORE:
-			for e in FLORE[b]:
-				if e[0] == nom:
-					contour = e[4]
-					portee = e[5]
-		if nom == "roseaux":
-			contour = false
-			portee = 200.0
-		if nom == "palmier":
-			portee = 700.0
-		var ts: Array = lots[cle]
+		var nom := String(cle).split(":")[1]
+		var contour := not (nom in SANS_CONTOUR)
+		var donnees: Array = lots[cle]
+		var ts: Array = donnees[0]
+		var cs: Array = donnees[1]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
 		mm.mesh = _mesh_toon(nom, contour)
 		mm.instance_count = ts.size()
 		for i in ts.size():
 			mm.set_instance_transform(i, ts[i])
+			mm.set_instance_color(i, cs[i])
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.visibility_range_end = portee
+		mmi.visibility_range_end = PORTEE.get(nom, 1000.0)
 		mmi.visibility_range_end_margin = 20.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if not contour:
@@ -475,12 +526,223 @@ func _ajouter(lots: Dictionary, nom: String, x: float, z: float, hh: float, rng:
 	var reg := "%d_%d" % [int(floor(x / REGION)), int(floor(z / REGION))]
 	var cle := reg + ":" + nom
 	if not lots.has(cle):
-		lots[cle] = []
+		lots[cle] = [[], []]
 	var s := rng.randf_range(e0, e1)
 	var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.9, 1.15), s))
 	# légère inclinaison (rien n'est parfaitement droit dans un dessin animé)
 	b = Basis(Vector3(1, 0, 0), rng.randf_range(-0.06, 0.06)) * b
-	(lots[cle] as Array).append(Transform3D(b, Vector3(x, hh - 0.15 * s, z)))
+	(lots[cle][0] as Array).append(Transform3D(b, Vector3(x, hh - 0.15 * s, z)))
+	# chaque plante a sa teinte : un peu plus claire, plus sombre, plus jaune ou plus bleue
+	var t := Color.from_hsv(rng.randf_range(0.08, 0.3), rng.randf_range(0.0, 0.18), rng.randf_range(0.86, 1.12))
+	(lots[cle][1] as Array).append(t)
+
+
+func _cascades() -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/cascade.gdshader")
+	var eau := ShaderMaterial.new()
+	eau.shader = load("res://shaders/eau_toon.gdshader")
+	for c in gen.cascades:
+		var haut: Vector3 = c.haut
+		var bas: Vector3 = c.bas
+		var dirn: Vector2 = c.dir
+		var d3 := Vector3(dirn.x, 0, dirn.y)
+		var cote := Vector3(-dirn.y, 0, dirn.x)
+		var hor := Vector2(bas.x - haut.x, bas.z - haut.z).dot(dirn)
+		hor = clampf(hor * 0.35, 1.0, 4.0)
+		var L: float = c.largeur
+		# ruban : l'eau quitte le bord en avançant puis tombe presque droit (courbe de dessin animé)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var n := 16
+		var pts: Array[Vector3] = []
+		for i in n + 1:
+			var t := float(i) / n
+			var av := (1.0 - pow(1.0 - t, 3.0)) * hor
+			pts.append(haut + d3 * (0.3 + av) + Vector3.UP * (bas.y - haut.y) * pow(t, 1.35))
+		for i in n:
+			var w0 := L * (1.0 + 0.3 * float(i) / n)
+			var w1 := L * (1.0 + 0.3 * float(i + 1) / n)
+			var a0 := pts[i] - cote * w0 * 0.5
+			var b0 := pts[i] + cote * w0 * 0.5
+			var a1 := pts[i + 1] - cote * w1 * 0.5
+			var b1 := pts[i + 1] + cote * w1 * 0.5
+			var v0 := float(i) / n
+			var v1 := float(i + 1) / n
+			for q in [[a0, Vector2(0, v0)], [b0, Vector2(1, v0)], [a1, Vector2(0, v1)], [b0, Vector2(1, v0)], [b1, Vector2(1, v1)], [a1, Vector2(0, v1)]]:
+				st.set_uv(q[1])
+				st.set_normal(d3)
+				st.add_vertex(q[0])
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_decor.add_child(mi)
+		# écume et embruns au pied
+		_embruns(pts[n], L)
+		# lac perché, canal, bassin
+		if not (c.lac as Array).is_empty():
+			_disque_eau(c.lac[0], float(c.lac[1]), eau)
+		if not (c.canal as Array).is_empty():
+			var a: Vector3 = c.canal[0]
+			var b: Vector3 = c.canal[1]
+			var pm := MeshInstance3D.new()
+			var plan := PlaneMesh.new()
+			plan.size = Vector2(5.0, a.distance_to(b) + 2.0)
+			pm.mesh = plan
+			pm.material_override = mat
+			_decor.add_child(pm)
+			pm.position = (a + b) * 0.5
+			pm.rotation.y = atan2(dirn.x, dirn.y)
+		if not (c.bassin as Array).is_empty():
+			_disque_eau(c.bassin[0], float(c.bassin[1]), eau)
+	print("cascades : %d" % gen.cascades.size())
+
+
+func _disque_eau(centre: Vector3, rayon: float, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = rayon
+	cy.bottom_radius = rayon * 0.9
+	cy.height = 0.2
+	cy.radial_segments = 16
+	mi.mesh = cy
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_decor.add_child(mi)
+	mi.position = centre - Vector3(0, 0.1, 0)
+
+
+func _embruns(pos: Vector3, largeur: float) -> void:
+	var gp := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(largeur * 0.6, 0.3, 1.5)
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 50.0
+	pm.initial_velocity_min = 1.5
+	pm.initial_velocity_max = 4.5
+	pm.gravity = Vector3(0, -3.0, 0)
+	pm.scale_min = 0.8
+	pm.scale_max = 2.2
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.75))
+	g.set_color(1, Color(1, 1, 1, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	pm.color_ramp = gt
+	gp.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(1.0, 1.0)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _rond()
+	q.material = m
+	gp.draw_pass_1 = q
+	gp.amount = 70
+	gp.lifetime = 1.4
+	gp.visibility_aabb = AABB(Vector3(-10, -2, -10), Vector3(20, 14, 20))
+	_decor.add_child(gp)
+	gp.position = pos + Vector3(0, 0.3, 0)
+
+
+var _tex_rond: Texture2D
+
+
+func _rond() -> Texture2D:
+	if _tex_rond == null:
+		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		for y in 32:
+			for x in 32:
+				var d := Vector2(x - 15.5, y - 15.5).length() / 15.5
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d, 0.0, 1.0) * 1.4))
+		_tex_rond = ImageTexture.create_from_image(img)
+	return _tex_rond
+
+
+# ---------------------------------------------------------------------------------------------- faune
+
+func _faune(dt: float, force := false) -> void:
+	_t_faune -= dt
+	if _t_faune > 0.0 and not force:
+		return
+	_t_faune = 0.5
+	var o := cam.global_position
+	var o2 := Vector2(o.x, o.z)
+	# trop loin : on retire
+	for a in _animaux.duplicate():
+		if not is_instance_valid(a) or Vector2(a.position.x, a.position.z).distance_to(o2) > 230.0:
+			if is_instance_valid(a):
+				a.queue_free()
+			_animaux.erase(a)
+	var essais := 0
+	while _animaux.size() < NB_ANIMAUX and essais < (60 if force else 6):
+		essais += 1
+		var ang := _rng_faune.randf() * TAU
+		var p := o2 + Vector2(cos(ang), sin(ang)) * _rng_faune.randf_range(25.0 if force else 70.0, 170.0)
+		if p.length() < GenMonde.R_VILLE + 10.0 or absf(p.x) > 700.0 or absf(p.y) > 700.0:
+			continue
+		var hh := gen.hauteur(p.x, p.y)
+		if hh < GenMonde.NIVEAU_EAU + 0.5 or gen.pente(p.x, p.y) > 0.8:
+			continue
+		var k := gen.idx(p.x, p.y)
+		var esp: String
+		var g0 := 1
+		var g1 := 1
+		if gen.marque[k] == 4 or (p.length() < 330.0 and _rng_faune.randf() < 0.35):
+			esp = "mouton"
+			g0 = 4
+			g1 = 8
+		else:
+			var table: Array = FAUNE[gen.biome[k]]
+			var tot := 0.0
+			for e in table:
+				tot += float(e[1])
+			var r := _rng_faune.randf() * tot
+			for e in table:
+				r -= float(e[1])
+				if r <= 0.0:
+					esp = e[0]
+					g0 = e[2]
+					g1 = e[3]
+					break
+		for n in _rng_faune.randi_range(g0, g1):
+			var q := p + Vector2(_rng_faune.randf_range(-5, 5), _rng_faune.randf_range(-5, 5))
+			if gen.hauteur(q.x, q.y) < GenMonde.NIVEAU_EAU + 0.5:
+				continue
+			var a := Animal.new()
+			_decor.add_child(a)
+			a.position = Vector3(q.x, gen.hauteur(q.x, q.y), q.y)
+			a.preparer(esp, gen, cam, _rng_faune)
+			_animaux.append(a)
+	# nuées d'oiseaux
+	for nu in _nuees.duplicate():
+		var c: Vector3 = nu[0]
+		if Vector2(c.x, c.z).distance_to(o2) > 260.0:
+			for a in nu[1]:
+				if is_instance_valid(a):
+					(a as Node).queue_free()
+			_nuees.erase(nu)
+	while _nuees.size() < NB_NUEES:
+		var ang := _rng_faune.randf() * TAU
+		var p := o2 + Vector2(cos(ang), sin(ang)) * _rng_faune.randf_range(30.0, 200.0)
+		var c := Vector3(p.x, maxf(gen.hauteur(p.x, p.y), GenMonde.NIVEAU_EAU) + _rng_faune.randf_range(18.0, 55.0), p.y)
+		var oiseaux: Array = []
+		var esp := "oiseau" if _rng_faune.randf() < 0.6 else "oiseau_r"
+		var rayon := _rng_faune.randf_range(12.0, 35.0)
+		for n in _rng_faune.randi_range(5, 11):
+			var a := Animal.new()
+			_decor.add_child(a)
+			a.nuee_centre = c
+			a.nuee_rayon = rayon
+			a.preparer(esp, gen, cam, _rng_faune)
+			a.position = c + Vector3(rayon, 0, 0).rotated(Vector3.UP, _rng_faune.randf() * TAU)
+			a.scale = Vector3.ONE * 1.6
+			oiseaux.append(a)
+		_nuees.append([c, oiseaux])
 
 
 func _iles_flottantes() -> void:
@@ -643,6 +905,10 @@ func _process(dt: float) -> void:
 	if Input.is_physical_key_pressed(KEY_CTRL):
 		v.y -= 1
 	var vit := 120.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 30.0
+	if herbe:
+		herbe.suivre(cam.position)
+	if gen:
+		_faune(dt)
 	cam.rotation = Vector3(_pitch, _yaw, 0)
 	var dep := (cam.global_basis * Vector3(v.x, 0, v.z)) + Vector3.UP * v.y
 	cam.position += dep * vit * dt
@@ -657,11 +923,21 @@ func _process(dt: float) -> void:
 # ---------------------------------------------------------------------------------------------- captures
 
 func _photo(dossier: String, nom: String) -> void:
+	herbe.suivre(cam.position, true)
+	_faune(0.0, true)
 	for i in 3:
 		await get_tree().process_frame
+	await get_tree().create_timer(0.6).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dossier.path_join(nom + ".png"))
 	print("capture : ", nom)
+
+
+## Au ras du sol, regard presque à l'horizontale
+func _au_sol(p: Vector2, vers: Vector2, hauteur_oeil := 1.7) -> void:
+	var y := maxf(gen.hauteur(p.x, p.y), GenMonde.NIVEAU_EAU) + hauteur_oeil
+	var c := p + vers.normalized() * 20.0
+	_placer_camera(Vector3(p.x, y, p.y), Vector3(c.x, maxf(gen.hauteur(c.x, c.y), GenMonde.NIVEAU_EAU) + hauteur_oeil * 0.6, c.y))
 
 
 ## Trouve un endroit bien typé d'un biome (loin de la ville, au-dessus de l'eau)
@@ -686,40 +962,91 @@ func _trouver(b: int) -> Vector2:
 
 func _captures(dossier: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dossier)
+	if "--animaux" in OS.get_cmdline_user_args():
+		await _capture_animaux(dossier)
+		get_tree().quit()
+		return
 	_image_carte.resize(800, 800, Image.INTERPOLATE_NEAREST)
 	_image_carte.save_png(dossier.path_join("carte.png"))
 	var hv := gen.h_ville
 	await get_tree().create_timer(0.5).timeout
 	_placer_camera(Vector3(170, hv + 95, 200), Vector3(0, hv, -5))
 	await _photo(dossier, "v1_ville")
-	var porte: Vector2 = gen.portes[0][0]
-	var dehors := porte * 1.6
-	_placer_camera(Vector3(dehors.x, gen.hauteur(dehors.x, dehors.y) + 4.0, dehors.y), Vector3(porte.x, hv + 6.0, porte.y))
-	await _photo(dossier, "v2_porte")
-	_placer_camera(Vector3(8, hv + 5.5, 50), Vector3(0, hv + 3.0, 10))
-	await _photo(dossier, "v3_place")
-	_placer_camera(Vector3(30, hv + 14, -6), Vector3(0, hv + 14, -52))
-	await _photo(dossier, "v4_chateau")
-	var c := Vector2(1, 1).normalized() * 230.0
-	_placer_camera(Vector3(c.x * 0.6, hv + 45, c.y * 0.6), Vector3(c.x * 1.3, hv, c.y * 1.3))
-	await _photo(dossier, "v5_campagne")
-	var noms := ["foret", "marais", "desert", "toundra", "montagne", "enchantee"]
-	var bs := [GenMonde.B.FORET, GenMonde.B.MARAIS, GenMonde.B.DESERT, GenMonde.B.TOUNDRA, GenMonde.B.MONTAGNE, GenMonde.B.ENCHANTEE]
+	# prairie au ras du sol : herbe dense, fleurs, animaux
+	var pp := _trouver(GenMonde.B.PRAIRIE)
+	if pp != Vector2.INF:
+		_au_sol(pp, -pp)
+		await _photo(dossier, "s1_prairie")
+	var pf := _trouver(GenMonde.B.FORET)
+	if pf != Vector2.INF:
+		_au_sol(pf, Vector2(1, 0.3))
+		await _photo(dossier, "s2_sous_bois")
+		_placer_camera(Vector3(pf.x - 60, gen.hauteur(pf.x, pf.y) + 35, pf.y - 60), Vector3(pf.x, gen.hauteur(pf.x, pf.y), pf.y))
+		await _photo(dossier, "b_foret")
+	# cascades
+	var nc := 0
+	for c in gen.cascades:
+		if nc >= 3:
+			break
+		var haut: Vector3 = c.haut
+		var bas: Vector3 = c.bas
+		var d: Vector2 = c.dir
+		var o := Vector2(bas.x, bas.z) + d * 38.0 + Vector2(-d.y, d.x) * 12.0
+		var yo := maxf(gen.hauteur(o.x, o.y), GenMonde.NIVEAU_EAU) + 6.0
+		_placer_camera(Vector3(o.x, yo, o.y), (haut + bas) * 0.5)
+		await _photo(dossier, "c%d_cascade" % nc)
+		nc += 1
+	if gen.plateaux.size() > 0:
+		var pl: Vector2 = gen.plateaux[0][0]
+		var hp := gen.hauteur(pl.x, pl.y)
+		_placer_camera(Vector3(pl.x + 150, hp + 70, pl.y + 150), Vector3(pl.x, hp - 10, pl.y))
+		await _photo(dossier, "c_plateau")
+	var noms := ["marais", "desert", "toundra", "montagne", "enchantee"]
+	var bs := [GenMonde.B.MARAIS, GenMonde.B.DESERT, GenMonde.B.TOUNDRA, GenMonde.B.MONTAGNE, GenMonde.B.ENCHANTEE]
 	for i in bs.size():
 		var p := _trouver(bs[i])
 		if p == Vector2.INF:
 			print("pas de biome ", noms[i], " dans ce monde")
 			continue
-		var dirn := (p - Vector2.ZERO).normalized()
-		var o := p - dirn * 70.0
-		var ho := maxf(gen.hauteur(o.x, o.y), GenMonde.NIVEAU_EAU) + 22.0
-		_placer_camera(Vector3(o.x, ho, o.y), Vector3(p.x, gen.hauteur(p.x, p.y) + 4.0, p.y))
+		_au_sol(p - p.normalized() * 30.0, p.normalized(), 2.5)
 		await _photo(dossier, "b_" + noms[i])
-	if _iles.size() > 0:
-		var il: Node3D = _iles[0][0]
-		var ip := il.global_position
-		_placer_camera(ip + Vector3(45, 5, 45), ip + Vector3(0, -4, 0))
-		await _photo(dossier, "v6_ile")
+	await _capture_animaux(dossier)
 	_placer_camera(Vector3(0, 620, 820), Vector3(0, 0, 0))
 	await _photo(dossier, "v7_ensemble")
 	get_tree().quit()
+
+
+func _capture_animaux(dossier: String) -> void:
+	# animaux de près, sur un pré dégagé (terre ferme, pente douce)
+	var o := Vector2.INF
+	for essai in 400:
+		var q := Vector2(randf_range(-600, 600), randf_range(-600, 600))
+		if q.length() < 160.0 or not (gen.biome_en(q.x, q.y) in [GenMonde.B.PRAIRIE, GenMonde.B.FORET]):
+			continue
+		var ok := true
+		for dj in range(-2, 3):
+			for di in range(-2, 3):
+				var r := q + Vector2(di, dj) * 5.0
+				if gen.hauteur(r.x, r.y) < GenMonde.NIVEAU_EAU + 1.0 or gen.pente(r.x, r.y) > 0.45 or gen.marque[gen.idx(r.x, r.y)] in [1, 2, 3, 5]:
+					ok = false
+		if ok:
+			o = q
+			break
+	if o != Vector2.INF:
+		_au_sol(o, Vector2(1, 0), 1.3)
+		var avant := Vector2(-sin(_yaw), -cos(_yaw))
+		var droite := Vector2(-avant.y, avant.x)
+		var esp := ["cerf", "renard", "lapin", "sanglier", "ours", "mouton", "lapin"]
+		for i in esp.size():
+			var q := o + avant * (6.5 + (i % 3) * 2.5) + droite * (-6.0 + i * 2.0)
+			var a := Animal.new()
+			_decor.add_child(a)
+			a.position = Vector3(q.x, gen.hauteur(q.x, q.y), q.y)
+			a.preparer(esp[i], gen, null, _rng_faune)
+			a.rotation.y = atan2(droite.x, droite.y) + (PI if i % 2 else 0.0)
+			if i == 2 or i == 5:
+				a.etat = "marche"
+				a._cible = q + droite * 10.0
+				a._duree = 10.0
+			_animaux.append(a)
+		await _photo(dossier, "f_animaux")
