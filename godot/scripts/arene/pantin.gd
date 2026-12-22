@@ -166,9 +166,12 @@ func eclater(parent: Node, force: Vector3) -> void:
 		var copie := p.duplicate() as Node3D
 		parent.add_child(copie)
 		copie.global_transform = p.global_transform
+		var ech := copie.scale
+		var gros := maxf(global_basis.get_scale().y, 1.0)          # les morceaux d'un géant volent plus loin et restent plus longtemps
 		var dirn := (p.global_position - global_position + Vector3.UP * 0.6).normalized()
 		var v := dirn * randf_range(3.0, 6.0) + force * 0.4 + Vector3.UP * randf_range(2.0, 5.0)
-		var rot := Vector3(randf_range(-12, 12), randf_range(-12, 12), randf_range(-12, 12))
+		v *= sqrt(gros)
+		var rot := Vector3(randf_range(-12, 12), randf_range(-12, 12), randf_range(-12, 12)) / gros
 		var etat := {"v": v, "t": 0.0}
 		var tm := Timer.new()
 		tm.wait_time = 1.0 / 30.0
@@ -179,12 +182,13 @@ func eclater(parent: Node, force: Vector3) -> void:
 			etat.t += dt
 			etat.v.y -= 18.0 * dt
 			copie.global_position += etat.v * dt
-			if copie.global_position.y < 0.05:
-				copie.global_position.y = 0.05
+			var bas := Danger.sol(copie.global_position.x, copie.global_position.z) + 0.05
+			if copie.global_position.y < bas:
+				copie.global_position.y = bas
 				etat.v *= Vector3(0.6, -0.35, 0.6)
-			copie.rotation += rot * dt * maxf(1.0 - etat.t, 0.0)
-			if etat.t > 0.9:
-				copie.scale = Vector3.ONE * maxf(1.0 - (etat.t - 0.9) * 2.5, 0.01)
-			if etat.t > 1.3:
+			copie.rotation += rot * dt * maxf(1.0 - etat.t / gros, 0.0)
+			if etat.t > 0.9 * gros:
+				copie.scale = ech * maxf(1.0 - (etat.t - 0.9 * gros) * 2.5, 0.01)
+			if etat.t > 0.9 * gros + 0.4:
 				copie.queue_free())
 	visible = false

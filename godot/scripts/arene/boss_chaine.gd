@@ -5,9 +5,11 @@ extends Boss
 ##                     puis il se pose, essoufflé : c'est le moment de frapper
 ##   ver des sables    il nage sous le sable, jaillit sous tes pieds, crache, aspire le sol
 
-## [taille, écart entre anneaux, nombre d'anneaux, allongement d'un anneau]
+## [taille, écart entre anneaux, nombre d'anneaux, allongement d'un anneau], avant agrandissement.
+## Toutes les distances de ce fichier sont à cette échelle ; _g les agrandit et _l ralentit le temps.
 const FORMES := {"ryu": [1.75, 1.5, 28, 1.3], "ver": [2.5, 2.3, 13, 2.0]}
 
+var _fo: Array = []                      # la forme, agrandie
 var tete: Node3D
 var _mach: Node3D
 var _m0: Transform3D
@@ -37,7 +39,9 @@ var _derniere_attaque := ""
 
 
 func _monter() -> void:
-	var f: Array = FORMES[espece]
+	var f0: Array = FORMES[espece]
+	_fo = [f0[0] * _g, f0[1] * _g, f0[2], f0[3] * _g]
+	var f := _fo
 	var sc: PackedScene = load("res://assets/arsenal/lowpoly/boss/%s.glb" % espece)
 	var src := sc.instantiate()
 	var n: int = f[2]
@@ -63,7 +67,7 @@ func _monter() -> void:
 		_perle = _piece(src, "perle")
 	src.free()
 	_maillages.assign(find_children("*", "MeshInstance3D", true, false))
-	Toon.appliquer(self, 0.02, false, true, 0.0 if espece == "ryu" else 0.05)
+	Toon.appliquer(self, 0.02, false, true, 0.0 if espece == "ryu" else 0.05 / (_g * 0.6))
 	if espece == "ryu":
 		# noir total : un mince liseré froid et un éclat de laque dessinent les formes
 		for m in _maillages:
@@ -99,7 +103,7 @@ func _ajouter_corps(n: Node3D, r: float) -> void:
 	b.top_level = true
 	var cs := CollisionShape3D.new()
 	var s := SphereShape3D.new()
-	s.radius = r * float(FORMES[espece][0])
+	s.radius = r * float(_fo[0])
 	cs.shape = s
 	b.add_child(cs)
 	n.add_child(b)
@@ -114,16 +118,16 @@ func _ready() -> void:
 ## Enroulé dans son repaire (ryū) ou caché sous le sable (ver)
 func _replier() -> void:
 	_piste.clear()
-	var f: Array = FORMES[espece]
-	var L: float = f[1] * f[2] + 4.0
+	var f := _fo
+	var L: float = f[1] * f[2] + 4.0 * _g
 	var s := 0.0
 	while s < L:
 		if espece == "ryu":
-			var a := s / 6.5
-			_piste.append(Danger.au_sol(maison + Vector3(cos(a), 0, sin(a)) * (6.5 - s * 0.05)) + Vector3.UP * (1.1 + maxf(1.0 - s / 6.0, 0.0) * 0.8))
+			var a := s / (6.5 * _g)
+			_piste.append(Danger.au_sol(maison + Vector3(cos(a), 0, sin(a)) * (6.5 * _g - s * 0.05)) + Vector3.UP * (1.1 + maxf(1.0 - s / (6.0 * _g), 0.0) * 0.8) * _g)
 		else:
-			_piste.append(maison + Vector3(0, -6.0 - s * 0.2, s * 0.9))
-		s += 0.4
+			_piste.append(maison + Vector3(0, -6.0 * _g - s * 0.2, s * 0.9))
+		s += 0.4 * _g
 	global_position = _piste[0]
 	_cap = (_piste[0] - _piste[1]).normalized()
 	_enfiler()
@@ -154,7 +158,7 @@ func _fragilite() -> float:
 
 
 func _sous() -> bool:
-	return tete.global_position.y < Danger.sol(tete.global_position.x, tete.global_position.z) - 1.0 and _anneaux[4].global_position.y < Danger.sol(_anneaux[4].global_position.x, _anneaux[4].global_position.z) - 0.8
+	return tete.global_position.y < Danger.sol(tete.global_position.x, tete.global_position.z) - _g and _anneaux[4].global_position.y < Danger.sol(_anneaux[4].global_position.x, _anneaux[4].global_position.z) - 0.8 * _g
 
 
 func _clignoter() -> void:
@@ -170,12 +174,27 @@ func _clignoter() -> void:
 
 
 func _process(dt: float) -> void:
+	_degager_vue()
 	if _flash_t > 0.0:
 		_flash_t -= dt
 		if _flash_t <= 0.0:
 			for m in _maillages:
 				if is_instance_valid(m):
 					m.material_overlay = null
+
+
+## Les anneaux qui passent sur la caméra, ou entre elle et le héros, s'effacent
+func _degager_vue() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or joueur == null or etat == "agonie":
+		return
+	var a := cam.global_position
+	var b := joueur.global_position + Vector3.UP * 1.2
+	for i in _anneaux.size():
+		var p := _anneaux[i].global_position
+		var r := _profil[i] * float(_fo[0])
+		var cache := a.distance_to(b) < 40.0 and Geometry3D.get_closest_point_to_segment(p, a, b).distance_to(p) < r
+		(_anneaux[i].get_child(0) as Node3D).visible = not cache
 
 
 # ---------------------------------------------------------------- la chaîne
@@ -193,23 +212,23 @@ func _avancer_tete(dt: float, but: Vector3, vitesse: float, virage: float) -> vo
 			var pas := minf(virage * dt, a)
 			_roulis = lerpf(_roulis, clampf(axe.y * a * 1.2, -0.7, 0.7), 1.0 - exp(-dt * 3.0))
 			_cap = _cap.rotated(axe.normalized(), pas).normalized()
-	_poser_tete(global_position + _cap * _allure * dt)
+	_poser_tete(global_position + _cap * _allure * dt * _g)
 
 
 func _poser_tete(p: Vector3) -> void:
 	if _bas > -50.0:
-		p.y = maxf(p.y, Danger.sol(p.x, p.z) + _bas)
+		p.y = maxf(p.y, Danger.sol(p.x, p.z) + _bas * _g)
 	global_position = p
-	if _piste.is_empty() or _piste[0].distance_to(p) > 0.35:
+	if _piste.is_empty() or _piste[0].distance_to(p) > 0.35 * _g:
 		_piste.insert(0, p)
-		var maxi_ := int((float(FORMES[espece][1]) * float(FORMES[espece][2]) + 6.0) / 0.35)
+		var maxi_ := int((float(_fo[1]) * float(_fo[2]) + 6.0 * _g) / (0.35 * _g))
 		if _piste.size() > maxi_:
 			_piste.resize(maxi_)
 
 
 ## Chaque anneau à sa distance le long du chemin, orienté vers celui qui le précède
 func _enfiler() -> void:
-	var f: Array = FORMES[espece]
+	var f := _fo
 	var ech: float = f[0]
 	var ecart: float = f[1]
 	# tête
@@ -234,7 +253,7 @@ func _enfiler() -> void:
 	var devant := global_position
 	var cible := ecart * (0.95 if espece == "ryu" else 0.75)
 	while i < _anneaux.size():
-		var b: Vector3 = _piste[k] if k < _piste.size() else a - _cap * 0.35
+		var b: Vector3 = _piste[k] if k < _piste.size() else a - _cap * 0.35 * _g
 		var d := a.distance_to(b)
 		if s + d >= cible and d > 0.0001:
 			var p := a.lerp(b, (cible - s) / d)
@@ -242,7 +261,7 @@ func _enfiler() -> void:
 				# l'onde parcourt le corps même quand la tête s'arrête
 				var u := i / float(_anneaux.size())
 				var cote := (devant - p).cross(Vector3.UP).normalized()
-				p += (1.0 - 0.75 * _calme) * (cote * sin(i * 0.5 - _t * 3.0) * 0.9 + Vector3.UP * cos(i * 0.42 - _t * 2.3) * 0.45) * smoothstep(0.0, 0.3, u)
+				p += _g * (1.0 - 0.75 * _calme) * (cote * sin(i * 0.5 - _t * 3.0) * 0.9 + Vector3.UP * cos(i * 0.42 - _t * 2.3) * 0.45) * smoothstep(0.0, 0.3, u)
 				p.y = maxf(p.y, Danger.sol(p.x, p.z) + 0.75 * _profil[i] * ech)
 			var g := _profil[i] * ech
 			var dir := devant - p
@@ -264,7 +283,7 @@ func _enfiler() -> void:
 		(x[0] as Node3D).global_transform = Transform3D((o.global_basis.orthonormalized() * Basis(Vector3.RIGHT, bat) * Basis(Vector3.BACK, x[3] * -0.25)).scaled(Vector3.ONE * g2), o.global_position + o.global_basis.x.normalized() * x[3] * 0.75 * ech + o.global_basis.y.normalized() * -0.25 * ech)
 	if _perle:
 		var o2: Node3D = _pattes[0][0]
-		_perle.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * (1.7 + sin(_t * 5.0) * 0.12)), o2.global_transform * Vector3(-0.95, -1.75, 0.6))
+		_perle.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * _g * (1.7 + sin(_t * 5.0) * 0.12)), o2.global_transform * Vector3(-0.95, -1.75, 0.6))
 	for c in _corps:
 		c.global_position = (c.get_parent() as Node3D).global_position
 
@@ -283,7 +302,8 @@ func _frotter(k: float, force: float, jusqua := 99) -> void:
 	for i in mini(_corps.size(), jusqua):
 		var b := _corps[i]
 		var r: float = ((b.get_child(0) as CollisionShape3D).shape as SphereShape3D).radius
-		if b.global_position.distance_to(h) < r + 0.6:
+		var ec := h - b.global_position
+		if Vector2(ec.x, ec.z).length() < r + 0.6 and absf(ec.y) < r + 2.0:
 			_a_touche = true
 			var d := h - b.global_position
 			d.y = 0.0
@@ -298,7 +318,7 @@ func _sommeil(dt: float) -> void:
 		_gueule = 0.1 + 0.1 * sin(_t * 1.2)
 		_enfiler()
 	elif not _piste.is_empty() and fmod(_t, 1.5) < dt:
-		Vfx.gerbe(get_parent(), Danger.au_sol(maison + Vector3(cos(_t) * 5.0, 0, sin(_t) * 5.0)), "poussiere", 10, 1.0)
+		Vfx.gerbe(get_parent(), Danger.au_sol(maison + Vector3(cos(_t) * 5.0, 0, sin(_t) * 5.0) * _g), "poussiere", 14, _g)
 
 
 func _dormir() -> void:
@@ -317,6 +337,7 @@ func _reveil() -> void:
 
 
 func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
+	dt /= _l
 	_at += dt * (1.15 if fureur else 1.0)
 	if action == "":                          # il vient d'enrager
 		_nouvelle("ronde")
@@ -356,19 +377,19 @@ func _ryu(dt: float) -> void:
 	_bas = 2.4
 	# une fumée noire s'échappe de ses naseaux et de son corps
 	if fmod(_t, 0.2) < dt:
-		Vfx.gerbe(get_parent(), _anneaux[randi() % 12].global_position, "fumee", 2, 0.7, Color(0.02, 0.02, 0.03))
+		Vfx.gerbe(get_parent(), _anneaux[randi() % 12].global_position, "fumee", 2, 0.7 * _g, Color(0.02, 0.02, 0.03))
 	match action:
 		"eveil":
 			# il se déroule et monte en spirale en rugissant
 			_angle += dt * 1.5 * _sens
-			_avancer_tete(dt, maison + Vector3(cos(_angle) * 14.0, 8.0 + _at * 5.0, sin(_angle) * 14.0), 15.0, 2.6)
+			_avancer_tete(dt, maison + Vector3(cos(_angle) * 14.0, 6.0 + _at * 3.5, sin(_angle) * 14.0) * _g, 15.0, 2.6)
 			_gueule = PosesBoss._c(0.3, 0.6, 1.8, 2.3, _at)
 			if _at > 3.2:
 				_nouvelle("ronde")
 		"ronde":
 			_angle = atan2(global_position.z - h.z, global_position.x - h.x) + 0.7 * _sens
 			var r := 21.0
-			_avancer_tete(dt, h + Vector3(cos(_angle) * r, 10.0 + sin(_t * 1.1) * 4.0, sin(_angle) * r), _vitesse * rap, 1.9)
+			_avancer_tete(dt, h + Vector3(cos(_angle) * r, 8.0 + sin(_t * 1.1) * 3.0, sin(_angle) * r) * _g, _vitesse * rap, 1.9)
 			if _at > (1.6 if fureur else 2.6):
 				_attaquer(["charge", "souffle", "foudre", "etau"])
 		"charge":
@@ -378,7 +399,7 @@ func _ryu(dt: float) -> void:
 		"foudre":
 			# il s'enroule haut dans le ciel, et la foudre noire tombe
 			_angle += dt * 1.7 * _sens
-			_avancer_tete(dt, h + Vector3(cos(_angle) * 9.0, 19.0, sin(_angle) * 9.0), _vitesse * 1.1, 3.0)
+			_avancer_tete(dt, h + Vector3(cos(_angle) * 10.0, 14.0, sin(_angle) * 10.0) * _g, _vitesse * 1.1, 3.0)
 			_gueule = 0.6
 			if _passe(0.6):
 				Bruits.jouer(self, "rugit", global_position, 1.0)
@@ -389,7 +410,7 @@ func _ryu(dt: float) -> void:
 					_eclair_noir(h)
 					_eclair_noir(h + av + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 					for i in 2:
-						_eclair_noir(h + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8)))
+						_eclair_noir(h + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8)) * _z)
 			if _at > (5.4 if fureur else 4.4):
 				_nouvelle("ronde")
 		"etau":
@@ -397,9 +418,9 @@ func _ryu(dt: float) -> void:
 		"repos":
 			# il se pose, essoufflé
 			if _passe(0.0):
-				_but = Danger.au_sol(h + (global_position - h).slide(Vector3.UP).normalized() * 8.0) + Vector3.UP * 2.5
+				_but = Danger.au_sol(h + (global_position - h).slide(Vector3.UP).normalized() * 6.5 * _g) + Vector3.UP * 2.5 * _g
 			_bas = 1.9
-			var d := global_position.distance_to(_but)
+			var d := global_position.distance_to(_but) / _g
 			if _attente > 0.0 or _at < 0.3:
 				_attente = 1.0 if d > 3.5 and _at < 5.0 else 0.0
 				_avancer_tete(dt, _but, clampf(d * 1.6, 5.0, _vitesse), 3.5)
@@ -407,47 +428,47 @@ func _ryu(dt: float) -> void:
 			else:
 				_mur_t += dt
 				_allure = move_toward(_allure, 0.0, dt * 20.0)
-				_poser_tete(global_position + _cap * _allure * dt + Vector3.UP * sin(_t * 5.0) * 0.012)
+				_poser_tete(global_position + (_cap * _allure * dt + Vector3.UP * sin(_t * 5.0) * 0.012) * _g)
 				# tout son corps s'affaisse au sol, de la tête à la queue
 				for k in _piste.size():
 					var q := _piste[k]
-					var y := Danger.sol(q.x, q.z) + 1.3
+					var y := Danger.sol(q.x, q.z) + 1.3 * _g
 					if q.y > y:
-						_piste[k].y = maxf(q.y - dt * 9.0 * clampf(_mur_t * 2.0 - k * 0.006, 0.0, 1.0), y)
-				_regard = global_position + Vector3(h.x - global_position.x, -1.0, h.z - global_position.z)
+						_piste[k].y = maxf(q.y - dt * 9.0 * _g * clampf(_mur_t * 2.0 - k * 0.006, 0.0, 1.0), y)
+				_regard = global_position + Vector3(h.x - global_position.x, -_g, h.z - global_position.z)
 				_gueule = 0.45 + 0.3 * sin(_t * 6.0)
 				if _mur_t > (3.0 if fureur else 4.2):
 					_attente = 1.0
 					_nouvelle("ronde")
-	if global_position.y > sol + 60.0:
-		global_position.y = sol + 60.0
+	if global_position.y > sol + 100.0:
+		global_position.y = sol + 100.0
 
 
 func _charge(dt: float, h: Vector3, rap: float) -> void:
 	# il prend du recul, vise, puis traverse en rasant le sol
 	if not _marques.has("vise"):
-		var loin := (global_position - h).slide(Vector3.UP).normalized() * 30.0
-		_avancer_tete(dt, h + loin + Vector3.UP * 13.0, _vitesse * 1.4, 2.8)
+		var loin := (global_position - h).slide(Vector3.UP).normalized() * 26.0 * _g
+		_avancer_tete(dt, h + loin + Vector3.UP * 11.0 * _g, _vitesse * 1.4, 2.8)
 		_gueule = minf(_at, 0.5)
-		if (global_position.distance_to(h + loin + Vector3.UP * 13.0) < 9.0 and _at > 0.7) or _at > 3.0:
+		if (global_position.distance_to(h + loin + Vector3.UP * 11.0 * _g) < 9.0 * _g and _at > 0.7) or _at > 3.0:
 			_marques["vise"] = true
 			_mur_t = 0.0
 			_but = Danger.au_sol(h)
 			_dir = (_but - global_position).slide(Vector3.UP).normalized()
 			for k in 9:
-				_zone(_but + _dir * (k - 3) * 3.6, 2.3, 0.8 + k * 0.05, 0.0)
+				_zone(_but + _dir * (k - 3) * 3.0 * _g, 2.3, 0.8 + k * 0.05, 0.0)
 			Bruits.jouer(self, "rugit", global_position, 1.35)
 		return
 	_mur_t += dt * rap
 	_gueule = 1.0
 	if _mur_t < 0.6:
 		_regard = _but + Vector3.UP
-		_avancer_tete(dt, _but + Vector3.UP * 2.0, 3.0, 6.0)
+		_avancer_tete(dt, _but + Vector3.UP * 2.0 * _g, 3.0, 6.0)
 		return
 	_regard = Vector3.INF
-	_bas = 1.9
-	var passe := (global_position - _but).slide(Vector3.UP).dot(_dir)
-	var vise := _but + Vector3.UP * 1.4 if passe < -4.0 else global_position + _dir * 8.0
+	_bas = 1.0
+	var passe := (global_position - _but).slide(Vector3.UP).dot(_dir) / _g
+	var vise := _but + Vector3.UP * 0.5 * _g if passe < -3.0 else global_position + (_dir * 8.0 + Vector3.DOWN * 0.5) * _g
 	if passe > 20.0:
 		_nouvelle("ronde")
 		_reste -= 1
@@ -455,10 +476,12 @@ func _charge(dt: float, h: Vector3, rap: float) -> void:
 			_nouvelle("charge")
 			_reste = 1
 		return
-	_avancer_tete(dt, vise, 38.0 * rap, 5.0)
-	_frotter(1.5, 13.0, 9)
-	if global_position.y < Danger.sol(global_position.x, global_position.z) + 4.0 and fmod(_t, 0.06) < dt:
-		Vfx.gerbe(get_parent(), Danger.au_sol(global_position), "poussiere", 10, 1.2)
+	_avancer_tete(dt, vise, 34.0 * rap, 5.0)
+	_frotter(1.5, 18.0, 9)
+	if global_position.y < Danger.sol(global_position.x, global_position.z) + 4.0 * _g and fmod(_t, 0.06) < dt:
+		Vfx.gerbe(get_parent(), Danger.au_sol(global_position), "poussiere", 14, 1.2 * _g)
+		if fmod(_t, 0.24) < dt:
+			_trembler(0.6, global_position)
 	if _mur_t > 4.0:
 		_nouvelle("ronde")
 
@@ -468,19 +491,19 @@ func _souffle_noir(dt: float, h: Vector3) -> void:
 	if _passe(0.0):
 		_sens = -_sens
 	_angle = atan2(global_position.z - h.z, global_position.x - h.x) + 0.25 * _sens
-	_avancer_tete(dt, h + Vector3(cos(_angle) * 15.0, 8.5, sin(_angle) * 15.0), _vitesse * 0.9 if _at < 1.1 else 4.5, 2.4)
+	_avancer_tete(dt, h + Vector3(cos(_angle) * 15.0, 7.5, sin(_angle) * 15.0) * _g, _vitesse * 0.9 if _at < 1.1 else 4.5, 2.4)
 	_regard = h + Vector3.UP
 	if _at > 0.6 and _passe(0.6):
-		_balai = Danger.au_sol(h + (global_position - h).slide(Vector3.UP).normalized() * 6.0)
+		_balai = Danger.au_sol(h + (global_position - h).slide(Vector3.UP).normalized() * 6.0 * _z)
 		Bruits.jouer(self, "incante", global_position, 0.6, 5.0)
 		if magie:
-			magie.cercle_runes(global_position, 4.0, fiche.couleur, 0.8)
+			magie.cercle_runes(global_position, 4.0 * _g, fiche.couleur, 0.8)
 	_gueule = smoothstep(0.5, 1.2, _at)
 	if _at < 1.3:
 		return
 	_regard = _balai
-	_balai = Danger.au_sol(_balai.move_toward(h, dt * (8.5 if fureur else 6.8)))
-	var bouche := tete.global_position + tete.global_basis.z.normalized() * 3.2
+	_balai = Danger.au_sol(_balai.move_toward(h, dt * _l * (8.5 if fureur else 6.8)))
+	var bouche := tete.global_position + tete.global_basis.z.normalized() * 3.2 * _g
 	_tir_t -= dt
 	if _passe(1.3) or _passe(2.6):
 		Bruits.jouer(self, "souffle_feu", bouche, 0.8, 4.0)
@@ -489,21 +512,21 @@ func _souffle_noir(dt: float, h: Vector3) -> void:
 		var d := (_balai - bouche)
 		for i in 2:
 			var c := Color(0.9, 0.02, 0.04) if randf() < 0.65 else Color(0.3, 0.0, 0.4)
-			Danger.tir(get_parent(), bouche, (d.normalized() + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.05) * 34.0, _degats * 0.3, joueur, c, {"vie": d.length() / 34.0 + 0.05, "taille": randf_range(0.35, 0.7), "force": 2.0, "trainee": false, "coeur": Color(0.95, 0.12, 0.06)})
-		Vfx.gerbe(get_parent(), bouche.lerp(_balai, randf()), "fumee", 3, 0.9, Color(0.02, 0.0, 0.02))
+			Danger.tir(get_parent(), bouche, (d.normalized() + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.05) * 62.0, _degats * 0.3, joueur, c, {"vie": d.length() / 62.0 + 0.05, "taille": randf_range(0.35, 0.7) * _g * 0.8, "rayon": 1.3, "force": 2.0, "trainee": false, "coeur": Color(0.95, 0.12, 0.06)})
+		Vfx.gerbe(get_parent(), bouche.lerp(_balai, randf()), "fumee", 3, 0.9 * _g, Color(0.02, 0.0, 0.02))
 	if fmod(_at, 0.3) < dt * 1.2:
-		_zone(_balai, 2.4, 0.3, 0.55, func(q: Vector3): Vfx.gerbe(get_parent(), q, "boule", 14, 1.1, Color(1.0, 0.1, 0.12)))
+		_zone(_balai, 2.4, 0.3, 0.55, func(q: Vector3): Vfx.gerbe(get_parent(), q, "boule", 16, 1.1 * _z, Color(1.0, 0.1, 0.12)))
 	if _at > (4.6 if fureur else 3.9):
 		_nouvelle("ronde")
 
 
 func _eclair_noir(p: Vector3) -> void:
 	_zone(p, 2.3, 0.95, 1.0, func(q: Vector3):
-		var haut := q + Vector3(randf_range(-4, 4), 26.0, randf_range(-4, 4))
-		Vfx.eclair(get_parent(), haut, q, fiche.couleur, 0.16, 0.3)
-		Vfx.eclair(get_parent(), haut, q, Color(1, 0.85, 0.85), 0.05, 0.2)
+		var haut := q + Vector3(randf_range(-6, 6), 46.0, randf_range(-6, 6))
+		Vfx.eclair(get_parent(), haut, q, fiche.couleur, 0.34, 0.35)
+		Vfx.eclair(get_parent(), haut, q, Color(1, 0.85, 0.85), 0.1, 0.25)
 		Vfx.flash(get_parent(), q + Vector3.UP * 2.0, fiche.couleur, 4.0, 10.0, 0.25)
-		Vfx.gerbe(get_parent(), q, "etincelles", 20, 1.2, fiche.couleur)
+		Vfx.gerbe(get_parent(), q, "etincelles", 24, 1.2 * _z, fiche.couleur)
 		Bruits.jouer(self, "tonnerre", q, 1.0)
 		_trembler(0.25, q), 40.0)
 
@@ -518,18 +541,18 @@ func _etau(dt: float, h: Vector3) -> void:
 	_bas = 1.7
 	var v := lerpf(_vitesse * 1.3, 24.0, approche)
 	_angle += v / maxf(r, 4.0) * dt * _sens
-	var p := _but + Vector3(cos(_angle) * r, 0, sin(_angle) * r)
-	p.y = lerpf(global_position.y, Danger.sol(p.x, p.z) + 1.9, 1.0 - exp(-dt * 3.0))
+	var p := _but + Vector3(cos(_angle) * r, 0, sin(_angle) * r) * _g
+	p.y = lerpf(global_position.y, Danger.sol(p.x, p.z) + 1.9 * _g, 1.0 - exp(-dt * 3.0))
 	_cap = (_cap.slerp((p - global_position).normalized(), 0.5) if global_position.distance_to(p) > 0.02 else _cap).normalized()
-	_poser_tete(global_position.move_toward(p, v * 1.6 * dt))
+	_poser_tete(global_position.move_toward(p, v * 1.6 * dt * _g))
 	if _at > 1.4:
 		if fmod(_at, 0.9) < 0.03:
 			_a_touche = false
-		_frotter(0.8, 9.0)
+		_frotter(0.8, 13.0)
 	if _passe(3.5):
 		_zone(_but, 6.5, 1.1, 1.7, func(q: Vector3):
 			_choc_sol(q, 6.5)
-			Vfx.boule(get_parent(), q + Vector3.UP, fiche.couleur, 6.0, 0.45), 3.4)
+			Vfx.boule(get_parent(), q + Vector3.UP, fiche.couleur, 6.0 * _z, 0.5), 3.4)
 	if _at > 4.8:
 		_nouvelle("ronde")
 
@@ -542,16 +565,16 @@ func _ver(dt: float) -> void:
 	_bas = -99.0
 	var sol := Danger.sol(global_position.x, global_position.z)
 	var prof := sol - global_position.y
-	if prof > 0.5 and prof < 9.0 and fmod(_t, 0.12) < dt:
-		Vfx.gerbe(get_parent(), Danger.au_sol(global_position) + Vector3.UP * 0.2, "poussiere", 9, 1.3)
+	if prof > 0.5 and prof < 9.0 * _g and fmod(_t, 0.12) < dt:
+		Vfx.gerbe(get_parent(), Danger.au_sol(global_position) + Vector3.UP * 0.2, "poussiere", 12, 1.3 * _g)
 	match action:
 		"eveil", "ronde":
 			# il nage sous le sable, un sillon de poussière le trahit
-			_avancer_tete(dt, Vector3(h.x, Danger.sol(h.x, h.z) - 5.0, h.z) + Vector3(cos(_t), 0, sin(_t)) * 7.0, _vitesse * (1.3 if fureur else 1.0), 2.6)
+			_avancer_tete(dt, Vector3(h.x, Danger.sol(h.x, h.z) - 5.0 * _g, h.z) + Vector3(cos(_t), 0, sin(_t)) * 7.0 * _g, _vitesse * (1.3 if fureur else 1.0), 2.6)
 			if _passe(0.3) or _passe(1.4):
 				Bruits.jouer(self, "roule", Danger.au_sol(global_position), 0.6, 5.0)
 				_trembler(0.3, h)
-			if _at > (1.5 if fureur else 2.3) and prof > 2.0:
+			if _at > (1.5 if fureur else 2.3) and prof > 2.0 * _g:
 				_attaquer(["jaillir", "cracher", "aspirer"])
 		"jaillir":
 			if _passe(0.0):
@@ -559,27 +582,27 @@ func _ver(dt: float) -> void:
 				_vol_plane = false
 				_zone(_but, 4.0, 1.1, 1.5, func(q: Vector3):
 					_choc_sol(q, 5.0)
-					Vfx.gerbe(get_parent(), q, "poussiere", 60, 3.0))
+					Vfx.gerbe(get_parent(), q, "poussiere", 80, 3.0 * _g))
 				Bruits.jouer(self, "roule", _but, 0.8, 6.0)
 			if not _vol_plane:
-				_avancer_tete(dt, _but + Vector3.DOWN * 7.0, 15.0, 5.0)
+				_avancer_tete(dt, _but + Vector3.DOWN * 7.0 * _g, 15.0, 5.0)
 				if _at > 1.0:
 					# il se place juste dessous et bondit hors du sable
 					_vol_plane = true
-					_poser_tete(_but + Vector3.DOWN * 3.0)
+					_poser_tete(_but + Vector3.DOWN * 3.0 * _g)
 					var d := (h - _but).slide(Vector3.UP)
 					_dir = (d.normalized() if d.length() > 1.0 else Vector3(cos(_t), 0, sin(_t)))
-					velocity = Vector3.UP * 25.0 + _dir * 9.0
+					velocity = Vector3.UP * 25.0 + _dir * 7.0
 					_cap = Vector3.UP
 					_gueule = 1.0
 					var tv := 2.35
-					_zone(_but + _dir * 9.0 * tv, 3.6, tv, 1.4, func(q: Vector3): _choc_sol(q, 4.0))
+					_zone(_but + _dir * 7.0 * tv * _g, 3.6, tv, 1.4, func(q: Vector3): _choc_sol(q, 4.0))
 				return
 			velocity.y -= 21.0 * dt
 			_cap = velocity.normalized()
-			_poser_tete(global_position + velocity * dt)
+			_poser_tete(global_position + velocity * dt * _g)
 			_gueule = 1.0 if velocity.y > -5.0 else 0.5
-			if global_position.y < sol - 6.0 and velocity.y < 0.0:
+			if global_position.y < sol - 6.0 * _g and velocity.y < 0.0:
 				_vol_plane = false
 				velocity = Vector3.ZERO
 				_reste -= 1
@@ -588,20 +611,20 @@ func _ver(dt: float) -> void:
 			# il se dresse, à demi sorti, et bombarde
 			if _passe(0.0):
 				var d := (global_position - h).slide(Vector3.UP).normalized()
-				_but = Danger.au_sol(h + (d if d != Vector3.ZERO else Vector3.RIGHT) * 13.0)
+				_but = Danger.au_sol(h + (d if d != Vector3.ZERO else Vector3.RIGHT) * 11.0 * _g)
 				_zone(_but, 3.4, 0.9, 1.2, func(q: Vector3): _choc_sol(q, 4.0))
 			if _at < 0.9:
-				_avancer_tete(dt, _but + Vector3.DOWN * 6.0, 16.0, 6.0)
+				_avancer_tete(dt, _but + Vector3.DOWN * 6.0 * _g, 16.0, 6.0)
 				return
 			if _passe(0.9):
-				_poser_tete(_but + Vector3.DOWN * 4.0)
+				_poser_tete(_but + Vector3.DOWN * 4.0 * _g)
 				_cap = Vector3.UP
 			var haut := 9.0 * smoothstep(0.9, 1.5, _at) * (1.0 - smoothstep(4.3, 5.0, _at)) - 5.0 * (1.0 - smoothstep(0.9, 1.5, _at) * (1.0 - smoothstep(4.3, 5.0, _at)))
 			var penche := Vector3(sin(_t * 1.4), 0, cos(_t * 1.1)) * 0.9
 			_piste.clear()
 			for k in 90:
 				var u := k * 0.35
-				_piste.append(_but + Vector3.UP * (haut - u) + penche * smoothstep(0.0, 9.0, haut - u))
+				_piste.append(_but + (Vector3.UP * (haut - u) + penche * smoothstep(0.0, 9.0, haut - u)) * _g)
 			global_position = _piste[0]
 			_cap = Vector3.UP
 			_regard = h + Vector3.UP
@@ -611,10 +634,10 @@ func _ver(dt: float) -> void:
 					_gueule = 1.0
 					Bruits.jouer(self, "tir", global_position, 0.45, 6.0)
 					for i in 4:
-						var but := Danger.au_sol(h + (Vector3(randf_range(-5, 5), 0, randf_range(-5, 5)) if i else Vector3.ZERO))
-						var p0 := tete.global_position + tete.global_basis.z.normalized() * 2.5
+						var but := Danger.au_sol(h + (Vector3(randf_range(-5, 5), 0, randf_range(-5, 5)) * _z if i else Vector3.ZERO))
+						var p0 := tete.global_position + tete.global_basis.z.normalized() * 2.5 * _g
 						_zone(but, 2.0, 1.1 * (1.15 if fureur else 1.0), 0.9, func(q: Vector3): _choc_sol(q, 1.8))
-						Danger.tir(get_parent(), p0, Danger.cloche(p0, but, 1.1), 0.0, null, sable, {"gravite": 18.0, "taille": 0.5, "vie": 1.12})
+						Danger.tir(get_parent(), p0, Danger.cloche(p0, but, 1.1 * _l), 0.0, null, sable, {"gravite": 18.0, "taille": 0.45 * _g, "vie": 1.12 * _l})
 			if _at > 5.0:
 				_nouvelle("ronde")
 		"aspirer":
@@ -623,34 +646,34 @@ func _ver(dt: float) -> void:
 				_but = Danger.au_sol(h)
 				_zone(_but, 3.6, 3.3, 2.0, func(q: Vector3): _choc_sol(q, 5.0), 3.0)
 			if _at < 1.0:
-				_avancer_tete(dt, _but + Vector3.DOWN * 7.0, 16.0, 6.0)
+				_avancer_tete(dt, _but + Vector3.DOWN * 7.0 * _g, 16.0, 6.0)
 				return
-			_poser_tete(Vector3(_but.x, _but.y + (-3.2 if _at < 3.2 else lerpf(-3.2, 4.0, smoothstep(3.2, 3.45, _at)) - 9.0 * smoothstep(3.7, 4.4, _at)), _but.z))
+			_poser_tete(Vector3(_but.x, _but.y + _g * (-3.2 if _at < 3.2 else lerpf(-3.2, 4.0, smoothstep(3.2, 3.45, _at)) - 9.0 * smoothstep(3.7, 4.4, _at)), _but.z))
 			_cap = Vector3.UP
 			_gueule = 1.0 if _at < 3.35 else 0.0
 			if _at < 3.2:
 				var d := _but - h
 				d.y = 0.0
-				if d.length() < 13.0 and d.length() > 0.6 and joueur.has_method("attirer"):
-					joueur.attirer(d.normalized() * lerpf(15.0, 6.0, d.length() / 13.0) * dt)
+				if d.length() < 13.0 * _z and d.length() > 0.6 and joueur.has_method("attirer"):
+					joueur.attirer(d.normalized() * lerpf(15.0, 6.0, d.length() / (13.0 * _z)) * dt * _l)
 				if fmod(_at, 0.3) < dt * 1.2:
-					Vfx.onde(get_parent(), _but + Vector3.UP * 0.2, sable, 13.0 - fmod(_at, 1.2) * 8.0, 0.4)
-					Vfx.gerbe(get_parent(), Danger.au_sol(_but + Vector3(cos(_t * 3.0), 0, sin(_t * 3.0)) * 6.0), "poussiere", 10, 1.4)
+					Vfx.onde(get_parent(), _but + Vector3.UP * 0.2, sable, (13.0 - fmod(_at, 1.2) * 8.0) * _z, 0.4)
+					Vfx.gerbe(get_parent(), Danger.au_sol(_but + Vector3(cos(_t * 3.0), 0, sin(_t * 3.0)) * 6.0 * _z), "poussiere", 14, 1.4 * _z)
 			if _at > 4.4:
 				_nouvelle("ronde")
 		"repos":
 			# échoué sur le sable, il se tortille
 			if _passe(0.0):
-				_but = Danger.au_sol(h + (global_position - h).slide(Vector3.UP).normalized() * 9.0)
+				_but = Danger.au_sol(h + (global_position - h).slide(Vector3.UP).normalized() * 8.0 * _g)
 				_choc_sol(_but, 4.0)
 				_dir = (h - _but).slide(Vector3.UP).normalized().rotated(Vector3.UP, 1.2)
 				_piste.clear()
 				for k in 110:
-					var q := _but - _dir * k * 0.35 + _dir.cross(Vector3.UP) * sin(k * 0.12) * 1.8
-					_piste.append(Danger.au_sol(q) + Vector3.UP * (1.1 - smoothstep(0.75, 1.0, k / 110.0) * 6.0))
+					var q := _but + (_dir.cross(Vector3.UP) * sin(k * 0.12) * 1.8 - _dir * k * 0.35) * _g
+					_piste.append(Danger.au_sol(q) + Vector3.UP * (1.1 - smoothstep(0.75, 1.0, k / 110.0) * 6.0) * _g)
 				global_position = _piste[0]
 			_bas = 1.1
-			_avancer_tete(dt, Danger.au_sol(global_position + _dir.rotated(Vector3.UP, sin(_t * 2.0) * 0.9) * 6.0) + Vector3.UP * 1.1, 2.2, 2.5)
+			_avancer_tete(dt, Danger.au_sol(global_position + _dir.rotated(Vector3.UP, sin(_t * 2.0) * 0.9) * 6.0 * _g) + Vector3.UP * 1.1 * _g, 2.2, 2.5)
 			_gueule = 0.4 + 0.4 * sin(_t * 5.0)
 			if _at > (3.4 if fureur else 4.6):
 				_nouvelle("ronde")
@@ -663,20 +686,20 @@ func _agonie(dt: float) -> void:
 	_fin_t += dt
 	_regard = Vector3.INF
 	_gueule = 0.8
-	var sol := Danger.sol(global_position.x, global_position.z) + 1.6
+	var sol := Danger.sol(global_position.x, global_position.z) + 1.6 * _g
 	if _fin_t < 1.6:
 		_bas = 1.6
-		_cap = (_cap + Vector3.DOWN * dt * 2.0).normalized() if global_position.y > sol + 1.0 else _cap.slide(Vector3.UP).normalized()
-		_allure = move_toward(_allure, 9.0 if global_position.y > sol + 1.0 else 0.0, dt * 14.0)
-		_poser_tete(global_position + _cap * _allure * dt + Vector3.DOWN * dt * 6.0)
+		_cap = (_cap + Vector3.DOWN * dt * 2.0).normalized() if global_position.y > sol + _g else _cap.slide(Vector3.UP).normalized()
+		_allure = move_toward(_allure, 9.0 if global_position.y > sol + _g else 0.0, dt * 14.0)
+		_poser_tete(global_position + (_cap * _allure * dt + Vector3.DOWN * dt * 6.0) * _g)
 	_enfiler()
 	if _fin_t > 0.9:
 		var reste := int(_anneaux.size() * (1.0 - (_fin_t - 0.9) / 2.2))
 		for i in range(maxi(reste, 0), _anneaux.size()):
 			if _anneaux[i].visible:
 				_anneaux[i].visible = false
-				Vfx.boule(get_parent(), _anneaux[i].global_position, fiche.couleur, 1.9, 0.3)
-				Vfx.gerbe(get_parent(), _anneaux[i].global_position, "fumee", 8, 1.2)
+				Vfx.boule(get_parent(), _anneaux[i].global_position, fiche.couleur, 1.9 * _g, 0.35)
+				Vfx.gerbe(get_parent(), _anneaux[i].global_position, "fumee", 8, 1.2 * _g)
 				if i % 2 == 0:
 					Bruits.jouer(self, "impact", _anneaux[i].global_position, randf_range(0.7, 1.2))
 		for x in _pattes:

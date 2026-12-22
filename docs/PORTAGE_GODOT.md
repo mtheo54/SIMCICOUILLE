@@ -192,7 +192,11 @@ Sept boss, un par biome, dorment dans un repaire fixe pour un monde donné (têt
 | Kitsune | forêt enchantée | 14 | ruée, neuf feux, mirage, pluie de feu |
 | Kokuryū, le dragon noir | montagnes | 18 | charge en piqué, souffle, foudre, étau de ses anneaux |
 
-- `boss.gd` : états dort / combat / agonie, rage à mi-vie, abandon et récupération si le héros s'éloigne de plus de 115 m.
+- `boss.gd` : états dort / combat / agonie, rage à mi-vie, abandon et récupération si le héros s'éloigne de plus de 150 m.
+- Taille : `geant` (échelle du corps, 3 à 4,4) et `lourd` (lenteur des gestes) dans `Boss.FICHES`. Tout en découle : allonge
+  `_g`, zones au sol `_z` (elles grandissent moins que le corps, pour rester esquivables), temps `_l`. Debout, ils font
+  de 22 à 34 m ; le Ryū mesure environ 125 m. Les clairières (52 m, 68 m pour le Ryū) et la caméra suivent.
+- La caméra bute contre les géants (`COUCHE_CAMERA`) et les anneaux qui la masquent s'effacent.
 - `boss_chaine.gd` : la tête trace un chemin, les anneaux le suivent ; chaque anneau peut être touché. Après trois
   attaques il se pose, épuisé : dégâts × 1,6.
 - `boss_hydre.gd` : cous en courbe de Bézier tirés par des ressorts.

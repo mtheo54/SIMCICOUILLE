@@ -17,9 +17,11 @@ void vertex() {
 	float echelle = length(MODEL_MATRIX[0].xyz);
 	// (pièces qui rapetissent en mourant : le contour rapetisse avec elles)
 	// (alpha du sommet : petites pièces, contour plus fin, voir Toon.lisser)
-	VERTEX += dir * COLOR.a * epaisseur * clamp(dist * 0.35, 1.0, 5.0) / clamp(echelle, 0.7, 100.0);
-	// au-delà de la portée réglée : plus de contour (on écrase la coque, rien n'est dessiné)
-	if (dist > contour_portee) {
+	// il s'amincit avant la portée réglée ; au-delà, l'objet entier décide de ne plus le dessiner
+	// (sommet par sommet, un grand objet à cheval sur la limite étirait des pointes noires jusqu'à son origine)
+	float fin = 1.0 - smoothstep(contour_portee * 0.75, contour_portee, dist);
+	VERTEX += dir * COLOR.a * epaisseur * fin * clamp(dist * 0.35, 1.0, 5.0) / clamp(echelle, 0.7, 100.0);
+	if (length((VIEW_MATRIX * MODEL_MATRIX[3]).xyz) > contour_portee + 25.0) {
 		VERTEX = vec3(0.0);
 	}
 }

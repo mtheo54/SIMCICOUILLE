@@ -38,7 +38,7 @@ func choisir(m: Node) -> void:
 				continue
 			var ok := true
 			for q in pris:
-				ok = ok and q.distance_to(p) > 110.0
+				ok = ok and q.distance_to(p) > 130.0
 			for q in m._lieux:
 				ok = ok and q.distance_to(p) > 90.0
 			if not ok:
@@ -46,19 +46,20 @@ func choisir(m: Node) -> void:
 			# la plus plate des clairières, et toujours dans le bon biome alentour
 			var ecart := 0.0
 			var dedans := 0
-			for k in 8:
+			for k in 16:
 				var a := k * TAU / 8.0
-				var h2 := gen.hauteur(p.x + cos(a) * 13.0, p.y + sin(a) * 13.0)
+				var loin := 16.0 if k < 8 else 32.0
+				var h2 := gen.hauteur(p.x + cos(a) * loin, p.y + sin(a) * loin) if k < 8 else lerpf(h, gen.hauteur(p.x + cos(a) * loin, p.y + sin(a) * loin), 0.5)
 				ecart = maxf(ecart, absf(h2 - h) + (12.0 if h2 < GenMonde.NIVEAU_EAU + 0.2 else 0.0))
-				dedans += int(gen.biome_en(p.x + cos(a) * 26.0, p.y + sin(a) * 26.0) == f.biome)
-			var n := dedans * 1.2 - ecart - p.length() * (0.006 if f.niveau < 9 else -0.003)
+				dedans += int(gen.biome_en(p.x + cos(a) * loin, p.y + sin(a) * loin) == f.biome)
+			var n := dedans * 0.6 - ecart - p.length() * (0.006 if f.niveau < 9 else -0.003)
 			if n > note:
 				note = n
 				mieux = p
 		if mieux != Vector2.INF:
 			pris.append(mieux)
 			lieux[id] = Vector3(mieux.x, gen.hauteur(mieux.x, mieux.y), mieux.y)
-			m._batis.append([mieux, 36.0 if id == "ryu" else 25.0, true])
+			m._batis.append([mieux, 68.0 if id == "ryu" else 52.0, true])
 
 
 ## Décor : le héros sait qu'il entre chez quelqu'un
@@ -70,14 +71,14 @@ func decorer() -> void:
 		var a0 := atan2(vers.x, vers.y)
 		if nom.begins_with("torii"):
 			for k in 3:
-				var p := Vector2(c.x, c.z) + vers * (24.0 + k * 6.5)
-				_poser(nom, p, a0, 1.25 - k * 0.1)
+				var p := Vector2(c.x, c.z) + vers * (48.0 + k * 15.0)
+				_poser(nom, p, a0, 3.4 - k * 0.3)
 		elif nom == "os_geant":
 			for k in 3:
-				_poser(nom, Vector2(c.x, c.z) + vers.rotated(1.3 + k * 1.7) * 20.0, a0 + k * 2.0, 1.1 + 0.25 * k)
+				_poser(nom, Vector2(c.x, c.z) + vers.rotated(1.3 + k * 1.7) * 46.0, a0 + k * 2.0, 2.8 + 0.6 * k)
 		else:
 			for k in 6:
-				_poser(nom, Vector2(c.x, c.z) + vers.rotated(0.45 + k * (TAU - 0.9) / 5.0) * 19.0, a0 + PI + 0.45 + k, 0.9 + 0.2 * (k % 3))
+				_poser(nom, Vector2(c.x, c.z) + vers.rotated(0.45 + k * (TAU - 0.9) / 5.0) * 46.0, a0 + PI + 0.45 + k, 2.3 + 0.4 * (k % 3))
 
 
 func _poser(nom: String, p: Vector2, rot: float, ech: float) -> void:
@@ -111,9 +112,10 @@ func _process(dt: float) -> void:
 		if b != null and not is_instance_valid(b):
 			vivants.erase(id)
 			b = null
-		if b == null and d < 150.0 and not _morts.has(id) and monde.menaces.actif:
+		# visible de loin : on l'aperçoit au-dessus des arbres avant d'arriver chez lui
+		if b == null and d < 260.0 and not _morts.has(id) and monde.menaces.actif:
 			appeler(id)
-		elif b != null and d > 210.0 and not b.mort:
+		elif b != null and d > 330.0 and not b.mort:
 			b.queue_free()
 			vivants.erase(id)
 

@@ -166,7 +166,7 @@ func preparer(g: GenMonde, camera: Camera3D) -> void:
 	bras_cam = SpringArm3D.new()
 	bras_cam.spring_length = 4.6
 	bras_cam.margin = 0.3
-	bras_cam.collision_mask = 1
+	bras_cam.collision_mask = 1 | Boss.COUCHE_CAMERA
 	var sph := SphereShape3D.new()
 	sph.radius = 0.25
 	bras_cam.shape = sph
@@ -1383,13 +1383,13 @@ func _camera(dt: float) -> void:
 		_tourner(Touches.regard() * 3.4 * float(Qualite.o.sens_manette) * dt)
 	# face à un gros boss, la caméra prend du champ et un peu de hauteur
 	_champ_boss = move_toward(_champ_boss, 1.0 if face_boss else 0.0, dt * 0.8)
-	var cible := global_position + Vector3.UP * (1.55 + 0.7 * _champ_boss)
+	var cible := global_position + Vector3.UP * (1.55 + 1.2 * _champ_boss)
 	pivot_cam.global_position = pivot_cam.global_position.lerp(cible, 1.0 - exp(-dt * 14.0))
 	pivot_cam.rotation = Vector3(pitch_cam, yaw_cam, 0)
 	# en combat, la caméra passe à l'épaule (le viseur est dégagé) et recule pendant les grands sorts
 	var recul := 0.28 * _geste_rang * _geste_u if _geste != "" and not _geste_lache else 0.0
-	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + 3.2 * _champ_boss + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * 0.08, 1.0 - exp(-dt * 3.0))
-	cam.fov = lerpf(cam.fov, float(Qualite.o.champ_vision) + (clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6 if Qualite.o.fov_vitesse else 0.0), 1.0 - exp(-dt * 5.0))
+	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + 6.0 * _champ_boss + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * 0.08, 1.0 - exp(-dt * 3.0))
+	cam.fov = lerpf(cam.fov, float(Qualite.o.champ_vision) + 6.0 * _champ_boss + (clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6 if Qualite.o.fov_vitesse else 0.0), 1.0 - exp(-dt * 5.0))
 	_secousse = maxf(_secousse - dt * 1.5, 0.0)
 	var sx := _secousse * _secousse
 	cam.h_offset = ((0.75 if Qualite.o.epaule == 0 else -0.75) if combat else 0.0) + randf_range(-1, 1) * sx * 0.5

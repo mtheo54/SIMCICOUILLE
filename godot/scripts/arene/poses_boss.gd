@@ -22,12 +22,20 @@ static func animer(b: Boss, vit: float) -> void:
 static func _titan(b: Boss, p: Pantin, vit: float) -> void:
 	var t := b._t
 	var a := b._at
-	var pas := sin(t * (1.6 + vit * 0.75))
+	# grandes enjambées lentes ; la phase s'accumule pour que chaque pied tombe juste
+	b._phase += (t - b._t_phase) * (1.6 + vit * 1.3 / b._g)
+	b._t_phase = t
+	var pas := sin(b._phase)
 	var marche := clampf(vit / 2.5, 0.0, 1.0)
+	var cote := signf(cos(b._phase))
+	if cote != b._cote:
+		b._cote = cote
+		if marche > 0.5 and b.action == "":
+			b.pas_lourd(cote)
 	var arbre := 1.0 if b.espece == "chene" else 0.0
 	# marche pesante : tout le poids passe d'une jambe à l'autre
 	var cr := Vector3(0.08 * marche, pas * 0.12 * marche, pas * 0.13 * marche)
-	var cd := Vector3(0, absf(cos(t * (1.6 + vit * 0.75))) * 0.18 * marche + sin(t * 1.5) * 0.04, 0)
+	var cd := Vector3(0, absf(cos(b._phase)) * 0.18 * marche + sin(t * 1.5) * 0.04, 0)
 	var tete := Vector3(sin(t * 1.5) * 0.04, -pas * 0.12 * marche, 0)
 	var bg := Vector3(pas * 0.5 * marche, 0, -0.06 + sin(t * 1.5) * 0.04)
 	var bd := Vector3(-pas * 0.5 * marche, 0, 0.06 - sin(t * 1.5) * 0.04)
@@ -141,7 +149,9 @@ static func _titan(b: Boss, p: Pantin, vit: float) -> void:
 static func _kitsune(b: Boss, p: Pantin, vit: float) -> void:
 	var t := b._t
 	var a := b._at
-	var g := t * (3.2 + vit * 0.75)
+	b._phase += (t - b._t_phase) * (3.2 + vit * 1.1 / b._g)
+	b._t_phase = t
+	var g := b._phase
 	var marche := clampf(vit / 4.0, 0.0, 1.0)
 	var pas := sin(g)
 	var cr := Vector3(cos(g) * 0.06 * marche, 0, 0)
