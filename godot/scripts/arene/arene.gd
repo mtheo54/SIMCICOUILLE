@@ -15,6 +15,7 @@ var sorts: Sorts
 var magie: Magie
 var hud: HudArene
 var forge: Forge
+var fiche: Fiche
 var _teinte: ColorRect
 var _lumiere_base := {}
 var env: Environment
@@ -304,7 +305,8 @@ func _personnages() -> void:
 		c.name = "Mannequin%d" % i
 		add_child(c)
 		c.global_position = Vector3(-6 + i * 3.0, 0.05, -8)
-		c.setup(Human.look_for("mannequin-%d" % i, couleurs[i % 3]), false)
+		c.setup(Human.look_for("mannequin-%d" % i, couleurs[i % 3]), false, ["batisseur", "combattant", "survivaliste", "artiste", "medecin"][i], 1 + i * 2)
+		c.vaincu.connect(_vaincu)
 		c.human.rotation.y = 0.0
 		c._depart = c.global_position
 	for i in 4:
@@ -312,9 +314,16 @@ func _personnages() -> void:
 		e.name = "Ennemi%d" % i
 		add_child(e)
 		e.global_position = Vector3(-15 + i * 10.0, 0.05, -22)
-		e.setup(Human.look_for("ennemi-%d" % i, Color(0.55, 0.05, 0.08)), true)
+		e.setup(Human.look_for("ennemi-%d" % i, Color(0.55, 0.05, 0.08)), true, ["combattant", "magicien", "policier", "athlete"][i], 4 + i * 2)
+		e.vaincu.connect(_vaincu)
 		e.joueur = joueur
 		e._depart = e.global_position
+
+
+## Un adversaire est vaincu : le joueur gagne de l'expérience selon son niveau
+func _vaincu(c: Cible) -> void:
+	if joueur:
+		joueur.gagner_xp(25.0 + 15.0 * c.niveau * (1.5 if c.hostile else 1.0))
 
 
 func _interface() -> void:
@@ -364,6 +373,9 @@ func _interface() -> void:
 	forge = Forge.new()
 	forge.joueur = joueur
 	cl3.add_child(forge)
+	fiche = Fiche.new()
+	fiche.joueur = joueur
+	cl3.add_child(fiche)
 
 
 # ---------------------------------------------------------------- effets d'écran
@@ -397,6 +409,11 @@ func secousse(a: float, pos := Vector3.INF) -> void:
 	if pos != Vector3.INF and joueur:
 		a *= clampf(1.4 - joueur.global_position.distance_to(pos) / 40.0, 0.1, 1.0)
 	_secousse = maxf(_secousse, a)
+
+
+func ouvrir_fiche() -> void:
+	if fiche and not fiche.visible and not forge.visible:
+		fiche.ouvrir()
 
 
 func ouvrir_forge() -> void:
@@ -500,7 +517,8 @@ func _sort(nom: String, cible: Vector3) -> float:
 	joueur.bloque = 0.0
 	joueur.epuise = 0.0
 	joueur._etourdi = 0.0
-	joueur.pv = Combattant.PV_MAX
+	joueur.pv = joueur.pv_max
+	joueur.mana = joueur.mana_max
 	joueur.lancer()
 	return float(joueur.recette().contreparties.incantation)
 
@@ -670,6 +688,47 @@ func _captures(dossier: String, scenario: String) -> void:
 		for e in boites:
 			var b: RigidBody3D = e[1]
 			print("distance %.1f m : g = %5.1f m/s²  vitesse après 3 pas = %.3f m/s" % [e[0], pu.g(e[0]), b.linear_velocity.length()])
+	if liste.has("armures"):
+		# les ennemis en armure, de près
+		for i in 4:
+			var e: Cible = get_node("Ennemi%d" % i)
+			e.hostile = false
+			e.global_position = Vector3(-4.5 + i * 3.0, 0.05, 2.0)
+			e.human.rotation.y = 0.0
+			e._depart = e.global_position
+		_cadrer(Vector3(0, 0.1, 5.5), 0.0, 6.0)
+		joueur.global_position = Vector3(0, 0.1, 5.5)
+		await _attendre(1.0)
+		await _photo(dossier, "armures_arene")
+	if liste.has("arsenal"):
+		# le joueur passe en revue l'arsenal Blender, en gros plan
+		_cadrer(Vector3(0, 0.1, 10.0), PI, 4.5)
+		joueur.human.rotation.y = 0.0
+		for i in [1, 4, 5, 8]:
+			joueur.equiper(i)
+			await _attendre(0.5)
+			await _photo(dossier, "arsenal_%d" % i)
+	if liste.has("fiche"):
+		joueur.gagner_xp(150.0)
+		await _attendre(0.3)
+		fiche.ouvrir()
+		await _attendre(0.3)
+		await _photo(dossier, "fiche_personnage")
+		fiche.fermer()
+		await _attendre(1.0)
+		await _photo(dossier, "hud_mana")
+	if liste.has("attraction"):
+		# trou noir au milieu : on suit un ennemi debout et le joueur à 6 m pendant 2 s
+		_cadrer(Vector3(0, 0.1, 6.0), 0.0, 18.0)
+		var e: Cible = get_node("Ennemi1")
+		e.hostile = false
+		e.global_position = Vector3(5.5, 0.05, 0.0)
+		joueur.global_position = Vector3(-6.0, 0.1, 0.0)
+		await get_tree().physics_frame
+		sorts._trou_noir(Vector3(0, 2.6, 0), 7, Sorts.mult(7))
+		for i in 6:
+			await _attendre(0.4)
+			print("t=%.1f s  ennemi à %.2f m (ragdoll %s)  joueur à %.2f m" % [0.4 * (i + 1), Vector2(e.ragdoll.centre().x if e.ragdoll.actif else e.global_position.x, e.ragdoll.centre().z if e.ragdoll.actif else e.global_position.z).length(), e.ragdoll.actif, Vector2(joueur.global_position.x, joueur.global_position.z).length()])
 	if liste.has("test"):
 		_cadrer(Vector3(0, 0.1, 6.0), 0.0, 16.0)
 		await _attendre(0.5)

@@ -4,13 +4,16 @@ extends CharacterBody3D
 ## ragdoll physique quand il prend un gros coup, puis il se relève (ou meurt, puis revient).
 
 signal touche(cible: Cible, degats: float)
+signal vaincu(cible: Cible)
 
 const COUCHE := 4          # couche 3 : ennemis
-const PV_MAX := 120.0
 
 var human: Human
 var ragdoll: Ragdoll
-var pv := PV_MAX
+var specialite := "combattant"
+var niveau := 1
+var pv_max := 100.0
+var pv := 100.0
 var hostile := false
 var mort := false
 var joueur: Node3D
@@ -24,11 +27,16 @@ var _anim_coup := 0.0
 var _cumul := 0.0
 var _t_chiffre := 0.0
 var _gel := 0.0
+var _poussee := Vector3.ZERO      # traction extérieure (gravité d'un sort)
 var _glacon: MeshInstance3D
 
 
-func setup(look: Dictionary, est_hostile := false) -> void:
+func setup(look: Dictionary, est_hostile := false, spe := "combattant", niv := 1) -> void:
 	hostile = est_hostile
+	specialite = spe
+	niveau = niv
+	pv_max = Specialites.pv_max([spe], [niv])
+	pv = pv_max
 	collision_layer = COUCHE
 	collision_mask = 1 | 2 | 4 | 16
 	_forme = CollisionShape3D.new()
@@ -38,12 +46,23 @@ func setup(look: Dictionary, est_hostile := false) -> void:
 	_forme.shape = cap
 	_forme.position.y = 0.89
 	add_child(_forme)
+	# tenue selon la spécialité (armures fabriquées dans Blender) ; le corps doit être celui sur lequel elle a été modelée
+	var tenue: String = {"combattant": "guerrier", "policier": "paladin", "magicien": "magicien", "scientifique": "scientifique", "athlete": "athlete", "medecin": "scientifique"}.get(spe, "") if est_hostile else ""
+	if tenue != "":
+		look = look.duplicate()
+		look.sex = "f" if tenue in ["scientifique", "athlete"] else "m"
+		look.hair = "" if tenue in ["magicien", "guerrier", "paladin"] else look.get("hair", "")
 	human = Human.new()
 	add_child(human)
 	human.setup(look)
 	ragdoll = Ragdoll.new(human)
+	if tenue != "":
+		human.armure(tenue)
 	human.play("Sword_Idle" if hostile else "Idle", 0.0)
 	add_to_group("cibles")
+## (l'étiquette métier / niveau / vie est dessinée par le HUD, voir hud.gd)
+func _maj_etiquette() -> void:
+	pass
 
 
 func _ready() -> void:
@@ -60,6 +79,7 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		return
 	pv -= degats
 	touche.emit(self, degats)
+	_maj_etiquette()
 	_cumul += degats
 	if _t_chiffre <= 0.0 or degats >= 25.0:
 		var ou := ragdoll.centre() + Vector3.UP * 0.6 if ragdoll.actif else global_position + Vector3.UP * 2.1
@@ -69,6 +89,8 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	_anim_coup = 0.18
 	if pv <= 0.0 and not mort:
 		mort = true
+		vaincu.emit(self)
+		_maj_etiquette()
 		_t_reapparition = 6.0
 	if ragdoll.actif:
 		ragdoll.pousser(impulsion, point)
@@ -79,6 +101,12 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		human.play("Hit_Head" if randf() < 0.5 else "Hit_Chest", 0.05)
 		_etourdi = 0.45
 		velocity += impulsion * 0.4
+
+
+## Une force extérieure (trou noir…) l'entraîne, même debout
+func attirer(v: Vector3) -> void:
+	if not ragdoll.actif:
+		_poussee += v
 
 
 ## Gelé : ne bouge plus pendant t secondes, pris dans un bloc de glace
@@ -145,7 +173,8 @@ func _physics_process(dt: float) -> void:
 				ragdoll.arreter()
 				global_position = _depart
 				_forme.disabled = false
-				pv = PV_MAX
+				pv = pv_max
+				_maj_etiquette()
 				mort = false
 				human.play("Sword_Idle" if hostile else "Idle", 0.0)
 			return
@@ -181,6 +210,8 @@ func _physics_process(dt: float) -> void:
 			human.rotation.y = lerp_angle(human.rotation.y, atan2(d.x, d.z), 1.0 - exp(-dt * 8.0))
 	elif _etourdi <= 0.0 and not hostile:
 		human.play("Idle", 0.3)
+	cible_v += _poussee
+	_poussee = _poussee.move_toward(Vector3.ZERO, 12.0 * dt)
 	velocity.x = move_toward(velocity.x, cible_v.x, 18.0 * dt)
 	velocity.z = move_toward(velocity.z, cible_v.z, 18.0 * dt)
 	if is_on_floor():

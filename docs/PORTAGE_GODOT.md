@@ -95,10 +95,11 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 | `scripts/arene/cible.gd` | Mannequins et ennemis : vie, chiffres de dégâts, gel, ragdoll, relevé, réapparition |
 | `scripts/arene/objets.gd` | Caisses, tonneaux (dont explosifs en chaîne), tours de briques, vitres qui éclatent en morceaux |
 | `scripts/arene/distorsion.gd` | Distorsions de la vision et de la carte, lentilles gravitationnelles, réglage global |
+| `scripts/arene/specialites.gd`, `fiche.gd` | 13 spécialités : vie et mana par niveau, coût des sorts, affinités ; fiche personnage (touche C) |
 | `scripts/arene/hud.gd` | Barre des 6 sorts (runes de chaque sort), fiche du sort avec sa répartie, vie, surcharge, viseur |
 | `shaders/` | `distorsion_ecran`, `refraction`, `faille`, `runes_cercle`, `couronne`, `tornade`, `bouclier`, `rayon`, `lame`, `etoile`, `impact`, `trou_noir`, `disque`, `champignon` |
 
-Commandes : ZQSD/WASD, Maj courir, Espace sauter, A (Q en AZERTY) esquive, **clic gauche sort**, clic droit épée, 1 à 6 choisir, Tab Forge, V vue, F distorsion, molette zoom, clic molette maintenu pour tourner la caméra.
+Commandes : ZQSD/WASD, Maj courir, Espace sauter, A (Q en AZERTY) esquive, **clic gauche sort**, clic droit épée, 1 à 6 choisir, Tab Forge, V vue, F distorsion, C fiche personnage, M mana illimitée, B changer d'arme, molette zoom, clic molette maintenu pour tourner la caméra.
 
 Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.tscn -- --captures=/dossier [--distorsion=0|1|1.6] [--scenario=chocs,vue,forge,boule,tornade,faille,tempete,lames,orbes,singularite,eclipse,soleil,jugement,pics,bouclier,trou_noir]`.
 

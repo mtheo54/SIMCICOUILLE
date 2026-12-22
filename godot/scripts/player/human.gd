@@ -227,3 +227,32 @@ func play(name_: String, blend := 0.25, speed := 1.0) -> void:
 	_current = name_
 	anim.play(name_, blend)
 	anim.speed_scale = speed
+
+
+## Habille le personnage d'une armure fabriquée dans Blender (tools/blender/make_personnages.py) :
+## le .glb contient un objet par os, nommé « <design>__<os> » ; chacun est accroché à son os et le suit.
+## Les maillages sont modelés sur le corps au repos : on les place dans le repère de l'os au repos.
+func armure(design: String) -> void:
+	var chemin := "res://assets/arsenal/armures/%s.glb" % design
+	if skeleton == null or not ResourceLoader.exists(chemin):
+		return
+	var racine: Node3D = (load(chemin) as PackedScene).instantiate()
+	for mi in racine.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var parties := String(m.name).split("__")
+		if parties.size() < 2:
+			continue
+		var os := skeleton.find_bone(parties[1])
+		if os < 0:
+			continue
+		var att := BoneAttachment3D.new()
+		att.bone_name = parties[1]
+		skeleton.add_child(att)
+		var copie := MeshInstance3D.new()
+		copie.mesh = m.mesh
+		for i in m.get_surface_override_material_count():
+			copie.set_surface_override_material(i, m.get_surface_override_material(i))
+		att.add_child(copie)
+		# repère du monde Blender (glTF, Y vers le haut) -> repère de l'os au repos
+		copie.transform = skeleton.get_bone_global_rest(os).affine_inverse() * m.global_transform
+	racine.free()

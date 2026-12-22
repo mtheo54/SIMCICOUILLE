@@ -181,10 +181,14 @@ class Puits extends Node3D:
 				if ci.ragdoll.actif:
 					ci.ragdoll.pousser(dir * a * dt)
 					ci._t_ragdoll = maxf(ci._t_ragdoll, 1.0)
-				elif a > 14.0:
-					ci.subir(0.0, dir * minf(a * 0.3, 9.0) + Vector3.UP * 2.0, p)
+				else:
+					# traction continue (même loi) : au bord on s'échappe en courant, près du cœur on n'y arrive plus
+					ci.attirer(dir * a * dt * 1.6)
+					if a > 14.0:
+						ci.subir(0.0, dir * minf(a * 0.3, 9.0) + Vector3.UP * 2.0, p)
 			elif o.has_method("attirer"):
-				o.attirer(dir * a * dt * 0.6)
+				# joueurs : vitesse de traction ≈ 0,13 × g (0,4 m/s au bord, 8 m/s au cœur ; course = 6,4 m/s)
+				o.attirer(dir * a * dt * 1.6)
 
 
 func puits(centre: Vector3, rayon_: float, g_bord: float, g_max: float, duree: float, suivi: Node3D = null, epargne := true) -> Puits:
@@ -400,7 +404,7 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 	var racine := Node3D.new()
 	add_child(racine)
 	racine.global_position = centre
-	puits(centre, portee, 3.0, 60.0 * sqrt(k), duree, racine)       # le lanceur n'est que légèrement attiré (plus bas)
+	puits(centre, portee, 3.0, 60.0 * sqrt(k), duree, racine, false)   # attire tout le monde, lanceur compris
 	# vraie lentille gravitationnelle : l'arène se courbe autour du trou noir comme autour d'un astre
 	Distorsion.lentille(centre, portee * 0.9, (1.3 + 0.08 * niv) * 1.15, duree + 0.3, racine, 0.6, true)
 	# vraie gravité ponctuelle Jolt : les objets et les os de ragdoll tombent vers le centre
@@ -512,9 +516,12 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 				var pres := ci.ragdoll.centre() if ci.ragdoll.actif else ci.global_position + Vector3.UP
 				d = centre - pres
 				dist = maxf(d.length(), 0.5)
-				ci.subir(4.0 * k if dist < 2.5 else 0.5, d / dist * (5.0 if not ci.ragdoll.actif else 1.6), pres)
-			elif c == lanceur and lanceur.has_method("attirer"):
-				lanceur.attirer(d / dist * 2.5))
+				# l'attraction vient du puits ; ici seulement l'écrasement au cœur
+				if dist < 2.5:
+					ci.subir(4.0 * k, d / dist * 1.6, pres)
+			elif c is Combattant and dist < 2.5:
+				(c as Combattant).subir(2.5 * k, Vector3.ZERO, true)
+			)
 	get_tree().create_timer(duree).timeout.connect(func():
 		# implosion puis souffle
 		var t2 := racine.create_tween().set_parallel(true)

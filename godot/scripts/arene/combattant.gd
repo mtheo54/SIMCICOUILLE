@@ -13,7 +13,6 @@ const MARCHE := 2.4
 const COURSE := 6.4
 const SAUT := 5.2
 const COUCHE := 2
-const PV_MAX := 100.0
 const PENTE_ISO := -0.82            # inclinaison de la caméra en 2.5D (environ 47°)
 
 var human: Human
@@ -30,7 +29,15 @@ var iso := true
 var distance_iso := 14.0
 var vise_force := Vector3.INF      # pour les captures : point visé imposé
 
-var pv := PV_MAX
+## Spécialités (duo) et niveaux : ils donnent la vie et la mana maximales (voir specialites.gd)
+var duo: Array = ["magicien", "combattant"]
+var niveaux_spe: Array = [8, 5]
+var xp: Array = [0.0, 0.0]
+var pv_max := 100.0
+var pv := 100.0
+var mana_max := 100.0
+var mana := 100.0
+var mana_illimitee := false
 var choix := 0
 var grilles: Array[Dictionary] = []    # les 6 sorts, sous forme de grilles de runes (voir runes.gd)
 var recettes: Array[Dictionary] = []   # les mêmes, compilés
@@ -94,6 +101,7 @@ func setup(look: Dictionary) -> void:
 	cam.near = 0.08
 	cam.far = 800.0
 	bras.add_child(cam)
+	calculer_stats(true)
 	for nom in Runes.DEPART:
 		grilles.append(Runes.grille_de(nom))
 	recompiler()
@@ -101,6 +109,43 @@ func setup(look: Dictionary) -> void:
 	_apercu = _faire_apercu()
 	_epee = _attacher_epee()
 	regler_vue(iso)
+
+
+## Recalcule vie et mana maximales d'après le duo et les niveaux (remplit si plein = true)
+func calculer_stats(plein := false) -> void:
+	var ancien_pv := pv_max
+	var ancienne_mana := mana_max
+	pv_max = Specialites.pv_max(duo, niveaux_spe)
+	mana_max = Specialites.mana_max(duo, niveaux_spe)
+	if plein:
+		pv = pv_max
+		mana = mana_max
+	else:
+		pv = clampf(pv + (pv_max - ancien_pv), 1.0, pv_max)
+		mana = clampf(mana + (mana_max - ancienne_mana), 0.0, mana_max)
+	change.emit()
+
+
+## Expérience : partagée entre les deux spécialités ; chaque niveau gagné augmente vie et mana
+func gagner_xp(quantite: float) -> void:
+	for i in duo.size():
+		if int(niveaux_spe[i]) >= Specialites.NIVEAU_MAX:
+			continue
+		xp[i] = float(xp[i]) + quantite * 0.5
+		while float(xp[i]) >= Specialites.xp_requise(int(niveaux_spe[i])) and int(niveaux_spe[i]) < Specialites.NIVEAU_MAX:
+			xp[i] = float(xp[i]) - Specialites.xp_requise(int(niveaux_spe[i]))
+			niveaux_spe[i] = int(niveaux_spe[i]) + 1
+			var s: Dictionary = Specialites.LISTE[duo[i]]
+			var a_pv := pv_max
+			var a_mana := mana_max
+			calculer_stats()
+			pv = pv_max
+			if arene:
+				arene.message("%s niveau %d !   +%d PV   +%d mana" % [s.nom, niveaux_spe[i], int(pv_max - a_pv), int(mana_max - a_mana)], Color(s.couleur).lightened(0.3))
+			Vfx.gerbe(get_parent(), global_position + Vector3.UP, "magie", 80, 1.6, s.couleur)
+			if magie:
+				magie.cercle_runes(global_position, 1.8, s.couleur, 1.2)
+	change.emit()
 
 
 func recompiler() -> void:
@@ -283,6 +328,69 @@ func _relacher_main() -> void:
 	_puits_part.emitting = false
 
 
+## Arsenal fabriqué dans Blender (tools/blender/make_arsenal.py) : épée d'origine, bâtons, armes à feu.
+const ARSENAL := [
+	["Épée de la Fournaise", "res://assets/weapons/epee_fournaise.glb", "epee"],
+	["Bâton du pèlerin", "res://assets/arsenal/batons/baton_gandalf.glb", "baton"],
+	["Bâton de lune", "res://assets/arsenal/batons/baton_cristal.glb", "baton"],
+	["Bâton d'os", "res://assets/arsenal/batons/baton_os.glb", "baton"],
+	["Bâton runique", "res://assets/arsenal/batons/baton_runique.glb", "baton"],
+	["Revolver", "res://assets/arsenal/flingues/revolver.glb", "arme"],
+	["Fusil d'assaut", "res://assets/arsenal/flingues/fusil_assaut.glb", "arme"],
+	["Fusil à pompe", "res://assets/arsenal/flingues/fusil_pompe.glb", "arme"],
+	["Blaster arcanique", "res://assets/arsenal/flingues/blaster_arcane.glb", "arme"],
+]
+var arme_choisie := 0
+
+
+## Place l'objet tenu : à la main, bâton debout (légèrement penché vers l'avant), arme pointée où regarde le personnage
+func _tenir() -> void:
+	if _epee == null or not is_instance_valid(_epee) or not _epee.top_level:
+		return
+	var genre := String(ARSENAL[arme_choisie][2])
+	var main_p := main()
+	var avant := Vector3(sin(human.global_rotation.y), 0, cos(human.global_rotation.y))
+	if genre == "baton":
+		var haut := (Vector3.UP + avant * 0.12).normalized()
+		var cote := haut.cross(avant).normalized()
+		var b := Basis(cote, haut, haut.cross(cote).normalized() * -1.0)
+		_epee.global_transform = Transform3D(b, main_p - haut * 1.05 + avant * 0.02)
+	else:
+		var x := avant
+		var y := Vector3.UP
+		var b := Basis(x, y, x.cross(y))
+		_epee.global_transform = Transform3D(b, main_p + Vector3.UP * 0.02 + avant * 0.03)
+
+
+## Change l'objet tenu en main droite (touche B)
+func equiper(i: int) -> void:
+	arme_choisie = posmod(i, ARSENAL.size())
+	var d: Array = ARSENAL[arme_choisie]
+	if _epee and is_instance_valid(_epee):
+		_epee.queue_free()
+	var ps := load(String(d[1])) as PackedScene
+	if ps == null or _main_att == null:
+		return
+	var e: Node3D = ps.instantiate()
+	_main_att.add_child(e)
+	match String(d[2]):
+		"epee":
+			e.rotation_degrees = Vector3(0, 0, -90)
+			e.position = Vector3(0.0, 0.08, 0.02)
+			var aabb := AABB()
+			for mi in e.find_children("*", "MeshInstance3D", true, false):
+				aabb = aabb.merge((mi as MeshInstance3D).get_aabb())
+			var longueur := maxf(aabb.size.x, maxf(aabb.size.y, aabb.size.z))
+			if longueur > 0.01:
+				e.scale = Vector3.ONE * (1.05 / longueur)
+		"baton", "arme":
+			# suit la main, mais garde sa propre orientation (voir _tenir) : bâton vertical, canon vers l'avant
+			e.top_level = true
+	_epee = e
+	if arene:
+		arene.message(String(d[0]), Color(1, 0.85, 0.55))
+
+
 func recette() -> Dictionary:
 	return recettes[choix]
 
@@ -390,6 +498,15 @@ func _unhandled_input(e: InputEvent) -> void:
 			esquiver()
 		elif k == KEY_V:
 			regler_vue(not iso)
+		elif k == KEY_B:
+			equiper(arme_choisie + 1)
+		elif k == KEY_C:
+			if arene:
+				arene.ouvrir_fiche()
+		elif k == KEY_M:
+			mana_illimitee = not mana_illimitee
+			if arene:
+				arene.message("Mana illimitée : " + ("oui" if mana_illimitee else "non"), Color(0.5, 0.65, 1.0))
 		elif k == KEY_F:
 			var nom := Distorsion.changer_reglage()
 			if arene:
@@ -416,6 +533,13 @@ func lancer() -> void:
 		return
 	var r := recette()
 	var c: Dictionary = r.contreparties
+	var cout := Specialites.cout_sort(int(r.niveau), duo, String(r.element))
+	if not mana_illimitee:
+		if mana < cout:
+			if arene:
+				arene.message("Pas assez de mana (%d / %d)" % [int(mana), int(cout)], Color(0.5, 0.65, 1.0))
+			return
+		mana -= cout
 	_sort_en_cours = {"r": r, "c": c}
 	incante_total = c.incantation
 	incante = c.incantation
@@ -453,7 +577,7 @@ func _declencher() -> void:
 	# la répartie
 	surcharge += c.surcharge
 	if c.sang > 0.0:
-		subir(PV_MAX * c.sang, Vector3.ZERO, true)
+		subir(pv_max * c.sang, Vector3.ZERO, true)
 	if c.epuisement > 0.0:
 		epuise = c.epuisement
 	if surcharge >= 100.0:
@@ -523,7 +647,7 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> void:
 		human.play("Hit_Chest", 0.05)
 		_etourdi = 0.3
 	if pv <= 0.0:
-		pv = PV_MAX
+		pv = pv_max
 		global_position = Vector3(0, 1, 10)
 		if arene:
 			arene.message("K.O. — retour au départ", Color(1, 0.4, 0.3))
@@ -533,7 +657,7 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> void:
 func soigner(v: float) -> void:
 	if v <= 0.5:
 		return
-	pv = minf(pv + v, PV_MAX)
+	pv = minf(pv + v, pv_max)
 	Vfx.nombre(get_parent(), global_position + Vector3.UP * 2.2, v, Color(0.5, 1.0, 0.55))
 	change.emit()
 
@@ -564,7 +688,8 @@ func _physics_process(dt: float) -> void:
 	_recharge_esquive = maxf(_recharge_esquive - dt, 0.0)
 	_coup = maxf(_coup - dt, 0.0)
 	surcharge = maxf(surcharge - dt * 6.0, 0.0)
-	pv = minf(pv + dt * 2.0, PV_MAX)
+	pv = minf(pv + dt * 2.0, pv_max)
+	mana = minf(mana + dt * Specialites.regen_mana(mana_max), mana_max)
 	if _bouclier_t > 0.0:
 		_bouclier_t -= dt
 		if _bouclier_t <= 0.0:
@@ -602,7 +727,7 @@ func _physics_process(dt: float) -> void:
 	var dir := avant * entree.y + droite * entree.x
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	var vmax := COURSE if Input.is_key_pressed(KEY_SHIFT) and epuise <= 0.0 else MARCHE
+	var vmax := COURSE * Specialites.vitesse(duo) if Input.is_key_pressed(KEY_SHIFT) and epuise <= 0.0 else MARCHE
 	if incante > 0.0:
 		vmax *= 0.35
 	if epuise > 0.0:
@@ -642,6 +767,7 @@ func _physics_process(dt: float) -> void:
 		human.play("Sword_Idle", 0.3)
 	_cine_t -= dt
 	_pente = lerpf(_pente, _cine_pente if _cine_t > 0.0 else PENTE_ISO, 1.0 - exp(-dt * 3.0))
+	_tenir()
 	pivot.rotation = Vector3(_pente if iso else pitch, yaw, 0)
 	# en 2.5D la caméra regarde un peu en avant, vers ce qu'on vise
 	var cible_pivot := Vector3(0, 1.6, 0)

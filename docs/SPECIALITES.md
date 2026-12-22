@@ -17,6 +17,31 @@ Le serveur a donc besoin de tous les profils, et les joueurs ont intérêt à s'
 - Chaque spécialité a son propre **niveau, de 1 à 20**. On gagne de l'expérience en faisant les actions de la spécialité : soigner pour le Médecin, construire pour le Bâtisseur, etc.
 - Une nouvelle compétence se débloque aux niveaux **1, 5, 10, 15 et 20**.
 
+### Vie et mana selon la spécialité (implanté dans l'arène Godot, `scripts/arene/specialites.gd`)
+Chaque niveau de chaque spécialité ajoute de la vie (PV) et de la mana :
+
+| Spécialité | PV par niveau | Mana par niveau | Bonus |
+|---|---|---|---|
+| Magicien | +3 | +12 | +50 % de mana |
+| Scientifique | +4 | +9 | |
+| Ingénieur | +5 | +5 | |
+| Bâtisseur | +7 | +3 | |
+| Combattant | +10 | +2 | +20 % de vie |
+| Pilote | +5 | +3 | |
+| Médecin | +6 | +7 | |
+| Hors-la-loi | +6 | +4 | |
+| Policier | +8 | +3 | |
+| Entrepreneur | +4 | +4 | |
+| Survivaliste | +9 | +3 | |
+| Artiste | +4 | +8 | |
+| Athlète | +8 | +2 | +25 % de vitesse |
+
+- **Vie maximale** = 100 + somme des (PV par niveau × niveau) des deux spécialités, puis le bonus.
+- **Mana maximale** = 40 + somme des (mana par niveau × niveau), puis le bonus ; elle remonte de 4 + 2,5 % du maximum par seconde.
+- **Coût d'un sort** = 8 × niveau^1,25 (8 au niveau 1, 75 au niveau 6, 142 au niveau 10), 30 % de moins si son élément est une affinité.
+- Exemples au niveau 10 + 10 : Magicien + Scientifique (Technomancien) ≈ 170 PV et 375 mana ; Combattant + Athlète (Gladiateur) ≈ 336 PV et 80 mana.
+- L'expérience gagnée en battant des adversaires est partagée entre les deux spécialités ; chaque montée de niveau remplit la vie.
+
 ### Changer de spécialité
 - **Gratuit une fois** pendant la première semaine.
 - Ensuite, il faut réussir une quête difficile, et la spécialité abandonnée retombe au niveau 1.

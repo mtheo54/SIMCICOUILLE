@@ -52,6 +52,7 @@ func _draw() -> void:
 		return
 	var vp := get_viewport_rect().size
 	var c := vp * 0.5
+	_etiquettes()
 	# viseur : au centre (3e personne) ou sous la souris (2.5D)
 	var col_v := Color(1, 1, 1, 0.9)
 	var vc := c
@@ -118,21 +119,30 @@ func _draw() -> void:
 	var compo: Array[String] = []
 	for id in rec.runes:
 		compo.append(Runes.nom_de(String(id)))
-	_texte(carte.position + Vector2(14, 45), " → ".join(compo), 12, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_LEFT, carte.size.x - 28)
+	_texte(carte.position + Vector2(14, 45), " → ".join(compo), 12, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_LEFT, carte.size.x - 170)
+	var cout := Specialites.cout_sort(int(rec.niveau), joueur.duo, String(rec.element))
+	var aff := Specialites.affinite(joueur.duo, String(rec.element))
+	_texte(carte.position + Vector2(0, 45), "%d mana%s" % [int(cout), " (affinité −30 %)" if aff else ""], 12, Color(0.55, 0.7, 1.0) if joueur.mana >= cout or joueur.mana_illimitee else Color(1, 0.4, 0.35), HORIZONTAL_ALIGNMENT_RIGHT, carte.size.x - 14)
 	_texte(carte.position + Vector2(14, 64), "Répartie : " + (" · ".join(lignes) if lignes.size() > 0 else "aucune"), 12, Color(1, 0.55, 0.45) if lignes.size() > 0 else Color(0.6, 1, 0.6))
 	# vie et surcharge (en bas à gauche)
-	var bx := Rect2(24, vp.y - 98, 300, 74)
+	var bx := Rect2(24, vp.y - 150, 330, 126)
 	_panneau(bx, 0.55)
-	_texte(bx.position + Vector2(14, 24), "Vie", 14, Color(1, 1, 1, 0.8))
-	_jauge(Rect2(bx.position + Vector2(90, 12), Vector2(196, 14)), joueur.pv / Combattant.PV_MAX, Color(0.9, 0.2, 0.25))
-	_texte(bx.position + Vector2(14, 52), "Surcharge", 14, Color(1, 1, 1, 0.8))
-	_jauge(Rect2(bx.position + Vector2(90, 40), Vector2(196, 14)), joueur.surcharge / 100.0, Color(1.0, 0.55, 0.1).lerp(Color(1, 0.1, 0.05), joueur.surcharge / 100.0))
+	_texte(bx.position + Vector2(14, 22), Specialites.titre(joueur.duo[0], joueur.duo[1]), 15, Color(1, 0.85, 0.55))
+	_texte(bx.position + Vector2(0, 22), "%s %d · %s %d" % [Specialites.nom(joueur.duo[0]), joueur.niveaux_spe[0], Specialites.nom(joueur.duo[1]), joueur.niveaux_spe[1]], 12, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_RIGHT, bx.size.x - 14)
+	_texte(bx.position + Vector2(14, 50), "Vie", 14, Color(1, 1, 1, 0.8))
+	_jauge(Rect2(bx.position + Vector2(90, 38), Vector2(226, 14)), joueur.pv / joueur.pv_max, Color(0.9, 0.2, 0.25))
+	_texte(bx.position + Vector2(90, 50), "%d / %d" % [int(joueur.pv), int(joueur.pv_max)], 11, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 226)
+	_texte(bx.position + Vector2(14, 76), "Mana", 14, Color(1, 1, 1, 0.8))
+	_jauge(Rect2(bx.position + Vector2(90, 64), Vector2(226, 14)), 1.0 if joueur.mana_illimitee else joueur.mana / joueur.mana_max, Color(0.3, 0.5, 1.0))
+	_texte(bx.position + Vector2(90, 76), "illimitée" if joueur.mana_illimitee else "%d / %d" % [int(joueur.mana), int(joueur.mana_max)], 11, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 226)
+	_texte(bx.position + Vector2(14, 102), "Surcharge", 14, Color(1, 1, 1, 0.8))
+	_jauge(Rect2(bx.position + Vector2(90, 90), Vector2(226, 14)), joueur.surcharge / 100.0, Color(1.0, 0.55, 0.1).lerp(Color(1, 0.1, 0.05), joueur.surcharge / 100.0))
 	if joueur.epuise > 0.0:
-		_texte(bx.position + Vector2(14, 70), "Épuisé %.1f s" % joueur.epuise, 12, Color(1, 0.7, 0.4))
+		_texte(bx.position + Vector2(14, 120), "Épuisé %.1f s" % joueur.epuise, 12, Color(1, 0.7, 0.4))
 	# aide (en haut à gauche)
-	var aide := Rect2(24, 24, 340, 172)
+	var aide := Rect2(24, 24, 340, 216)
 	_panneau(aide, 0.45)
-	var l := ["ARÈNE — Godot 4.8 · Jolt · vue " + ("2.5D" if joueur.iso else "épaule"), "Clic gauche : lancer le sort   Clic droit : épée", "1 à 6 : choisir   Tab : Forge de sorts", "ZQSD / WASD · Maj courir · Espace sauter", "A (Q en AZERTY) : esquive   V : changer de vue", "Molette : zoom   Clic molette : tourner", "F : distorsion (" + Distorsion.nom_reglage() + ")"]
+	var l := ["ARÈNE — Godot 4.8 · Jolt · vue " + ("2.5D" if joueur.iso else "épaule"), "Clic gauche : lancer le sort   Clic droit : épée", "1 à 6 : choisir   Tab : Forge de sorts", "ZQSD / WASD · Maj courir · Espace sauter", "A (Q en AZERTY) : esquive   V : changer de vue", "Molette : zoom   Clic molette : tourner", "F : distorsion (" + Distorsion.nom_reglage() + ")", "C : fiche personnage   M : mana illimitée", "B : changer d'arme (bâtons, flingues)"]
 	for i in l.size():
 		_texte(aide.position + Vector2(14, 26 + i * 22), l[i], 15 if i == 0 else 13, Color(1, 0.85, 0.5) if i == 0 else Color(1, 1, 1, 0.8))
 	# message
@@ -154,3 +164,27 @@ func _couleur_niveau(n: int) -> Color:
 	if n >= 4:
 		return Color(0.9, 0.9, 0.5)
 	return Color(0.6, 1.0, 0.6)
+
+
+## Au-dessus de chaque adversaire : spécialité, niveau et barre de vie (masquée si plein et loin, pour ne pas encombrer)
+func _etiquettes() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for n in get_tree().get_nodes_in_group("cibles"):
+		var c := n as Cible
+		if c.mort:
+			continue
+		var tete := c.ragdoll.centre() + Vector3.UP * 0.9 if c.ragdoll.actif else c.global_position + Vector3.UP * 2.15
+		if cam.is_position_behind(tete):
+			continue
+		var d := cam.global_position.distance_to(tete)
+		if d > 40.0:
+			continue
+		var p := cam.unproject_position(tete)
+		var w := 70.0
+		var coul: Color = Specialites.LISTE[c.specialite].couleur
+		var r := Rect2(p - Vector2(w * 0.5, 0), Vector2(w, 6))
+		draw_rect(r.grow(1), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(r.position, Vector2(w * clampf(c.pv / c.pv_max, 0.0, 1.0), 6)), Color(0.9, 0.2, 0.22) if c.hostile else Color(0.75, 0.75, 0.75))
+		_texte(p + Vector2(-80, -5), "%s · %d" % [Specialites.nom(c.specialite), c.niveau], 12, coul.lightened(0.35) if c.hostile else Color(0.85, 0.85, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 160)

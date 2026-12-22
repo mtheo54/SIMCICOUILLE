@@ -182,6 +182,35 @@ Environ 170 voitures sont garées le long des trottoirs ; on peut toutes les con
 sections balayées le long de courbes (branches d'arc, griffes, dents du trident, cuir enroulé), plaques extrudées puis biseautées.
 Les noms de matières (acier, or, cuir, cristal, `lueur_*`…) sont repris par `armory.gd` (lueurs en émission, cristal et glace translucides).
 
+## Arsenal de l'arène : bâtons, armes à feu, monstres, personnages et armures (Blender)
+
+Blender 5.2 (testé avec la 5.2.6), sans interface :
+
+```
+blender -b --factory-startup --python godot/tools/blender/make_arsenal.py -- godot/assets/arsenal [<dossier des rendus>] [batons flingues monstres]
+blender -b --factory-startup --python godot/tools/blender/make_personnages.py -- godot/assets/arsenal [<dossier des rendus>] [magicien guerrier paladin scientifique athlete]
+```
+
+Avec un dossier de rendus, chaque objet est aussi photographié en studio (Cycles sur le processeur, environ 15 s par image).
+Les outils communs (matières, lofts, balayages, sphères bosselées, cristaux, studio, caméra) sont dans `tools/blender/outils_geo.py`.
+
+- **Bâtons de mage** (`assets/arsenal/batons/`) : bâton du pèlerin (bois noueux dont les branches enferment un cristal),
+  bâton de lune (croissant d'argent, cristal et anneaux en orbite), bâton d'os (vertèbres, crâne cornu, orbe violet),
+  bâton runique (spirale d'or, halo de runes, orbe d'énergie). Debout, pied en z = 0, environ 1,85 m.
+- **Armes à feu** (`flingues/`) : revolver, fusil d'assaut à lunette, fusil à pompe, blaster arcanique. Canon vers +X.
+- **Monstres** (`monstres/`) : golem de pierre à fissures de lave, araignée des ombres, slime translucide (métaboules)
+  avec ce qu'il a avalé, bête cornue. Face vers −Y.
+- **Personnages et armures** (`armures/`) : magicien gris (robe, chapeau, barbe), guerrier (armure de plates, cape, heaume
+  à visière), paladin (armure noire runique, tabard, cape), scientifique (blouse, réservoir dorsal, fioles, lunettes),
+  athlète (tenue légère, protections de cuir). Les pièces sont **ajustées sur le vrai corps** : le maillage du personnage
+  est découpé en tranches le long de chaque os, le rayon du corps est mesuré dans chaque direction, puis une coque un peu plus
+  large est construite. Chaque pièce est exportée sous le nom `<design>__<os>` ; dans le jeu, `Human.armure(design)` l'accroche
+  à son os (BoneAttachment3D), elle suit donc les animations. Les tenues sont faites pour un sexe (scientifique et athlète :
+  corps féminin ; les autres : masculin).
+
+Dans l'arène : **B** fait passer l'arme tenue en main (épée, 4 bâtons, 4 armes à feu), et les ennemis portent la tenue de
+leur spécialité. Rendus : `docs/captures/blender/`.
+
 ## Accessoires Poly Haven
 
 Téléchargés au format glTF 1K depuis l'API publique de Poly Haven (sans compte), puis préparés par :
