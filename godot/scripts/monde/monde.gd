@@ -359,6 +359,7 @@ func _terrain() -> void:
 	cs.shape = hm
 	cs.scale = Vector3(GenMonde.PAS, 1.0, GenMonde.PAS)
 	corps.add_child(cs)
+	corps.set_meta("relief", true)       # la caméra ne regarde pas à travers une colline (Heros._degager)
 	_decor.add_child(corps)
 
 

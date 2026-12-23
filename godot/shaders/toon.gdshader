@@ -1,4 +1,6 @@
 shader_type spatial;
+#include "res://shaders/devant.gdshaderinc"
+uniform float perce = 1.0;          // 0 : les créatures restent pleines devant le héros
 // Rendu « dessin animé » des personnages et monstres low poly :
 // deux aplats de lumière bien tranchés (clair / ombre colorée), reflet de bord, petit reflet brillant,
 // et une texture peinte à la main simulée : grain de couleur, dessus plus clair, dessous plus chaud et plus sombre.
@@ -50,6 +52,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (perce > 0.5) { DEVANT }
 	vec3 c = couleur.rgb * v_teinte;
 	if (a_texture) {
 		c *= texture(tex, UV).rgb;

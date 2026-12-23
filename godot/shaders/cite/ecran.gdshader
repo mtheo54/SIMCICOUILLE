@@ -1,9 +1,11 @@
 shader_type spatial;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Écran géant à diodes : publicités qui défilent, trame visible de près, image qui décroche parfois.
 uniform sampler2D planche : source_color, filter_linear_mipmap;
 uniform float force = 2.4;
 void fragment() {
+	DEVANT
 	float asp = 2.2;
 	vec2 u = UV;
 	float hs = hach(floor(NODE_POSITION_WORLD.xz));

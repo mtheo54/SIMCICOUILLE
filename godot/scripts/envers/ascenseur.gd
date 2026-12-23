@@ -170,6 +170,8 @@ func _physics_process(dt: float) -> void:
 ## Rideau de transition : des lames bleues et violettes qui traversent l'écran
 class Voile extends Control:
 	var k := 0.0                         # 0 ouvert, 1 fermé, 2 ouvert de l'autre côté
+	var mot := ""                        # chargement : ce qu'on prépare, et où on en est
+	var avance := 0.0
 
 	func _ready() -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -210,3 +212,10 @@ class Voile extends Control:
 					x0 = v.x + 130.0 - w * a
 					x1 = v.x + 130.0 - w * b
 				draw_colored_polygon(PackedVector2Array([Vector2(x0, y - 1), Vector2(x1 + 60, y - 1), Vector2(x1, y + h + 1), Vector2(x0 - 60, y + h + 1)]), cs[c])
+		if mot != "":
+			var L := minf(v.x * 0.5, 760.0)
+			var o := Vector2((v.x - L) * 0.5, v.y * 0.56)
+			draw_string(ThemeOnirique.gras(), o - Vector2(0, 26), mot, HORIZONTAL_ALIGNMENT_CENTER, L, 34, Color.WHITE)
+			draw_rect(Rect2(o, Vector2(L, 10)), Color(1, 1, 1, 0.14))
+			draw_rect(Rect2(o, Vector2(L * clampf(avance, 0.0, 1.0), 10)), cs[0])
+			draw_string(ThemeOnirique.normal(), o + Vector2(0, 46), "%d %%   ·   une seule fois par partie" % int(avance * 100.0), HORIZONTAL_ALIGNMENT_CENTER, L, 20, Color(1, 1, 1, 0.7))

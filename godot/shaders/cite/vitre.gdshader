@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Fenêtre : derrière la vitre, une vraie pièce en perspective (murs, plafonnier, meuble, silhouette, rideaux, stores) calculée au pixel.
 // UV : partie entière = numéro de la fenêtre, partie décimale = place dans la vitre.
@@ -21,6 +22,7 @@ vec3 temperature(float h) {
 void vertex() { dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }
 
 void fragment() {
+	DEVANT
 	vec2 cel = floor(UV + 0.0001);
 	vec2 f = clamp(UV - cel, 0.0, 1.0);
 	vec2 id = cel + floor(NODE_POSITION_WORLD.xz * 0.13);

@@ -128,7 +128,7 @@ func _photographier() -> void:
 		_pose = null
 	if monde == null or monde.heros == null or monde.heros.corps == null:
 		return
-	_pose = monde.heros.corps.duplicate()
+	_pose = monde.heros.corps.duplicate(0)       # sans ses scripts : c'est une photo
 	_pose.transform = Transform3D.IDENTITY
 	_photo.add_child(_pose)
 

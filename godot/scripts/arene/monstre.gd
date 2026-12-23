@@ -53,6 +53,12 @@ const CRIS := {"gobelin": ["rire", 1.0], "champignon": ["bloup", 1.5], "oeil_vol
 	"loup": ["hurle", 1.0], "scorpion": ["crisse", 1.0], "squelette": ["os", 1.0], "epouvantail": ["murmure", 1.0], "gardien": ["roule", 0.7],
 	"sanglier": ["grogne", 1.2], "souche": ["craque", 0.8], "crapaud": ["coasse", 1.0], "cactus": ["maracas", 1.0], "bonhomme": ["cristal", 0.5], "tortue": ["grogne", 0.7],
 	"feu_follet": ["murmure", 1.5], "corbeau": ["croa", 1.0]}
+const ARME := 0.7           # secondes d'élan avant un coup ordinaire : le temps de voir venir et de parer
+## Alertes au sol des numéros qui frappent de près : espèce -> [moment du numéro où le coup part (0 à 1), rayon, ou 0 et : longueur, demi-largeur, vitesse × la sienne]
+## (les autres lancent des projectiles ou des zones, qui s'annoncent tout seuls)
+const ALERTES := {"gobelin": [0.24, 1.8], "cactus": [0.55, 2.2], "champignon": [0.5, 2.9], "epouvantail": [0.24, 2.4], "loup": [0.28, 0.0, 7.0, 1.2, 1.9], "sanglier": [0.34, 0.0, 13.0, 1.4, 3.0],
+	"oeil_volant": [0.33, 0.0, 9.0, 1.0, 2.3], "corbeau": [0.35, 0.0, 10.0, 1.0, 2.4], "cristallin": [0.2, 0.0, 12.0, 1.4, 4.0], "squelette": [0.3, 0.0, 9.0, 1.0, 3.0], "crapaud": [0.36, 0.0, 9.0, 0.9, 6.0]}
+const ELAN_MIN := 0.7       # un numéro laisse au moins ce temps avant son premier coup
 const DUREE_TAS := 2.4       # squelette : temps en tas d'os avant de se relever
 const LOURDS := ["cristallin", "gardien", "tortue"]
 const VOLANTS := ["oeil_volant", "feu_follet", "corbeau"]
@@ -209,6 +215,11 @@ func clignoter() -> void:
 	_coup = 0.35
 
 
+## Le milieu de son corps : une gelée ou un gobelin sont bien plus bas qu'un homme (les sorts passaient au-dessus)
+func milieu() -> Vector3:
+	return global_position + Vector3.UP * (_forme.position.y if _forme else 0.6)
+
+
 func _rayon() -> float:
 	return float(ESPECES[espece][3]) * (1.6 if espece == "gardien" else 1.0) * (0.6 if petit else 1.0)
 
@@ -234,6 +245,7 @@ func _gardien(dt: float, dist: float) -> void:
 		var fureur := pv < pv_max * 0.5
 		_onde_t = 3.2 if fureur else 5.0
 		_onde_arme = 0.7 if fureur else 0.95
+		Alerte.prevenir(self, _onde_arme, {"rayon": 9.0})
 		if magie:
 			magie.cercle_runes(global_position, 9.0, Color(1.0, 0.15, 0.1), _onde_arme)
 
@@ -276,6 +288,26 @@ func commencer_numero() -> void:
 		_dir = joueur.global_position - global_position
 		_dir.y = 0.0
 		_dir = _dir.normalized()
+	if ALERTES.has(espece):
+		var l: Array = ALERTES[espece]
+		var t := maxf(float(l[0]) * _nd, ELAN_MIN)
+		var o := {"tient": func() -> bool: return _en_numero, "rayon": float(l[1]) * (0.65 if petit else 1.0), "reste": 0.12}
+		if l.size() > 2:
+			o.merge({"longueur": l[2], "large": l[3], "avance": _vitesse * float(l[4]), "reste": 0.6, "sens": func() -> Vector3: return _dir}, true)
+		Alerte.prevenir(self, t, o)
+
+
+## Sa parade nette l'a pris de court : il chancelle (les gardiens et les boss tiennent bon)
+func etre_pare() -> void:
+	if espece == "gardien":
+		return
+	_armer = 0.0
+	if _en_numero:
+		_arreter_numero()
+	_frappe = 1.2
+	_n_repos = maxf(_n_repos, 1.5)
+	pantin.impact(-0.5)
+	_sonner(1.5)
 
 
 func _arreter_numero() -> void:
@@ -320,7 +352,8 @@ func _sonner(t: float) -> void:
 ## L'attaque propre à l'espèce ; renvoie la vitesse voulue
 func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 	var avant := _nt / _nd
-	_nt += dt
+	var elan: float = float(ALERTES[espece][0]) if ALERTES.has(espece) else 0.0
+	_nt += dt * (minf(elan * _nd / ELAN_MIN, 1.0) if avant < elan else 1.0)      # son élan se voit venir
 	_poudre -= dt
 	var u := _nt / _nd
 	var passe := func(k: float) -> bool: return avant < k and u >= k
@@ -381,6 +414,7 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 			if u > 0.14 and u < 0.45:
 				v = vers * _vitesse * (1.7 if dist > 0.7 else 0.0)
 			if passe.call(0.48):
+				Alerte.prevenir(self, 0.85, {"rayon": 2.7 * (0.65 if petit else 1.0), "tient": func() -> bool: return _en_numero, "reste": 0.1})
 				velocity.y = 8.6
 				global_position.y += 0.1
 				_vol_plane = true
@@ -413,6 +447,8 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 			if u < 0.72 and _poudre <= 0.0:
 				_poudre = 0.1
 				Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.1, "poussiere", 7, 0.45)
+			if passe.call(0.3):
+				Alerte.prevenir(self, 0.45 * _nd, {"rayon": 1.9, "tient": func() -> bool: return _en_numero, "reste": 0.15})
 			if passe.call(0.02) or passe.call(0.35):
 				Bruits.jouer(self, "crisse", global_position, 0.6)
 			if passe.call(0.68):
@@ -510,6 +546,8 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 				Bruits.jouer(self, "maracas", global_position, 1.2)
 			if passe.call(0.55) or passe.call(0.78):
 				var dec := 0.0 if avant < 0.6 else PI / 10.0
+				if avant < 0.6:
+					Alerte.prevenir(self, 0.23 * _nd, {"rayon": 2.2, "tient": func() -> bool: return _en_numero, "reste": 0.12})
 				Bruits.jouer(self, "lame", global_position, 1.4)
 				pantin.impact(0.4)
 				for i in 10:
@@ -556,6 +594,7 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 					global_position = Danger.au_sol(but) + Vector3.UP * 0.1
 				pantin.visible = true
 				pantin.impact(0.6)
+				Alerte.prevenir(self, 0.17 * _nd, {"muet": true, "tient": func() -> bool: return _en_numero})
 				Vfx.gerbe(get_parent(), global_position + Vector3.UP, "magie", 30, 0.8, Color(0.25, 0.95, 0.85))
 			if (passe.call(0.55) or passe.call(0.68) or passe.call(0.81)) and joueur:
 				var d := (joueur.global_position - global_position).normalized()
@@ -751,7 +790,8 @@ func _physics_process(dt: float) -> void:
 		if arret and ecart_y < 2.2 + _rayon():
 			v = Vector3.ZERO
 			if _frappe <= 0.0 and _armer <= 0.0 and joueur.has_method("subir"):
-				_armer = 0.4          # anticipation : il se tasse et arme son coup…
+				_armer = ARME         # anticipation : il se tasse et arme son coup…
+				Alerte.prevenir(self, ARME, {"rayon": 1.6 + _rayon(), "tient": func() -> bool: return _armer > 0.0 and not _en_numero})
 	if _armer > 0.0 and not _en_numero:
 		_armer -= dt
 		if _armer <= 0.0 and _etourdi <= 0.0 and _gel <= 0.0:
@@ -808,6 +848,17 @@ class Spores extends Node3D:
 	var _t := 0.0
 	var _n := 0
 
+	func _ready() -> void:
+		add_to_group("menace")
+
+	func origine() -> Vector3:
+		return global_position
+
+	func presse(h: Node3D) -> Array:
+		if h != joueur or h.global_position.distance_to(global_position) > 2.9:
+			return []
+		return [1.0 - _t / 0.5, _t]
+
 	func _physics_process(dt: float) -> void:
 		_t -= dt
 		if _t > 0.0:
@@ -819,4 +870,9 @@ class Spores extends Node3D:
 			return
 		Vfx.gerbe(get_parent(), global_position, "magie", 34, 0.75 if _n > 1 else 1.1, Color(0.75, 0.95, 0.25))
 		if joueur and joueur.has_method("subir") and joueur.global_position.distance_to(global_position) < 2.9:
+			var co: Combat = joueur.combat if joueur is Heros else null
+			var n0 := co.parades_nettes if co else 0
 			joueur.subir(degats, Vector3.ZERO)
+			if co and co.parades_nettes > n0:
+				Vfx.gerbe(get_parent(), global_position, "magie", 40, 1.6, Color(0.75, 0.95, 0.25))      # une parade nette disperse le nuage
+				queue_free()

@@ -130,9 +130,7 @@ func aller_bas(lieu: Callable) -> void:
 		if e.voile.k > 1.99:
 			e.voile.k = 0.0
 		await e.voile.aller(1.0, 0.25)
-		while not e.construit:
-			e.avancer(12.0)
-			await get_tree().process_frame
+		await e.batir()
 		e.entrer()
 	elif e.chez_lune:
 		e._quitter_face()

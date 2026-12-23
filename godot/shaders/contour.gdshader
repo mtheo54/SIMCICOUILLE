@@ -3,6 +3,8 @@ shader_type spatial;
 // Pièces low poly : leurs faces ont des normales coupées, le contour se fendrait aux arêtes. Toon.lisser range donc
 // la normale moyenne de chaque sommet dans la tangente (radial = 1 : on regonfle depuis le centre de la pièce). L'épaisseur grandit avec la distance pour rester visible de loin.
 render_mode unshaded, cull_front, shadows_disabled;
+#include "res://shaders/devant.gdshaderinc"
+uniform float perce = 1.0;          // 0 : les créatures restent pleines devant le héros
 
 global uniform float contour_portee;
 uniform vec4 couleur : source_color = vec4(0.07, 0.04, 0.09, 1.0);
@@ -27,5 +29,6 @@ void vertex() {
 }
 
 void fragment() {
+	if (perce > 0.5) { DEVANT }
 	ALBEDO = couleur.rgb;
 }

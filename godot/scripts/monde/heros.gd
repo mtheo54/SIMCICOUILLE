@@ -1549,6 +1549,7 @@ func _animer(dt: float, souhait: Vector3) -> void:
 	_allant = move_toward(_allant, 1.0 if souhait.length() > 0.1 or vit > 6.0 else 0.0, dt * 7.0)
 	_poser_coup(dt, etat)
 	_poser_geste(dt)
+	_poser_parade(dt)
 	_capturer(etat, vit, dt)
 	# inclinaison du corps dans les virages et l'accélération
 	var lat := 0.0
@@ -1671,6 +1672,33 @@ func _poser_coup(dt: float, etat: String) -> void:
 
 ## Gestes d'incantation. Le rang donne l'ampleur : un sort de débutant est un petit lancer, un grand sort cloue le
 ## héros, le soulève du sol, fait trembler ses bras et claquer son écharpe, et le lâcher part de tout le corps.
+var _parade_k := 0.0
+
+
+## La garde : genoux fléchis, l'arme en travers du buste (les poings devant le visage pour l'athlète)
+func _poser_parade(dt: float) -> void:
+	var tient := combat != null and combat.parade
+	_parade_k = move_toward(_parade_k, 1.0 if tient else 0.0, dt / (0.07 if tient else 0.16))
+	if _parade_k <= 0.0:
+		return
+	_garde = maxf(_garde, 1.0)
+	var k := smoothstep(0.0, 1.0, _parade_k)
+	var choc := combat.parade_eclat ** 3.0 * 0.5
+	if classe == "athlete":
+		for c in [["g", 1.0], ["d", -1.0]]:
+			_p("bras_" + c[0], Vector3(-1.25 - choc, 0, c[1] * -0.25) * k)
+			_p("avbras_" + c[0], Vector3(-1.9, 0, 0) * k)
+	else:
+		_p("bras_d", Vector3(-1.2 - choc, 0.5, 0.1) * k)
+		_p("avbras_d", Vector3(-1.15, 0, 0) * k)
+		_p("main_d", Vector3(0.2, 0, 1.25) * k)
+		_p("bras_g", Vector3(-1.15 - choc, -0.4, -0.1) * k)
+		_p("avbras_g", Vector3(-1.3, 0, 0) * k)
+	_p("torse", Vector3(0.16 - choc * 0.6, 0, 0) * k)
+	if au_sol and _allant < 0.5:
+		_genoux(0.55 * k)
+
+
 func _poser_geste(dt: float) -> void:
 	_leve = lerpf(_leve, 0.0 if _geste == "" or _geste_lache or _geste_rang < 6 else (0.3 + 0.18 * (_geste_rang - 6)) * smoothstep(0.1, 0.9, _geste_u), 1.0 - exp(-dt * (6.0 if not _geste_lache else 14.0)))
 	salto.position.y = 0.85 + _leve + sin(_t * 2.5) * 0.05 * minf(_leve * 3.0, 1.0)
@@ -1779,6 +1807,65 @@ var face_boss := false
 var _champ_boss := 0.0
 
 
+var _travers := false                       # la caméra regarde à travers un objet au lieu de se coller contre lui
+var _travers_t := 0.0
+
+
+## Un objet passe entre la caméra et le héros : s'il est peu épais, la caméra reste où elle est et il devient une trame de points
+## (shaders/devant.gdshaderinc) ; un mur, un immeuble ou une colline la rapprochent comme avant.
+func _degager(dt: float) -> void:
+	var o := pivot_cam.global_position
+	var f := o + bras_cam.global_basis.z * bras_cam.spring_length + bras_cam.global_basis.x * _epaule()
+	var w := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(o, f, 1)
+	var a := w.intersect_ray(q)
+	var libre := false
+	if not a.is_empty() and absf((a.normal as Vector3).dot(grav.y)) < 0.75 and not (a.collider as Node).has_meta("relief"):
+		q.from = f
+		q.to = o
+		var b := w.intersect_ray(q)
+		if not b.is_empty() and not (b.collider as Node).has_meta("relief") and (b.position as Vector3).distance_to(a.position) < 2.2 and (b.position as Vector3).distance_to(f) > 1.0:
+			# à ciel ouvert : rien au-dessus de la caméra (sinon elle est à l'intérieur de quelque chose), et rien autour d'elle
+			q.from = f + grav.y * 60.0
+			q.to = f - grav.y * 0.5
+			libre = w.intersect_ray(q).is_empty()
+			q.from = f
+			for d in [bras_cam.global_basis.x, -bras_cam.global_basis.x]:
+				q.to = f + (d as Vector3) * 0.7
+				libre = libre and w.intersect_ray(q).is_empty()
+	_travers_t = _travers_t + dt if libre else 0.0
+	_travers = _travers_t > 0.1
+	bras_cam.collision_mask = Boss.COUCHE_CAMERA if _travers else 1 | Boss.COUCHE_CAMERA
+	var pres := cam.global_position.distance_to(o)
+	RenderingServer.global_shader_parameter_set("heros_vue", Vector4(global_position.x + grav.y.x, global_position.y + grav.y.y, global_position.z + grav.y.z,
+		smoothstep(1.2, 2.2, pres) if cam.current and visible else 0.0))
+	RenderingServer.global_shader_parameter_set("heros_haut", grav.y)
+
+
+## Décalage voulu de la caméra vers l'épaule
+func _epaule() -> float:
+	return (0.75 if Qualite.o.epaule == 0 else -0.75) if combat else 0.0
+
+
+## Le même, raccourci s'il y a un mur à cet endroit : le bras ne teste que sa propre ligne, pas le côté
+func _ecart_libre(e: float) -> float:
+	if e == 0.0 or _travers:
+		return e
+	var o := cam.global_position
+	var cote := bras_cam.global_basis.x * signf(e)
+	var q := PhysicsRayQueryParameters3D.create(o, o + cote * (absf(e) + 0.3), 1 | Boss.COUCHE_CAMERA)
+	q.exclude = [get_rid()]
+	var a := get_world_3d().direct_space_state.intersect_ray(q)
+	if a.is_empty():
+		return e
+	return signf(e) * clampf((a.position as Vector3).distance_to(o) - 0.3, 0.0, absf(e))
+
+
+func _process(_dt: float) -> void:
+	if cam and cam.is_inside_tree():
+		RenderingServer.global_shader_parameter_set("heros_camera", cam.get_camera_transform().origin)      # avec le décalage à l'épaule
+
+
 func _camera(dt: float) -> void:
 	if cam == null or cam.get_parent() != bras_cam:
 		return
@@ -1795,7 +1882,8 @@ func _camera(dt: float) -> void:
 	var recul := 0.28 * _geste_rang * _geste_u if _geste != "" and not _geste_lache else 0.0
 	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + 6.0 * _champ_boss + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * (0.02 if dessous else 0.08), 1.0 - exp(-dt * 3.0))
 	cam.fov = lerpf(cam.fov, float(Qualite.o.champ_vision) + 6.0 * _champ_boss + (clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6 if Qualite.o.fov_vitesse else 0.0), 1.0 - exp(-dt * 5.0))
+	_degager(dt)
 	_secousse = maxf(_secousse - dt * 1.5, 0.0)
 	var sx := _secousse * _secousse
-	cam.h_offset = ((0.75 if Qualite.o.epaule == 0 else -0.75) if combat else 0.0) + randf_range(-1, 1) * sx * 0.5
+	cam.h_offset = _ecart_libre(_epaule()) + randf_range(-1, 1) * sx * 0.5
 	cam.v_offset = randf_range(-1, 1) * sx * 0.5

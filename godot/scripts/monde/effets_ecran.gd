@@ -15,6 +15,7 @@ var _mat: ShaderMaterial
 var _blanc: ColorRect
 var _rouge: TextureRect
 var _teinte: ColorRect
+var _alerte: ColorRect                    # d'où vient le coup (alerte.gd)
 var _t := -1.0
 var _force := 1
 var _stop := 0.0
@@ -65,6 +66,35 @@ func preparer(h: Heros, e: Environment, s: DirectionalLight3D) -> void:
 	_rouge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rouge.modulate.a = 0.0
 	cl.add_child(_rouge)
+	_alerte = _plein(Color.WHITE)
+	_alerte.material = ShaderMaterial.new()
+	(_alerte.material as ShaderMaterial).shader = load("res://shaders/alerte_ecran.gdshader")
+	_alerte.visible = false
+	cl.add_child(_alerte)
+
+
+var pressantes := []                      # menaces du moment, la plus pressante d'abord : [d'où, part, secondes restantes]
+
+
+## Les bords de l'écran rougissent du côté d'où vient le coup : devant en haut, derrière en bas
+func _prevenir() -> void:
+	pressantes = Alerte.menaces(heros) if heros and heros.actif_combat() and not heros.fige else []
+	var cam := get_viewport().get_camera_3d()
+	_alerte.visible = not pressantes.is_empty() and cam != null and (hud == null or hud.visible)
+	if not _alerte.visible:
+		return
+	var l := PackedVector4Array()
+	for i in 6:
+		var v := Vector4.ZERO
+		if i < pressantes.size():
+			var e: Vector3 = cam.global_basis.inverse() * ((pressantes[i][0] as Vector3) - heros.global_position)
+			var d := Vector2(e.x, e.z)
+			d = d.normalized() if d.length() > 0.2 else Vector2.UP
+			v = Vector4(d.x, d.y, maxf(float(pressantes[i][1]), 0.02), 1.0 if float(pressantes[i][2]) < Alerte.SIGNAL else 0.0)
+		l.append(v)
+	var m := _alerte.material as ShaderMaterial
+	m.set_shader_parameter("m", l)
+	m.set_shader_parameter("aspect", _alerte.size.x / maxf(_alerte.size.y, 1.0))
 
 
 ## Autre monde, autre lumière : les effets repartent de cette ambiance
@@ -171,6 +201,7 @@ func assombrir(niveau: float, transition: float, duree: float) -> void:
 
 
 func _process(dt: float) -> void:
+	_prevenir()
 	var reel := dt / maxf(Engine.time_scale, 0.001)
 	if _stop > 0.0:
 		_stop -= reel
@@ -180,10 +211,10 @@ func _process(dt: float) -> void:
 		Engine.time_scale = 0.35 if _lent > 0.0 else rythme
 	if _t >= 0.0:
 		_t += reel
-		var duree := 0.12 if _force == 1 else 0.36
-		var k := 1.0 if _t < (0.07 if _force == 1 else 0.2) else clampf(1.0 - (_t - (0.07 if _force == 1 else 0.2)) / (0.05 if _force == 1 else 0.16), 0.0, 1.0)
+		var duree := Distorsion.DUREE_MAX      # très bref, même pour les plus gros sorts
+		var k := clampf((duree - _t) / 0.05, 0.0, 1.0)
 		_mat.set_shader_parameter("k", k)
-		_mat.set_shader_parameter("mode", 1.0 if _force >= 2 and _t >= 0.1 and _t < 0.2 else 0.0)
+		_mat.set_shader_parameter("mode", 1.0 if _force >= 2 and _t >= 0.05 and _t < 0.09 else 0.0)
 		_mat.set_shader_parameter("lignes", clampf(1.0 - _t / duree, 0.0, 1.0))
 		if _t > duree:
 			_t = -1.0

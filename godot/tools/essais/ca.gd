@@ -19,9 +19,12 @@ func scenario():
 	var ou = 0; var n = 0; var par = {}
 	for x in range(-940, 960, 9):
 		for z in range(-1420, 200, 9):
-			var y = Envers.FOND + Cite.sol(x, z); n += 1
-			var q = PhysicsRayQueryParameters3D.create(Vector3(x, y + 1.2, z), Vector3(x, y - 3, z), 1); q.hit_from_inside = true
-			if h.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			var ok = false; n += 1
+			for d in [Vector2(0.217, 0.131), Vector2(-0.31, 0.17), Vector2(0.11, -0.29)]:      # jamais pile sur une arête
+				var y = Envers.FOND + Cite.sol(x + d.x, z + d.y)
+				var q = PhysicsRayQueryParameters3D.create(Vector3(x + d.x, y + 1.6, z + d.y), Vector3(x + d.x, y - 3, z + d.y), 1); q.hit_from_inside = true
+				if not h.get_world_3d().direct_space_state.intersect_ray(q).is_empty(): ok = true; break
+			if not ok:
 				ou += 1; var k = Cite.zone(x, z); par[k] = par.get(k, 0) + 1
 				if ou < 12: print("  trou ", x, " ", z, " zone ", k)
 	print("  ", ou, " trous sur ", n, " points ", par)

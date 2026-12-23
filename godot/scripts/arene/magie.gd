@@ -14,6 +14,8 @@ var arene: Node3D
 var lanceur: Node3D
 var ecoute := Callable()             # prévenu de chaque impact (la tournée : rallumer un réverbère)
 
+var _proie: Cible                    # la créature visée par le sort qui part (voir viser)
+
 static var _bruit: NoiseTexture2D
 static var _mat_glace: StandardMaterial3D
 
@@ -31,7 +33,76 @@ func lancer(r: Dictionary, depart: Vector3, point: Vector3, collider: Object) ->
 			_une(r, d, point, collider, 0.75))
 
 
+## La créature que le sort va suivre : celle qu'on vise, sinon la plus proche du viseur, à condition de la voir
+func viser(depart: Vector3, point: Vector3, collider: Object) -> Cible:
+	var c: Cible = null
+	if is_instance_valid(collider) and collider is Cible:
+		c = collider
+	if c == null or c.mort:
+		c = sorts._plus_proche(point, 3.5, {})
+	if c == null:
+		c = sorts._pres_du_rayon(depart, point, 4.0)
+	if c == null or c == lanceur:
+		return null
+	var q := PhysicsRayQueryParameters3D.create(depart, c.milieu(), 1)
+	return c if c is Boss or get_world_3d().direct_space_state.intersect_ray(q).is_empty() else null
+
+
+## Le point où tombe un sort de zone : il glisse au sol avec sa proie, et emporte ce qu'on lui confie
+class Ancre extends Node:
+	var p := Vector3.ZERO
+	var proie: Cible
+	var magie: Magie
+	var vie := 15.0
+	var vitesse := 8.0
+	var _portes: Array = []                # [nœud, décalage]
+
+	func cible() -> Cible:
+		return proie if is_instance_valid(proie) else null
+
+	func porter(n: Node3D) -> Node3D:
+		_portes.append([n, n.global_position - p])
+		return n
+
+	func _physics_process(dt: float) -> void:
+		vie -= dt
+		if vie <= 0.0:
+			queue_free()
+			return
+		if proie == null or not is_instance_valid(proie) or proie.mort:
+			return
+		var e := proie.global_position - p
+		e.y = 0.0
+		if e.length() < 0.05 or e.length() > 30.0:
+			return
+		p = magie.sol_pres(p + e.limit_length(vitesse * dt), proie.global_position.y)
+		for x: Array in _portes:
+			if is_instance_valid(x[0]):
+				(x[0] as Node3D).global_position = p + (x[1] as Vector3)
+
+
+## Le sol sous p, à la hauteur de y : jamais le balcon ou la passerelle du dessus
+func sol_pres(p: Vector3, y: float) -> Vector3:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, y + 1.2, p.z), Vector3(p.x, y - 25.0, p.z), 1)
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	return h.position if not h.is_empty() else Vector3(p.x, y, p.z)
+
+
+func ancre(point: Vector3) -> Ancre:
+	var a := Ancre.new()
+	a.p = point
+	a.proie = _proie
+	a.magie = self
+	add_child(a)
+	return a
+
+
 func _une(r: Dictionary, depart: Vector3, point: Vector3, collider: Object, k: float) -> void:
+	_proie = viser(depart, point, collider)
+	if _proie:
+		# les sorts de zone tombent sur elle, les autres partent droit vers elle
+		var zone := Combat.geste(r) in ["ciel", "sol"] and not _proie is Boss and String(r.forme) != "mur"
+		point = sol_pres(_proie.global_position, _proie.global_position.y) if zone else (_proie.point_proche(depart) if _proie is Boss else _proie.milieu())
 	var dir := (point - depart).normalized()
 	match String(r.combo):
 		"Faille":
@@ -57,13 +128,15 @@ func _une(r: Dictionary, depart: Vector3, point: Vector3, collider: Object, k: f
 		"Jugement":
 			jugement(point, r, k)
 		"Pilier de roche":
-			cercle_runes(point, 2.0, Runes.ELEMENTS.terre.couleur, 0.5)
-			get_tree().create_timer(0.35).timeout.connect(func(): sorts._pilier(point, int(r.niveau), float(r.puissance) * k))
+			var o := ancre(point)
+			o.porter(cercle_runes(point, 2.0, Runes.ELEMENTS.terre.couleur, 0.5))
+			get_tree().create_timer(0.35).timeout.connect(func(): sorts._pilier(o.p, int(r.niveau), float(r.puissance) * k))
 		"Pics de givre":
 			pics_givre(point, r, k)
 		"Pluie de météores":
-			cercle_runes(point, 6.0 * r.zone, Color(1, 0.4, 0.1), 2.5)
-			sorts._meteores(point, int(r.niveau), float(r.puissance) * k)
+			var o := ancre(point)
+			o.porter(cercle_runes(point, 6.0 * r.zone, Color(1, 0.4, 0.1), 2.5))
+			sorts._meteores(point, int(r.niveau), float(r.puissance) * k, o)
 		"Berceuse":
 			berceuse(point, r, k)
 		"Marée haute":
@@ -80,15 +153,17 @@ func _forme(r: Dictionary, depart: Vector3, dir: Vector3, point: Vector3, k: flo
 	var n: int = r.nombre
 	match String(r.forme):
 		"projectile":
+			var o := ancre(point)
 			for i in n:
 				var a := (i - (n - 1) * 0.5) * 0.14
 				var d := dir.rotated(Vector3.UP, a)
-				get_tree().create_timer(i * 0.06).timeout.connect(func(): projectile(depart, d, r, k))
+				get_tree().create_timer(i * 0.06).timeout.connect(func(): projectile(depart, d, r, k).but = o.cible())
 		"rayon":
 			rayons(depart, dir, r, k, 0.16)
 		"cercle":
-			cercle_runes(point, 3.2 * r.zone, r.couleur, 0.6)
-			get_tree().create_timer(0.6).timeout.connect(func(): impact(point, r, k * 1.3))
+			var o := ancre(point)
+			o.porter(cercle_runes(point, 3.2 * r.zone, r.couleur, 0.6))
+			get_tree().create_timer(0.6).timeout.connect(func(): impact(o.p, r, k * 1.3))
 		"nova":
 			nova(r, k)
 		"pluie":
@@ -100,7 +175,7 @@ func _forme(r: Dictionary, depart: Vector3, dir: Vector3, point: Vector3, k: flo
 		"bouclier":
 			bouclier(r, k)
 		_:
-			projectile(depart, dir, r, k)
+			projectile(depart, dir, r, k).but = _proie
 
 
 # ================================================================ impacts par élément
@@ -299,24 +374,26 @@ func berceuse(point: Vector3, r: Dictionary, k: float) -> void:
 	var R := 5.0 * float(r.zone)
 	var duree := 2.4 * float(r.duree)
 	var col: Color = r.couleur
-	cercle_runes(point, R, col, duree)
-	faisceau(point + Vector3.UP * 22.0, point, R * 0.8, col.darkened(0.3), duree, 0.14)
+	var o := ancre(point)
+	o.porter(cercle_runes(point, R, col, duree))
+	o.porter(faisceau(point + Vector3.UP * 22.0, point, R * 0.8, col.darkened(0.3), duree, 0.14))
 	var grand := _lame_lune(col, R * 0.42, self)
 	grand.global_position = point + Vector3.UP * 7.0
+	o.porter(grand)
 	grand.create_tween().tween_property(grand, "rotation:y", TAU * 1.5, duree)
 	var n := int(duree / 0.6)
 	for i in n:
 		get_tree().create_timer(0.35 + i * 0.6).timeout.connect(func():
-			Vfx.onde(self, point + Vector3.UP * 0.2, col, R, 0.9)
+			Vfx.onde(self, o.p + Vector3.UP * 0.2, col, R, 0.9)
 			for j in 3:
-				_petale(point + Vector3(randf_range(-1, 1) * R * 0.6, 2.5, randf_range(-1, 1) * R * 0.6), col, 1.5)
-			endormir(point, R, 0.45))
+				_petale(o.p + Vector3(randf_range(-1, 1) * R * 0.6, 2.5, randf_range(-1, 1) * R * 0.6), col, 1.5)
+			endormir(o.p, R, 0.45))
 	get_tree().create_timer(duree).timeout.connect(func():
 		grand.create_tween().tween_property(grand, "scale", Vector3.ONE * 0.01, 0.4)
 		get_tree().create_timer(0.45).timeout.connect(grand.queue_free)
 		var e := r.duplicate(true)
 		e.zone = float(r.zone) * 1.5
-		impact(point, e, k * 1.4))
+		impact(o.p, e, k * 1.4))
 
 
 ## Marée haute : une vague pâle part du lanceur, emporte et assoupit
@@ -350,8 +427,14 @@ func clair_de_lune(point: Vector3, r: Dictionary, k: float) -> void:
 	var col: Color = r.couleur
 	if arene:
 		arene.assombrir(0.12, 0.4, 3.4)
-	cercle_runes(point, R, col, 4.2)
-	var m := _lame_lune(col, R * 0.75, self)
+	var o := ancre(point)
+	o.vitesse = 5.0
+	o.porter(cercle_runes(point, R, col, 4.2))
+	var scene := Node3D.new()
+	add_child(scene)
+	scene.global_position = point
+	o.porter(scene)
+	var m := _lame_lune(col, R * 0.75, scene)
 	var haut := point + Vector3.UP * (R * 0.75 + 3.0)
 	m.global_position = point + Vector3.UP * 0.5
 	var cam := get_viewport().get_camera_3d()
@@ -362,21 +445,21 @@ func clair_de_lune(point: Vector3, r: Dictionary, k: float) -> void:
 	l.light_color = col
 	l.omni_range = R * 4.0
 	l.light_energy = 5.0
-	add_child(l)
+	scene.add_child(l)
 	l.global_position = haut
 	m.scale = Vector3.ONE * 0.1
 	var t := m.create_tween()
-	t.tween_property(m, "global_position", haut, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(m, "position", haut - point, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.parallel().tween_property(m, "scale", Vector3.ONE * R * 0.75, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(m, "rotation:z", 0.35, 1.7)
-	t.tween_property(m, "global_position", point, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	t.tween_property(m, "position", Vector3.ZERO, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
 	for i in 4:
 		get_tree().create_timer(0.8 + i * 0.45).timeout.connect(func():
-			faisceau(haut, sorts.sol(point + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * R * 0.6), R * 0.09, col.darkened(0.25), 0.5, 0.5)
-			endormir(point, R * 1.3, 0.5))
+			faisceau(o.p + haut - point, sorts.sol(o.p + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * R * 0.6), R * 0.09, col.darkened(0.25), 0.5, 0.5)
+			endormir(o.p, R * 1.3, 0.5))
 	get_tree().create_timer(2.9).timeout.connect(func():
-		m.queue_free()
-		l.queue_free()
+		scene.queue_free()
+		point = o.p
 		var e := r.duplicate(true)
 		e.zone = float(r.zone) * 2.2
 		impact(point, e, k * 2.2)
@@ -578,13 +661,16 @@ func nova(r: Dictionary, k: float) -> void:
 func pluie(point: Vector3, r: Dictionary, k: float) -> void:
 	var n: int = 4 + 3 * int(r.nombre)
 	var R := 5.0 * float(r.zone)
-	cercle_runes(point, R, r.couleur, 1.5 + 0.2 * n)
+	var o := ancre(point)
+	o.porter(cercle_runes(point, R, r.couleur, 1.5 + 0.2 * n))
 	for i in n:
 		get_tree().create_timer(0.3 + i * 0.12 + randf() * 0.08).timeout.connect(func():
-			var cible := point + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * R * 0.8
+			var cible := o.p + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * R * (0.8 if i % 2 else 0.1)
 			var haut := cible + Vector3(randf_range(-3, 3), 26.0, randf_range(-3, 3))
 			var pr := projectile(haut, (cible - haut).normalized(), r, k * 0.7, 1.3)
-			pr.vitesse = (cible - haut).normalized() * 34.0)
+			pr.vitesse = (cible - haut).normalized() * 34.0
+			if i % 2 == 0:
+				pr.but = o.cible())
 
 
 # ---------------------------------------------------------------- orbes chercheurs
@@ -931,6 +1017,7 @@ func eclipse(point: Vector3, r: Dictionary, k: float) -> void:
 	var racine := Node3D.new()
 	add_child(racine)
 	racine.global_position = centre
+	var o := ancre(point)
 	var noir := StandardMaterial3D.new()
 	noir.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	noir.albedo_color = Color(0.0, 0.0, 0.0)
@@ -967,8 +1054,9 @@ func eclipse(point: Vector3, r: Dictionary, k: float) -> void:
 		var t := racine.create_tween()
 		t.tween_method(func(v: float): cm.set_shader_parameter("intensite", v), 1.5, 4.0, 0.3)
 		t.parallel().tween_property(noir, "albedo_color", Color(3.0, 1.2, 0.3), 0.55)
-		t.parallel().tween_property(racine, "global_position", point + Vector3.UP * R * 0.5, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		t.parallel().tween_method(func(u: float): racine.global_position = centre.lerp(o.p + Vector3.UP * R * 0.5, u), 0.0, 1.0, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		t.tween_callback(func():
+			point = o.p
 			Vfx.boule(self, point + Vector3.UP, Color(1.0, 0.6, 0.35), R * 2.4, 0.6)
 			Vfx.onde(self, point + Vector3.UP * 0.3, Color(1.0, 0.8, 0.6), R * 12.0, 1.0)
 			Vfx.onde(self, point + Vector3.UP * 0.3, Color(0.7, 0.4, 1.0), R * 8.0, 1.3)
@@ -1085,8 +1173,10 @@ func soleil(point: Vector3, r: Dictionary, k: float) -> void:
 	var tw := racine.create_tween()
 	tw.tween_property(racine, "scale", Vector3.ONE * R, 1.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	tw.tween_interval(0.35)
-	tw.tween_property(racine, "global_position", point + Vector3.UP * R * 0.5, 0.55).set_ease(Tween.EASE_IN)
+	var o := ancre(point)
+	tw.tween_method(func(u: float): racine.global_position = depart.lerp(o.p + Vector3.UP * R * 0.5, u), 0.0, 1.0, 0.55).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
+		point = o.p
 		Vfx.boule(self, point + Vector3.UP, Color(1.0, 0.5, 0.15), R * 2.0, 0.5)
 		Vfx.onde(self, point + Vector3.UP * 0.3, Color(1.0, 0.5, 0.15), R * 6.0, 0.6)
 		Vfx.gerbe(self, point, "boule", 70, R * 1.2, Color(1, 0.5, 0.1))
@@ -1098,7 +1188,7 @@ func soleil(point: Vector3, r: Dictionary, k: float) -> void:
 		if arene:
 			arene.secousse(0.9, point)
 		racine.queue_free())
-	cercle_runes(point, R * 3.0, Color(1.0, 0.55, 0.15), 1.9)
+	o.porter(cercle_runes(point, R * 3.0, Color(1.0, 0.55, 0.15), 1.9))
 
 
 # ---------------------------------------------------------------- tornades
@@ -1111,6 +1201,7 @@ class Tornade extends Node3D:
 	var rayon := 5.0
 	var vers := Vector3.ZERO
 	var depart := Vector3.ZERO
+	var proie: Cible
 	var _t := 0.0
 	var _tick := 0.0
 	var cristaux: Array[Node3D] = []
@@ -1118,12 +1209,18 @@ class Tornade extends Node3D:
 	func _physics_process(dt: float) -> void:
 		_t += dt
 		vie -= dt
-		# elle avance vers la visée puis erre
+		# elle poursuit sa proie, puis la suivante ; sans personne autour, elle avance vers la visée et erre
+		if proie == null or not is_instance_valid(proie) or proie.mort:
+			proie = magie.sorts._plus_proche(global_position, 16.0, {})
+		var chasse := proie != null
+		if chasse:
+			vers = proie.global_position
+			depart = vers
 		var plat := Vector2(vers.x - global_position.x, vers.z - global_position.z)
-		if plat.length() < 1.5:
+		if plat.length() < (0.3 if chasse else 1.5):
 			vers = depart + Vector3(randf_range(-7, 7), 0, randf_range(-7, 7))
 		else:
-			plat = plat.normalized() * dt * 2.6
+			plat = plat.normalized() * dt * (6.5 if chasse else 2.6)
 			var suite := magie.sorts.sol(global_position + Vector3(plat.x, 0, plat.y))
 			global_position = Vector3(suite.x, lerpf(global_position.y, suite.y, 1.0 - exp(-dt * 6.0)), suite.z)
 		rotation.y += dt * 2.5
@@ -1186,6 +1283,7 @@ func tornade(point: Vector3, r: Dictionary, k: float) -> void:
 	t.global_position = dep
 	t.vers = sorts.sol(point)
 	t.depart = t.vers
+	t.proie = _proie
 	var couleurs := {"glace": [Color(0.75, 0.9, 1.0), Color(0.4, 0.8, 1.0)], "feu": [Color(0.35, 0.15, 0.08), Color(1.0, 0.4, 0.05)], "vent": [Color(0.7, 0.75, 0.72), Color(0.0, 0.0, 0.0)]}
 	var cc: Array = couleurs[genre]
 	for i in 2:
@@ -1291,18 +1389,19 @@ func tempete(point: Vector3, r: Dictionary, k: float) -> void:
 	var n: int = 6 + 3 * int(r.m.multi)
 	var duree := 2.4 * float(r.duree)
 	var col := Color(0.45, 0.85, 1.0)
-	cercle_runes(point, R, col, duree + 0.8)
+	var o := ancre(point)
+	o.porter(cercle_runes(point, R, col, duree + 0.8))
 	var ciel := 16.0
 	if lanceur and lanceur.iso:
 		ciel = 9.0
 		lanceur.cinematique(-0.55, duree + 1.0)
-	cercle_runes(point + Vector3.UP * ciel, R * 1.3, col, duree + 0.6, 0.0, 1.4)
+	o.porter(cercle_runes(point + Vector3.UP * ciel, R * 1.3, col, duree + 0.6, 0.0, 1.4))
 	if arene:
 		arene.assombrir(0.45, 0.6, duree + 0.6)
 	var vent: bool = (r.elements as Array).has("vent")
 	for i in n:
 		get_tree().create_timer(0.5 + duree * float(i) / n + randf() * 0.1).timeout.connect(func():
-			var cible := point + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * R * 0.85
+			var cible := o.p + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * R * 0.85
 			var c := sorts._plus_proche(cible, R * 0.7, {})
 			if c and randf() < 0.7:
 				cible = c.global_position
@@ -1323,8 +1422,8 @@ func tempete(point: Vector3, r: Dictionary, k: float) -> void:
 	if vent:
 		for i in 5:
 			get_tree().create_timer(0.6 + i * duree / 5.0).timeout.connect(func():
-				Vfx.onde(self, point + Vector3.UP * 0.6, Color(0.6, 1.0, 0.8), R * 1.4, 0.5)
-				sorts.souffle(point, R, 5.0, 2.0, false, 0.4, true))
+				Vfx.onde(self, o.p + Vector3.UP * 0.6, Color(0.6, 1.0, 0.8), R * 1.4, 0.5)
+				sorts.souffle(o.p, R, 5.0, 2.0, false, 0.4, true))
 
 
 # ---------------------------------------------------------------- trou noir (le sol s'arrache)
@@ -1355,7 +1454,8 @@ func cercle_lames(point: Vector3, r: Dictionary, k: float) -> void:
 	var p: float = float(r.puissance) * k
 	var R := 4.2 * float(r.zone)
 	var col: Color = r.couleur
-	cercle_runes(point, R, col, 1.8)
+	var o := ancre(point)
+	o.porter(cercle_runes(point, R, col, 1.8))
 	# un 2e cercle, vertical, devant le lanceur
 	if lanceur:
 		var d := (point - lanceur.global_position)
@@ -1377,29 +1477,29 @@ func cercle_lames(point: Vector3, r: Dictionary, k: float) -> void:
 			m.material_override = mat
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(m)
-			m.global_transform = Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, -PI / 2 + randf_range(-0.25, 0.25)), point + Vector3.UP * randf_range(0.6, 1.4))
+			m.global_transform = Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, -PI / 2 + randf_range(-0.25, 0.25)), o.p + Vector3.UP * randf_range(0.6, 1.4))
 			m.scale = Vector3.ONE * R * 0.9
 			var tw := m.create_tween()
 			tw.tween_method(func(v: float): mat.set_shader_parameter("avance", v), 0.0, 1.3, 0.2)
 			tw.tween_method(func(v: float): mat.set_shader_parameter("fondu", v), 1.0, 0.0, 0.5)
 			tw.tween_callback(m.queue_free)
 			var tang := Vector3(cos(a), 0, -sin(a))
-			for c in sorts.dans_sphere(point + Vector3.UP, R):
+			for c in sorts.dans_sphere(o.p + Vector3.UP, R):
 				if c is Cible:
 					sorts.toucher(c, 11.0 * p, tang * 5.0 + Vector3.UP * 2.5, c.global_position)
 				elif c is RigidBody3D:
 					var rb := c as RigidBody3D
 					if rb.has_method("casser"):
-						rb.casser(point, 8.0)
+						rb.casser(o.p, 8.0)
 					else:
 						rb.apply_central_impulse((tang * 5.0 + Vector3.UP * 2.0) * rb.mass)
-			Vfx.gerbe(self, point + Vector3.UP, "etincelles", 20, R * 0.4, col))
+			Vfx.gerbe(self, o.p + Vector3.UP, "etincelles", 20, R * 0.4, col))
 	get_tree().create_timer(0.45 + n * 0.11).timeout.connect(func():
-		eclats_visuels(point + Vector3.UP, col, 24, R * 1.6)
-		Vfx.onde(self, point + Vector3.UP * 0.3, col, R * 1.5, 0.35)
-		Distorsion.choc(self, point, R, 0.6)
+		eclats_visuels(o.p + Vector3.UP, col, 24, R * 1.6)
+		Vfx.onde(self, o.p + Vector3.UP * 0.3, col, R * 1.5, 0.35)
+		Distorsion.choc(self, o.p, R, 0.6)
 		if arene:
-			arene.impact(point, 1))
+			arene.impact(o.p, 1))
 
 
 # ---------------------------------------------------------------- tapis de feu
@@ -1409,9 +1509,13 @@ func tapis_feu(point: Vector3, r: Dictionary, k: float, delai := 0.4) -> void:
 	var R := 4.0 * float(r.zone)
 	var duree := 5.0 * float(r.duree)
 	var col := Color(1.0, 0.45, 0.1)
+	var o: Ancre = null
 	if delai > 0.0:
+		o = ancre(point)
 		cercle_runes(point, R, col, delai + 0.6)
 	get_tree().create_timer(delai).timeout.connect(func():
+		if o:
+			point = o.p
 		var n := Node3D.new()
 		add_child(n)
 		n.global_position = point
@@ -1471,15 +1575,18 @@ func jugement(point: Vector3, r: Dictionary, k: float) -> void:
 	var R := 3.0 * float(r.zone)
 	var duree := 1.6 * float(r.duree)
 	var col := Color(1.0, 0.85, 0.45)
-	cercle_runes(point, R * 1.2, col, duree + 1.2)
+	var o := ancre(point)
+	o.vitesse = 5.5
+	o.porter(cercle_runes(point, R * 1.2, col, duree + 1.2))
 	var ciel := 13.0
 	if lanceur and lanceur.iso:
 		ciel = 8.5
 		lanceur.cinematique(-0.55, duree + 1.5)
-	cercle_runes(point + Vector3.UP * ciel, R * 1.5, col, duree + 1.1, 0.0, 2.0)
+	o.porter(cercle_runes(point + Vector3.UP * ciel, R * 1.5, col, duree + 1.1, 0.0, 2.0))
 	get_tree().create_timer(0.7).timeout.connect(func():
-		faisceau(point, point + Vector3.UP * ciel, R * 0.75, col, duree, 1.4)
-		faisceau(point, point + Vector3.UP * ciel, R * 0.16, Color(1, 0.97, 0.9), duree, 1.3)
+		point = o.p
+		o.porter(faisceau(point, point + Vector3.UP * ciel, R * 0.75, col, duree, 1.4))
+		o.porter(faisceau(point, point + Vector3.UP * ciel, R * 0.16, Color(1, 0.97, 0.9), duree, 1.3))
 		Vfx.flash(self, point + Vector3.UP * 2.0, col, 9.0, R * 6.0, duree)
 		Distorsion.choc(self, point, R, 0.7)
 		Distorsion.chaleur(self, point + Vector3.UP * 0.5, R * 1.8, ciel * 0.8, duree, 0.012)
@@ -1488,15 +1595,15 @@ func jugement(point: Vector3, r: Dictionary, k: float) -> void:
 		var ticks := int(duree / 0.2)
 		for i in ticks:
 			get_tree().create_timer(i * 0.2).timeout.connect(func():
-				for c in sorts.dans_sphere(point + Vector3.UP, R):
+				for c in sorts.dans_sphere(o.p + Vector3.UP, R):
 					if c is Cible:
 						sorts.toucher(c, 6.0 * p, Vector3.UP * 3.5, c.global_position)
 					elif c is RigidBody3D:
 						(c as RigidBody3D).apply_central_impulse(Vector3.UP * 3.0 * (c as RigidBody3D).mass)
-				Vfx.gerbe(self, point + Vector3.UP * randf_range(0.0, 6.0), "magie", 12, R * 0.4, col))
+				Vfx.gerbe(self, o.p + Vector3.UP * randf_range(0.0, 6.0), "magie", 12, R * 0.4, col))
 		get_tree().create_timer(duree).timeout.connect(func():
-			Vfx.onde(self, point + Vector3.UP * 0.2, col, R * 3.0, 0.5)
-			sorts.souffle(point, R * 1.4, 12.0 * sqrt(p), 20.0 * p, false, 0.6, true)))
+			Vfx.onde(self, o.p + Vector3.UP * 0.2, col, R * 3.0, 0.5)
+			sorts.souffle(o.p, R * 1.4, 12.0 * sqrt(p), 20.0 * p, false, 0.6, true)))
 
 
 # ---------------------------------------------------------------- pics de givre
@@ -1505,9 +1612,11 @@ func pics_givre(point: Vector3, r: Dictionary, k: float) -> void:
 	var p: float = float(r.puissance) * k
 	var R := 4.0 * float(r.zone)
 	var col := Color(0.65, 0.9, 1.0)
-	cercle_runes(point, R, col, 1.0)
-	_decal(self, R * 1.15, Color(0.75, 0.92, 1.0, 0.55), point, 7.0)
+	var o := ancre(point)
+	o.porter(cercle_runes(point, R, col, 1.0))
 	get_tree().create_timer(0.35).timeout.connect(func():
+		point = o.p
+		_decal(self, R * 1.15, Color(0.75, 0.92, 1.0, 0.55), point, 7.0)
 		var n := int(16 * float(r.zone) * float(r.zone))
 		for i in n:
 			var a := randf() * TAU

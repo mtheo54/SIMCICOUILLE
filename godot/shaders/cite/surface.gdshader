@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Matière photo : couleur, relief, occlusion/rugosité/métal ; coulures, crasse, pluie, et le quartier par-dessus (mousse, neige, rouille).
 uniform sampler2D coul : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -23,6 +24,7 @@ void vertex() {
 }
 
 void fragment() {
+	DEVANT
 	vec2 uv = UV / echelle;
 	vec3 c = texture(coul, uv).rgb;
 	vec3 o = texture(orm, uv).rgb;

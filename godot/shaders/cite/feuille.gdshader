@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, depth_prepass_alpha;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Feuillage : rameaux photo, bercés par le vent, chacun sa teinte ; la lumière des rues passe au travers.
 uniform sampler2D image : source_color, filter_linear_mipmap_anisotropic;
@@ -17,6 +18,7 @@ void vertex() {
 	VERTEX.z += (cos(t * 0.8) * 0.07 + sin(t * 4.3 + pm.y * 2.6) * 0.025) * a;
 }
 void fragment() {
+	DEVANT
 	vec4 c = texture(image, UV);
 	vec4 q = quartier(pm);
 	vec3 k = mix(c.rgb, vec3(pow(dot(c.rgb, vec3(0.3, 0.6, 0.1)), 0.6)), gris) * mix(teinte, autre, al * al * 0.8) * (0.65 + 0.7 * al);

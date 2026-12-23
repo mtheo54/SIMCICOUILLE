@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Roche de la nature du dessous : photo projetée sur trois axes, teinte de chaque bloc (COLOR), strates si a < 1 ; mousse, neige, pluie selon la carte.
 uniform sampler2D coul : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -13,6 +14,7 @@ void vertex() {
 	teinte = COLOR;
 }
 void fragment() {
+	DEVANT
 	vec3 b = pow(abs(normalize(nm)), vec3(4.0));
 	b /= b.x + b.y + b.z;
 	float e = 5.0;

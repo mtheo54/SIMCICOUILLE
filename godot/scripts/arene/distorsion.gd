@@ -4,9 +4,11 @@ extends ColorRect
 ##  - la vision (plein écran, sous l'interface) : ondes de choc, pincements gravitationnels, tourbillons,
 ##    séparation des couleurs sur les très gros coups ;
 ##  - la carte (dans le monde) : anneau qui fait onduler le sol, dôme de choc, brume de chaleur.
-## Sans en abuser : rien pour les petits sorts, des effets courts, au plus 6 ondes à la fois, et un réglage
+## Sans en abuser : rien pour les petits sorts, au plus 6 ondes à la fois, plus rien après DUREE_MAX (voulu par le créateur :
+## un éclair de distorsion, jamais une image qui reste tordue ; seul l'air chaud au-dessus des flammes continue), et un réglage
 ## global (touche F : coupée, douce, forte).
 
+const DUREE_MAX := 0.12                  # secondes réelles
 const NIVEAUX := [0.0, 1.0, 1.6]
 const NOMS := ["coupée", "douce", "forte"]
 
@@ -52,7 +54,7 @@ static func onde(pos: Vector3, rayon: float, force: float, duree := 0.55) -> voi
 		return
 	if _instance._ondes.size() >= 6:
 		_instance._ondes.pop_front()
-	_instance._ondes.append({"pos": pos, "noeud": null, "rayon": rayon, "force": force, "duree": duree, "t": 0.0})
+	_instance._ondes.append({"pos": pos, "noeud": null, "rayon": rayon, "force": force, "duree": minf(duree, DUREE_MAX), "t": 0.0})
 
 
 ## Pincement gravitationnel : l'image est aspirée vers le point (ou vers un nœud qu'on suit)
@@ -61,7 +63,7 @@ static func pince(pos: Vector3, rayon: float, force: float, duree: float, noeud:
 		return
 	if _instance._pinces.size() >= 4:
 		_instance._pinces.pop_front()
-	_instance._pinces.append({"pos": pos, "noeud": noeud, "rayon": rayon, "force": force, "duree": duree, "t": 0.0})
+	_instance._pinces.append({"pos": pos, "noeud": noeud, "rayon": rayon, "force": force, "duree": minf(duree, DUREE_MAX), "t": 0.0})
 
 
 ## Lentille gravitationnelle : une « masse » invisible courbe l'image autour d'elle, comme une planète ou un
@@ -72,7 +74,7 @@ static func lentille(pos: Vector3, influence: float, masse: float, duree: float,
 		return {}
 	if _instance._lentilles.size() >= 4:
 		_instance._lentilles.pop_front()
-	var e := {"pos": pos, "noeud": noeud, "rayon": influence, "force": masse, "duree": duree, "t": 0.0, "montee": montee, "opaque": coeur_opaque}
+	var e := {"pos": pos, "noeud": noeud, "rayon": influence, "force": masse, "duree": minf(duree, DUREE_MAX), "t": 0.0, "montee": minf(montee, DUREE_MAX * 0.3), "opaque": coeur_opaque}
 	_instance._lentilles.append(e)
 	return e
 
@@ -90,7 +92,7 @@ static func tourbillon(noeud: Node3D, rayon: float, angle: float, duree: float) 
 		return
 	if _instance._tourbillons.size() >= 4:
 		_instance._tourbillons.pop_front()
-	_instance._tourbillons.append({"pos": noeud.global_position, "noeud": noeud, "rayon": rayon, "force": angle, "duree": duree, "t": 0.0})
+	_instance._tourbillons.append({"pos": noeud.global_position, "noeud": noeud, "rayon": rayon, "force": angle, "duree": minf(duree, DUREE_MAX), "t": 0.0})
 
 
 ## Séparation des couleurs, brève (très gros coups seulement)
@@ -122,7 +124,9 @@ func _process(dt: float) -> void:
 	# calque toujours plein écran (sous un CanvasLayer, les ancres seules peuvent le laisser à taille nulle)
 	position = Vector2.ZERO
 	size = vp
-	_aberration = maxf(_aberration - dt * 0.03, 0.0)
+	# en secondes réelles : le ralenti et l'arrêt sur image ne la prolongent pas
+	dt /= maxf(Engine.time_scale, 0.001)
+	_aberration = maxf(_aberration - dt * 0.012 / DUREE_MAX, 0.0)
 	var o := _maj(_ondes, dt, cam, vp, true)
 	var p := _maj(_pinces, dt, cam, vp, false)
 	var t := _maj(_tourbillons, dt, cam, vp, false)
@@ -159,14 +163,14 @@ func _maj(liste: Array, dt: float, cam: Camera3D, vp: Vector2, grandit: bool, le
 			# la masse se convertit elle aussi en taille d'écran (rayon d'Einstein)
 			var bord_m := cam.unproject_position(e.pos + cam.global_basis.x * float(e.force))
 			var te := c.distance_to(bord_m) / maxf(vp.y, 1.0) * reglage
-			te *= minf(e.t / maxf(float(e.montee), 0.01), 1.0) * minf((e.duree - e.t) / 0.25, 1.0)
+			te *= minf(e.t / maxf(float(e.montee), 0.01), 1.0) * minf((e.duree - e.t) / 0.05, 1.0)
 			res.append(Vector4(c.x / vp.x, c.y / vp.y, -r if e.get("opaque", false) else r, maxf(te, 0.0)))
 			continue
 		if grandit:
 			r *= 1.0 - pow(1.0 - u, 3.0)          # l'anneau s'élargit vite puis ralentit
 			f *= pow(1.0 - u, 1.5)
 		else:
-			f *= minf(e.t / 0.25, 1.0) * minf((e.duree - e.t) / 0.4, 1.0)
+			f *= minf(e.t / 0.03, 1.0) * minf((e.duree - e.t) / 0.05, 1.0)
 		res.append(Vector4(c.x / vp.x, c.y / vp.y, r, f))
 	return res
 
@@ -198,6 +202,7 @@ static func _materiau(mode: int, force: float) -> ShaderMaterial:
 static func anneau_sol(parent: Node, pos: Vector3, rayon: float, duree: float, force := 0.05) -> void:
 	if reglage <= 0.0:
 		return
+	duree = minf(duree, DUREE_MAX)
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(2, 2)
@@ -209,7 +214,7 @@ static func anneau_sol(parent: Node, pos: Vector3, rayon: float, duree: float, f
 	parent.add_child(mi)
 	mi.global_position = Vector3(pos.x, maxf(pos.y - 0.6, 0.0) + 0.04, pos.z)
 	mi.scale = Vector3.ONE * rayon
-	var tw := mi.create_tween().set_parallel(true)
+	var tw := mi.create_tween().set_parallel(true).set_ignore_time_scale()
 	tw.tween_method(func(v: float): mat.set_shader_parameter("avance", v), 0.0, 0.92, duree).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_method(func(v: float): mat.set_shader_parameter("fondu", v), 1.0, 0.0, duree).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(mi.queue_free)
@@ -219,6 +224,7 @@ static func anneau_sol(parent: Node, pos: Vector3, rayon: float, duree: float, f
 static func dome(parent: Node, pos: Vector3, rayon: float, duree: float, force := 0.04) -> void:
 	if reglage <= 0.0:
 		return
+	duree = minf(duree, DUREE_MAX)
 	var mi := MeshInstance3D.new()
 	var s := SphereMesh.new()
 	s.radius = 1.0
@@ -232,7 +238,7 @@ static func dome(parent: Node, pos: Vector3, rayon: float, duree: float, force :
 	parent.add_child(mi)
 	mi.global_position = pos
 	mi.scale = Vector3.ONE * rayon * 0.2
-	var tw := mi.create_tween().set_parallel(true)
+	var tw := mi.create_tween().set_parallel(true).set_ignore_time_scale()
 	tw.tween_property(mi, "scale", Vector3.ONE * rayon, duree).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_method(func(v: float): mat.set_shader_parameter("fondu", v), 1.0, 0.0, duree).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(mi.queue_free)

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Champignons géants. genre : 0 pied, 1 chapeau (taches et veines), 2 lamelles (la lumière). COLOR : couleur de la lueur.
 uniform float genre = 0.0;
@@ -18,6 +19,7 @@ void vertex() {
 	VERTEX.xz *= 1.0 + 0.012 * sin(TIME * 0.7 + al * 6.28 + VERTEX.y * 0.3);
 }
 void fragment() {
+	DEVANT
 	float t = 0.7 + 0.3 * sin(TIME * 0.9 + al * 6.28);
 	float mou = cite_pluie;
 	vec3 c; vec3 e = vec3(0.0); float r = 0.6;

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Cristal ou glace vive : le coeur luit, les arêtes accrochent la lumière, des failles courent dedans. COLOR : teinte de chaque bouquet.
 uniform vec3 profond : source_color = vec3(0.12, 0.03, 0.3);
@@ -10,6 +11,7 @@ varying vec3 pm;
 varying vec3 teinte;
 void vertex() { pl = VERTEX; pm = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; teinte = COLOR.rgb; }
 void fragment() {
+	DEVANT
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
 	// on regarde « dedans » : le motif glisse avec la vue
 	vec3 v = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;

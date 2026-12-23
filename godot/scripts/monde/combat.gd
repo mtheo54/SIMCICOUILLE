@@ -71,6 +71,14 @@ var boss_vaincus := {}                  # boss déjà battus -> nombre de fois (
 var _apercu: MeshInstance3D             # zone touchée, au sol
 var _apercu_mat: ShaderMaterial
 var _sauve_t := 0.0
+const PARADE_NETTE := 0.3               # parer dans les derniers instants : aucun dégât, l'attaquant chancelle, le tir repart
+const PARADE_REPOS := 0.8               # taper la touche sans arrêt réduit cette fenêtre
+var parade := false                     # en garde
+var parades_nettes := 0
+var parade_eclat := 0.0                 # l'affichage fête la parade nette
+var _parade_t := 0.0
+var _parade_fenetre := PARADE_NETTE
+var _parade_repos := 0.0
 
 
 var tournee: Tournee
@@ -297,6 +305,10 @@ func entree(e: InputEvent) -> void:
 		frapper()
 	elif Touches.relache(e, "arme"):
 		_clic_d = false
+	if Touches.appui(e, "parade"):
+		parer()
+	elif Touches.relache(e, "parade"):
+		parade = false
 	if Touches.appui(e, "sort_suivant"):
 		choisir((choix + 1) % 6)
 	elif Touches.appui(e, "sort_precedent"):
@@ -309,6 +321,7 @@ func entree(e: InputEvent) -> void:
 func relacher() -> void:
 	_clic = false
 	_clic_d = false
+	parade = false
 
 
 ## Ce qui est visé au centre de l'écran (le rayon part après le héros pour ne pas viser derrière lui)
@@ -367,6 +380,7 @@ func duree_incantation(r: Dictionary, e: Dictionary) -> float:
 
 
 func lancer() -> void:
+	parade = false
 	if incante > 0.0 or charge >= 0.0 or _etourdi > 0.0 or not heros.actif_combat():
 		return
 	if (grilles[choix] as Dictionary).is_empty():
@@ -547,6 +561,7 @@ func xp_saut() -> void:
 
 
 func frapper() -> void:
+	parade = false
 	if _coup_t > 0.0 or _etourdi > 0.0 or incante > 0.0 or charge >= 0.0 or not heros.actif_combat():
 		return
 	var ar := arme()
@@ -602,11 +617,87 @@ func _toucher(deg: float, portee: float, fort: bool, n: int) -> void:
 
 # ---------------------------------------------------------------- vie
 
-func subir(degats: float, _impulsion: Vector3, propre := false) -> bool:
+## Lève sa garde. Dans les PARADE_NETTE secondes qui suivent, un coup est paré net ; ensuite la garde en arrête les deux tiers.
+func parer() -> void:
+	if parade or _etourdi > 0.0 or not heros.actif_combat() or not heros.actif or heros.fige or heros.skate.sur:
+		return
+	_interrompre()
+	parade = true
+	_parade_t = 0.0
+	_parade_fenetre = PARADE_NETTE if _parade_repos <= 0.0 else 0.08
+	_parade_repos = PARADE_REPOS
+	_faire_face()
+	Bruits.jouer(heros, "lame", heros.global_position + Vector3.UP, 1.5, -6.0)
+
+
+## En garde, il regarde ce qui le menace, sinon là où l'on vise
+func _faire_face() -> void:
+	var l: Array = arene.pressantes if arene is EffetsEcran else []
+	heros.regarder(l[0][0] if not l.is_empty() else heros.global_position - cam.global_basis.z * 5.0)
+
+
+## Celui qui vient de frapper : l'ennemi le plus proche, au contact
+func _agresseur() -> Cible:
+	var meilleur: Cible = null
+	var d := 5.0
+	for n in get_tree().get_nodes_in_group("monstres"):
+		var c := n as Cible
+		if c and not c.mort:
+			var e := c.point_proche(heros.global_position + Vector3.UP * 0.8).distance_to(heros.global_position + Vector3.UP * 0.8)
+			if e < d:
+				d = e
+				meilleur = c
+	return meilleur
+
+
+func _parade_nette() -> void:
+	parades_nettes += 1
+	parade_eclat = 1.0
+	_invuln = 0.4
+	_sans_coup = 0.0
+	_parade_repos = 0.0                  # réussie : on peut enchaîner
+	_parade_t = 0.0
+	_parade_fenetre = PARADE_NETTE
+	mana = minf(mana + mana_max * 0.12, mana_max)
+	surcharge = maxf(surcharge - 10.0, 0.0)
+	var de := heros.global_position + heros.avant_monde()
+	if is_instance_valid(Danger.tireur):
+		de = Danger.tireur.global_position
+		Danger.tireur.renvoyer(heros)
+	else:
+		var c := _agresseur()
+		if c:
+			de = c.global_position
+			if c.has_method("etre_pare") and Reseau.dirige(c):
+				c.call("etre_pare")
+			c.subir(4.0 + 2.0 * niveau_heros(), (c.global_position - heros.global_position).slide(Vector3.UP).normalized() * 5.0)
+	heros.regarder(de)
+	var av := (de - heros.global_position).slide(Vector3.UP).normalized()
+	var p := heros.global_position + Vector3.UP * 1.1 + av * 0.7
+	Vfx.onde(sorts, p, Color(1.0, 0.85, 0.45), 2.2, 0.22, av if av.length() > 0.5 else Vector3.UP)
+	Vfx.gerbe(sorts, p, "etincelles", 26, 0.9)
+	Vfx.flash(sorts, p, Color(1.0, 0.85, 0.5), 4.0, 8.0, 0.15)
+	magie.etoile(p, Color(1, 0.92, 0.6), 1.8, 0.18)
+	Bruits.jouer(heros, "metal", p, 1.7, 8.0)
+	Bruits.jouer(heros, "sonnette", p, 1.9, -6.0)
+	arene.hitstop(0.09)
+	heros.secouer(0.25)
+	change.emit()
+
+
+func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 	if not propre and (_invuln > 0.0 or heros.intouchable()):
 		if degats > 0.0 and heros.intouchable():
 			_nuit_blanche()
 		return false
+	if parade and not propre and degats > 0.0:
+		if _parade_t <= _parade_fenetre:
+			_parade_nette()
+			return false
+		degats *= 0.3
+		var face := heros.global_position + Vector3.UP * 1.1 - impulsion.slide(Vector3.UP).normalized() * 0.7
+		Vfx.gerbe(sorts, face, "etincelles", 12, 0.6)
+		Bruits.jouer(heros, "metal", face, 0.9, 4.0)
 	if not propre and degats > 0.0:
 		_invuln = 0.5
 		_sans_coup = 0.0
@@ -697,6 +788,8 @@ func facteur_vitesse() -> float:
 		f *= clampf(0.95 - 0.1 * int(_en_cours.r.niveau), 0.12, 0.9)      # un grand sort cloue presque sur place
 	if epuise > 0.0:
 		f *= 0.65
+	if parade:
+		f *= 0.35
 	return 0.2 * f if _etourdi > 0.0 else f
 
 
@@ -707,8 +800,12 @@ func _montrer_zone() -> void:
 	_apercu.visible = Qualite.o.apercu and (g == "ciel" or g == "sol") and heros.actif_combat() and heros.actif and not (grilles[choix] as Dictionary).is_empty() and maitrise.debloque(r)
 	if not _apercu.visible:
 		return
-	var p: Vector3 = visee().point
-	var s := sorts.sol(p)
+	var vi := visee()
+	var p: Vector3 = vi.point
+	var proie := magie.viser(main(), p, vi.collider)      # l'aperçu se pose là où le sort tombera
+	if proie and not proie is Boss:
+		p = magie.sol_pres(proie.global_position, proie.global_position.y)
+	var s := sorts.sol(p) if proie == null else p
 	var n := sorts.normale(p)
 	_apercu.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, n)).scaled(Vector3.ONE * minf(Runes.rayon_apercu(maitrise.appliquer(r, maxf(charge, 0.0))), 30.0)), s + n * (0.09 + sorts.releve))
 	_apercu_mat.set_shader_parameter("couleur", r.couleur)
@@ -728,6 +825,14 @@ func _process(dt: float) -> void:
 	_adrenaline = maxf(_adrenaline - dt, 0.0)
 	_gratuit = maxf(_gratuit - dt, 0.0)
 	_nb_t = maxf(_nb_t - dt, 0.0)
+	_parade_t += dt
+	_parade_repos = maxf(_parade_repos - dt, 0.0)
+	parade_eclat = maxf(parade_eclat - dt * 1.4, 0.0)
+	if parade:
+		if not heros.actif_combat() or not heros.actif or heros.fige or heros.skate.sur or _etourdi > 0.0 or heros.intouchable():
+			parade = false
+		else:
+			_faire_face()
 	reste_t = maxf(reste_t - dt, 0.0)
 	_sans_coup += dt
 	surcharge = maxf(surcharge - dt * 7.0, 0.0)

@@ -18,6 +18,7 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 - Mini-jeux à étoiles dans la ville du dessous : chaque défi réussi donne une étoile. Deux circuits de skate, « La Vrille » et « Le Tour des Toits », qui passent entre les immeubles, avec courses contre trois adversaires. Pas de skatepark dans la ville du dessous (abandonné par le créateur). Courses entre amis en ligne, départ commun (`reseau/course_amis.gd`).
 - Jeu en ligne : on rejoint le monde de celui qui héberge, par Steam (module installé à part, numéro d'essai 480 en attendant celui d'Onirique) ou par adresse IP. Lire « Jeu en ligne » dans `docs/PORTAGE_GODOT.md` avant de toucher à un monstre, un sort ou une pause.
 - Tout le jeu se joue aussi à la manette.
+- Chaque attaque ennemie est annoncée (zone au sol, bordure rouge qui grandit, dorée au moment de parer) et se pare : R ou LB. À respecter pour tout nouvel ennemi.
 - Le jeu démarre en plein écran 1920 × 1080.
 - La musique est faite par le créateur (`godot/assets/musique/`).
 - On reste sur Godot ; Unreal seulement si le jeu devient limité.

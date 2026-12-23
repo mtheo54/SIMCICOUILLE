@@ -330,8 +330,42 @@ static func mat(nom: String) -> Material:
 			_:
 				push_warning("matière inconnue : " + nom)
 				r = StandardMaterial3D.new()
+	if nom in SIMPLES or LUEURS.has(nom):
+		r = _simple(r as StandardMaterial3D)
 	_m[nom] = r
 	return r
+
+
+## Matières ordinaires des objets de décor : elles doivent aussi laisser voir le héros derrière elles (shaders/devant.gdshaderinc)
+const SIMPLES := ["papier", "panneau", "vide", "sac", "cone", "laque", "verre_noir", "bande", "lanterne", "ecorce", "enseigne_taxi"]
+
+
+## Une lampe, un néon, un œil de robot ?
+static func luit(m: Material) -> bool:
+	return m != null and LUEURS.keys().any(func(n: String) -> bool: return _m.get(n) == m)
+
+
+static func _simple(s: StandardMaterial3D) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/cite/simple.gdshader")
+	m.set_shader_parameter("couleur", s.albedo_color)
+	if s.albedo_texture:
+		m.set_shader_parameter("image", s.albedo_texture)
+	m.set_shader_parameter("peinte", 1.0 if s.vertex_color_use_as_albedo else 0.0)
+	m.set_shader_parameter("metal", s.metallic)
+	m.set_shader_parameter("rugueux", s.roughness)
+	m.set_shader_parameter("reflet", s.metallic_specular)
+	m.set_shader_parameter("vernis", s.clearcoat if s.clearcoat_enabled else 0.0)
+	if s.normal_enabled:
+		m.set_shader_parameter("rel", s.normal_texture)
+		m.set_shader_parameter("relief", s.normal_scale)
+		m.set_shader_parameter("projete", s.uv1_scale.x if s.uv1_triplanar else 0.0)
+	if s.emission_enabled:
+		m.set_shader_parameter("lueur", Color.WHITE if s.emission_texture else s.emission)
+		m.set_shader_parameter("force", s.emission_energy_multiplier)
+		if s.emission_texture:
+			m.set_shader_parameter("image_lueur", s.emission_texture)
+	return m
 
 
 ## Remplace les matières d'un modèle chargé ; renvoie son maillage visible
@@ -342,6 +376,42 @@ static func habiller(n: Node) -> void:
 			var s := mi.mesh.surface_get_material(i)
 			if s and not s is ShaderMaterial and s.resource_name != "" and not (mi.name as String).begins_with("col"):
 				mi.mesh.surface_set_material(i, mat(s.resource_name))
+
+
+## Modèles dont l'obstacle est exactement ce qu'on voit : leurs volumes simplifiés laissaient des murs invisibles d'un côté et
+## se traversaient de l'autre (contrôle : tools/essais/solides.gd). Les façades des tours gardent leur volume simple, il est juste.
+const EXACTS := ["arche", "bambou", "barriere", "benne", "bras_mort", "bus", "cabane_a", "cabane_b", "cabane_c", "caddie", "camion", "canape", "cartons", "champi_a",
+	"champi_b", "champi_c", "champi_d", "cristal_c", "epave", "etal", "ferraille_a", "ferraille_b", "fleche_a", "fleche_b", "gravats", "halle", "module", "palettes", "parking", "pneus",
+	"poteau", "pylone", "roche_a", "roche_b", "roche_c", "roche_d", "ruine_a", "ruine_b", "ruine_c", "sacs_0", "sacs_1", "sapin", "silo", "sport", "taudis_a", "taudis_b", "taudis_c",
+	"taxi", "teles", "terrasse", "torii", "tuyau_g", "usine", "velo"]
+## matières qu'on traverse : feuillages, flaques, vapeurs, lueurs
+const MOUS := ["feuille", "feuille_b", "aiguille", "herbe", "roseau", "crasse", "vapeur", "feu", "neon_c", "neon_v"]
+const PIEDS := {"champi_c": ["champi_pied"]}      # des petits champignons, seul le pied arrête
+
+
+## La forme de collision tirée du maillage visible, triangle pour triangle
+static func _forme_vue(nom: String, m: Mesh) -> ConcavePolygonShape3D:
+	var f := PackedVector3Array()
+	for i in m.get_surface_count():
+		var s := m.surface_get_material(i)
+		var n := s.resource_name if s else ""
+		if n in MOUS or PIEDS.has(nom) and not n in PIEDS[nom]:
+			continue
+		var a := m.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		if a[Mesh.ARRAY_INDEX] == null:
+			f.append_array(v)
+			continue
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var g := PackedVector3Array()
+		g.resize(ix.size())
+		for k in ix.size():
+			g[k] = v[ix[k]]
+		f.append_array(g)
+	var c := ConcavePolygonShape3D.new()
+	c.set_faces(f)
+	c.backface_collision = true
+	return c
 
 
 ## [maillage habillé, forme de collision ou null]
@@ -357,6 +427,8 @@ static func modele(nom: String) -> Array:
 			(forme as ConcavePolygonShape3D).backface_collision = true
 		else:
 			vu = x
+	if nom in EXACTS:
+		forme = _forme_vue(nom, vu.mesh)
 	habiller(n)
 	_formes[nom] = [vu.mesh, forme]
 	n.free()

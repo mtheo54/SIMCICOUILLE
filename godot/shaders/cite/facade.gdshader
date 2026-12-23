@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Façade photo d'une tour : couleur, relief, et la photo de nuit des fenêtres allumées.
 uniform sampler2D coul : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -14,6 +15,7 @@ varying vec3 pm;
 varying vec3 nm;
 void vertex() { pm = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; nm = MODEL_NORMAL_MATRIX * NORMAL; }
 void fragment() {
+	DEVANT
 	vec2 uv = UV / echelle;
 	vec2 dec = floor(vec2(hach(NODE_POSITION_WORLD.xz + 0.5), hach(NODE_POSITION_WORLD.zx + 2.0)) * trame) / trame;
 	vec3 c = texture(coul, uv).rgb * teinte * variante.rgb;

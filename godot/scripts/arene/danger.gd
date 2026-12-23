@@ -6,7 +6,7 @@ extends RefCounted
 const ROUGE := Color(1.0, 0.12, 0.1)
 
 static var relief: GenMonde              # sol du monde ; null dans l'arène (sol plat)
-static var _shader: Shader
+static var tireur: Tir                   # le projectile qui est en train de toucher le héros (la parade nette le renvoie)
 static var _pic: Mesh
 
 
@@ -132,50 +132,29 @@ class Zone extends Node3D:
 	var _m: ShaderMaterial
 
 	func dessiner() -> void:
-		if Danger._shader == null:
-			Danger._shader = Shader.new()
-			Danger._shader.code = """shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-uniform vec3 c; uniform float k; uniform float a = 1.0;
-void fragment(){
-	float r = UV.x;
-	float bord = smoothstep(0.93, 0.95, r) + smoothstep(0.86, 0.87, r) * (1.0 - smoothstep(0.88, 0.89, r));
-	float plein = step(r, k) * 0.42 + smoothstep(k - 0.05, k, r) * step(r, k) * 0.5;
-	float raies = step(0.6, fract(UV.y * 24.0 + TIME * 0.8)) * 0.16;
-	ALBEDO = c * 1.5; ALPHA = clamp(max(bord * 0.95, plein + raies), 0.0, 1.0) * a;
-}"""
-		# disque qui épouse le relief
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var n := 32
-		var anneaux := 5
-		for j in anneaux + 1:
-			for i in n + 1:
-				var a := i * TAU / n
-				var r := rayon * j / float(anneaux)
-				var q := global_position + Vector3(cos(a) * r, 0, sin(a) * r)
-				st.set_uv(Vector2(j / float(anneaux), i / float(n)))
-				st.add_vertex(Vector3(q.x, Danger.sol(q.x, q.z) + 0.14, q.z) - global_position)
-		for j in anneaux:
-			for i in n:
-				var a := j * (n + 1) + i
-				var b := a + n + 1
-				for x in [a, b, a + 1, a + 1, b, b + 1]:
-					st.add_index(x)
-		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_m = ShaderMaterial.new()
-		_m.shader = Danger._shader
-		_m.set_shader_parameter("c", Vector3(couleur.r, couleur.g, couleur.b))
-		_m.set_shader_parameter("k", 0.0)
-		mi.material_override = _m
-		add_child(mi)
+		var l := Alerte.peinture(couleur, rayon)
+		_m = l[1]
+		add_child(l[0])
+		Alerte.placer(l[0], _m, global_position, rayon)
+		if degats > 0.0:
+			add_to_group("menace")
+
+	func origine() -> Vector3:
+		return (auteur as Node3D).global_position if is_instance_valid(auteur) and auteur is Node3D else global_position
+
+	func presse(h: Node3D) -> Array:
+		if h != joueur or _t >= delai:
+			return []
+		var e := h.global_position - global_position
+		if e.y > haut + 1.0 or e.y < -4.0 or Vector2(e.x, e.z).length() > rayon + 0.5:
+			return []
+		return [_t / delai, delai - _t]
 
 	func _physics_process(dt: float) -> void:
 		_t += dt
 		if _t < delai:
 			_m.set_shader_parameter("k", _t / delai)
+			_m.set_shader_parameter("vif", 1.0 if delai - _t < Alerte.SIGNAL and degats > 0.0 else 0.0)
 			return
 		set_physics_process(false)
 		if is_instance_valid(joueur) and joueur.has_method("subir") and degats > 0.0:
@@ -184,6 +163,7 @@ void fragment(){
 			e.y = 0.0
 			if e.length() < rayon + 0.25 and h < haut:
 				joueur.subir(degats, e.normalized() * 6.0 + Vector3.UP * 6.0)
+				remove_from_group("menace")
 		if is_instance_valid(auteur):
 			fin.call(global_position)
 		var tw := create_tween()
@@ -210,8 +190,64 @@ class Tir extends Node3D:
 	var auteur
 	var coeur := Color(0, 0, 0, 0)         # teinte du centre (sinon : presque blanc)
 	var _p := 0.0
+	var _retour: Cible                     # renvoyé par une parade nette : il file vers cet ennemi
+	var _renvoye := false
+
+	func origine() -> Vector3:
+		return global_position
+
+	## Va-t-il toucher ce héros, et dans combien de temps ?
+	func presse(h: Node3D) -> Array:
+		if h != joueur or degats <= 0.0 or _renvoye:
+			return []
+		var e := h.global_position + Vector3.UP * 0.9 - global_position
+		var vit := v.length()
+		if gravite > 0.0:
+			e.y = 0.0
+			vit = Vector2(v.x, v.z).length()
+		if vit < 0.5:
+			return []
+		var d := Vector3(v.x, 0.0 if gravite > 0.0 else v.y, v.z).normalized()
+		var t := maxf(e.length() - rayon, 0.0) / vit
+		if t > 1.0 or (e - d * e.dot(d)).length() > rayon + 1.2 or e.dot(d) < 0.0:
+			return []
+		return [1.0 - t, t]
+
+	## Parade nette : il repart vers celui qui l'a tiré (ou l'ennemi le plus proche de cette direction), deux fois plus fort
+	func renvoyer(h: Node3D) -> void:
+		_renvoye = true
+		joueur = null
+		but = null
+		gravite = 0.0
+		guide = 0.0
+		vie = 2.5
+		var recul := -v.normalized()
+		var note := -1.0
+		for n in get_tree().get_nodes_in_group("monstres"):
+			var c := n as Cible
+			if c and not c.mort and c.global_position.distance_to(global_position) < 45.0:
+				var e := c.milieu() - global_position
+				var k := e.normalized().dot(recul) - e.length() * 0.01
+				if k > note:
+					note = k
+					_retour = c
+		if note < 0.2:
+			_retour = null
+		v = recul * maxf(v.length() * 1.5, 18.0)
+		global_position = h.global_position + Vector3.UP * 1.0 + recul * 0.9
+
+	func _revenir(dt: float) -> void:
+		var c: Cible = _retour if is_instance_valid(_retour) and not _retour.mort else null
+		if c == null:
+			return
+		var e := c.milieu() - global_position
+		v = v.normalized().slerp(e.normalized(), minf(dt * 14.0, 1.0)).normalized() * v.length()
+		if e.length() < 1.0 + v.length() * dt or global_position.distance_to(c.point_proche(global_position)) < 0.8:
+			c.subir(degats * 2.0, v.normalized() * 6.0 + Vector3.UP * 2.0, global_position)
+			_finir()
 
 	func _ready() -> void:
+		add_to_group("menace")
 		if modele:
 			add_child(modele)
 			return
@@ -254,6 +290,10 @@ class Tir extends Node3D:
 				v = u.slerp(d, minf(guide * dt / maxf(u.angle_to(d), 0.01), 1.0)) * v.length()
 		v.y -= gravite * dt
 		global_position += v * dt
+		if _renvoye:
+			_revenir(dt)
+			if not is_physics_processing():
+				return
 		if modele:
 			modele.rotation += Vector3(tourne, tourne * 0.4, 0) * dt
 		_p -= dt
@@ -261,8 +301,11 @@ class Tir extends Node3D:
 			_p = 0.09
 			Vfx.gerbe(get_parent(), global_position, "magie", 3, taille * 0.9, couleur)
 		if ici and joueur.has_method("subir") and global_position.distance_to(c) < rayon + 0.35:
+			Danger.tireur = self
 			joueur.subir(degats, v.normalized() * force + Vector3.UP * force * 0.4)
-			_finir()
+			Danger.tireur = null
+			if not _renvoye:
+				_finir()
 		elif vie <= 0.0 or global_position.y < Danger.sol(global_position.x, global_position.z) + taille * 0.5:
 			_finir()
 

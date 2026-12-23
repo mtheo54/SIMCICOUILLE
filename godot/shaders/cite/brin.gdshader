@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Herbes, roseaux et feuilles de bambou : du pied sombre à la pointe claire, couchés par le vent ; lueur : la pointe éclaire.
 uniform vec3 pied : source_color = vec3(0.03, 0.05, 0.02);
@@ -17,6 +18,7 @@ void vertex() {
 	VERTEX.z += cos(t * 0.8 + al * 2.0) * a * 0.6;
 }
 void fragment() {
+	DEVANT
 	vec4 q = quartier(pm);
 	float u = clamp(UV.y, 0.0, 1.0);
 	vec3 c = mix(pied, pointe, u) * (0.7 + 0.6 * al);

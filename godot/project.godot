@@ -61,6 +61,18 @@ details_portee={
 "type": "float",
 "value": 70.0
 }
+heros_camera={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+heros_haut={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+heros_vue={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 
 [rendering]
 

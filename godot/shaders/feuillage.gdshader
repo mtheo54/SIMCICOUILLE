@@ -2,6 +2,7 @@ shader_type spatial;
 // Feuillage des arbres : cartes de feuilles découpées, deux aplats de lumière comme le reste du jeu, vent.
 // COLOR porte la teinte de l'arbre (MultiMesh) et l'ombre au cœur du houppier (sommets).
 render_mode cull_disabled, specular_disabled;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/arbres.gdshaderinc"
 uniform sampler2D feuilles : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 teinte : source_color = vec4(0.45, 0.7, 0.25, 1.0);
@@ -25,6 +26,7 @@ void vertex() {
 }
 
 void fragment() {
+	DEVANT
 	vec2 ts = vec2(textureSize(feuilles, 0));
 	vec2 dx = dFdx(UV * ts), dy = dFdy(UV * ts);
 	float mip = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, 3.5);

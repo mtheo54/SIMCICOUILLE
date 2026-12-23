@@ -171,6 +171,7 @@ func _draw() -> void:
 		return
 	_monstres(vp)
 	_viseur(vp * 0.5)
+	_parade(vp)
 	_amis()
 	_etat_heros(vp)
 	_sorts(vp)
@@ -184,6 +185,21 @@ func _draw() -> void:
 	_quete(vp)
 	_tournee(vp)
 	_skate(vp)
+
+
+## Parer : le rappel de la touche au moment doré (tant qu'on n'a pas pris le pli), et le mot quand c'est réussi
+func _parade(vp: Vector2) -> void:
+	if combat.parade_eclat > 0.0:
+		var k := combat.parade_eclat
+		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.36 - (1.0 - k) * 26.0), -0.05, Vector2.ONE * (1.0 + maxf(k - 0.85, 0.0) * 3.0))
+		Decoupe.etiquette(self, Vector2.ZERO, "PARÉ !", 46, Color(NOIR, minf(k * 3.0, 1.0)), Color(OR, minf(k * 3.0, 1.0)), 0.5, 71, _pas)
+		_droit()
+		return
+	var l: Array = monde.ecran.pressantes
+	if combat.parades_nettes < 5 and not combat.parade and not l.is_empty() and float(l[0][2]) < Alerte.SIGNAL and not heros.skate.sur:
+		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.36), -0.04)
+		Decoupe.etiquette(self, Vector2.ZERO, "%s : PARE !" % Touches.nom("parade"), 32, NOIR, OR, 0.5, 72, _pas)
+		_droit()
 
 
 ## En ligne : le nom et la vie des autres joueurs, en haut à gauche
@@ -321,7 +337,9 @@ func _sorts(vp: Vector2) -> void:
 	# l'arme
 	draw_set_transform(Vector2(vp.x - 30, vp.y - 20), -0.035)
 	var l := Decoupe.etiquette(self, Vector2.ZERO, "%s  %d" % [String(combat.arme()[0]).to_upper(), combat.maitrise.niveau(combat.nom_arme())], 25, BLANC, NOIR, 1.0, 37, 0)
-	Decoupe.etiquette(self, Vector2(-l - 4, 0), Touches.nom("arme"), 17, NOIR, OR, 1.0, 39, 0)
+	var l2 := Decoupe.etiquette(self, Vector2(-l - 4, 0), Touches.nom("arme"), 17, NOIR, OR, 1.0, 39, 0)
+	var l3 := Decoupe.etiquette(self, Vector2(-l - l2 - 22, 0), "PARER", 25, NOIR if combat.parade else BLANC, OR if combat.parade else NOIR, 1.0, 41, 0)
+	Decoupe.etiquette(self, Vector2(-l - l2 - l3 - 26, 0), Touches.nom("parade"), 17, NOIR, OR, 1.0, 43, 0)
 	_droit()
 
 

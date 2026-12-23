@@ -164,11 +164,27 @@ func pose(r: int, nom: String, p: Vector3, rot := 0.0, incl := 0.0, dur := true)
 	if not _lots[r].has(nom):
 		_lots[r][nom] = []
 	_lots[r][nom].append(t)
-	if dur and not nom.begins_with("@"):
-		var f: Shape3D = Matieres.modele(nom)[1]
+	if (dur or nom in TOUJOURS_DURS) and nom != "terrasse":       # les terrasses : voir _poser_lots, on en retire en route
+		var f := _forme_de(nom)
 		if f:
 			_solide(r, f, t)
 	return t
+
+
+const TOUJOURS_DURS := ["distributeur", "sacs_0", "@banc", "@poubelle", "@poubelle_rouillee", "@borne_incendie_usee"]
+static var _formes_props := {}
+
+
+## Les objets du projet (@) n'ont pas de volume à eux : une enveloppe serrée autour du maillage ; on traverse les plantes
+static func _forme_de(nom: String) -> Shape3D:
+	if not nom.begins_with("@"):
+		return Matieres.modele(nom)[1]
+	var n := nom.substr(1)
+	if n.begins_with("fougere") or n.begins_with("buisson"):
+		return null
+	if not _formes_props.has(n):
+		_formes_props[n] = _prop(n).create_trimesh_shape() if n == "banc" else _prop(n).create_convex_shape(true, true)
+	return _formes_props[n]
 
 
 func _trier_lots() -> void:
@@ -202,6 +218,8 @@ func _poser_lots(r: int) -> void:
 			mm.instance_count = l.size()
 			for i in l.size():
 				mm.set_instance_transform(i, l[i])
+				if nom == "terrasse":
+					_solide(r, Matieres.modele(nom)[1], l[i])
 				if mm.use_colors:
 					mm.set_instance_color(i, Circulation.LAQUES[rng.randi() % Circulation.LAQUES.size()])
 			var n := MultiMeshInstance3D.new()
@@ -754,7 +772,7 @@ func _jardin(r: int, x0: float, x1: float, zc: float, y: float, q: int) -> void:
 		pose(r, "@" + ["fougere_a", "fougere_b", "fougere_c", "buisson_a", "buisson_b", "buisson_rampant"][rng.randi() % 6], p, rng.randf() * TAU, 0.0, false)
 	for k in 4:
 		var p := Vector3(rng.randf_range(x0 + 4.0, x1 - 4.0), y - 0.1, zc + rng.randf_range(-9.0, 9.0))
-		pose(r, "@roche_mousse_%d" % (1 + rng.randi() % 13), p, rng.randf() * TAU, 0.0, false)
+		pose(r, "@roche_mousse_%d" % (1 + rng.randi() % 13), p, rng.randf() * TAU)
 	for k in 2:
 		pose(r, "@banc", Vector3(x0 + 15.0 + k * 18.0, y, zc + 6.0), PI * k, 0.0, false)
 		lampe(Vector3(x0 + 12.0 + k * 24.0, y + 3.0, zc), Plan.LIEUX[q][4], 13.0, 2.0)
@@ -804,7 +822,7 @@ func _chantier(r: int, xc: float, zc: float, y: float, av: float) -> void:
 		lampe(Vector3(xc + c * 19.0, y + 9.0, zc - av * 6.0), Color(1.0, 0.62, 0.28), 30.0, 5.0)
 		pose(r, "lampadaire", Vector3(xc + c * 22.5, y, zc - av * 3.0), 0.0 if c < 0.0 else PI)
 	for k in 7:
-		pose(r, "@roche_mousse_%d" % (1 + rng.randi() % 13), Vector3(xc + rng.randf_range(-21.0, 21.0), y - 0.15, zc - av * rng.randf_range(5.5, 8.0)), rng.randf() * TAU, 0.0, false)
+		pose(r, "@roche_mousse_%d" % (1 + rng.randi() % 13), Vector3(xc + rng.randf_range(-21.0, 21.0), y - 0.15, zc - av * rng.randf_range(5.5, 8.0)), rng.randf() * TAU)
 
 
 ## Sous un virage de circuit : une esplanade ouverte, étals et bancs ; libre : hauteur dégagée

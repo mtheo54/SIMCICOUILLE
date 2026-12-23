@@ -22,6 +22,7 @@ const HAUTS := ["champi_a", "champi_b", "champi_d", "arbre_a", "arbre_c", "arbre
 ## portée à laquelle on les voit
 const VUS := {"champi_a": 480.0, "champi_b": 330.0, "champi_c": 110.0, "champi_d": 560.0, "arbre_a": 330.0, "arbre_c": 330.0, "arbre_mort": 260.0, "sapin": 330.0, "bambou": 240.0, "fleche_a": 900.0, "fleche_b": 650.0, "roche_d": 700.0, "roche_a": 480.0, "roche_b": 260.0, "roche_c": 120.0,
 	"pylone": 900.0, "antenne": 600.0, "module": 500.0, "cristal_a": 600.0, "cristal_b": 330.0, "cristal_c": 120.0, "glace_a": 500.0, "glace_b": 260.0, "ferraille_a": 420.0, "ferraille_b": 220.0, "bras_mort": 420.0, "borne_data": 330.0, "tuyau_g": 320.0, "arche": 900.0, "torii": 420.0, "herbe_a": 75.0, "herbe_b": 95.0, "epave": 220.0, "conteneur": 260.0}
+const PETITS_DURS := ["roche_c", "champi_c", "cristal_c", "gravats"]      # semés par trois ou quatre, mais on ne les traverse pas
 const TEINTES := ["roche_a", "roche_b", "roche_c", "roche_d", "fleche_a", "fleche_b", "arche", "champi_a", "champi_b", "champi_c", "champi_d", "cristal_a", "cristal_b", "cristal_c", "glace_a", "glace_b"]
 const LUEURS_BOIS := [Color(0.1, 1.0, 0.75), Color(0.12, 0.65, 1.0), Color(0.55, 0.3, 1.0), Color(0.3, 1.0, 0.45)]
 
@@ -120,6 +121,7 @@ func _poser_terrain(c: Vector2i) -> void:
 	mi.mesh = m
 	add_child(mi)
 	var b := StaticBody3D.new()
+	b.set_meta("relief", true)
 	add_child(b)
 	var f := ConcavePolygonShape3D.new()
 	f.set_faces(d[1])
@@ -261,8 +263,14 @@ func _semer(c: Vector2i) -> void:
 						var xx := x + g.randf_range(-3.6, 3.6)
 						var zz := z + g.randf_range(-3.6, 3.6)
 						if absf(Plan.normale(xx, zz).y - nn.y) < 0.12 and Plan.rd[maxi(Plan._case(xx, zz), 0)] > 7.0 and Plan.pres[maxi(Plan._case(xx, zz), 0)] == 0:
-							lots[nom].append([Transform3D(tr.basis.rotated(up, g.randf() * TAU).scaled_local(Vector3.ONE * g.randf_range(0.5, 1.05)), Vector3(xx, Plan.terrain(xx, zz) - 0.05, zz)), _teinte(nom, b, g.randf())])
-				if s[5] and not nom.begins_with("@"):
+							var tp := Transform3D(tr.basis.rotated(up, g.randf() * TAU).scaled_local(Vector3.ONE * g.randf_range(0.5, 1.05)), Vector3(xx, Plan.terrain(xx, zz) - 0.05, zz))
+							lots[nom].append([tp, _teinte(nom, b, g.randf())])
+							if nom in PETITS_DURS:
+								if corps == null:
+									corps = StaticBody3D.new()
+									add_child(corps)
+								_solide(corps, nom, tp)
+				if (s[5] or nom in PETITS_DURS) and not nom.begins_with("@"):
 					if corps == null:
 						corps = StaticBody3D.new()
 						add_child(corps)
@@ -308,15 +316,15 @@ func _solide(corps: StaticBody3D, nom: String, t: Transform3D) -> void:
 static var _tailles := {}
 
 
-## Formes agrandies par dixièmes : la physique n'aime pas les formes mises à l'échelle
+## Formes agrandies par vingtièmes : la physique n'aime pas les formes mises à l'échelle
 static func _forme(nom: String, e: float) -> Shape3D:
-	var k := [nom, roundi(e * 10.0)]
+	var k := [nom, roundi(e * 20.0)]
 	if not _tailles.has(k):
 		var f: ConcavePolygonShape3D = Matieres.modele(nom)[1]
-		if f and k[1] != 10:
+		if f and k[1] != 20:
 			var v := f.get_faces()
 			for i in v.size():
-				v[i] *= k[1] * 0.1
+				v[i] *= k[1] * 0.05
 			f = ConcavePolygonShape3D.new()
 			f.set_faces(v)
 			f.backface_collision = true
@@ -518,7 +526,7 @@ func _carcasse(nom: String, t: Transform3D) -> void:
 			continue
 		for i in mi.mesh.get_surface_count():
 			var s := mi.mesh.surface_get_material(i)
-			if s is StandardMaterial3D and (s as StandardMaterial3D).emission_enabled:
+			if Matieres.luit(s):
 				mi.set_surface_override_material(i, Matieres.mat("verre_noir"))
 			elif s == Matieres.mat("blindage_o") or s == Matieres.mat("chantier"):
 				mi.set_surface_override_material(i, Matieres.mat("rouille"))

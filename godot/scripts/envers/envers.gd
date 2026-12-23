@@ -216,6 +216,27 @@ func avancer(ms: float) -> void:
 		print("ville du dessous construite en %d ms (%d m de dénivelé, %d lampes)" % [_cout, int(-Cite.BELVEDERE.y), cite.lampes.size()])
 
 
+## La première descente : la ville se construit derrière le rideau, avec une barre qui avance (un écran noir muet passait
+## pour un plantage). Le monde du dessus n'est pas dessiné pendant ce temps : la construction va deux fois plus vite.
+func batir() -> void:
+	if construit:
+		return
+	voile.mot = "LA VILLE DU DESSOUS SE CONSTRUIT"
+	voile.avance = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var vp := get_viewport()
+	vp.disable_3d = true
+	var total := 0
+	while not construit:
+		avancer(28.0)
+		total = maxi(total, _etapes.size())
+		voile.avance = maxf(voile.avance, 1.0 - float(_etapes.size()) / maxf(total, 1.0))
+		await get_tree().process_frame
+	vp.disable_3d = false
+	voile.mot = ""
+
+
 var _etoiles_skate := {}
 
 
@@ -790,9 +811,7 @@ func descendre() -> void:
 	await _attendre(0.65)
 	await voile.aller(1.0, 0.5)
 	await _attendre(0.7)
-	while not construit:
-		avancer(12.0)
-		await get_tree().process_frame
+	await batir()
 	gare.cabine.position.y = 0.0
 	gare.bloque = false
 	await get_tree().process_frame

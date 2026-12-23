@@ -228,7 +228,7 @@ func _detour(v: Array, q: PhysicsShapeQueryParameters3D) -> void:
 	var es := get_world_3d().direct_space_state
 	var pts: PackedVector3Array = v[0]
 	var n := pts.size()
-	for passe in 4:
+	for passe in 12:                       # la rampe d'un détour peut en rencontrer un autre : on recommence jusqu'à ne plus rien toucher
 		var brut := PackedFloat32Array()
 		brut.resize(n)
 		var touche := false

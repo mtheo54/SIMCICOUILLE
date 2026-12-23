@@ -15,7 +15,10 @@ T = {
     "lu_secret": ("lu", {"PART": "secret"}, 20, False), "lu_combat": ("lu", {"PART": "combat"}, 32, False),
     "to_a": ("to", {"PART": "a"}, 31, False), "to_b": ("to", {"PART": "b"}, 21, False), "pg": ("pg", {"PART": "calcul"}, 20, False),
     "it_joue": ("it", {"PART": "joue"}, 11, False), "it_accueil": ("it", {"PART": "accueil"}, 10, False), "it_passe": ("it", {"PART": "passe"}, 2, True),
-    "rt_vrille": ("rt", {"PART": "vrille"}, 7, False), "rt_jetons": ("rt", {"PART": "jetons"}, 5, False), "rt_tour": ("rt", {"PART": "tour"}, 8, False), "pad": ("pad", {}, 18, False), "voies_libres": ("voies", {}, 3, False), "voies_croise": ("voies", {"PART": "croise"}, 2, False), "coups": ("coups", {}, 8, False), "forge": ("forge", {}, 11, False), "forge_dev": ("forge", {"DEV": "1"}, 11, False), "devacc": ("devacc", {}, 4, False), "dev_haut": ("dev", {"PART": "haut"}, 19, False), "dev_bas": ("dev", {"PART": "bas"}, 7, False), "vm": ("vm", {}, 1, False), "comp": ("comp", {}, 1, False),
+    "rt_vrille": ("rt", {"PART": "vrille"}, 7, False), "rt_jetons": ("rt", {"PART": "jetons"}, 5, False), "rt_tour": ("rt", {"PART": "tour"}, 8, False), "pad": ("pad", {}, 20, False), "voies_libres": ("voies", {}, 3, False), "voies_croise": ("voies", {"PART": "croise"}, 2, False), "coups": ("coups", {}, 8, False), "forge": ("forge", {}, 11, False), "forge_dev": ("forge", {"DEV": "1"}, 11, False), "devacc": ("devacc", {}, 4, False), "dev_haut": ("dev", {"PART": "haut"}, 19, False), "dev_bas": ("dev", {"PART": "bas"}, 7, False), "vm": ("vm", {}, 1, False), "comp": ("comp", {}, 1, False),
+    "tour": ("tour", {}, 1, False), "trous": ("trous", {}, 1, False), "suivi_a": ("suivi", {"PART": "a"}, 8, False), "suivi_b": ("suivi", {"PART": "b"}, 10, False),
+    "parade_regles": ("parade", {"PART": "regles"}, 12, False), "parade_bas": ("parade", {"PART": "bas"}, 8, False),
+    **{"parade_%d" % i: ("parade", {"PART": "haut", "SUR": "4", "MOI": str(i)}, (10, 10, 8, 8)[i], False) for i in range(4)},
     # deux jeux ouverts en même temps, en temps réel
     "ligne_combat": ("ligne", {"PART": "combat", "ROLE": "hote", "SORT": "Tempête"}, 41, True), "ligne_monde": ("ligne", {"PART": "monde", "ROLE": "hote"}, 34, True), "ligne_serpents": ("ligne", {"PART": "serpents", "ROLE": "hote"}, 31, True),
     "ligne_course": ("ligne", {"PART": "course", "ROLE": "hote"}, 32, True), "ligne_grille": ("ligne", {"PART": "grille", "ROLE": "hote"}, 29, True),
@@ -48,7 +51,7 @@ def main():
             o = lancer(s, var, ["--headless"] + ([] if reel else ["--fixed-fps", "60"]), dos, 300)
             ok = len(re.findall(r"^(?:TEST )?OK", o, re.M)); bon = ok == voulu and "SCRIPT ERROR" not in o; rate += not bon
             print("%-11s %s %2d/%-2d %3d s" % (k, "bon " if bon else "RATÉ", ok, voulu, time.time() - t), flush=True)
-            if not bon: print("\n".join([l for l in o.splitlines() if re.search(r"RAT|KO|ERROR|DÉPASSÉ", l)][:12]))
+            if not bon: print("\n".join([l for l in o.splitlines() if re.search(r"RAT|KO|FAUX|ERROR|DÉPASSÉ", l)][:12]))
     sys.exit(1 if rate else 0)
 
 main()

@@ -241,9 +241,17 @@ class Projectile extends Node3D:
 	var vie := 5.0
 	var exclu: Array[RID] = []
 	var sur_impact: Callable
+	var but: Cible                         # la créature qu'il poursuit
+	var virage := 7.0                      # à quelle vitesse il tourne vers elle (rad/s)
 
 	func _physics_process(dt: float) -> void:
 		vitesse.y -= gravite * dt
+		if but != null and is_instance_valid(but) and not but.mort:
+			var l := vitesse.length()
+			var u := vitesse / maxf(l, 0.01)
+			var d := ((but.point_proche(global_position) if but is Boss else but.milieu()) - global_position).normalized()
+			if u.dot(d) > -0.4:                # dépassée : il ne fait pas demi-tour
+				vitesse = u.slerp(d, minf(virage * dt / maxf(u.angle_to(d), 0.01), 1.0)).normalized() * l
 		var a := global_position
 		var b := a + vitesse * dt
 		var q := PhysicsRayQueryParameters3D.create(a, b, Sorts.MASQUE_TOUT, exclu)
@@ -563,11 +571,12 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 
 # ---------------------------------------------------------------- pluie de météores
 
-func _meteores(point: Vector3, niv: int, k: float) -> void:
+func _meteores(point: Vector3, niv: int, k: float, o: Magie.Ancre = null) -> void:
 	var n := 4 + niv
 	for i in n:
 		get_tree().create_timer(0.18 * i + randf() * 0.1).timeout.connect(func():
-			var cible := point + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * (5.0 + 0.4 * niv)
+			var vise := o != null and is_instance_valid(o) and i % 3 == 0      # un sur trois tombe droit sur la proie
+			var cible := (o.p if o != null and is_instance_valid(o) else point) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * (0.6 if vise else 5.0 + 0.4 * niv)
 			var depart := cible + Vector3(randf_range(-8, -4), 38.0, randf_range(-6, 6))
 			var v := (cible - depart).normalized() * 40.0
 			_projectile(depart, v, 0.7 + randf() * 0.4, Color(1.0, 0.35, 0.05), 0.0,

@@ -218,6 +218,31 @@ func _agir(a: String) -> void:
 	_at = 0.0
 	_suite = 0
 	_a_touche = false
+	# ce qui se prépare s'annonce
+	var tient := func() -> bool: return action == a
+	match [espece, a]:
+		["limier", "coup"]:
+			Alerte.prevenir(self, 0.5, {"rayon": 2.4, "tient": tient, "reste": 0.15})
+		["limier", "bond_prep"]:
+			_annonce = Alerte.prevenir(self, 0.5, {"longueur": 9.5, "large": 1.3, "avance": 12.0, "reste": 0.7, "sens": func() -> Vector3: return joueur.global_position - global_position if joueur else Vector3.FORWARD,
+				"tient": func() -> bool: return action in ["bond_prep", "bond"]})
+		["milicien", "coup"]:
+			Alerte.prevenir(self, 0.55, {"rayon": 3.4, "tient": tient, "reste": 0.2})
+		["milicien", "vise"]:
+			Alerte.prevenir(self, 0.95, {"muet": true, "tient": tient})
+		["guetteur", "vise"]:
+			Alerte.prevenir(self, 0.75, {"muet": true, "tient": tient})
+
+
+var _annonce: Alerte.Anneau
+
+
+## Une parade nette le dérègle un instant
+func etre_pare() -> void:
+	_finir(1.4)
+	corps.flash(0.12)
+	Vfx.gerbe(get_parent(), milieu(), "etincelles", 24, 0.9)
+	_etourdi = maxf(_etourdi, 1.4)
 
 
 # ---------------------------------------------------------------- vie
@@ -399,6 +424,8 @@ func _limier(dt: float, vers: Vector3, dist: float, _e: Vector3) -> Vector3:
 				_agir("bond_prep")
 				Bruits.jouer(self, "servo", milieu(), 0.8)
 				return Vector3.ZERO
+			if _attente <= 0.0 and dist <= 3.5:
+				return vers * _vitesse             # trop près pour bondir : il vient mordre (sinon il tournait autour sans jamais attaquer)
 			if dist < 7.0:
 				return (vers * 0.35 + vers.cross(Vector3.UP) * (1.0 if get_instance_id() % 2 else -1.0)) * _vitesse * 0.75
 			return vers * _vitesse
@@ -413,6 +440,8 @@ func _limier(dt: float, vers: Vector3, dist: float, _e: Vector3) -> Vector3:
 				_dir = but.normalized()
 				_allure = _dir * clampf(but.length() / 0.55, 7.0, 17.0)
 				velocity.y = 6.2
+				if is_instance_valid(_annonce):
+					_annonce.avance = _allure.length()
 				Bruits.jouer(self, "dash", milieu(), 1.2)
 		"bond":
 			if _heurter(1.2, 1.3, 7.0):
@@ -429,10 +458,10 @@ func _limier(dt: float, vers: Vector3, dist: float, _e: Vector3) -> Vector3:
 				_finir(randf_range(1.0, 2.2))
 			return _allure
 		"coup":
-			_bas = 0.5 if _at < 0.3 else 0.0
-			if _at > 0.35:
+			_bas = 0.5 if _at < 0.45 else 0.0
+			if _at > 0.5:
 				_heurter(0.9, 2.1, 5.0)
-			if _at > 0.6:
+			if _at > 0.75:
 				_finir(randf_range(0.9, 1.5))
 	return Vector3.ZERO
 
@@ -472,7 +501,7 @@ func _milicien(dt: float, vers: Vector3, dist: float, _e: Vector3) -> Vector3:
 				_finir(randf_range(1.8, 3.2))
 		"coup":
 			# il arme son bouclier puis charge d'un pas
-			if _at > 0.45 and _at < 0.75:
+			if _at > 0.55 and _at < 0.85:
 				_heurter(1.0, 2.6, 11.0)
 				return vers * 7.0
 			if _at > 1.1:

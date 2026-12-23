@@ -1,10 +1,12 @@
 shader_type spatial;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Vitres d'autobus : plafonnier, barres, passagers assis en silhouette. Coordonnées de l'objet (y hauteur, z longueur).
 varying vec3 pl;
 varying float gr;
 void vertex() { pl = VERTEX; gr = float(INSTANCE_ID) * 7.3; }
 void fragment() {
+	DEVANT
 	vec3 v = normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz);
 	// un peu de parallaxe : le plan des sièges est 60 cm derrière la vitre
 	vec3 vl = normalize((inverse(mat3(MODEL_MATRIX)) * v));

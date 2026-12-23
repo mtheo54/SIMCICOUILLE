@@ -428,7 +428,7 @@ Captures : `docs/captures/godot/maitrise/` (rendu toon, planche d'animations, ch
 - **Gravité physique exponentielle** (`Sorts.Puits`) : g(d) = g_bord · exp((R − d) / λ), λ choisi pour atteindre g_max au centre ; l'attraction double environ tous les 1,5 m (mesuré dans Jolt : 2,5 m/s² au bord d'un puits de 8 m, 32 m/s² à 1,5 m, 60 au cœur). Tire les objets, les ragdolls et fait tomber les personnages quand elle dépasse 14 m/s². Utilisée par le trou noir, l'éclipse, la singularité, la rune Gravité, l'élément Vide et la main (niveau 6 et plus). Scénario de vérification : `--scenario=gravite`.
 - **Puits de gravité dans la main** : pendant l'incantation, un minuscule astre noir avec son disque grossit dans la paume du joueur, des particules y sont aspirées, l'espace se courbe autour de la main (plus fort à haut niveau) et, à partir du niveau 6, les objets proches sont attirés vers elle. Au lâcher, la masse se libère en une onde.
 - **Carte** (`refraction.gdshader`, dans le monde) : anneau qui fait onduler le sol, dôme de choc qui gonfle, brume de chaleur au-dessus du tapis de feu, du mur de flammes, du soleil ardent, de la tornade de feu et de la colonne du Jugement.
-- **Dosage** : l'intensité suit la puissance du sort (rien sous un certain seuil, d'abord le sol, puis la vision, puis dôme et couleurs pour les plus forts), les effets durent moins d'une seconde, 6 ondes au plus à la fois. Pendant le hitstop, les ondes se figent avec l'image.
+- **Dosage** : l'intensité suit la puissance du sort (rien sous un certain seuil, d'abord le sol, puis la vision, puis dôme et couleurs pour les plus forts), la déformation de l'image s'arrête au bout de 0,12 s (`DUREE_MAX`, demande du créateur ; la brume de chaleur au-dessus des flammes reste), 6 ondes au plus à la fois. Pendant le hitstop, les ondes se figent avec l'image.
 - **Réglage** : touche **F**, coupée / douce (par défaut) / forte. Pour les captures : `--distorsion=0`, `1` ou `1.6`.
 
 ### Fichiers
@@ -505,6 +505,30 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
   routes de campagne, trois grandes boucles rapides ; 869 véhicules et 13 autobus où l'on peut se poser. Loin du joueur, un véhicule ne bouge qu'une image sur huit.
 - Une seule allure par voie, voies croisées étagées. Contrôles : `lance.py voies`. Photos de tous les lieux : `lance.py --image vues VUES=tout` (`PERF=1` : images par seconde).
 - Le balancement suit le temps du jeu, pas l'horloge de la machine : c'était la cause du tremblement dans le film.
+
+## Coups annoncés et parade (`scripts/arene/alerte.gd`, `scripts/monde/combat.gd`)
+- Toute attaque de monstre ou de robot est annoncée (`Alerte.prevenir`, ou une zone de `danger.gd`). `alerte_sol.gdshader` peint la zone sur le terrain :
+  trait fin = limite du coup, **bordure rouge épaisse qui grandit du centre vers cette limite** ; quand elles se rejoignent, le coup part. Dans les 0,35 s qui
+  précèdent (`Alerte.SIGNAL`), tout devient doré : c'est le moment de parer. `alerte_ecran.gdshader` borde l'écran de rouge du côté d'où vient le coup.
+- Une nouvelle attaque : la prévenir au début de l'élan (0,7 s au moins, `Monstre.ELAN_MIN`), et l'objet doit être dans le groupe « menace » avec `presse(h)` et `origine()`.
+- **Parer : R, ou LB à la manette.** Tenu : garde (30 % des dégâts, on marche lentement). Appuyé dans les 0,3 s avant le coup (`PARADE_NETTE`) : parade nette, aucun dégât,
+  l'attaquant chancelle (`etre_pare`), +12 % de mana, un projectile repart chez celui qui l'a tiré, un nuage de spores est dispersé. 0,8 s entre deux parades.
+- À la manette, « sort précédent » est passé sur la croix droite ; la fiche s'ouvre par le menu pause.
+- En ligne, la pose de garde n'est pas encore envoyée aux amis.
+
+## Sorts qui suivent leur cible (`sorts.gd`, `magie.gd`)
+- `magie.viser()` choisit la cible au lancer ; les projectiles s'infléchissent vers elle, et un sort de zone s'accroche à elle par `Ancre` et avance avec elle.
+
+## Objets devant le héros (`shaders/devant.gdshaderinc`, `Heros._degager`)
+- Ce qui se trouve entre la caméra et le héros devient une trame de points. Tout nouveau shader de décor doit inclure le fichier et appeler `DEVANT` dans `fragment()`.
+  Ni les ombres, ni les portraits, ni les créatures ne sont concernés, et le sol devant les pieds reste plein.
+- La caméra ne reste derrière un objet que s'il fait moins de 2,2 m d'épaisseur, à ciel ouvert, et n'est pas un relief (méta `relief`). Sinon elle se rapproche.
+- Le décalage à l'épaule est raccourci près d'un mur (`_ecart_libre`) : avant, la caméra entrait dans les maisons.
+
+## Obstacles de la ville du dessous (`matieres.gd`, `secteur.gd`, `nature.gd`)
+- Pour les modèles de `Matieres.EXACTS`, l'obstacle est la forme visible elle-même (sans les matières molles, `MOUS`). Petits objets : `TOUJOURS_DURS` et `PETITS_DURS`.
+- Restent volontairement traversables : banderoles, plantes, vapeur, autocollants, petits cônes.
+- La ville se construit à la première descente, derrière un écran avec barre d'avancement (`Envers.batir`).
 
 ## Mode développeur
 Accueil, « MODE DÉVELOPPEUR » : le monde de la partie en cours (ou un nouveau), avec accès à tout. `Partie.dev` est vrai ; `Partie.ecrire` ne fait alors rien,

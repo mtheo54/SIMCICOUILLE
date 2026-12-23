@@ -54,6 +54,14 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
+## Un éclat trop fin ne se découpe pas en triangles (erreurs à la chaîne dans le journal)
+static func _aire(p: PackedVector2Array) -> float:
+	var s := 0.0
+	for i in p.size():
+		s += p[i].cross(p[(i + 1) % p.size()])
+	return s * 0.5
+
+
 func _draw() -> void:
 	if entree <= 0.0:
 		return
@@ -72,7 +80,7 @@ func _draw() -> void:
 		for i in range(-2, int(size.x / 70.0) + 3):
 			var x := i * 70.0 + fmod(_t * 60.0, 70.0)
 			for r in Geometry2D.intersect_polygons(f, PackedVector2Array([Vector2(x + h * 0.5, 0), Vector2(x + 26 + h * 0.5, 0), Vector2(x + 26, h), Vector2(x, h)])):
-				if r.size() >= 3:
+				if r.size() >= 3 and absf(_aire(r)) > 4.0:
 					draw_colored_polygon(r, Color(1, 1, 1, 0.13 * _k))
 	var grand := size.y > 400.0
 	var saute := absf(sin(_t * 5.0)) * 9.0 * maxf(_k, 0.0)

@@ -1,9 +1,11 @@
 shader_type spatial;
+#include "res://shaders/devant.gdshaderinc"
 #include "res://shaders/cite/commun.gdshaderinc"
 // Caissons lumineux et néons : quelques-uns grésillent.
 uniform sampler2D planche : source_color, filter_linear_mipmap_anisotropic;
 uniform float force = 2.6;
 void fragment() {
+	DEVANT
 	vec3 c = texture(planche, UV).rgb;
 	float h = hach(floor(UV * vec2(8.0, 2.66)) + floor(NODE_POSITION_WORLD.xz * 0.7));
 	float k = 1.0;
