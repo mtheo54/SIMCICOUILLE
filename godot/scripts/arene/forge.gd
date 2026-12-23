@@ -28,7 +28,8 @@ var _curseur := Vector2.ZERO    # manette : point visé (centre d'une rune, d'un
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# « and_offsets » : sinon l'écran garde une taille nulle, se dessine quand même, et ne reçoit aucun clic
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_police = ThemeDB.fallback_font
@@ -325,7 +326,7 @@ static func coins(toile: CanvasItem, r: Rect2) -> void:
 
 ## Un sort de parchemin pas encore trouvé reste un mystère
 func _cache(nom: String) -> bool:
-	if not monde:
+	if not monde or joueur.maitrise.tout_debloque:
 		return false
 	if Runes.PARCHEMINS.has(nom) or nom == Runes.PARCHEMIN_LUNE:
 		return not joueur.maitrise.parchemins.has(nom)
@@ -334,7 +335,7 @@ func _cache(nom: String) -> bool:
 
 ## La rune Lune reste un mystère tant que Monsieur Lune ne l'a pas donnée
 func _voilee(id: String) -> bool:
-	return monde and id == "lune" and not joueur.maitrise.lune
+	return monde and id == "lune" and not joueur.maitrise.lune and not joueur.maitrise.tout_debloque
 
 
 func _emplacements(vp: Vector2) -> void:
@@ -460,8 +461,9 @@ func _fiche(vp: Vector2) -> void:
 	# paliers de maîtrise
 	for pal in [3, 5, 7, 10]:
 		var ok: bool = nm >= int(pal)
-		_texte(Vector2(x, y), ("✓ " if ok else "· ") + "m%d %s : %s" % [pal, Maitrise.PALIERS[pal][0], Maitrise.PALIERS[pal][1]], 12, Color(1, 0.85, 0.4) if ok else Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 36)
-		y += 17
+		var droite: bool = pal in [5, 10]
+		_texte(Vector2(x + (162 if droite else 0), y), ("✓ " if ok else "· ") + "m%d %s" % [pal, Maitrise.PALIERS[pal][0]], 13, Color(1, 0.85, 0.4) if ok else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_LEFT, 158)
+		y += 17 if droite else 0
 	var manque := ma.manque(rec)
 	if not manque.is_empty():
 		y += 4
@@ -478,15 +480,29 @@ func _fiche(vp: Vector2) -> void:
 		rep.append("prix du sang %d %%" % int(cp.sang * 100.0))
 	if cp.epuisement > 0.0:
 		rep.append("épuisement %.0f s" % cp.epuisement)
-	_texte(Vector2(x, y), "Répartie : " + (", ".join(rep) if rep.size() > 0 else "aucune"), 14, Color(1, 0.55, 0.45) if rep.size() > 0 else Color(0.6, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 36)
-	y += 30
-	for l in String(rec.desc).split("\n"):
-		_texte(Vector2(x, y), "• " + l, 13, Color(1, 1, 1, 0.78), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 36)
-		y += 19
-	# recettes toutes prêtes
-	# les recettes tiennent toujours en entier au bas de la fiche
+	var rouge := Color(1, 0.55, 0.45) if rep.size() > 0 else Color(0.6, 1, 0.6)
+	_texte(Vector2(x, y), "Répartie : " + (", ".join(rep.slice(0, 2)) if rep.size() > 0 else "aucune"), 14, rouge, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 36)
+	if rep.size() > 2:
+		y += 17
+		_texte(Vector2(x, y), ", ".join(rep.slice(2)), 14, rouge, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 36)
+	y += 22
+	# recettes toutes prêtes : toujours en entier au bas de la fiche, c'est la description qui se serre
 	var haut_recettes := ceili(Runes.RECETTES.size() / 2.0) * PAS_RECETTE + 18.0
-	y = maxf(y + 10, r.end.y - haut_recettes)
+	var y_recettes := r.end.y - haut_recettes
+	var courts: Array[String] = []         # « Ampleur ×2 »… : sur une seule ligne
+	var longs: Array[String] = []
+	for l in String(rec.desc).split("\n"):
+		if l.contains(" ×") and l.length() < 18:
+			courts.append(l)
+		else:
+			longs.append(l)
+	if courts.size() > 0:
+		longs.append("   ".join(courts))
+	var pas := clampf((y_recettes - 12.0 - y) / maxf(longs.size(), 1.0), 12.0, 19.0)
+	for l in longs:
+		_texte(Vector2(x, y), "• " + l, 13 if pas > 15.0 else 12, Color(1, 1, 1, 0.78), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 36)
+		y += pas
+	y = y_recettes
 	_texte(Vector2(x, y), "RECETTES (%s pour charger)" % (Touches.nom_bouton(JOY_BUTTON_A) if Touches.manette else "clic"), 14, Color(1, 0.85, 0.55, 0.9))
 	y += 10
 	_zones_recettes.clear()

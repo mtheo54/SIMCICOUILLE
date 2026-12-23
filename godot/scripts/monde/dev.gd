@@ -52,7 +52,7 @@ func _process(dt: float) -> void:
 		if n.process_mode != voulu:
 			(n as CollisionObject3D).disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 			n.process_mode = voulu
-	_toile.visible = not ecran.visible and not monde.menu.visible
+	_toile.visible = not (ecran.visible or monde.menu.visible or monde.forge.visible or monde.fiche.visible or monde.journal.visible or monde.carnet.visible)
 	_toile.queue_redraw()
 
 
