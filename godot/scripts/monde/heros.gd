@@ -1112,6 +1112,8 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			etat = "repos"
 	for n in _etat:
 		_etat[n].c = Vector3.ZERO
+	# os des bras : z positif écarte le gauche, z négatif écarte le droit ; toujours un coude cassé et rien de
+	# symétrique, sinon le corps se fige en croix
 	match etat:
 		"repos":
 			var r := sin(_t * 2.2)
@@ -1153,8 +1155,8 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("jambe_g", Vector3(0.1, 0, 0))
 			_p("cuisse_d", Vector3(0.2, 0, -0.1))
 			_p("jambe_d", Vector3(1.9, 0, 0))
-			_p("bras_g", Vector3(0.6, 0, -0.9))
-			_p("bras_d", Vector3(-1.0, 0, 0.4))
+			_p("bras_g", Vector3(0.75, 0, 0.45))
+			_p("bras_d", Vector3(-1.0, 0, -0.25))
 			_p("avbras_d", Vector3(-0.5, 0, 0))
 			_p("tete", Vector3(0.25, -0.2, 0))
 			_p("echarpe", Vector3(-1.3 + sin(_t * 16.0) * 0.15, 0, 0))
@@ -1164,9 +1166,10 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("jambe_g", Vector3(1.5, 0, 0))
 			_p("cuisse_d", Vector3(0.35, 0, 0))
 			_p("jambe_d", Vector3(0.7, 0, 0))
-			_p("bras_g", Vector3(-0.6, 0, -1.2))
-			_p("bras_d", Vector3(0.5, 0, 1.0))
-			_p("avbras_g", Vector3(-0.6, 0, 0))
+			_p("bras_g", Vector3(-1.35, 0, 0.0))
+			_p("bras_d", Vector3(0.55, 0, -0.1))
+			_p("avbras_d", Vector3(-0.7, 0, 0))
+			_p("avbras_g", Vector3(-0.95, 0, 0))
 			_p("torse", Vector3(-0.1, 0, 0))
 			_p("tete", Vector3(-0.2, 0, 0))
 			_p("echarpe", Vector3(0.4, 0, 0))
@@ -1176,10 +1179,11 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("jambe_g", Vector3(0.6, 0, 0))
 			_p("cuisse_d", Vector3(-0.2, 0, -0.1))
 			_p("jambe_d", Vector3(0.4, 0, 0))
-			_p("bras_g", Vector3(-0.2, 0, 1.3 + f))
-			_p("bras_d", Vector3(-0.2, 0, -1.3 - f))
-			_p("avbras_g", Vector3(-0.4, 0, 0))
-			_p("avbras_d", Vector3(-0.4, 0, 0))
+			_p("bras_g", Vector3(-0.75 + f, 0, 0.15))
+			_p("bras_d", Vector3(0.2 - f, 0, -0.35))
+			_p("avbras_g", Vector3(-1.0, 0, 0))
+			_p("avbras_d", Vector3(-0.8, 0, 0))
+			_p("torse", Vector3(0.15, 0, 0))
 			_p("tete", Vector3(0.25, 0, 0))
 			_p("echarpe", Vector3(1.2 + f, 0, f))
 		"dash":
@@ -1188,8 +1192,8 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("tete", Vector3(-0.25, -0.2, 0))
 			_p("bras_d", Vector3(-1.5, 0, 0.25))
 			_p("avbras_d", Vector3(-0.1, 0, 0))
-			_p("bras_g", Vector3(0.2, 0, -0.7))
-			_p("avbras_g", Vector3(-1.6, 0, 0))
+			_p("bras_g", Vector3(0.6, 0, 0.3))
+			_p("avbras_g", Vector3(-1.4, 0, 0))
 			_p("cuisse_g", Vector3(-0.9, 0, 0))
 			_p("jambe_g", Vector3(1.3, 0, 0))
 			_p("cuisse_d", Vector3(0.7, 0, 0))
@@ -1204,7 +1208,8 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("jambe_d", Vector3(2.0, 0, 0))
 			_p("bras_d", Vector3(-0.6, 0, 0.1))
 			_p("avbras_d", Vector3(0.0, 0, 0))
-			_p("bras_g", Vector3(0.3, 0, -1.1))
+			_p("bras_g", Vector3(0.5, 0, 0.7))
+			_p("avbras_g", Vector3(-0.8, 0, 0))
 			_p("tete", Vector3(0.4, 0, 0))
 			_p("echarpe", Vector3(2.2, 0, 0))
 		"impact":
@@ -1213,9 +1218,10 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("cuisse_d", Vector3(-0.6, 0, -0.3))
 			_p("jambe_g", Vector3(2.0, 0, 0))
 			_p("jambe_d", Vector3(1.8, 0, 0))
-			_p("bras_d", Vector3(-1.5, 0, 0.2))
+			_p("bras_d", Vector3(-1.5, 0, 0))
 			_p("avbras_d", Vector3(0.0, 0, 0))
-			_p("bras_g", Vector3(-0.2, 0, -1.3))
+			_p("bras_g", Vector3(0.6, 0, 0.6))
+			_p("avbras_g", Vector3(-0.6, 0, 0))
 			_p("tete", Vector3(-0.3, 0, 0))
 			_bassin_cible = -0.4
 		"atterrissage":
@@ -1224,16 +1230,20 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("cuisse_d", Vector3(-0.9 * _atterri, 0, 0))
 			_p("jambe_g", Vector3(1.5 * _atterri, 0, 0))
 			_p("jambe_d", Vector3(1.5 * _atterri, 0, 0))
-			_p("bras_g", Vector3(0, 0, -1.0 * _atterri))
-			_p("bras_d", Vector3(0, 0, 1.0 * _atterri))
+			_p("bras_g", Vector3(-0.5 * _atterri, 0, 0.1 * _atterri))
+			_p("bras_d", Vector3(0.45 * _atterri, 0, -0.2 * _atterri))
+			_p("avbras_g", Vector3(-0.9 * _atterri, 0, 0))
+			_p("avbras_d", Vector3(-0.6 * _atterri, 0, 0))
 			_bassin_cible = -0.32 * _atterri
 		"mur":
 			_p("cuisse_g", Vector3(0.9, 0, 0))
 			_p("jambe_g", Vector3(0.2, 0, 0))
 			_p("cuisse_d", Vector3(-1.2, 0, 0))
 			_p("jambe_d", Vector3(1.6, 0, 0))
-			_p("bras_g", Vector3(-0.4, 0, -1.6))
-			_p("bras_d", Vector3(-0.4, 0, 1.6))
+			_p("bras_g", Vector3(-1.1, 0, 0.05))
+			_p("avbras_g", Vector3(-0.8, 0, 0))
+			_p("bras_d", Vector3(0.6, 0, -0.15))
+			_p("avbras_d", Vector3(-0.7, 0, 0))
 			_p("torse", Vector3(-0.2, 0, 0))
 		"salto":
 			# en boule, les bras autour des genoux
@@ -1253,7 +1263,8 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			var a := clampf(_anim_t / 0.12, 0.0, 1.0)
 			_p("bras_d", Vector3(lerpf(-2.6, -0.3, a), 0, 0.2))
 			_p("avbras_d", Vector3(lerpf(-0.6, 0.0, a), 0, 0))
-			_p("bras_g", Vector3(0.3, 0, -1.6))
+			_p("bras_g", Vector3(0.5, 0, 0.7))
+			_p("avbras_g", Vector3(-0.9, 0, 0))
 			_p("torse", Vector3(lerpf(-0.3, 0.6, a), 0, 0))
 			_incliner_arme(lerpf(-0.6, 2.7, a))
 			_p("tete", Vector3(0.4, 0, 0))
@@ -1328,7 +1339,7 @@ func _animer(dt: float, souhait: Vector3) -> void:
 func _poser_grappin() -> void:
 	_p("bras_g", Vector3(-2.3, 0, 0.1))
 	_p("avbras_g", Vector3(-0.1, 0, 0))
-	_p("bras_d", Vector3(0.7, 0, 0.6))
+	_p("bras_d", Vector3(0.7, 0, -0.1))
 	_p("torse", Vector3(0.45, 0.3, 0))
 	_p("tete", Vector3(-0.4, -0.2, 0))
 	_p("cuisse_g", Vector3(0.5, 0, 0))
@@ -1439,35 +1450,43 @@ func _poser_geste(dt: float) -> void:
 			_p("torse", Vector3((0.45 if L else -0.25 * u) * A * f, 0, 0))
 			_genoux(0.5 * A * f * (1.0 if L else u))
 		"ciel":
+			# une main se dresse vers le ciel, l'autre reste basse et retient le poids ; puis tout s'abat
 			var cercle := _t * (3.0 + 4.0 * gros)
-			for c in [["g", 1.0], ["d", -1.0]]:
-				_p("bras_" + c[0], Vector3((-0.75 if L else lerpf(-0.4, -2.75, u)) * f + tr + (sin(cercle) * 0.22 * gros if not L else 0.0), 0, c[1] * (0.15 if L else 0.35 * u + cos(cercle) * 0.2 * gros)))
-				_p("avbras_" + c[0], Vector3((0.0 if L else -0.35 * u) * f, 0, 0))
-			_p("torse", Vector3((0.75 if L else -0.4 * u) * A * f, 0, 0))
-			_p("tete", Vector3((0.3 if L else -0.6 * u) * f, 0, 0))
-			if L:
-				_genoux(0.9 * A * f)
+			var h1 := "d" if classe == "magicien" else "g"
+			var h2 := "g" if classe == "magicien" else "d"
+			var c1 := -1.0 if h1 == "d" else 1.0
+			_p("bras_" + h1, Vector3((-0.95 if L else lerpf(-0.4, -2.65, u)) * f + tr + (sin(cercle) * 0.12 * gros if not L else 0.0), 0, c1 * (0.05 if L else -0.3 * u + cos(cercle) * 0.1 * gros)))
+			_p("avbras_" + h1, Vector3((0.0 if L else -0.25 * u) * f, 0, 0))
+			_p("bras_" + h2, Vector3((0.7 if L else -0.35 * u) * f + tr, 0, -c1 * 0.35 * f))
+			_p("avbras_" + h2, Vector3((-0.5 if L else -1.1 * u) * f, 0, 0))
+			_p("torse", Vector3((0.7 if L else -0.22 * u) * A * f, c1 * (0.35 if L else -0.3 * u) * f, 0))
+			_p("tete", Vector3((0.1 if L else -0.4 * u) * f, 0, 0))
+			_genoux(0.9 * A * f if L else 0.35 * u)
 		"sol":
-			for c in [["g", 1.0], ["d", -1.0]]:
-				_p("bras_" + c[0], Vector3((-2.6 if L else lerpf(-0.2, -0.75, u)) * f + tr, 0, c[1] * (0.6 if L else -0.3) * f))
-			_p("torse", Vector3((-0.35 if L else 0.85 * u) * A * f, 0, 0))
-			_genoux((0.0 if L else 1.1 * u) * A)
+			# penché, les mains basses ; puis il arrache la terre, une main plus haute que l'autre
+			for c in [["g", 1.0, 1.0], ["d", -1.0, 0.72]]:
+				_p("bras_" + c[0], Vector3((-2.1 * c[2] if L else lerpf(-0.2, -0.75, u)) * f + tr, 0, c[1] * (-0.15 if L else -0.3) * f))
+				_p("avbras_" + c[0], Vector3((-0.75 if L else -0.35 * u) * f, 0, 0))
+			_p("torse", Vector3((-0.15 if L else 0.85 * u) * A * f, 0, 0))
+			_genoux((0.25 * f if L else 1.1 * u) * A)
 		"nova":
+			# recroquevillé, puis la poitrine s'ouvre et les bras sont rejetés en arrière
 			for c in [["g", 1.0], ["d", -1.0]]:
-				_p("bras_" + c[0], Vector3((-0.2 if L else -1.1 * u) * f + tr, 0, c[1] * (1.55 if L else -0.9 * u) * f))
-				_p("avbras_" + c[0], Vector3((0.0 if L else -1.7 * u) * f, 0, 0))
-			_p("torse", Vector3((-0.45 if L else 0.8 * u) * A * f, 0, 0))
-			_p("tete", Vector3((-0.5 if L else 0.5 * u) * f, 0, 0))
-			_genoux((0.0 if L else 1.2 * u) * A)
+				_p("bras_" + c[0], Vector3((0.75 if L else -1.1 * u) * f + tr, 0, c[1] * (0.5 if L else -0.9 * u) * f))
+				_p("avbras_" + c[0], Vector3((-0.45 if L else -1.7 * u) * f, 0, 0))
+			_p("torse", Vector3((-0.3 if L else 0.8 * u) * A * f, 0, 0))
+			_p("tete", Vector3((-0.45 if L else 0.5 * u) * f, 0, 0))
+			_genoux((0.5 * f if L else 1.2 * u) * A)
 		"garde":
 			for c in [["g", 1.0], ["d", -1.0]]:
-				_p("bras_" + c[0], Vector3(-1.35 * f + tr, 0, c[1] * (0.7 if L else -0.75 * u) * f))
-				_p("avbras_" + c[0], Vector3((-0.3 if L else -1.2 * u) * f, 0, 0))
+				_p("bras_" + c[0], Vector3(-1.35 * f + tr, 0, c[1] * (-0.1 if L else -0.75 * u) * f))
+				_p("avbras_" + c[0], Vector3((-0.55 if L else -1.2 * u) * f, 0, 0))
 			_p("torse", Vector3(0.2 * f, 0, 0))
 			_genoux(0.6 * f)
 		"dechire":
 			for c in [["g", 1.0], ["d", -1.0]]:
-				_p("bras_" + c[0], Vector3(-1.5 * f + tr, c[1] * (1.2 if L else -0.25 * u) * f, 0))
+				_p("bras_" + c[0], Vector3((-0.95 if L else -1.5) * f + tr, c[1] * (0.3 if L else -0.25 * u) * f, 0))
+				_p("avbras_" + c[0], Vector3((-0.9 if L else -0.4 * u) * f, 0, 0))
 			_p("torse", Vector3((-0.2 if L else 0.25 * u) * f, 0, 0))
 	if classe == "magicien":
 		# le bâton : cabré pendant qu'il se charge, puis braqué vers la cible (dressé pour les sorts du ciel)

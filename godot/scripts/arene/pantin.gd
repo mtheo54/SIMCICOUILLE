@@ -33,7 +33,7 @@ var pivot := 0.5                     # hauteur du centre de rotation
 var penche_cible := Vector3.ZERO     # inclinaison globale (vitesse, coup reçu)
 
 
-const NOMS_PIECES := ["corps", "tete", "bras_g", "bras_d", "pied_g", "pied_d", "aile_g", "aile_d", "queue", "echarpe", "baton",
+const NOMS_PIECES := ["corps", "tete", "bras_g", "bras_d", "avant_g", "avant_d", "pied_g", "pied_d", "aile_g", "aile_d", "queue", "echarpe", "baton",
 	"patte_ag", "patte_ad", "patte_arg", "patte_ard"]
 
 

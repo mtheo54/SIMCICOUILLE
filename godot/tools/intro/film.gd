@@ -189,6 +189,10 @@ func tourner(nom: String, f: Callable) -> void:
 		RenderingServer.global_shader_parameter_set("contour_portee", 0.0)
 		f.call(i / IPS, i / float(n))
 		_debut = false
+		if m.en_bas:
+			for z in e.get_children():
+				if z is MultiMeshInstance3D and z.multimesh == e._mm_eclats:
+					z.visible = false               # les éclats à ramasser
 		for z in get_tree().get_nodes_in_group("film_cache") + _zones():
 			(z as Node3D).visible = false
 		_ternir()
@@ -336,40 +340,20 @@ func plan_reveil_c() -> void:
 	_machine.marteau = 0.0
 
 
-## La foule qui ne dort plus : les habits et les corps du jeu, les yeux blancs
-func _foule(n: int, z0: float, large: float, long: float) -> Array:
+## Ceux qui ne dorment plus : manteaux, capuches, parapluies, tous au même pas
+func _foule(n: int, z0: float, large: float, long: float, couloir: float, marge: float) -> Array:
 	var l: Array = []
-	var yeux := StandardMaterial3D.new()
-	yeux.albedo_color = Color.BLACK
-	yeux.emission_enabled = true
-	yeux.emission = Color(0.85, 0.93, 1.0)
-	yeux.emission_energy_multiplier = 9.0
-	var b := SphereMesh.new()
-	b.radius = 0.0135
-	b.height = 0.027
 	for i in n:
-		var p := Human.new()
+		var p := Passant.new()
 		loge(p, e)
+		p.monter(i, rng.randf() < 0.6)
 		var x := rng.randf_range(-large, large)
+		if absf(x - couloir) < marge:             # personne dans l'objectif
+			x = couloir + marge * (1.0 if x > couloir else -1.0) * rng.randf_range(1.0, 1.7)
 		var z := z0 - long * (i + rng.randf()) / n
 		p.position = Vector3(x, Cite.pente(z), z)
-		var look := Human.look_for("sans_sommeil_%d" % (i + 40))
-		look.top_col = Color.from_hsv(rng.randf(), 0.25, rng.randf_range(0.06, 0.2))
-		look.bottom_col = Color.from_hsv(0.6, 0.2, rng.randf_range(0.04, 0.1))
-		p.setup(look)
-		p.play("Walk", 0.0, rng.randf_range(0.42, 0.55))
-		p.anim.seek(rng.randf() * 1.0)
-		var os := p.skeleton.find_bone("Head")
-		var at := BoneAttachment3D.new()
-		at.bone_name = "Head"
-		p.skeleton.add_child(at)
-		var repos := p.skeleton.get_bone_global_rest(os)
-		for c in [-1.0, 1.0]:
-			var o := MeshInstance3D.new()
-			o.mesh = b
-			o.material_override = yeux
-			at.add_child(o)
-			o.transform = repos.affine_inverse() * Transform3D(Basis.IDENTITY, repos.origin + Vector3(c * 0.032, 0.075, 0.098))
+		p.phase = rng.randf_range(-0.12, 0.12)
+		p.regard = 0.75
 		l.append(p)
 	return l
 
@@ -377,7 +361,7 @@ func _foule(n: int, z0: float, large: float, long: float) -> Array:
 func plan_insomnie_a() -> void:
 	machine().visible = true
 	_machine.heure = 0.0
-	var gens := _foule(78, -60.0, 12.0, 50.0)
+	var gens := _foule(84, -57.0, 9.5, 46.0, -4.0, 1.5)
 	var l := OmniLight3D.new()
 	l.light_color = Color(0.5, 0.65, 1.0)
 	l.light_energy = 3.0
@@ -385,8 +369,9 @@ func plan_insomnie_a() -> void:
 	loge(l, e)
 	await tourner("insomnie_a", func(t: float, u: float):
 		for p in gens:
-			p.position.z += 0.62 / IPS
+			p.position.z += 0.7 / IPS
 			p.position.y = Cite.pente(p.position.z)
+			p.marcher(0.7 / IPS, 1.0 / IPS)
 		# on remonte la foule à contre-courant
 		var z := -56.0 - 15.0 * u
 		voir(Vector3(-5.5 + 3.0 * u, Cite.pente(z) + 1.6, z), Vector3(-1.5, Cite.pente(z - 14.0) + 1.9, z - 14.0), t, 0.03)
@@ -398,23 +383,35 @@ func plan_insomnie_a() -> void:
 
 func plan_insomnie_b() -> void:
 	machine().visible = false
-	var gens := _foule(18, -61.4, 3.0, 9.0)
+	var c := -6.85
+	var gens := _foule(26, -59.0, 4.0, 13.0, 0.0, 0.75)
 	for p in gens:
-		p.position.x -= 7.0
-	gens[0].position = Vector3(-6.85, Cite.pente(-61.0), -61.0)
+		p.position.x += c
+	# lui s'est arrêté, au milieu des autres
+	var lui := Passant.new()
+	loge(lui, e)
+	lui.monter(3)
+	lui.scale = Vector3.ONE
+	lui.vif = 0.0
+	lui.position = Vector3(c, Cite.pente(-61.0), -61.0)
 	var l := OmniLight3D.new()
 	l.light_color = Color(0.45, 0.6, 1.0)
-	l.light_energy = 2.4
+	l.light_energy = 2.2
 	l.omni_range = 7.0
 	loge(l, e)
-	for p in gens:
-		p.play("Idle", 0.0, 0.5)
 	await tourner("insomnie_b", func(t: float, u: float):
 		var y := Cite.pente(-61.0)
-		# lentement vers un visage qui ne cligne pas
-		voir(Vector3(-6.3 - 0.4 * u, y + 1.6, -58.6 - 1.25 * lisse(u)), Vector3(-6.87, y + 1.62, -61.0), t, 0.008)
-		l.position = Vector3(-8.4, y + 2.6, -59.4)
-		flou(2.8 - 1.0 * u, 2.5, 0.1)
+		for p in gens:
+			p.position.z += 0.7 / IPS
+			p.position.y = Cite.pente(p.position.z)
+			p.marcher(0.7 / IPS, 1.0 / IPS)
+		# il relève la tête, et ses yeux s'ouvrent
+		lui.leve = smoothstep(0.7, 1.9, t)
+		lui.regard = smoothstep(1.35, 1.5, t) * (1.35 if fmod(t, 0.37) > 0.05 else 0.8)
+		lui.animer(1.0 / IPS)
+		voir(Vector3(c + 0.5 - 0.42 * u, y + 1.52 + 0.06 * u, -58.4 - 1.75 * lisse(u)), Vector3(c, y + 1.58, -61.0), t, 0.008)
+		l.position = Vector3(c - 1.6, y + 2.3, -62.2)        # derrière lui : un liseré sur la capuche
+		flou(2.7 - 1.7 * lisse(u), 2.0, 0.1)
 		_nuit_ville(-80.0, 0.9)
 		_pleuvoir())
 
@@ -524,17 +521,14 @@ func plan_endormi_a() -> void:
 				mats = [mt]
 			# derrière les autres vitres, quelqu'un debout
 			elif rng.randf() < 0.4:
-				var s := Human.new()
+				var s := Passant.new()
 				chambre.add_child(s)
-				s.setup(Human.look_for("fenetre_%d_%d" % [i, j]))
-				s.position = Vector3(x + rng.randf_range(-0.4, 0.4), y - 0.95, 0.12)
-				s.scale = Vector3(0.98, 0.98, 0.12)
-				s.play("Idle", 0.0, 0.3)
-				var ombre := StandardMaterial3D.new()
-				ombre.albedo_color = Color(0.005, 0.005, 0.01)
-				ombre.roughness = 1.0
-				for q in s.find_children("*", "MeshInstance3D", true, false):
-					(q as MeshInstance3D).material_override = ombre
+				s.monter(i * 7 + j + 40, false, true)
+				s.position = Vector3(x + rng.randf_range(-0.42, 0.42), y - 0.95, 0.12)
+				s.scale = Vector3(1.0, 1.0, 0.12) * rng.randf_range(0.93, 1.03)
+				s.vif = 0.0
+				s.leve = 1.0 if rng.randf() < 0.5 else 0.2
+				s.animer(0.0)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.62, 0.3)
 	l.omni_range = 7.0
@@ -557,33 +551,53 @@ func plan_endormi_a() -> void:
 		_pleuvoir())
 
 
-## Le héros dévale l'avenue en skate, la ville entière devant lui
+## Le héros, de dos, au bord d'un toit ; devant lui toute la ville, et la machine qui l'attend
 func plan_appel_c() -> void:
-	machine().visible = false
+	machine().visible = true
+	_machine.heure = -4.0 / 60.0
+	var z := MZ + 150.0
+	var o := Vector3(0, Cite.pente(MZ) + 62.0, z)
+	var toit := StaticBody3D.new()
+	loge(toit, e)
+	toit.position = o
+	for b in [[Vector3(26, 30, 14), Vector3(0, -15, 7.0)], [Vector3(26, 0.55, 0.7), Vector3(0, 0.27, 0.35)]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = Reveil._boite(b[0].x, b[0].y, b[0].z)
+		mi.material_override = Matieres.mat("beton_banche")
+		mi.position = b[1]
+		toit.add_child(mi)
+		var cs := CollisionShape3D.new()
+		var f := BoxShape3D.new()
+		f.size = b[0]
+		cs.shape = f
+		cs.position = b[1]
+		toit.add_child(cs)
 	h.visible = true
 	h.fige = false
 	h.gravite_nette(Vector3.UP)
-	var z0 := -200.0
-	h.global_position = e.to_global(Vector3(7.5, Cite.pente(z0) + 0.5, z0))
-	h.velocity = Vector3(0, 0, -20)
+	if h.classe != "magicien":
+		h.changer_classe("magicien")
+	h.global_position = e.to_global(o + Vector3(0, 0.8, 0.36))
+	h.velocity = Vector3.ZERO
 	h._cap = PI
+	h._cap_vise = PI
 	h.yaw_cam = 0.0
-	h.skate.monter()
-	h.skate.cap = PI
-	h.skate.vit = 31.0
-	h.force_entree = Vector2(0, 1)
-	for i in 30:
+	for i in 40:
 		await get_tree().physics_frame
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.16, 0.1)
+	l.omni_range = 9.0
+	l.light_energy = 1.6
+	loge(l, e)
+	l.position = o + Vector3(0, 3.0, -4.0)
 	await tourner("appel_c", func(t: float, u: float):
-		h.skate.vit = maxf(h.skate.vit, 31.0)
-		var p := e.to_local(h.global_position)
-		var a := -0.55 + 0.75 * lisse(u)     # dans son dos, on plonge avec lui
-		cam.fov = 58.0 - 8.0 * u
-		voir(p + Vector3(sin(a) * 4.6, 0.55 + 3.4 * u * u, cos(a) * 4.6 + 0.5 + 2.0 * u), p + Vector3(0, 1.3 + 1.2 * u, -4.0 - 10.0 * u), t, 0.05, -0.08 + 0.1 * u)
-		_nuit_ville(p.z, 1.0)
+		h._cap = PI
+		var k := lisse(u)
+		cam.fov = 52.0
+		# d'abord son dos, puis on s'élève et le vide s'ouvre sous lui
+		voir(o + Vector3(1.5 - 1.5 * k, 1.5 + 2.6 * k, 3.4 + 5.0 * k), o + Vector3(0, 1.7 - 1.6 * k, -6.0 - 8.0 * k), t, 0.04, 0.05 - 0.05 * u)
+		_nuit_ville(MZ + 40.0, 0.8)
 		_pleuvoir())
-	h.skate.descendre()
-	h.force_entree = Vector2.ZERO
 
 
 ## Minuit. Les aiguilles s'arrêtent, et la ville s'éteint
@@ -1219,10 +1233,32 @@ func _sort(nom: String, point: Vector3) -> void:
 	c.lancer()
 
 
+## L'endroit le plus plat autour d'un point : la caméra peut tourner sans entrer dans une bosse
+func _replat(c: Vector3) -> Vector3:
+	var mieux := INF
+	var o := c
+	for i in 17:
+		for j in 17:
+			var x := c.x + (i - 8) * 7.0
+			var z := c.z + (j - 8) * 7.0
+			var y := sol(x, z)
+			if y <= GenMonde.NIVEAU_EAU + 0.5:
+				continue
+			var bosse := 0.0
+			for k in 12:
+				for r in [2.5, 5.0, 9.0]:
+					# derrière lui on craint les bosses ; devant, le sol peut descendre
+					bosse = maxf(bosse, sol(x + sin(k * TAU / 12) * r, z + cos(k * TAU / 12) * r) - y)
+			if bosse < mieux:
+				mieux = bosse
+				o = Vector3(x, y, z)
+	return o
+
+
 ## Un sort qui monte dans la main du héros, sans jamais partir
 func _incantation(sort: String, coul: Color, duree: float) -> Vector3:
-	bleue(0.9, Vector3(0.45, -0.35, 0.8), 0.012)
-	var o: Vector3 = m.repaires.lieux.chene
+	bleue(0.3, Vector3(0.45, -0.35, 0.8), 0.014)
+	var o := _replat(m.repaires.lieux.yeti)
 	_heros(Vector2(o.x, o.z), PI, "magicien")
 	for i in 40:
 		await get_tree().physics_frame
@@ -1240,6 +1276,15 @@ func _incantation(sort: String, coul: Color, duree: float) -> Vector3:
 	l.light_color = coul
 	l.omni_range = 9.0
 	loge(l, _plateau)
+	# la lumière vient de derrière : on devine le héros plus qu'on ne le voit
+	var dos := SpotLight3D.new()
+	dos.light_color = Color(0.5, 0.62, 1.0)
+	dos.light_energy = 26.0
+	dos.spot_range = 40.0
+	dos.spot_angle = 30.0
+	dos.shadow_enabled = true
+	loge(dos, _plateau)
+	dos.look_at_from_position(o + Vector3(5.0, 7.0, 13.0), o + Vector3(0, 1.0, 0))
 	return o
 
 
@@ -1253,32 +1298,37 @@ func plan_ames_a() -> void:
 		if (h.classe == "aventurier") != autre:
 			h.changer_classe("aventurier" if autre else "magicien")
 			Vfx.onde(_plateau, h.global_position + Vector3.UP, Color(0.7, 0.5, 1.0), 2.6, 0.35)
-		var a := PI - 1.15 + 0.75 * lisse(u)
-		var d := 5.2 - 2.0 * u
-		voir(o + Vector3(sin(a) * d, 0.5 + 0.3 * u, cos(a) * d), o + Vector3(0, 1.45, 0), t, 0.02, 0.06 - 0.08 * u)
+		var a := PI - 0.95 + 0.7 * lisse(u)
+		var d := 4.6 - 1.6 * u
+		var p := o + Vector3(sin(a) * d, 0.35 + 0.25 * u, cos(a) * d)
+		p.y = maxf(p.y, sol(p.x, p.z) + 0.3)
+		voir(p, o + Vector3(0, 1.5, 0), t, 0.02, 0.06 - 0.08 * u)
 		l.global_position = h.main() + Vector3(0, 0.15, 0.3)
 		l.light_energy = 2.0 + 0.7 * sin(t * 17.0) + 0.5 * sin(t * 29.0)
-		_decor(cam.position, true))
+		_decor(cam.position))
 	m.combat._interrompre()
 
 
 func plan_ames_b() -> void:
 	var o: Vector3 = await _incantation("Grosse boule de feu", Color(1.0, 0.42, 0.1), float(durees.ames_b) + 1.0)
-	m._soleil.light_energy = 0.4
+	m._soleil.light_energy = 0.12
 	var l: OmniLight3D = _plateau.get_node("main")
 	await tourner("ames_b", func(t: float, u: float):
 		h.regarder(o + Vector3(0, 1.5, 40))
 		# au creux de la main
 		var c := h.main()
-		var a := PI + 0.95 - 0.6 * lisse(u)
-		var d := 2.2 - 1.1 * u
-		voir(c + Vector3(sin(a) * d, -0.45 + 0.25 * u, cos(a) * d), c + Vector3(0, 0.05, 0), t, 0.01, 0.1 - 0.12 * u)
+		# par-dessus son épaule : on ne voit pas son visage, seulement ce qu'il tient
+		var a := PI - 0.8 + 0.55 * lisse(u)
+		var d := 3.4 - 1.3 * u
+		var p := c + Vector3(sin(a) * d, -0.55 + 0.35 * u, cos(a) * d)
+		p.y = maxf(p.y, sol(p.x, p.z) + 0.3)
+		voir(p, c + Vector3(0, -0.1, 0), t, 0.01, 0.1 - 0.12 * u)
 		flou(d + 1.0, 3.0, 0.1)
 		l.global_position = c + Vector3(0, 0.2, 0.25)
 		l.light_energy = 0.7 + 0.25 * sin(t * 17.0) + 0.15 * sin(t * 29.0)
 		if fmod(t, 0.09) < 1.0 / IPS:
 			Vfx.gerbe(_plateau, c, "magie", 1, 0.22, Color(0.7, 0.2, 0.03))
-		_decor(cam.position, true))
+		_decor(cam.position))
 	m.combat._interrompre()
 
 

@@ -33,12 +33,18 @@ static func _titan(b: Boss, p: Pantin, vit: float) -> void:
 		if marche > 0.5 and b.action == "":
 			b.pas_lourd(cote)
 	var arbre := 1.0 if b.espece == "chene" else 0.0
-	# marche pesante : tout le poids passe d'une jambe à l'autre
-	var cr := Vector3(0.08 * marche, pas * 0.12 * marche, pas * 0.13 * marche)
+	# au repos il se balance d'un pied sur l'autre, voûté, les bras lourds ; en marche tout le poids passe d'une jambe à l'autre
+	var repos := 1.0 - marche
+	var balance := sin(t * 0.8) * repos
+	var cr := Vector3(0.08 * marche + 0.13 * repos * (1.0 - arbre), pas * 0.12 * marche + balance * 0.07, pas * 0.13 * marche + balance * 0.05)
 	var cd := Vector3(0, absf(cos(b._phase)) * 0.18 * marche + sin(t * 1.5) * 0.04, 0)
-	var tete := Vector3(sin(t * 1.5) * 0.04, -pas * 0.12 * marche, 0)
-	var bg := Vector3(pas * 0.5 * marche, 0, -0.06 + sin(t * 1.5) * 0.04)
-	var bd := Vector3(-pas * 0.5 * marche, 0, 0.06 - sin(t * 1.5) * 0.04)
+	var tete := Vector3(sin(t * 1.5) * 0.04 - 0.08 * repos, -pas * 0.12 * marche + sin(t * 0.55) * 0.22 * repos, -balance * 0.05)
+	var bg := Vector3(pas * 0.5 * marche - (0.2 + balance * 0.08) * repos, 0, 0.1 + sin(t * 1.5) * 0.03)
+	var bd := Vector3(-pas * 0.5 * marche - (0.12 - balance * 0.08) * repos, 0, -0.08 - sin(t * 1.5 + 0.6) * 0.03)
+	# coudes : toujours un peu pliés, davantage quand le bras revient vers l'avant
+	var ag := Vector3(-0.34 - 0.3 * maxf(-pas, 0.0) * marche - sin(t * 1.5) * 0.03, 0, 0)
+	var ad := Vector3(-0.42 - 0.3 * maxf(pas, 0.0) * marche - sin(t * 1.5 + 0.6) * 0.03, 0, 0)
+	var tenus := false                        # vrai : la pose fixe elle-même ses coudes
 	var pg := Vector3(-pas * 0.6 * marche, 0, 0)
 	var pd := Vector3(pas * 0.6 * marche, 0, 0)
 	var ce := Vector3(1.0, 1.0 + sin(t * 1.5) * 0.015, 1.0)
@@ -51,24 +57,55 @@ static func _titan(b: Boss, p: Pantin, vit: float) -> void:
 		cd = Vector3(0, -0.75 * (1.0 - arbre * 0.8), 0)
 		tete = Vector3(0.5 + r * 0.05, 0, 0.12)
 		ce = Vector3(1.0 + r * 0.02, 1.0 + r * 0.03, 1.0 + r * 0.02)
-		bg = Vector3(-0.3, 0, 0.05)
-		bd = Vector3(-0.3, 0, -0.05)
+		bg = Vector3(-0.35, 0, 0.12)
+		bd = Vector3(-0.25, 0, -0.1)
+		ag = Vector3(-0.7, 0, 0.25)
+		ad = Vector3(-0.55, 0, -0.2)
+		tenus = true
 		pg = Vector3(-1.2 * (1.0 - arbre), 0, -0.2)
 		pd = Vector3(-1.2 * (1.0 - arbre), 0, 0.2)
 	elif b.etat == "agonie":
 		var k := smoothstep(0.0, 1.0, b._fin_t)
 		p.tour = Vector3(-0.5 * k, 0, sin(t * 30.0) * 0.05)
 		tete = Vector3(-0.6 * k, sin(t * 24.0) * 0.2, 0)
-		bg = Vector3(-1.5 * k, 0, -1.2 * k)
-		bd = Vector3(-1.5 * k, 0, 1.2 * k)
+		bg = Vector3(-1.9 * k, 0, 0.25 * k)
+		bd = Vector3(-0.3 * k, 0, 0.45 * k)
+		ag = Vector3(-1.5 * k, 0, 0)
+		ad = Vector3(-0.7 * k, 0, 0)
+		tenus = true
 	elif b._cri > 0.0:
-		# rugissement : il gonfle le torse, bras écartés, tout tremble
-		var k := smoothstep(0.0, 0.3, 1.6 - b._cri) * smoothstep(0.0, 0.3, b._cri)
-		cr = Vector3(-0.3 * k, 0, sin(t * 40.0) * 0.02 * k)
-		tete = Vector3(-0.45 * k, sin(t * 34.0) * 0.06 * k, 0)
-		bg = Vector3(-0.5 * k, 0, -0.95 * k)
-		bd = Vector3(-0.5 * k, 0, 0.95 * k)
-		ce = Vector3.ONE * (1.0 + 0.07 * k)
+		# rugissement en deux temps : il se ramasse, bras repliés, puis jette le buste en avant. Jamais les bras en croix.
+		var u := 1.6 - b._cri
+		var sort := 1.0 - smoothstep(1.3, 1.6, u)
+		var prend := smoothstep(0.0, 0.28, u) * (1.0 - smoothstep(0.34, 0.5, u))
+		var jette := smoothstep(0.36, 0.52, u) * sort
+		var tr := sin(t * 38.0) * jette
+		tenus = true
+		cr = cr * sort + Vector3(-0.22 * prend + 0.34 * jette, 0.16 * prend - 0.12 * jette, tr * 0.02)
+		cd = Vector3(0, 0.08 * prend - 0.22 * jette, 0)
+		tete = Vector3(0.25 * prend - 0.62 * jette, -0.12 * jette + tr * 0.05, 0.1 * jette)
+		ce = Vector3.ONE * (1.0 + 0.06 * prend + 0.04 * jette)
+		pg = Vector3(-0.3 * jette, 0, -0.1 * jette)
+		pd = Vector3(0.22 * jette, 0, 0.1 * jette)
+		match b.espece:
+			"roi_gobelin":
+				# la massue brandie, l'autre poing serré contre lui
+				bd = Vector3(-0.9 * prend - 2.45 * jette, 0, 0.12 * jette)
+				ad = Vector3(-0.9 * prend - 0.75 * jette + tr * 0.04, 0, 0)
+				bg = Vector3(0.4 * prend - 0.15 * jette, 0, 0.1)
+				ag = Vector3(-1.5 * prend - 1.55 * jette, 0, 0)
+			"chene":
+				# une branche levée, l'autre qui racle le sol
+				bg = Vector3(-0.6 * prend - 2.05 * jette, 0, 0.1)
+				ag = Vector3(-0.8 * prend - 0.5 * jette + tr * 0.05, 0, 0)
+				bd = Vector3(-0.5 * prend - 0.35 * jette, 0, -0.05)
+				ad = Vector3(-0.8 * prend - 0.45 * jette, 0, 0)
+			_:
+				# les griffes ouvertes devant lui, une plus haute que l'autre
+				bg = Vector3(0.5 * prend - 0.95 * jette, 0, 0.16 * prend - 0.24 * jette)
+				ag = Vector3(-1.5 * prend - 0.75 * jette + tr * 0.05, 0, 0)
+				bd = Vector3(0.35 * prend - 0.35 * jette, 0, -0.16 * prend + 0.34 * jette)
+				ad = Vector3(-1.4 * prend - 1.2 * jette - tr * 0.05, 0, 0)
 	else:
 		match b.action:
 			"massue":
@@ -128,14 +165,22 @@ static func _titan(b: Boss, p: Pantin, vit: float) -> void:
 				cr = Vector3(-0.35 * gonfle + 0.3 * crache, 0, sin(t * 40.0) * 0.015 * crache)
 				ce = Vector3(1.0 + 0.12 * gonfle, 1.0 + 0.05 * gonfle, 1.0 + 0.15 * gonfle)
 				tete = Vector3(-0.5 * gonfle + 0.15 * crache, sin(t * 3.0) * 0.12 * crache, 0)
-				bg = Vector3(0.6 * crache, 0, -0.8 * crache - 0.3 * gonfle)
-				bd = Vector3(0.6 * crache, 0, 0.8 * crache + 0.3 * gonfle)
+				bg = Vector3(0.65 * crache - 0.5 * gonfle, 0, -0.4 * crache)
+				bd = Vector3(0.45 * crache - 0.5 * gonfle, 0, 0.4 * crache)
+				ag.x -= 0.8 * gonfle + 0.5 * crache
+				ad.x -= 0.8 * gonfle + 0.7 * crache
 	if arme > 0.0 or frappe > 0.0:
 		cr = Vector3(-0.35 * arme + 0.55 * frappe, 0.35 * arme - 0.2 * frappe, 0)
 		cd = Vector3(0, 0.1 * arme - 0.25 * frappe, 0)
 		bd = Vector3(-3.0 * arme - 0.75 * frappe, 0, 0.15 * arme)
 		bg = Vector3(-0.5 * arme + 0.5 * frappe, 0, -0.5 * arme)
 		tete = Vector3(-0.1 * arme - 0.2 * frappe, 0, 0)
+	if not tenus and b.action != "":
+		# bras levé : coude cassé, le poing derrière la tête ; il se détend en frappant
+		ag.x -= 1.15 * smoothstep(1.1, 2.6, -bg.x)
+		ad.x -= 1.15 * smoothstep(1.1, 2.6, -bd.x)
+	p.poser("avant_g", ag)
+	p.poser("avant_d", ad)
 	p.poser("corps", cr, cd, ce)
 	p.poser("tete", tete + cr * 0.4, cd + Vector3(sin(cr.z) * -2.0, 0, sin(cr.x) * 2.1))
 	var ep := cd + Vector3(sin(cr.z) * -1.6, 0, sin(cr.x) * 1.7)

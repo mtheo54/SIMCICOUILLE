@@ -222,17 +222,20 @@ def roi_gobelin():
     for s, n in ((-1, "g"), (1, "d")):
         with Piece("bras_" + n, (s * 1.2, 0, 3.3)):
             lp_boule("epaule", (s * 1.35, 0, 3.25), 0.55, "lp_vert", sub=1)
-            lp_cone("bras", (s * 1.4, 0, 3.15), (s * 1.8, -0.2, 2.2), 0.42, "lp_vert", n=7, r2=0.36)
-            lp_cone("bracelet", (s * 1.8, -0.22, 2.2), (s * 1.86, -0.3, 1.9), 0.44, "lp_ecorce", n=8, r2=0.42)
-            lp_boule("poing", (s * 1.92, -0.4, 1.6), 0.46, "lp_vert_fonce", sub=1)
+            lp_cone("bras", (s * 1.4, 0, 3.15), (s * 1.7, 0.0, 2.3), 0.42, "lp_vert", n=7, r2=0.36)
+        with Piece("avant_" + n, (s * 1.7, 0, 2.3), "bras_" + n):
+            lp_boule("coude", (s * 1.7, 0, 2.3), 0.38, "lp_vert", sub=1)
+            lp_cone("avant", (s * 1.7, 0, 2.3), (s * 1.84, -0.2, 1.62), 0.35, "lp_vert", n=7, r2=0.4)
+            lp_cone("bracelet", (s * 1.82, -0.18, 1.72), (s * 1.87, -0.26, 1.42), 0.45, "lp_ecorce", n=8, r2=0.43)
+            lp_boule("poing", (s * 1.92, -0.36, 1.12), 0.46, "lp_vert_fonce", sub=1)
             if n == "d":
-                lp_cone("manche", (1.92, -0.05, 1.5), (1.96, -1.9, 1.95), 0.13, "lp_brun", n=6, r2=0.17)
-                lp_boule("massue", (1.97, -2.45, 2.1), 0.72, "lp_os", sx=0.9, sz=1.0, sub=2, bruit=0.03, graine=2)
+                lp_cone("manche", (1.92, -0.01, 1.02), (1.96, -1.86, 1.47), 0.13, "lp_brun", n=6, r2=0.17)
+                lp_boule("massue", (1.97, -2.41, 1.62), 0.72, "lp_os", sx=0.9, sz=1.0, sub=2, bruit=0.03, graine=2)
                 for t in (-1, 1):
-                    lp_boule("orbite", (1.97 + t * 0.27, -2.95, 2.3), 0.18, "lp_noir", sub=1)
+                    lp_boule("orbite", (1.97 + t * 0.27, -2.91, 1.82), 0.18, "lp_noir", sub=1)
                 for k in range(5):
                     a = k * 1.25
-                    lp_cone("clou", (1.97 + math.cos(a) * 0.55, -2.35, 2.1 + math.sin(a) * 0.6), (1.97 + math.cos(a) * 1.05, -2.3, 2.1 + math.sin(a) * 1.1), 0.12, "lp_gris", n=4)
+                    lp_cone("clou", (1.97 + math.cos(a) * 0.55, -2.31, 1.62 + math.sin(a) * 0.6), (1.97 + math.cos(a) * 1.05, -2.26, 1.62 + math.sin(a) * 1.1), 0.12, "lp_gris", n=4)
         with Piece("pied_" + n, (s * 0.6, 0, 1.2)):
             lp_cone("jambe", (s * 0.6, 0, 1.3), (s * 0.68, 0, 0.3), 0.5, "lp_vert", n=7, r2=0.36)
             lp_bloc("pied", (s * 0.7, -0.28, 0.17), (0.75, 1.15, 0.34), "lp_vert_fonce", effile=0.8)
@@ -272,11 +275,13 @@ def chene():
     for s, n in ((-1, "g"), (1, "d")):
         with Piece("bras_" + n, (s * 1.1, 0, 3.9)):
             lp_cone("bras", (s * 1.0, 0, 3.9), (s * 2.3, -0.1, 3.1), 0.42, "lp_ecorce", n=6, r2=0.34)
+            lp_boule("touffe", (s * 1.7, 0.1, 3.75), 0.5, "lp_automne", sz=0.7, sub=1, bruit=0.1, graine=3)
+        with Piece("avant_" + n, (s * 2.3, -0.1, 3.12), "bras_" + n):
+            lp_boule("coude", (s * 2.3, -0.1, 3.12), 0.4, "lp_ecorce", sub=1, bruit=0.08, graine=s)
             lp_cone("avant", (s * 2.3, -0.1, 3.15), (s * 2.6, -0.5, 1.5), 0.36, "lp_ecorce", n=6, r2=0.5)
             lp_boule("poing", (s * 2.62, -0.6, 1.2), 0.62, "lp_ecorce_f", sub=1, bruit=0.12, graine=s)
             for k in range(4):
                 lp_cone("doigt", (s * (2.35 + k * 0.18), -0.95, 1.1), (s * (2.25 + k * 0.24), -1.35, 0.55), 0.17, "lp_ecorce", n=4)
-            lp_boule("touffe", (s * 1.7, 0.1, 3.75), 0.5, "lp_automne", sz=0.7, sub=1, bruit=0.1, graine=3)
         with Piece("pied_" + n, (s * 0.65, 0, 1.2)):
             lp_cone("jambe", (s * 0.65, 0, 1.4), (s * 0.85, -0.05, 0.25), 0.55, "lp_ecorce", n=6, r2=0.62)
             for k in range(5):
@@ -323,11 +328,16 @@ def yeti():
     for s, n in ((-1, "g"), (1, "d")):
         with Piece("bras_" + n, (s * 1.25, 0, 3.3)):
             lp_boule("epaule", (s * 1.4, 0, 3.25), 0.62, "lp_blanc", sub=1, bruit=0.08, graine=s)
-            lp_cone("bras", (s * 1.45, 0, 3.1), (s * 1.95, -0.25, 1.9), 0.48, "lp_blanc", n=7, r2=0.52)
-            fourrure((s * 1.8, -0.15, 2.3), 0.52, 14, 0.6, 7 + s)
-            lp_boule("main", (s * 2.02, -0.4, 1.3), 0.52, "lp_bleu", sub=1)
+            lp_cone("bras", (s * 1.45, 0, 3.1), (s * 1.78, 0.02, 2.15), 0.48, "lp_blanc", n=7, r2=0.44)
+            fourrure((s * 1.62, 0, 2.65), 0.48, 9, 0.5, 7 + s)
+        with Piece("avant_" + n, (s * 1.78, 0.02, 2.15), "bras_" + n):
+            # de longs avant-bras de gorille, les griffes à hauteur de genou
+            lp_boule("coude", (s * 1.78, 0.02, 2.15), 0.44, "lp_blanc", sub=1, bruit=0.06, graine=s)
+            lp_cone("avant", (s * 1.78, 0.02, 2.15), (s * 1.92, -0.2, 1.15), 0.42, "lp_blanc", n=7, r2=0.56)
+            fourrure((s * 1.87, -0.1, 1.55), 0.52, 14, 0.6, 17 + s)
+            lp_boule("main", (s * 1.96, -0.34, 0.86), 0.5, "lp_bleu", sub=1)
             for k in range(4):
-                lp_cone("griffe", (s * (1.75 + k * 0.18), -0.72, 1.15), (s * (1.72 + k * 0.2), -1.02, 0.72), 0.12, "lp_magie", n=4)
+                lp_cone("griffe", (s * (1.69 + k * 0.18), -0.62, 0.74), (s * (1.66 + k * 0.2), -0.95, 0.3), 0.12, "lp_magie", n=4)
         with Piece("pied_" + n, (s * 0.6, 0, 1.3)):
             lp_cone("jambe", (s * 0.6, 0, 1.4), (s * 0.7, -0.05, 0.35), 0.58, "lp_blanc", n=7, r2=0.46)
             fourrure((s * 0.65, 0, 0.9), 0.5, 10, 0.45, 11 + s)

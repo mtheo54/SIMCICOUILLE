@@ -560,9 +560,10 @@ func poser(dt: float) -> void:
 	var plie := 0.32 + 0.06 * sin(_t * 3.0) + minf(_plie * 2.6, 1.0) * 0.75 + h._atterri * 0.5
 	h._atterri = move_toward(h._atterri, 0.0, dt * 2.5)
 	var torse := Vector3(0.18, sa * 0.35, 0)
-	var bras_av := Vector3(-0.25, 0, sa * -0.95)
-	var bras_ar := Vector3(-0.1, 0, sa * 0.8)
-	var avb := -0.45
+	# bras bas et décalés : l'un devant, l'autre qui traîne, coudes cassés (jamais en croix)
+	var bras_av := Vector3(-0.55 + sin(_t * 2.1) * 0.06, 0, sa * -0.3)
+	var bras_ar := Vector3(0.45 - sin(_t * 2.1 + 0.8) * 0.06, 0, sa * 0.38)
+	var avb := -0.8
 	var bas := h._tenu_c() and etat == "sol"
 	if bas:
 		plie = 1.15
@@ -573,8 +574,9 @@ func poser(dt: float) -> void:
 	if etat == "air":
 		# ollie : les genoux remontent sur la planche ; descente : jambes prêtes à amortir
 		plie = lerpf(1.15, 0.45, smoothstep(0.1, 0.6, _air_t)) if h.velocity.y > -4.0 else 0.5
-		bras_av.z *= 1.45
-		bras_ar.z *= 1.5
+		bras_av = Vector3(-0.9, 0, sa * -0.55)
+		bras_ar = Vector3(0.25, 0, sa * 0.75)
+		avb = -0.6
 		if not _fig.is_empty():
 			plie = 1.25
 			if _fig[5] != 0.0:
@@ -585,23 +587,23 @@ func poser(dt: float) -> void:
 			torse = Vector3(1.15, sa * 0.2, sa * (0.3 if _grab == "Nosegrab" else (-0.3 if _grab == "Tailgrab" else 0.0)))
 			bras_ar = Vector3(-0.55, 0, sa * 0.05)
 			h._bassin_cible = -0.4
-			bras_av = Vector3(0.4, 0, sa * -1.9)
+			bras_av = Vector3(0.4, 0, sa * -1.5)
 			avb = -0.1
 	elif etat == "barre":
 		plie = 0.7
 		torse.z = sin(_t * 5.0) * 0.1
-		bras_av = Vector3(-0.1, 0, sa * (-1.4 + sin(_t * 6.0) * 0.2))
-		bras_ar = Vector3(-0.1, 0, sa * (1.4 + sin(_t * 6.0 + 1.0) * 0.2))
+		bras_av = Vector3(-0.5, 0, sa * (-0.7 + sin(_t * 6.0) * 0.25))
+		bras_ar = Vector3(0.2, 0, sa * (0.9 + sin(_t * 6.0 + 1.0) * 0.25))
 	elif _manual > 0.0:
 		plie = 0.6
 		torse.z = sa * -0.25
-		bras_av = Vector3(-0.1, 0, sa * (-1.5 + sin(_t * 9.0) * 0.25))
-		bras_ar = Vector3(-0.1, 0, sa * (1.2 + sin(_t * 9.0) * 0.25))
+		bras_av = Vector3(-0.7, 0, sa * (-0.8 + sin(_t * 9.0) * 0.25))
+		bras_ar = Vector3(0.3, 0, sa * (0.7 + sin(_t * 9.0) * 0.25))
 	elif _frein > 0.2:
 		plie = 0.85
 		torse = Vector3(0.1, 0, sa * 0.3 * _frein)
-		bras_av = Vector3(-0.3, 0, sa * -1.5)
-		bras_ar = Vector3(-0.3, 0, sa * 1.5)
+		bras_av = Vector3(-0.8, 0, sa * -0.8)
+		bras_ar = Vector3(0.3, 0, sa * 1.0)
 	h._p("hanches", Vector3(0.05, 0, 0))
 	h._p("torse", torse)
 	h._p("tete", Vector3(-torse.x * 0.6 - 0.05, sa * 1.0, -torse.z * 0.7))
@@ -628,6 +630,7 @@ func poser(dt: float) -> void:
 		h._p("bras_" + av, Vector3(0.7 * f, 0, sa * 0.35))
 		h._p("bras_" + ar, Vector3(-0.7 * f, 0, sa * -0.35))
 		h._bassin_cible = -0.3
+	h._incliner_arme(-1.0)                        # l'arme couchée vers l'arrière, le long du corps
 
 
 ## Place le corps et la planche dans l'espace (pente, rotation, salto, figures)

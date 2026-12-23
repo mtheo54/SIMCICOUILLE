@@ -118,9 +118,10 @@ PIECES = {}
 
 
 class Piece:
-    """tout ce qui est créé dans le bloc forme une pièce, dont l'origine est posée sur le pivot"""
-    def __init__(self, nom, pivot):
-        self.nom, self.pivot = nom, V(pivot)
+    """tout ce qui est créé dans le bloc forme une pièce, dont l'origine est posée sur le pivot ;
+    porteur : nom d'une pièce déjà faite qui l'emmène (l'avant-bras suit le bras)"""
+    def __init__(self, nom, pivot, porteur=""):
+        self.nom, self.pivot, self.porteur = nom, V(pivot), porteur
 
     def __enter__(self):
         self.debut = len(PARTS)
@@ -139,6 +140,10 @@ class Piece:
         bpy.context.scene.cursor.location = self.pivot
         bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
         PIECES[self.nom] = o
+        if self.porteur:
+            bpy.context.view_layer.update()
+            o.parent = PIECES[self.porteur]
+            o.matrix_parent_inverse = PIECES[self.porteur].matrix_world.inverted()
 
 
 
