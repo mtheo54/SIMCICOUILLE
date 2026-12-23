@@ -82,7 +82,7 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 - **Film** : `film.tscn` tourne chaque prise **dans le jeu** (vrai monde, vraie ville du dessous, vrais boss, vrais sorts) avec un éclairage de cinéma sombre, sans contours. Une fonction `plan_…` par prise ; `decoupage.json` donne les prises de chaque phrase et leur part du temps. Il faut un écran, même virtuel :
   `xvfb-run godot --path . --resolution 1280x576 --fixed-fps 24 tools/intro/film.tscn -- --dos=IMAGES --plans=ville_a,ville_b --pas=1`
   (`--pas=24` : une image par seconde, pour un essai rapide).
-- **Montage** : `monter.py IMAGES assets/intro/film.ogv` coupe selon `decoupage.json` et `plans.json`, ajoute fondus, bords sombres et grain. Theora, le seul format que Godot lit.
+- **Montage** : `monter.py IMAGES assets/intro/film.ogv` (`DEBUT=22 FIN=60` pour un essai) coupe selon `decoupage.json` et `plans.json`, ajoute fondus, bords sombres et grain. Theora, le seul format que Godot lit.
 - **Le Réveil** (`Reveil`) : la machine qui a tué le sommeil, cent mètres d'engrenages, construite par le code. Elle n'existe que dans le film pour l'instant.
 - **Voix** : `voix.py`, modèle libre Qwen3-TTS (Apache 2.0). Le timbre est inventé à partir d'une description écrite, il n'imite personne. Texte dans `narration.json`. Volume à part dans les paramètres.
 - **Son** : `mixer.py` choisit les prises, descend et traite la voix, et fabrique toute l'ambiance (aucun échantillon). Il écrit aussi `plans.json`, qui cale le film sur la voix : changer la voix oblige à remonter le film. Une musique posée sous `assets/musique/intro.ogg` se joue par-dessus.
