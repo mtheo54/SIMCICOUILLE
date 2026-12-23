@@ -498,6 +498,22 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 ## Introduction
 - Film tourné dans le jeu, voir plus haut. Les clips générés (`PROMPTS_INTRO.md`, `tools/intro/encre/`) sont abandonnés.
 
+## Jeu en ligne
+
+`scripts/reseau/` : quatre joueurs au plus dans le monde de celui qui héberge. Accueil > JOUER EN LIGNE, ou pause > EN LIGNE.
+
+- **Transport.** `salon.gd` : Steam (salon réservé aux amis, invitations, relais de Valve). Sinon adresse IP, port 24555. Le reste du jeu ne connaît que `Reseau`.
+- **Module Steam.** GodotSteam 4.24, hors du dépôt (il contient un fichier de Valve non libre) : `tools/import_steam.py` l'installe depuis l'archive officielle. Chaque joueur doit l'avoir. `Salon.APPLI` vaut 480, le jeu d'essai public de Valve (Steam affiche « Spacewar ») : à remplacer par le numéro d'Onirique. Steam n'est réveillé qu'en ouvrant l'écran « En ligne ».
+- **Même monde.** L'hôte envoie sa graine, chacun construit le même monde. `Reseau.VERSION` est à augmenter dès que la génération ou les messages changent : deux versions différentes refusent de se connecter.
+- **Directeur.** Une zone (0 en haut, 1 ville du dessous) a un directeur : le premier arrivé, puis un autre s'il part. Lui seul fait naître les monstres et choisit leurs attaques. `Reseau.dirige(monstre)`, `dirige_zone(z)`. Les autres rejouent ses ordres : `if Reseau.retenir(self, "méthode", [args]): return` en tête de la méthode, dont le nom doit être dans `ORDRES`.
+- **Coups portés.** `Reseau.coup(...)` en tête de `subir` : l'effet se voit tout de suite, le directeur compte. **Coups reçus** : chacun les juge pour son propre héros (`Cible.victime()`), pour que l'esquive reste juste malgré le délai.
+- **Amis.** `compagnon.gd` : un `Heros` mené par vingt messages par seconde. Ses sorts sont rejoués sans dégâts (`Sorts.fantome`) ; un nouveau sort doit blesser par `sorts.toucher(...)`, jamais par `subir` directement.
+- **Quêtes** : celles de l'hôte, partagées. Chacun gagne son expérience, ses gemmes et ses parchemins. **Sauvegarde** : l'invité garde son monde, seul son héros progresse (`Partie.HEROS`).
+- **Pause** : en ligne rien ne se fige. Utiliser `Reseau.pause(oui)`, jamais `get_tree().paused`. Les ralentis et arrêts sur image sont coupés.
+- **Pas partagé** : la tournée et la porte bleue (hôte seulement), la face cachée (chacun seul), les passants et la circulation, la course de skate (on se voit rouler, sans départ commun), « Nouveau monde » (il faut d'abord fermer la partie).
+
+Essais : `lance.py ligne` ouvre deux jeux en même temps sur 127.0.0.1. `ligne_film.tscn` puis `ligne_film.py` filment les deux joueurs côte à côte. `steam.tscn` vérifie que le module contient tout ce que `salon.gd` appelle.
+
 ## Fluidité
 - L'herbe (`herbe.gd`) est calculée sur un autre cœur puis plantée par paquets ; `attendre()` pour l'avoir tout de suite (film, essais).
 - Les monstres apparaissent un par un (`menaces.gd`, `_file`). Un pantin ou un animal caché s'endort ; de loin, il ne bouge qu'un pas sur trois.

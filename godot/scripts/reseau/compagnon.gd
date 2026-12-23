@@ -160,6 +160,8 @@ func _physics_process(dt: float) -> void:
 	_lueur.visible = visible and _geste != "" and not _geste_lache
 	if not visible:
 		return
+	var cam := get_viewport().get_camera_3d()
+	_etiquette.visible = cam != null and cam.global_position.distance_to(_etiquette.global_position) > 3.5      # sinon elle barre l'écran
 	_age += dt
 	_t += dt
 	_anim_t += dt

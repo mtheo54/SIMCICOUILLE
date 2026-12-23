@@ -15,7 +15,8 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 - Monde du dessus : médiéval, généré, dessin animé low poly. Monde du dessous : ville futuriste réaliste, sombre, en pente, en bleu et violet, atteinte par un ascenseur d'immeuble ordinaire. Pas de petites planètes.
 - Boss massifs. Le feu de couleur n'existe que pour l'élément feu ; la boule de feu grossit et change de couleur en chargeant.
 - Un boss est secret (voir `docs/HISTOIRE.md`) : ne jamais le montrer dans l'intro, les menus ou le pourcentage de complétion.
-- Mini-jeux à étoiles dans la ville du dessous : chaque défi réussi donne une étoile. Deux circuits de skate, « La Vrille » et « Le Tour du Vide », avec courses contre trois adversaires. Pas de skatepark dans la ville du dessous (abandonné par le créateur). Courses entre amis : demandées, écran partagé ou en ligne à décider avec lui.
+- Mini-jeux à étoiles dans la ville du dessous : chaque défi réussi donne une étoile. Deux circuits de skate, « La Vrille » et « Le Tour du Vide », avec courses contre trois adversaires. Pas de skatepark dans la ville du dessous (abandonné par le créateur). Courses entre amis : demandées, en ligne ; les amis se voient déjà rouler, le départ commun reste à faire.
+- Jeu en ligne : on rejoint le monde de celui qui héberge, par Steam (module installé à part, numéro d'essai 480 en attendant celui d'Onirique) ou par adresse IP. Lire « Jeu en ligne » dans `docs/PORTAGE_GODOT.md` avant de toucher à un monstre, un sort ou une pause.
 - Tout le jeu se joue aussi à la manette.
 - Le jeu démarre en plein écran 1920 × 1080.
 - La musique est faite par le créateur (`godot/assets/musique/`).
@@ -25,6 +26,7 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 - `docs/PORTAGE_GODOT.md` : fonctionnement de chaque système, fichier par fichier. À lire avant de modifier.
 - `docs/HISTOIRE.md`, `BOSS.md`, `MAGIE.md`, `EQUILIBRAGE.md` : contenu du jeu. `docs/PROMPTS_INTRO.md` : prompts vidéo (abandonnés).
 - `godot/tools/essais/lance.py` : tous les contrôles automatiques et les bancs de capture (mode d'emploi en tête du fichier).
+- `godot/scripts/reseau/` : le jeu en ligne.
 - `godot/tools/intro/film.gd` : l'intro, tournée dans le jeu. `godot/tools/intro/encre/` : ancien essai en style encre, abandonné.
 - `godot/tools/blender/`, `tools/cite/`, `tools/mouvements/` : scripts qui fabriquent modèles, ville et mouvements capturés.
 

@@ -32,7 +32,7 @@ func _ready():
 func ouvrir_invite():
 	dossier = OS.get_environment("APPDATA"); var d2 = dossier.path_join("invite"); DirAccess.make_dir_recursive_absolute(d2)
 	OS.set_environment("APPDATA", d2); OS.set_environment("ROLE", "invite")
-	var a = ["--path", ProjectSettings.globalize_path("res://"), "--log-file", dossier.path_join("invite.log"), "res://tools/essais/ligne.tscn", "--", "--dos=" + dos]
+	var a = ["--path", ProjectSettings.globalize_path("res://"), "--log-file", dossier.path_join("invite.log"), scene_file_path if scene_file_path != "" else "res://tools/essais/ligne.tscn", "--", "--dos=" + dos]
 	if DisplayServer.get_name() == "headless": a.insert(0, "--headless")
 	else: a = ["--resolution", "960x540", "--position", "960,40"] + a
 	var pid = OS.create_process(OS.get_executable_path(), a)
@@ -100,6 +100,9 @@ func faits(b):
 	if b is BossHydre: return b._cous.filter(func(x): return x.etat != "").map(func(x): return x.etat)
 	return [b.action] if b.action != "" else []
 func h_monde(a, autre):
+	# un sort lancé pour de vrai, au clic
+	var vus = [0, false]; a.magie.child_entered_tree.connect(func(_n): vus[0] += 1); fil.dire("tire"); await jusque(func(): vus[1] = vus[1] or a._geste != ""; return vus[1] and vus[0] > 0, 8.0)
+	v("on le voit préparer son sort, puis tirer (%d effets)" % vus[0], vus[1] and vus[0] > 0); fil.dire("tir_vu")
 	# quêtes
 	v("quête comptée par l'invité", (await fil.lire("quete")) != null and await jusque(func(): return m.quetes.acceptee(1)))
 	# sanctuaire
@@ -168,6 +171,7 @@ func i_serpents(ici):
 		fil.dire(id + "_vu"); v(id + " tombe", await jusque(func(): return not is_instance_valid(b) or b.mort)); fil.dire(id + "_mort"); await att(0.3)
 	await i_fin()
 func i_monde(o):
+	await fil.lire("tire"); c.choisir(0); c.vise_force = h.global_position + Vector3(0, 1, -12); c.lancer(); await fil.lire("tir_vu"); c.vise_force = Vector3.INF
 	c.niveaux_spe = [8, 8]; m.quetes.accepter(1); v("la quête prise ici vaut pour tous", await jusque(func(): return m.quetes.acceptee(1))); fil.dire("quete", 1)
 	await fil.lire("sanctuaire"); m.sanctuaires[0].reveler(); h.global_position = m.sanctuaires[0].global_position + Vector3(0, 1.2, 0); h.velocity = Vector3.ZERO; fil.dire("devant"); await fil.lire("vague"); v("l'épreuve commence ici aussi", m.sanctuaires[0].etat == "epreuve"); v("avec ses monstres", await jusque(func(): return betes().any(func(x): return x.has_meta("sanctuaire")))); fil.dire("vague_vue")
 	# en bas
