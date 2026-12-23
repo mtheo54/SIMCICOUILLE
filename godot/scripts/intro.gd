@@ -155,7 +155,6 @@ func _monter() -> void:
 	_film.expand = true
 	_film.volume_db = -80.0
 	_cadre.add_child(_film)
-	_cadre.resized.connect(_cadrer)
 	_eclat = _voile(Color(1.0, 0.96, 0.9, 0.0))
 	_noir = _voile(Color(0, 0, 0, 1))
 	for i in 2:
@@ -216,9 +215,15 @@ func _voile(c: Color) -> ColorRect:
 	return r
 
 
+var _cadre_vu := Vector2.ZERO
+
+
 ## Le film couvre tout le cadre, quel que soit l'écran
 func _cadrer() -> void:
 	var t := _cadre.size
+	if t == _cadre_vu:
+		return
+	_cadre_vu = t
 	var f := Vector2(t.x, t.x / RATIO) if t.x / maxf(t.y, 1.0) > RATIO else Vector2(t.y * RATIO, t.y)
 	_film.size = f
 	_film.position = (t - f) * 0.5
@@ -247,6 +252,7 @@ func _plan(id: String) -> Dictionary:
 
 ## Tout ce qui s'écrit par-dessus le film ne dépend que du temps : on peut s'arrêter sur n'importe quel instant
 func _peindre(t: float) -> void:
+	_cadrer()                              # le cadre prend sa taille avant tout signal : on la relit à chaque image
 	var i := 0
 	while i + 1 < _plans.size() and t >= _plans[i + 1].debut:
 		i += 1
