@@ -63,6 +63,7 @@ var _pacte := 0.0
 var _adrenaline := 0.0
 var _boule: MeshInstance3D             # l'astre qui grossit dans la main
 var _boule_l: OmniLight3D
+var _boule_f: Flammes.Boule            # la même en flammes, pour les sorts de feu
 var _lentille := {}
 var quetes: Quetes
 var boss_vaincus := {}                  # boss déjà battus -> nombre de fois (le premier donne le grappin)
@@ -120,6 +121,10 @@ func preparer(h: Heros, camera: Camera3D, s: Sorts, m: Magie, ecran: Node3D) -> 
 	_boule.visible = false
 	_boule.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_boule)
+	_boule_f = Flammes.Boule.new()
+	_boule_f.top_level = true
+	add_child(_boule_f)
+	_boule_f.allumer(false)
 	_boule_l = OmniLight3D.new()
 	_boule_l.omni_range = 7.0
 	_boule.add_child(_boule_l)
@@ -394,6 +399,13 @@ func lancer() -> void:
 	_boule.scale = Vector3.ONE * 0.05
 	_boule.material_override = Vfx.mat_lumiere(r.couleur, 1.0)
 	_boule_l.light_color = r.couleur
+	var feu := String(r.element) == "feu"
+	_boule.transparency = 1.0 if feu else 0.0        # reste là pour porter la lumière et la lentille
+	if feu:
+		_boule_f.scale = Vector3.ONE * 0.05
+		_boule_f.teindre(r.couleur)
+		_boule_f.global_position = heros.main()
+		_boule_f.allumer(true)
 	if int(r.niveau) >= 4:
 		# le cercle de runes s'ouvre sous les pieds : plus large avec le rang
 		magie.cercle_runes(heros.global_position, 1.0 + int(r.niveau) * 0.28, r.couleur, incante_total + 0.3)
@@ -450,6 +462,7 @@ func _declencher() -> void:
 
 func _eteindre() -> void:
 	_boule.visible = false
+	_boule_f.allumer(false)
 	if not _lentille.is_empty():
 		Distorsion.relacher(_lentille, 0.12)
 		_lentille = {}
@@ -745,7 +758,12 @@ func _process(dt: float) -> void:
 func _astre(u: float, c: float) -> void:
 	var rang := int(_en_cours.r.niveau)
 	var t := (0.1 + 0.035 * rang) * u * (1.0 + 0.55 * sqrt(c)) * (1.0 + sin(Time.get_ticks_msec() * 0.03) * 0.06)
-	_boule.global_position = heros.main() + Vector3.UP * t * 0.5
+	if _boule_f.visible:
+		# la boule de feu enfle bien plus que les autres, et se tient au-dessus de la main
+		t = minf(t * (1.0 + 0.4 * sqrt(c)), 1.3)
+		_boule_f.global_position = heros.main() + Vector3.UP * t * 0.9
+		_boule_f.scale = Vector3.ONE * maxf(t, 0.02)
+	_boule.global_position = heros.main() + Vector3.UP * t * (0.9 if _boule_f.visible else 0.5)
 	_boule.scale = Vector3.ONE * maxf(t, 0.02)
 	_boule_l.light_energy = u * (1.0 + rang * 0.35 + c * 0.6)
 	heros.geste_progres(u, c)
@@ -753,6 +771,8 @@ func _astre(u: float, c: float) -> void:
 		var col := Maitrise.couleur_charge(_en_cours.r.couleur, c)
 		_boule.material_override = Vfx.mat_lumiere(col, 1.0)
 		_boule_l.light_color = col
+		if _boule_f.visible:
+			_boule_f.teindre(col)
 		if not _lentille.is_empty():
 			_lentille.force = 0.03 + 0.05 * float(Maitrise.mult_charge(c).masse)
 			_lentille.duree = float(_lentille.t) + 1.0

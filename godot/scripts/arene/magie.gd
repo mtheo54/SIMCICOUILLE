@@ -399,6 +399,9 @@ func projectile(depart: Vector3, dir: Vector3, r: Dictionary, k: float, taille :
 	var bond := maxi(int(r.m.chaine), 1) if String(r.element) == "lune" else -1
 	p.sur_impact = func(pos: Vector3): impact(pos, r, k, false, true, bond)
 	var rayon := 0.28 * sqrt(float(r.zone)) * taille
+	var feu := String(r.element) == "feu"
+	if feu:
+		rayon *= 1.0 + 1.5 * float(r.get("masse", 0.0))      # chargée, la boule de feu part aussi grosse qu'elle l'était en main
 	var m := _sphere(Vector3.ZERO, rayon, Vfx.mat_lumiere(Color(col.r * 3.0, col.g * 3.0, col.b * 3.0)), p)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if String(r.element) == "lune":
@@ -414,7 +417,7 @@ func projectile(depart: Vector3, dir: Vector3, r: Dictionary, k: float, taille :
 	p.add_child(l)
 	add_child(p)
 	p.global_position = depart
-	if (r.elements as Array).has("feu"):
+	if feu:
 		# le feu laisse derrière lui des langues, de la fumée et des braises
 		var f := Vfx.F.brasier(p, rayon * 3.4, col, true, true, false, rayon * 0.5)
 		f.amount = 34

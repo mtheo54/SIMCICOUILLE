@@ -31,16 +31,26 @@ static func teintes(c: Color) -> Array:
 	return [coeur, c, bord]
 
 
+## Couleur ramenée à un pas régulier : une charge donne des teintes continues, la réserve de matières reste petite
+static func _arrondie(c: Color) -> Color:
+	return Color(snappedf(c.r, 0.03125), snappedf(c.g, 0.03125), snappedf(c.b, 0.03125))
+
+
+static func _teindre(m: ShaderMaterial, couleur: Color) -> void:
+	var t := teintes(couleur)
+	m.set_shader_parameter("coeur", t[0])
+	m.set_shader_parameter("corps", t[1])
+	m.set_shader_parameter("bord", t[2])
+
+
 static func matiere(couleur: Color, fumee := false, allonge := 1.0, vitesse := 0.9, chaleur := 1.0) -> ShaderMaterial:
+	couleur = _arrondie(couleur)
 	var cle := [couleur.to_rgba32(), fumee, allonge, vitesse, chaleur]
 	if not _mats.has(cle):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/flamme.gdshader")
-		var t := teintes(couleur)
 		m.set_shader_parameter("bruit", bruit())
-		m.set_shader_parameter("coeur", t[0])
-		m.set_shader_parameter("corps", t[1])
-		m.set_shader_parameter("bord", t[2])
+		_teindre(m, couleur)
 		m.set_shader_parameter("fumee", 1.0 if fumee else 0.0)
 		m.set_shader_parameter("allonge", allonge)
 		m.set_shader_parameter("vitesse", vitesse * (0.35 if fumee else 1.0))
@@ -137,6 +147,7 @@ static func brasier(parent: Node3D, taille := 1.5, couleur := Color(1.0, 0.45, 0
 
 
 static func _braise(c: Color) -> StandardMaterial3D:
+	c = _arrondie(c)
 	var cle := ["braise", c.to_rgba32()]
 	if not _mats.has(cle):
 		var m := StandardMaterial3D.new()
@@ -148,6 +159,53 @@ static func _braise(c: Color) -> StandardMaterial3D:
 		m.albedo_color = Color(k.r * 1.8, k.g * 1.8, k.b * 1.8)
 		_mats[cle] = m
 	return _mats[cle]
+
+
+## Boule de feu tenue dans la main : le nœud est de rayon 1, son échelle fait la taille ; sa couleur change d'un coup.
+class Boule extends Node3D:
+	var _m: ShaderMaterial
+	var _noyau: MeshInstance3D
+	var _mn := StandardMaterial3D.new()
+	var _f: GPUParticles3D
+
+	func _init() -> void:
+		_noyau = MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.46
+		sm.height = 0.92
+		_noyau.mesh = sm
+		_mn.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mn.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA      # sans profondeur : les langues passent devant
+		_mn.render_priority = -1
+		_noyau.material_override = _mn
+		_noyau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_noyau)
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		pm.emission_sphere_radius = 0.55
+		pm.direction = Vector3.UP
+		pm.spread = 35.0
+		pm.initial_velocity_min = 0.8
+		pm.initial_velocity_max = 2.0
+		pm.gravity = Vector3(0, 2.5, 0)
+		pm.scale_min = 0.75
+		pm.scale_max = 1.2
+		pm.scale_curve = Flammes._courbe([Vector2(0, 0.55), Vector2(0.4, 1.0), Vector2(1, 0.8)])
+		_m = Flammes.matiere(Color(1.0, 0.45, 0.07), false, 1.25).duplicate()
+		_m.set_shader_parameter("chaleur", 0.7)
+		_f = Flammes._systeme(self, _m, 1.75, 30, 0.62, pm, 1.5)
+		_f.local_coords = true                      # les langues grossissent avec la boule
+
+	func teindre(c: Color) -> void:
+		Flammes._teindre(_m, c)
+		var k: Color = (Flammes.teintes(c)[0] as Color).lerp(c, 0.45)
+		_mn.albedo_color = Color(k.r * 1.25, k.g * 1.25, k.b * 1.25)
+
+	func allumer(oui: bool) -> void:
+		visible = oui
+		if oui:
+			_f.restart()
+		_f.emitting = oui
 
 
 ## Lumière de foyer : elle tremble sans jamais clignoter
