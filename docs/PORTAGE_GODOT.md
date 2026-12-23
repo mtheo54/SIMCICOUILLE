@@ -80,7 +80,7 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 ### Introduction (`scripts/intro.gd`, `scripts/envers/reveil.gd`, `tools/intro/`)
 - Presque deux minutes, quinze phrases, une voix anglaise très grave, sous-titres français. Elle passe **avant la première partie** (option `intro_vue`), se revoit depuis l'accueil, et se passe en tenant une touche.
 - **Film** : `film.tscn` tourne chaque prise **dans le jeu** (vrai monde, vraie ville du dessous, vrais boss, vrais sorts) avec un éclairage de cinéma sombre, sans contours. Une fonction `plan_…` par prise ; `decoupage.json` donne les prises de chaque phrase et leur part du temps. Il faut un écran, même virtuel :
-  `xvfb-run godot --path . --resolution 1280x576 --fixed-fps 24 tools/intro/film.tscn -- --dos=IMAGES --plans=ville_a,ville_b --pas=1`
+  `xvfb-run godot --path . --resolution 1280x576 --fixed-fps 24 tools/intro/film.tscn -- --dos=IMAGES --plans=ville_a,ville_b --pas=1` (sans carte graphique : `AC=7 QUALITE=2`, deux fois plus rapide, même image)
   (`--pas=24` : une image par seconde, pour un essai rapide).
 - **Montage** : `monter.py IMAGES assets/intro/film.ogv` (`DEBUT=22 FIN=60` pour un essai) coupe selon `decoupage.json` et `plans.json`, ajoute fondus, bords sombres et grain. Theora, le seul format que Godot lit.
 - **Le Réveil** (`Reveil`) : la machine qui a tué le sommeil, cent mètres d'engrenages, construite par le code. Elle n'existe que dans le film pour l'instant.

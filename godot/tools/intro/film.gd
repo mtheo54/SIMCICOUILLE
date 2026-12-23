@@ -54,6 +54,8 @@ func _ready() -> void:
 	_dessiner(false)
 	Qualite.charger()
 	Qualite.niveau = int(OS.get_environment("QUALITE")) if OS.has_environment("QUALITE") else 3
+	if OS.has_environment("AC"):
+		Qualite.o.anticrenelage = int(OS.get_environment("AC"))     # 7 : TAA seul, bien plus rapide sans carte graphique
 	Partie.graine = 1234
 	Partie.duo = ["magicien", "combattant"]
 	Partie.classe = "magicien"
