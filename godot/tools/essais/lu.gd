@@ -25,7 +25,7 @@ func scenario():
 		while t < 14.0 and not e.chez_lune: await att(0.1); t += 0.1
 		v("avec la lanterne, il nous prend", e.chez_lune); print("  après ", t, " s")
 		await att(1.0); v("debout dans le cratère", h.au_sol and absf(h.global_position.y - FaceCachee.sol(h.global_position.x, h.global_position.z)) < 1.0); v("pesanteur", h.pesanteur < 0.6); v("ville cachée", not e.cite.visible)
-		c._invuln = 0.0; c.subir(c.pv_max * 5.0, Vector3.ZERO, true); await att(0.6)
+		c._invuln = 0.0; c.subir(c.pv_max * 5.0, Vector3.ZERO, true); await att(0.6); v("à terre dans le cratère", h._anim == "tapis" and e.chez_lune); await att(1.8)
 		v("mort : retour à l'observatoire", not e.chez_lune and e.cite.visible and h.pesanteur == 1.0 and h.global_position.distance_to(e.to_global(Cite.LUNE)) < 45.0); v("le boss est rangé", r.boss.is_empty() and e.lune.pilote == null)
 		await att(1.0); v("la lune est au ciel", e.lune.global_position.distance_to(h.global_position) > 2400.0); v("debout", h.au_sol)
 		e.entrer_face(); await att(0.5); e.sortir(); v("sortie propre", not e.chez_lune and not Danger.face and not Danger.ville)

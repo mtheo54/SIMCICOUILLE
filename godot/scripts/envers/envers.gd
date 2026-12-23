@@ -360,7 +360,7 @@ func _physics_process(dt: float) -> void:
 	if heros.au_sol and _sur_t <= 0.0 and heros.get_floor_normal().y > 0.8 and absf(p.y - Cite.sol(p.x, p.z)) < 3.0:
 		_sur_t = 0.4
 		_sur = p
-	if p.y < Cite.sol(p.x, p.z) - 30.0 or p.y < Cite.BELVEDERE.y - 95.0:
+	if not heros.vol and (p.y < Cite.sol(p.x, p.z) - 30.0 or p.y < Cite.BELVEDERE.y - 95.0):
 		relever()
 		return
 	_ambiance(p, dt)

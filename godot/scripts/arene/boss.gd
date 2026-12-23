@@ -142,7 +142,7 @@ func subir(degats: float, _impulsion: Vector3, point := Vector3.INF) -> void:
 		return
 	if etat == "dort":
 		_reveil()
-	degats *= _fragilite()
+	degats *= _fragilite() * force
 	if degats <= 0.0:
 		return
 	pv -= degats
@@ -276,10 +276,10 @@ func _physics_process(dt: float) -> void:
 	if etat == "dort":
 		_sommeil(dt)
 		var de_chez_lui := joueur.global_position - maison
-		if Vector2(de_chez_lui.x, de_chez_lui.z).length() < VUE and absf(de_chez_lui.y) < 30.0 and Reseau.dirige(self):
+		if not aveugle and Vector2(de_chez_lui.x, de_chez_lui.z).length() < VUE and absf(de_chez_lui.y) < 30.0 and Reseau.dirige(self):
 			_reveil()
 		return
-	if joueur.global_position.distance_to(maison) > LAISSE and Reseau.dirige(self):
+	if (aveugle or joueur.global_position.distance_to(maison) > LAISSE) and Reseau.dirige(self):
 		_dormir()
 		return
 	_cri = maxf(_cri - dt / _l, 0.0)

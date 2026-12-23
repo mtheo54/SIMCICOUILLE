@@ -1,5 +1,7 @@
 class_name Cible
 extends CharacterBody3D
+
+static var force := 1.0                  # mode développeur : multiplie les dégâts reçus
 ## Un mannequin ou un ennemi de l'arène : personnage Human avec capsule Jolt, points de vie,
 ## ragdoll physique quand il prend un gros coup, puis il se relève (ou meurt, puis revient).
 
@@ -178,6 +180,7 @@ func _dodeliner(dt: float) -> bool:
 
 ## Le coup qui réveille
 func _reveil_coup(degats: float) -> float:
+	degats *= force
 	if dodo <= 0.0 or degats <= 0.0:
 		return degats
 	dodo = 0.0

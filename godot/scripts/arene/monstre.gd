@@ -59,6 +59,7 @@ const VOLANTS := ["oeil_volant", "feu_follet", "corbeau"]
 
 ## Monde du dessus : relief, éveil quand le héros approche, retour à la maison ; null dans l'arène
 var monde: GenMonde
+static var aveugle := false  # mode développeur : aucune créature ne remarque le héros
 var eveil := 0.0             # 0 : toujours à l'attaque ; sinon distance à laquelle il remarque le héros
 var alerte := false
 var maison := Vector3.ZERO
@@ -649,9 +650,11 @@ func _physics_process(dt: float) -> void:
 			vers /= dist
 	# en haut ou en bas, hors de portée : le héros vole ou est sur un toit
 	var ecart_y := absf(joueur.global_position.y - global_position.y) if joueur else 0.0
-	var chasse := joueur != null
+	var chasse := joueur != null and not aveugle
 	if eveil > 0.0:
-		if not alerte and dist < eveil and ecart_y < 9.0:
+		if aveugle:
+			alerte = false
+		elif not alerte and dist < eveil and ecart_y < 9.0:
 			alerte = true
 			_crier()
 		elif alerte and dist > eveil * 2.6:

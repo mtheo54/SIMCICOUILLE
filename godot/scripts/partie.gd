@@ -9,6 +9,7 @@ static var classe := "aventurier"                       # tenue du héros
 static var duo: Array = ["combattant", "magicien"]      # double classe
 static var graine := -1                                 # −1 : au hasard
 static var reprise := {}                                # sauvegarde à recharger (vide : nouvelle partie)
+static var dev := false                                 # mode développeur : la sauvegarde est lue, jamais écrite
 static var en_visite := false                           # dans le monde d'un autre : seul notre héros s'enregistre
 ## ce qui appartient au héros, et le suit de monde en monde ; le reste (graine, quêtes, tournée) appartient au monde
 const HEROS := ["duo", "niveaux", "xp", "grilles", "maitrise", "parchemins", "memoire", "tues", "choix", "boss", "skate", "etoiles", "circuits_2", "descente_11", "eclats_cite_3"]
@@ -36,6 +37,8 @@ static func lire() -> Dictionary:
 
 
 static func ecrire(d: Dictionary) -> void:
+	if dev:
+		return
 	if en_visite:
 		# nos progrès rejoignent notre propre partie, dont le monde ne bouge pas
 		var a_nous := lire()

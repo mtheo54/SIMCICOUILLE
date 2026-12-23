@@ -39,7 +39,12 @@ La version refaite sur sa carte graphique (1920 × 864) attend son avis.
 
 **Tout se fait sur l'ordinateur du créateur : la session en ligne est à l'arrêt.** Ne rien télécharger sur le disque système (C:), tout va sur D:.
 
-## Ensuite, dans cet ordre (proposé, à confirmer)
-1. Animations de combat avec les mouvements capturés déjà importés (coups d'épée, poings, coups reçus, roulade), puis villageois.
-2. Modèles plus détaillés, glace, foudre et vent au niveau du feu.
-3. Sur un ordinateur avec carte graphique : jouer vraiment, filmer la ville et sa circulation (jamais filmée jusqu'ici, seulement mesurée), relever les bugs visibles.
+## Mode développeur
+Accueil, « MODE DÉVELOPPEUR » : F2 panneau, F3 voler, F1 caméra libre. Accès à tout, sauvegarde jamais modifiée. Ne pas y faire figurer le boss secret.
+Voir « Mode développeur » dans `docs/PORTAGE_GODOT.md`.
+
+## Ensuite (décidé par le créateur le 23/12/2026)
+1. Il teste le jeu lui-même en mode développeur : ville du dessous ouverte, combats, réactions des créatures. Corriger ce qu'il relève.
+2. Puis des PNJ à qui parler.
+3. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
+Pas de nouveaux essais du multijoueur sauf demande de sa part.

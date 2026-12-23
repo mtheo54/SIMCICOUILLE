@@ -241,7 +241,11 @@ func _physics_process(dt: float) -> void:
 	var plat := Vector3(e.x, 0, e.z)
 	var dist := plat.length()
 	var vers := plat / dist if dist > 0.01 else Vector3.FORWARD
-	if not alerte and dist < eveil and absf(e.y) < 9.0:
+	if aveugle:
+		if alerte:
+			alerte = false
+			_finir(1.0)
+	elif not alerte and dist < eveil and absf(e.y) < 9.0:
 		_vu_t -= dt
 		if _vu_t <= 0.0:
 			_vu_t = 0.3

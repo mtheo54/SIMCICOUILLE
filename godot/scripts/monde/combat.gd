@@ -29,6 +29,7 @@ var pv := 100.0
 var mana_max := 100.0
 var mana := 100.0
 var mana_illimitee := false
+var invincible := false                 # mode développeur
 var choix := 0
 var grilles: Array[Dictionary] = []
 var recettes: Array[Dictionary] = []
@@ -617,7 +618,8 @@ func subir(degats: float, _impulsion: Vector3, propre := false) -> bool:
 		degats -= absorbe
 		if _bouclier_mat:
 			_bouclier_mat.set_shader_parameter("coup", 1.0)
-	pv -= degats
+	if not invincible:
+		pv -= degats
 	if degats > 0.5:
 		Bruits.jouer(heros, "blesse", heros.global_position)
 		Vfx.nombre(heros.get_parent(), heros.global_position + Vector3.UP * 2.1, degats, Color(1, 0.4, 0.35))

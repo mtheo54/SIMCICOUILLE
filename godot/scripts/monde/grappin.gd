@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func debloque() -> bool:
-	return h.combat != null and not h.combat.boss_vaincus.is_empty()
+	return h.combat != null and (not h.combat.boss_vaincus.is_empty() or h.combat.maitrise.tout_debloque)
 
 
 func _viser() -> Dictionary:

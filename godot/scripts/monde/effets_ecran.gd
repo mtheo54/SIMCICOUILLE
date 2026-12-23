@@ -109,6 +109,14 @@ func hitstop(d: float) -> void:
 		_stop = maxf(_stop, d)
 
 
+var rythme := 1.0                        # vitesse ordinaire du jeu (mode développeur)
+
+
+func regler_rythme(v: float) -> void:
+	rythme = v
+	Engine.time_scale = v
+
+
 ## Le temps traîne un moment
 func ralentir(d: float) -> void:
 	if Reseau.actif:
@@ -166,10 +174,10 @@ func _process(dt: float) -> void:
 	var reel := dt / maxf(Engine.time_scale, 0.001)
 	if _stop > 0.0:
 		_stop -= reel
-		Engine.time_scale = 0.05 if _stop > 0.0 else (0.35 if _lent > 0.0 else 1.0)
+		Engine.time_scale = 0.05 if _stop > 0.0 else (0.35 if _lent > 0.0 else rythme)
 	elif _lent > 0.0:
 		_lent -= reel
-		Engine.time_scale = 0.35 if _lent > 0.0 else 1.0
+		Engine.time_scale = 0.35 if _lent > 0.0 else rythme
 	if _t >= 0.0:
 		_t += reel
 		var duree := 0.12 if _force == 1 else 0.36

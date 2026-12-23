@@ -57,6 +57,7 @@ var _soleil: DirectionalLight3D
 
 
 func _ready() -> void:
+	Partie.dev = false
 	Qualite.charger()
 	Qualite.fenetre()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # ce qui bouge à chaque image n'en a pas besoin ; le héros le remet
@@ -269,6 +270,7 @@ func _interface() -> void:
 	v.add_child(ThemeOnirique.texte("Le monde du dessus t'attend", 30, ThemeOnirique.DOUX))
 	v.add_child(_espace(26 if Intro.a_voir() else 14))
 	var d := Partie.lire()
+	var taille := 39 if d.is_empty() else 33      # avec une partie, le menu a deux lignes de plus
 	if not d.is_empty():
 		var item := ItemMenu.new("CONTINUER", _continuer, 58)
 		v.add_child(item)
@@ -277,17 +279,18 @@ func _interface() -> void:
 		item.add_child(fiche)
 		fiche.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 		fiche.position = Vector2(330, 22)
-		v.add_child(ItemMenu.new("NOUVELLE PARTIE", _aller.bind("heros"), 39))
-		v.add_child(ItemMenu.new("PROGRESSION", _progression.bind(d), 39))
+		v.add_child(ItemMenu.new("NOUVELLE PARTIE", _aller.bind("heros"), taille))
+		v.add_child(ItemMenu.new("PROGRESSION", _progression.bind(d), taille))
 	else:
 		v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 58))
-	v.add_child(ItemMenu.new("JOUER EN LIGNE", _en_ligne, 39))
-	v.add_child(ItemMenu.new("PARAMÈTRES", _aller.bind("options"), 39))
+	v.add_child(ItemMenu.new("JOUER EN LIGNE", _en_ligne, taille))
+	v.add_child(ItemMenu.new("PARAMÈTRES", _aller.bind("options"), taille))
 	if not Intro.a_voir():
-		v.add_child(ItemMenu.new("REVOIR L'INTRODUCTION", _revoir, 39))
-	v.add_child(ItemMenu.new("ARÈNE DE COMBAT", _partir.bind("res://scenes/arene.tscn"), 39))
-	v.add_child(ItemMenu.new("ANCIENNE VILLE", _partir.bind("res://scenes/main.tscn"), 39))
-	v.add_child(ItemMenu.new("QUITTER", func(): get_tree().quit(), 39))
+		v.add_child(ItemMenu.new("REVOIR L'INTRODUCTION", _revoir, taille))
+	v.add_child(ItemMenu.new("MODE DÉVELOPPEUR", _developper, taille))
+	v.add_child(ItemMenu.new("ARÈNE DE COMBAT", _partir.bind("res://scenes/arene.tscn"), taille))
+	v.add_child(ItemMenu.new("ANCIENNE VILLE", _partir.bind("res://scenes/main.tscn"), taille))
+	v.add_child(ItemMenu.new("QUITTER", func(): get_tree().quit(), taille))
 	_ecrans["principal"] = v
 	# --- choix du héros
 	var h := VBoxContainer.new()
@@ -469,6 +472,18 @@ func _maj_duo() -> void:
 func _continuer() -> void:
 	Partie.continuer()
 	_partir("res://scenes/monde.tscn", "Retour dans ton monde…")
+
+
+## Le monde de la partie en cours (ou un nouveau), avec accès à tout ; rien ne s'enregistre
+func _developper() -> void:
+	if Partie.lire().is_empty():
+		Partie.reprise = {}
+		Partie.en_visite = false
+		Partie.graine = -1
+	else:
+		Partie.continuer()
+	Partie.dev = true
+	_partir("res://scenes/monde.tscn", "Mode développeur…")
 
 
 ## Pas encore de partie : on choisit d'abord son héros

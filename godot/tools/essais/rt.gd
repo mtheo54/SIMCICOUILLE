@@ -100,10 +100,10 @@ func chutes():
 	var pi_ = r.piste
 	# chute dans le vide, à l'endroit puis à l'envers
 	for d in [200.0, 1230.0]:
-		r._placer(d, 0.0, true); await im(20); r.phase = "course"
+		r.recommencer(); r._placer(d, 0.0, true); await im(20); r.phase = "course"; r.chrono = 5.0; r._avant_s = d; r.avance = d
 		var rp = pi_.repere(d); h.global_position = e.to_global(rp[0] + rp[2] * 13.0 + rp[3] * 1.0); h.velocity = Vector3.ZERO
 		for k in 10: await im(20); print("  chute ", e.to_local(h.global_position).snapped(Vector3.ONE * 0.1), " ", h.skate.sur, " sol ", h.au_sol, " route ", r.en_route, " s ", int(r.s), " ", r.phase)
-		v("relevé sur la route après une chute à %d m" % d, r.en_route and absf(r.s - d) < 60.0 and h.au_sol)
+		v("relevé sur la route après une chute à %d m" % d, r.phase == "course" and r.en_route and absf(r.s - d) < 60.0 and h.au_sol)
 	# retour à la normale en quittant la route
 	h.global_position = Vector3(8.0, Envers.FOND + 0.5, 6.0); h.velocity = Vector3.ZERO; h.gravite_nette(Vector3.UP); await im(60)
 	v("la pesanteur redevient normale en ville", not r.en_route and h.grav.y.distance_to(Vector3.UP) < 0.001 and not h.skate.colle)

@@ -68,6 +68,7 @@ func _ready() -> void:
 		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 806, 646, 214, 160],
 		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 1034, 646, 214, 160],
 		["PROGRESSION", "acces", Color(0.98, 0.7, 0.1), "Ce que tu as déjà accompli, et ce qu'il te reste à faire", _voir_progres, 46, 646, 518, 160],
+		["DÉVELOPPEUR", "banc", Color(0.95, 0.2, 0.15), "Voler, aller partout, faire apparaître des créatures", _ouvrir_dev, 1262, 646, 232, 160] if Partie.dev else
 		["EN LIGNE", "amis", Color(0.1, 0.62, 0.95), "Jouer à plusieurs : ouvrir ton monde à tes amis, ou rejoindre le leur", _voir_ligne, 1262, 646, 232, 160],
 	]:
 		var t := Tuile.new(d[0], d[1], d[2], d[3], d[4])
@@ -238,6 +239,8 @@ func _input(e: InputEvent) -> void:
 	var start: bool = e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START
 	var rond: bool = visible and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B
 	if echap or start or rond:
+		if monde and monde.dev and monde.dev.ecran.visible:
+			return                     # le panneau du développeur se ferme lui-même
 		if monde and (monde.forge.visible or monde.fiche.visible or monde.journal.visible):
 			return                     # Échap ferme d'abord la Forge ou la fiche
 		if _reglages._choisie and is_instance_valid(_reglages._choisie) and _reglages._choisie._ecoute:
@@ -261,6 +264,11 @@ func _notification(n: int) -> void:
 		Qualite.son(false)
 	elif n == NOTIFICATION_APPLICATION_FOCUS_IN:
 		Qualite.son(true)
+
+
+func _ouvrir_dev() -> void:
+	fermer()
+	monde.dev.ouvrir()
 
 
 func _ouvrir_forge() -> void:

@@ -120,7 +120,7 @@ func achevee(i: int) -> bool:
 
 
 func permise(i: int) -> bool:
-	return monde.combat.niveau_heros() >= int(LISTE[i].niveau)
+	return Partie.dev or monde.combat.niveau_heros() >= int(LISTE[i].niveau)
 
 
 func etape(i: int) -> int:

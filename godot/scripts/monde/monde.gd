@@ -109,6 +109,7 @@ var porte_bleue: Node3D
 var reverberes: Array[Node3D] = []
 var lieux_nuit := {}                   # tom, rosalie, baptiste (et leur façade)
 var _lieux: Array[Vector2] = []        # emplacements des sanctuaires
+var dev: ModeDev                       # mode développeur (Partie.dev)
 var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
 var cam_cote: Camera3D                 # captures : vue de côté sur le héros
 var _troncs: Array = []                # [x, z, rayon] des troncs et rochers (collisions)
@@ -140,6 +141,10 @@ func _ready() -> void:
 	menu.monde = self
 	add_child(menu)
 	construire(graine)
+	if Partie.dev:
+		dev = ModeDev.new()
+		add_child(dev)
+		dev.preparer(self)
 	if dossier != "":
 		_captures(dossier)
 	else:
@@ -1540,16 +1545,19 @@ func _process(dt: float) -> void:
 	if _banc >= 0.0:
 		_banc_pas(dt)
 		return
-	if herbe:
+	if herbe and not en_bas:
 		herbe.suivre(cam.position)
 		arbres.suivre(cam.position)
 		_suivre_sol(cam.position)
-	if gen:
+	if gen and not en_bas:
 		_faune(dt)
 	cam.rotation = Vector3(_pitch, _yaw, 0)
 	var dep := (cam.global_basis * Vector3(v.x, 0, v.z)) + Vector3.UP * v.y
 	cam.position += dep * vit * dt
-	if gen:
+	if en_bas:
+		cam.position.y = maxf(cam.position.y, Danger.sol(cam.position.x, cam.position.z) + 1.7)
+		hud.text = "MONDE DU DESSOUS · caméra libre · %d img/s\nSouris regarder · ZQSD voler · Espace/Ctrl monter/descendre · Maj vite · F1 revenir au héros" % Engine.get_frames_per_second()
+	elif gen:
 		var sol := gen.hauteur(cam.position.x, cam.position.z)
 		cam.position.y = maxf(cam.position.y, maxf(sol, GenMonde.NIVEAU_EAU) + 1.7)
 		var b := gen.biome_en(cam.position.x, cam.position.z)

@@ -86,6 +86,8 @@ var _vitesse_plate := 0.0
 var _cap := 0.0                            # direction du corps
 var carburant := CARBURANT
 var reacteur := false
+var vol := false                         # mode développeur : vole et traverse tout
+var vol_vitesse := 30.0
 var _t := 0.0
 var _anim := ""
 var _anim_t := 0.0
@@ -389,6 +391,9 @@ func _vivre(dt: float) -> void:
 	dash_charges = minf(float(charges_max), dash_charges + dt / recharge_dash)
 	var marche := MARCHE * mult_vitesse * (combat.facteur_vitesse() if combat else 1.0)
 	_regard_t = maxf(_regard_t - dt, 0.0)
+	if vol:
+		_voler(dt, souhait)
+		return
 	_nager(dt)
 	if nage:
 		marche *= 0.55
@@ -584,6 +589,45 @@ func _vivre(dt: float) -> void:
 func _utiliser_grappin() -> void:
 	if grappin.debloque():
 		grappin.appuyer()
+
+
+## Oublie tout mouvement en cours (voyage, début du vol)
+func arreter_tout() -> void:
+	if skate.sur:
+		skate.descendre()
+	grappin.lacher()
+	_couper_reacteur()
+	_dash_t = 0.0
+	pique = false
+	glisse = false
+	nage = false
+	velocity = Vector3.ZERO
+
+
+func voler(oui: bool) -> void:
+	if oui == vol:
+		return
+	arreter_tout()
+	vol = oui
+	if oui:
+		_anim_en("vol")
+
+
+## Vol libre du mode développeur : va où la caméra regarde, sans rien heurter
+func _voler(dt: float, souhait: Vector3) -> void:
+	var entree := force_entree + (Touches.marche() if actif else Vector2.ZERO)
+	var vue := Basis.from_euler(Vector3(pitch_cam, yaw_cam, 0))
+	var v := -vue.z * entree.y + vue.x * entree.x + Vector3.UP * (float(_tenu_saut()) - float(_tenu_c()))
+	var vite := actif and Touches.tenu("dash")
+	velocity = velocity.lerp(v.limit_length(1.0) * vol_vitesse * (4.0 if vite else 1.0), 1.0 - exp(-dt * 7.0))
+	global_position += velocity * dt
+	global_position.y = maxf(global_position.y, Danger.sol(global_position.x, global_position.z) + 0.4)
+	au_sol = false
+	if souhait.length() > 0.1 and _regard_t <= 0.0 and _geste == "":
+		_cap = lerp_angle(_cap, atan2(souhait.x, souhait.z), 1.0 - exp(-dt * 8.0))
+	if _anim == "":
+		_anim_en("vol")
+	_finir_image(dt, souhait)
 
 
 func _finir_image(dt: float, souhait: Vector3) -> void:
@@ -1291,6 +1335,9 @@ func _animer(dt: float, souhait: Vector3) -> void:
 		"reacteur":
 			if not reacteur:
 				_anim = ""
+		"vol":
+			if not vol:
+				_anim = ""
 	var etat := _anim
 	if etat == "":
 		if glisse:
@@ -1461,6 +1508,22 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("jambe_g", Vector3(1.2, 0, 0))
 			_p("jambe_d", Vector3(0.8, 0, 0))
 			_p("echarpe", Vector3(1.5, 0, 0))
+		"vol":
+			# penché vers l'avant avec la vitesse, une jambe repliée
+			var pen := clampf(velocity.length() / 40.0, 0.0, 1.0)
+			var onde := sin(_t * 2.2) * 0.05
+			_p("hanches", Vector3(0.95 * pen, 0, 0))
+			_p("torse", Vector3(0.12 + onde, 0, 0))
+			_p("tete", Vector3(-0.7 * pen, 0, 0))
+			_p("cuisse_g", Vector3(-0.55 + 0.45 * pen + onde, 0, 0.06))
+			_p("jambe_g", Vector3(1.1 - 0.6 * pen, 0, 0))
+			_p("cuisse_d", Vector3(0.1 - onde, 0, -0.06))
+			_p("jambe_d", Vector3(0.35 - 0.2 * pen, 0, 0))
+			_p("bras_g", Vector3(0.25 + 0.4 * pen, 0, 0.45 + onde))
+			_p("bras_d", Vector3(0.25 + 0.4 * pen, 0, -0.45 - onde))
+			_p("avbras_g", Vector3(-0.35, 0, 0))
+			_p("avbras_d", Vector3(-0.35, 0, 0))
+			_p("echarpe", Vector3(0.6 + 0.8 * pen + onde * 3.0, 0, 0))
 		"reacteur":
 			var f := sin(_t * 30.0) * 0.04
 			_p("torse", Vector3(0.25 + f, 0, 0))

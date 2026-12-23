@@ -51,6 +51,7 @@ var recharge := 0.0
 var souvenirs := 0                       # combat contre la lune : ce qu'il laisse tomber, trois remplissent la lanterne
 var carnet: Carnet
 var _nuit := 0.0
+var nuit_forcee := false                 # mode développeur
 var _jour := {}
 var _tom: Node3D
 var _tom_peur := 0.0
@@ -106,7 +107,7 @@ func niveau_requis() -> int:
 
 
 func permise() -> bool:
-	return combat.niveau_heros() >= niveau_requis()
+	return Partie.dev or combat.niveau_heros() >= niveau_requis()
 
 
 func finie() -> bool:
@@ -688,7 +689,7 @@ func _process(dt: float) -> void:
 	recharge = maxf(recharge - dt, 0.0)
 	# il fait nuit pendant un service, et autour d'un souvenir
 	if not monde.en_bas:
-		var veut := 1.0 if phase == "fait" and not finie() and n != 4 else 0.0
+		var veut := 1.0 if nuit_forcee or phase == "fait" and not finie() and n != 4 else 0.0
 		if _nuit != veut:
 			_nuit = move_toward(_nuit, veut, dt / 3.0)
 			_faire_nuit(smoothstep(0.0, 1.0, _nuit))

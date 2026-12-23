@@ -506,6 +506,16 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 - Une seule allure par voie, voies croisées étagées. Contrôles : `lance.py voies`. Photos de tous les lieux : `lance.py --image vues VUES=tout` (`PERF=1` : images par seconde).
 - Le balancement suit le temps du jeu, pas l'horloge de la machine : c'était la cause du tremblement dans le film.
 
+## Mode développeur
+Accueil, « MODE DÉVELOPPEUR » : le monde de la partie en cours (ou un nouveau), avec accès à tout. `Partie.dev` est vrai ; `Partie.ecrire` ne fait alors rien,
+la sauvegarde ne change pas d'un octet. Le jeu en ligne n'y est pas proposé.
+- **F2** : panneau (`ui/ecran_dev.gd`), **F3** : voler, **F1** : caméra libre. À la manette : pause, tuile DÉVELOPPEUR.
+- `monde/dev.gd` (`ModeDev`) fait tout : `aller_haut`, `aller_bas` (construit la ville s'il le faut), `apparaitre`, `vider`, `relever_boss`, étiquettes à l'écran.
+- Interrupteurs ailleurs dans le jeu : `Heros.vol` et `_voler` (traverse les murs, jamais le sol), `Combat.invincible`, `Combat.mana_illimitee`,
+  `Maitrise.tout_debloque` (sorts et grappin), `Cible.force`, `Monstre.aveugle` (personne ne remarque le héros), `EffetsEcran.rythme`, `Tournee.nuit_forcee`.
+- Le boss secret n'est pas dans le panneau (vérifié par l'essai). Un nouvel endroit ou pouvoir s'ajoute dans `EcranDev._remplir`.
+- Contrôles : `lance.py devacc dev_haut dev_bas` ; images avec `--image dev PART=haut IMAGES=1` ; film : scène `devfilm`.
+
 ## Souffle de feu
 - `Flammes.Souffle` : jet continu en trois couches (cœur blanc, flammes, fumée), braises et lumières ; `viser()` à chaque
   image, `couper()` pour l'éteindre. `Flammes.trainee()` laisse le sol brûler un moment.
