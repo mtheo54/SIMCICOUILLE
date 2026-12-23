@@ -508,7 +508,7 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 
 ## Mode développeur
 Accueil, « MODE DÉVELOPPEUR » : le monde de la partie en cours (ou un nouveau), avec accès à tout. `Partie.dev` est vrai ; `Partie.ecrire` ne fait alors rien,
-la sauvegarde ne change pas d'un octet. Le jeu en ligne n'y est pas proposé.
+la sauvegarde ne change pas d'un octet. Le jeu en ligne n'y est pas proposé. Démarrage direct : `godot --path godot -- --dev`.
 - **F2** : panneau (`ui/ecran_dev.gd`), **F3** : voler, **F1** : caméra libre. À la manette : pause, tuile DÉVELOPPEUR.
 - `monde/dev.gd` (`ModeDev`) fait tout : `aller_haut`, `aller_bas` (construit la ville s'il le faut), `apparaitre`, `vider`, `relever_boss`, étiquettes à l'écran.
 - Interrupteurs ailleurs dans le jeu : `Heros.vol` et `_voler` (traverse les murs, jamais le sol), `Combat.invincible`, `Combat.mana_illimitee`,

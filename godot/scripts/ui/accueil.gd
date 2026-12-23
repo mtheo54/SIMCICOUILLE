@@ -56,6 +56,9 @@ var _entrer: ItemMenu
 var _soleil: DirectionalLight3D
 
 
+static var _dev_ouvert := false
+
+
 func _ready() -> void:
 	Partie.dev = false
 	Qualite.charger()
@@ -68,6 +71,10 @@ func _ready() -> void:
 	_decor()
 	_interface()
 	_aller("principal")
+	# « -- --dev » : ouvre tout de suite le mode développeur (une seule fois, on peut ensuite revenir à l'accueil)
+	if not _dev_ouvert and "--dev" in OS.get_cmdline_user_args():
+		_dev_ouvert = true
+		_developper.call_deferred()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--captures="):
 			_captures(a.substr(11))
