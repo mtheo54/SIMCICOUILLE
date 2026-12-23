@@ -14,6 +14,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 
 Game="*res://scripts/game.gd"
 Sfx="*res://scripts/audio/sfx.gd"
+Manette="*res://scripts/manette.gd"
 
 [display]
 

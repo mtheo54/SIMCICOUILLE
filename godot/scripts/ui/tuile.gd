@@ -30,7 +30,7 @@ func _init(n: String, p: String, c: Color, a: String, action: Callable) -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for e in ["normal", "hover", "pressed", "focus", "disabled"]:
 		add_theme_stylebox_override(e, StyleBoxEmpty.new())
-	mouse_entered.connect(grab_focus)
+	mouse_entered.connect(func(): if not Touches.manette: grab_focus())
 	focus_entered.connect(func(): ThemeOnirique.son(self, 560.0 + 40.0 * get_index()))
 	pressed.connect(func():
 		ThemeOnirique.son(get_tree().root, 930.0, 0.14, -12.0)

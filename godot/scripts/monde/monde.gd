@@ -1402,6 +1402,13 @@ func debloquer_grappin() -> void:
 	Bruits.jouer(heros, "niveau", heros.global_position)
 
 
+## La manette ferme la carte avec le bouton « retour », sans que le héros parte en glissade
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B and interface and interface.carte_ouverte:
+		interface.carte_ouverte = false
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_yaw -= e.relative.x * 0.0025

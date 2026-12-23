@@ -24,6 +24,8 @@ const SOURIS := {1: "CLIC GAUCHE", 2: "CLIC DROIT", 3: "CLIC MOLETTE", 4: "MOLET
 
 static var _t := {}                     # identifiant → touche
 static var _m := {}                     # identifiant → bouton de manette
+static var manette := false              # le joueur tient-il la manette en ce moment ? (voir manette.gd)
+static var pad := 0                      # numéro de cette manette
 static var _ev := 0
 static var _ev_actions := {}
 static var _gachettes := {}
@@ -39,12 +41,15 @@ static func charger(cf: ConfigFile) -> void:
 	remettre()
 	for a in ACTIONS:
 		_t[a[0]] = int(cf.get_value("touches", a[0], a[2]))
+		_m[a[0]] = int(cf.get_value("manette", a[0], a[3]))
 
 
 static func sauver(cf: ConfigFile) -> void:
 	for a in ACTIONS:
 		if _t.get(a[0], a[2]) != a[2]:
 			cf.set_value("touches", a[0], _t[a[0]])
+		if _m.get(a[0], a[3]) != a[3]:
+			cf.set_value("manette", a[0], _m[a[0]])
 
 
 static func de(id: String) -> int:
@@ -63,6 +68,87 @@ static func changer(id: String, code: int) -> String:
 			autre = k
 	_t[id] = code
 	return autre
+
+
+## Le même échange, pour les boutons de la manette
+static func changer_bouton(id: String, b: int) -> String:
+	de(id)
+	var ancien: int = _m[id]
+	var autre := ""
+	for k in _m:
+		if k != id and _m[k] == b:
+			_m[k] = ancien
+			autre = k
+	_m[id] = b
+	return autre
+
+
+static func bouton(id: String) -> int:
+	de(id)
+	return _m[id]
+
+
+## Se déplacer se fait toujours au stick gauche
+static func au_stick(id: String) -> bool:
+	return id in ["avancer", "reculer", "gauche", "droite"]
+
+
+## Nom d'un bouton, comme il est écrit sur la manette branchée
+static func nom_bouton(b: int) -> String:
+	var n := Input.get_joy_name(pad).to_lower()
+	var sony := n.contains("ps3") or n.contains("ps4") or n.contains("ps5") or n.contains("sony") or n.contains("dualshock") or n.contains("dualsense")
+	var nintendo := n.contains("nintendo") or n.contains("switch") or n.contains("joy-con")
+	match b:
+		JOY_BUTTON_A:
+			return "CROIX" if sony else ("B" if nintendo else "A")
+		JOY_BUTTON_B:
+			return "ROND" if sony else ("A" if nintendo else "B")
+		JOY_BUTTON_X:
+			return "CARRÉ" if sony else ("Y" if nintendo else "X")
+		JOY_BUTTON_Y:
+			return "TRIANGLE" if sony else ("X" if nintendo else "Y")
+		JOY_BUTTON_LEFT_SHOULDER:
+			return "L1" if sony else ("L" if nintendo else "LB")
+		JOY_BUTTON_RIGHT_SHOULDER:
+			return "R1" if sony else ("R" if nintendo else "RB")
+		100 + JOY_AXIS_TRIGGER_LEFT:
+			return "L2" if sony else ("ZL" if nintendo else "LT")
+		100 + JOY_AXIS_TRIGGER_RIGHT:
+			return "R2" if sony else ("ZR" if nintendo else "RT")
+		JOY_BUTTON_LEFT_STICK:
+			return "STICK GAUCHE (CLIC)"
+		JOY_BUTTON_RIGHT_STICK:
+			return "STICK DROIT (CLIC)"
+		JOY_BUTTON_DPAD_UP:
+			return "CROIX HAUT" if not sony else "FLÈCHE HAUT"
+		JOY_BUTTON_DPAD_DOWN:
+			return "CROIX BAS" if not sony else "FLÈCHE BAS"
+		JOY_BUTTON_DPAD_LEFT:
+			return "CROIX GAUCHE" if not sony else "FLÈCHE GAUCHE"
+		JOY_BUTTON_DPAD_RIGHT:
+			return "CROIX DROITE" if not sony else "FLÈCHE DROITE"
+		JOY_BUTTON_BACK:
+			return "SHARE" if sony else ("MOINS" if nintendo else "VUE")
+		JOY_BUTTON_START:
+			return "OPTIONS" if sony else ("PLUS" if nintendo else "MENU")
+	return "AUCUN" if b < 0 else "BOUTON %d" % b
+
+
+## La touche qui ferme un écran
+static func retour() -> String:
+	return nom_bouton(JOY_BUTTON_B) if manette else "ÉCHAP"
+
+
+## Une direction de menu : au stick, un seul pas par poussée (sinon chaque frémissement en fait un)
+static func cran(e: InputEvent, action: String) -> bool:
+	if not e is InputEventJoypadMotion:
+		return e.is_action_pressed(action, true)
+	if not e.is_action(action):
+		return false
+	var bas: bool = e.get_action_strength(action) > 0.55
+	var avant: bool = _gachettes.get(action, false)
+	_gachettes[action] = bas
+	return bas and not avant
 
 
 static func nom_code(code: int) -> String:
@@ -87,6 +173,11 @@ static func nom_code(code: int) -> String:
 
 
 static func nom(id: String) -> String:
+	if manette:
+		if bouton(id) >= 0:
+			return nom_bouton(bouton(id))
+		if id == "veilleuse":                # sans bouton à elle : le bouton d'action quand il n'y a rien à faire
+			return nom_bouton(bouton("agir"))
 	return nom_code(de(id))
 
 
@@ -135,11 +226,13 @@ static func tenu(id: String) -> bool:
 	if c < 0 and Input.is_mouse_button_pressed(-c):
 		return true
 	var b: int = _m.get(id, -1)
-	return b >= 0 and b < 100 and Input.is_joy_button_pressed(0, b)
+	if b >= 100:
+		return Input.get_joy_axis(pad, b - 100) > 0.45
+	return b >= 0 and Input.is_joy_button_pressed(pad, b)
 
 
 static func _stick(x: int, y: int) -> Vector2:
-	var v := Vector2(Input.get_joy_axis(0, x), Input.get_joy_axis(0, y))
+	var v := Vector2(Input.get_joy_axis(pad, x), Input.get_joy_axis(pad, y))
 	var l := v.length()
 	return v / l * minf((l - 0.18) / 0.8, 1.0) if l > 0.18 else Vector2.ZERO
 
@@ -159,5 +252,5 @@ static func regard() -> Vector2:
 
 
 static func vibrer(fort: float, duree: float) -> void:
-	if Qualite.o.vibrations and fort > 0.05 and not Input.get_connected_joypads().is_empty():
-		Input.start_joy_vibration(0, clampf(fort * 0.7, 0.0, 1.0), clampf(fort, 0.0, 1.0), duree)
+	if Qualite.o.vibrations and manette and fort > 0.05 and not Input.get_connected_joypads().is_empty():
+		Input.start_joy_vibration(pad, clampf(fort * 0.7, 0.0, 1.0), clampf(fort, 0.0, 1.0), duree)

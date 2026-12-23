@@ -189,7 +189,7 @@ func _dessin() -> void:
 	if resultat != "" and _tuiles[0].has_focus():
 		aide = resultat
 	_toile.draw_string(f, Vector2(82, 876), aide, HORIZONTAL_ALIGNMENT_LEFT, vp.x - 420, 30, Decoupe.BLANC)
-	_toile.draw_string(ThemeOnirique.normal(), Vector2(vp.x - 340, 874), "ÉCHAP : REPRENDRE", HORIZONTAL_ALIGNMENT_RIGHT, 300, 22, Color(Decoupe.BLANC, 0.65))
+	_toile.draw_string(ThemeOnirique.normal(), Vector2(vp.x - 340, 874), "%s : REPRENDRE" % Touches.retour(), HORIZONTAL_ALIGNMENT_RIGHT, 300, 22, Color(Decoupe.BLANC, 0.65))
 
 
 func ouvrir() -> void:

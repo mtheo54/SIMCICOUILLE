@@ -1,0 +1,57 @@
+extends "base.gd"
+# tout le jeu à la manette : héros, écrans, réglages, noms des boutons
+var bon := 0
+func v(t, k): bon += int(k); print("OK   " if k else "RATÉ ", t)
+func b(i, tenu := 0.05):
+	for s in [true, false]:
+		var e = InputEventJoypadButton.new(); e.button_index = i; e.pressed = s; Input.parse_input_event(e); await att(tenu)
+func axe(a, x):
+	var e = InputEventJoypadMotion.new(); e.axis = a; e.axis_value = x; Input.parse_input_event(e); await att(0.03)
+func cle(k):
+	for s in [true, false]:
+		var e = InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = s; Input.parse_input_event(e); await att(0.05)
+func scenario():
+	h.fige = false; h.actif = true
+	await b(JOY_BUTTON_LEFT_SHOULDER); await b(JOY_BUTTON_RIGHT_SHOULDER)
+	v("les écrans parlent manette (%s, %s)" % [Touches.nom("saut"), Touches.nom("sort")], Touches.manette and Touches.nom("saut") == "A" and Touches.nom("sort") == "RT")
+	var a = h.global_position; await axe(JOY_AXIS_LEFT_Y, -1.0); await att(1.0); await axe(JOY_AXIS_LEFT_Y, 0.0)
+	v("le stick gauche fait marcher (%.1f m)" % a.distance_to(h.global_position), a.distance_to(h.global_position) > 2.0)
+	var y = h.yaw_cam; await axe(JOY_AXIS_RIGHT_X, 1.0); await att(0.4); await axe(JOY_AXIS_RIGHT_X, 0.0)
+	v("le stick droit tourne la caméra", absf(h.yaw_cam - y) > 0.4)
+	await att(0.4); a = h.global_position.y; await b(JOY_BUTTON_A, 0.2); v("A saute", h.global_position.y > a + 0.5); await att(1.2)
+	await b(JOY_BUTTON_LEFT_STICK); v("clic gauche : skate", h.skate.sur); await b(JOY_BUTTON_LEFT_STICK); await att(0.3)
+	var ch = c.choix; await b(JOY_BUTTON_RIGHT_SHOULDER); v("RB : sort suivant", c.choix == (ch + 1) % 6)
+	# Forge
+	c.choisir(0); await b(JOY_BUTTON_DPAD_UP); await att(0.1); var f = m.forge
+	v("croix haut : la Forge, curseur posé", f.visible and f._curseur != Vector2.ZERO)
+	await b(JOY_BUTTON_BACK); v("bouton Vue : grille vidée", f.grille().is_empty())
+	f._viser(f._zones_runes[R.ELEMENTS.keys()[1]].get_center()); await b(JOY_BUTTON_A); await b(JOY_BUTTON_A)
+	v("A choisit la rune, va au noyau et la pose (%s)" % f.grille(), f.grille().get(R.SOURCE) == R.ELEMENTS.keys()[1])
+	await b(JOY_BUTTON_Y); f._viser(f._zones_runes[R.FORMES.keys()[0]].get_center()); await b(JOY_BUTTON_A); await b(JOY_BUTTON_A)
+	v("une deuxième rune à côté", f.grille().size() == 2)
+	await b(JOY_BUTTON_X); v("X la retire", f.grille().size() == 1)
+	# tout est-il atteignable à la croix, de proche en proche ?
+	var pts = f._cibles(); var vus = {0: true}; var file = [0]
+	while file.size():
+		var i = file.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var j = Manette.voisin(pts[i], d, pts)
+			if j >= 0 and not vus.has(j): vus[j] = true; file.append(j)
+	v("toute la Forge atteignable (%d / %d)" % [vus.size(), pts.size()], vus.size() == pts.size())
+	if OS.has_environment("PHOTO"): await b(JOY_BUTTON_Y); await photo("pad_forge")
+	await b(JOY_BUTTON_B); v("B ferme la Forge", not f.visible and not get_tree().paused)
+	# fiche
+	await b(JOY_BUTTON_DPAD_RIGHT); await att(0.1); var fi = m.fiche; var duo = c.duo.duplicate()
+	await b(JOY_BUTTON_DPAD_DOWN); await b(JOY_BUTTON_DPAD_RIGHT)
+	if OS.has_environment("PHOTO"): await photo("pad_fiche")
+	await b(JOY_BUTTON_X); v("la fiche change la seconde spécialité (%s → %s)" % [duo, c.duo], fi.visible and c.duo != duo); await b(JOY_BUTTON_B)
+	# menu, réglages
+	await b(JOY_BUTTON_START); var me = m.menu; v("Menu ouvre le menu", me.visible)
+	me._voir_reglages(); await att(0.2); var g = me._reglages; g.aller(3); await att(0.1)
+	var li = g._lignes.get_children().filter(func(x): return x is LigneReglage and x.action == "saut")[0]; li.grab_focus(); await att(0.1)
+	await b(JOY_BUTTON_A); await axe(JOY_AXIS_TRIGGER_LEFT, 1.0); await axe(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	v("un bouton se redéfinit, l'autre action échange (%s, %s)" % [Touches.nom("saut"), Touches.nom("arme")], Touches.nom("saut") == "LT" and Touches.nom("arme") == "A")
+	if OS.has_environment("PHOTO"): await photo("pad_reglages")
+	Qualite.sauver(); Touches.remettre(); Qualite._charge = false; Qualite.charger(); v("retenu dans le fichier", Touches.nom("saut") == "LT"); Touches.remettre()
+	me._voir_reglages(); me.fermer(); await att(0.2)
+	await cle(KEY_F9); v("retour au clavier : les écrans disent %s" % Touches.nom("saut"), not Touches.manette and Touches.nom("saut") == "ESPACE")

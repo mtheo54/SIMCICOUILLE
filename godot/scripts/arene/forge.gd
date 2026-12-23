@@ -24,6 +24,7 @@ var _zones_runes := {}         # id -> Rect2
 var _zones_recettes := []      # [Rect2, nom]
 var _zones_emplacements := []  # [Rect2, index]
 var _t := 0.0
+var _curseur := Vector2.ZERO    # manette : point visé (centre d'une rune, d'une case, d'une recette)
 
 
 func _ready() -> void:
@@ -38,6 +39,8 @@ func _ready() -> void:
 
 func ouvrir() -> void:
 	emplacement = joueur.choix
+	_curseur = Vector2.ZERO
+	Manette.oublier()
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -56,6 +59,84 @@ func _process(dt: float) -> void:
 	if visible:
 		_t += dt
 		queue_redraw()
+		var d := Manette.pas(dt)
+		if d != Vector2i.ZERO:
+			var pts := _cibles()
+			var i := Manette.voisin(_curseur, d, pts)
+			if i >= 0:
+				_viser(pts[i])
+				Sfx.ui("ui_tap")
+
+
+# ---------------------------------------------------------------- manette
+
+## Tout ce que le curseur de la manette peut atteindre
+func _cibles() -> Array:
+	var l := []
+	for id in _zones_runes:
+		l.append((_zones_runes[id] as Rect2).get_center())
+	for k in Runes.cases():
+		l.append(_centre_grille() + Runes.vers_pixel(k, TAILLE_HEX))
+	for z in _zones_recettes:
+		l.append((z[0] as Rect2).get_center())
+	return l
+
+
+func _viser(p: Vector2) -> void:
+	_curseur = p
+	_survoler(p)
+
+
+## La rune choisie va droit sur la première case qui peut la recevoir
+func _viser_grille() -> void:
+	var g := grille()
+	var c := _centre_grille()
+	var mieux := c + Runes.vers_pixel(Runes.SOURCE, TAILLE_HEX)
+	if g.has(Runes.SOURCE):
+		var bas := INF
+		for k in Runes.cases():
+			var p := c + Runes.vers_pixel(k, TAILLE_HEX)
+			if Runes.posable(g, k) and p.distance_to(c) < bas:
+				bas = p.distance_to(c)
+				mieux = p
+	_viser(mieux)
+
+
+func _changer_emplacement(i: int) -> void:
+	emplacement = wrapi(i, 0, 6)
+	joueur.choisir(emplacement)
+	Sfx.ui()
+
+
+func _input(e: InputEvent) -> void:
+	if not visible or not (e is InputEventJoypadButton):
+		return
+	get_viewport().set_input_as_handled()
+	if not e.pressed:
+		return
+	match e.button_index:
+		JOY_BUTTON_A:
+			var rune := _survol_rune
+			_cliquer(_curseur, true)
+			if rune != "" and rune_choisie == rune:
+				_viser_grille()
+		JOY_BUTTON_X:
+			_cliquer(_curseur, false)
+		JOY_BUTTON_Y:
+			if _survol_rune != "":
+				_viser_grille()
+			elif _zones_runes.has(rune_choisie):
+				_viser((_zones_runes[rune_choisie] as Rect2).get_center())
+		JOY_BUTTON_LEFT_SHOULDER:
+			_changer_emplacement(emplacement - 1)
+		JOY_BUTTON_RIGHT_SHOULDER:
+			_changer_emplacement(emplacement + 1)
+		JOY_BUTTON_BACK:
+			joueur.grilles[emplacement] = {}
+			joueur.recompiler()
+			Sfx.ui("erase")
+		JOY_BUTTON_B, JOY_BUTTON_START:
+			fermer()
 
 
 func grille() -> Dictionary:
@@ -76,50 +157,58 @@ func _case_sous(p: Vector2) -> Vector2i:
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion:
-		_survol_case = _case_sous(e.position)
-		_survol_rune = ""
-		for id in _zones_runes:
-			if (_zones_runes[id] as Rect2).has_point(e.position):
-				_survol_rune = id
-		_survol_recette = -1
-		for i in _zones_recettes.size():
-			if (_zones_recettes[i][0] as Rect2).has_point(e.position):
-				_survol_recette = i
+	if e is InputEventMouseMotion and not Touches.manette:
+		_survoler(e.position)
 	elif e is InputEventMouseButton and e.pressed:
-		var p: Vector2 = e.position
-		if e.button_index == MOUSE_BUTTON_LEFT:
-			for id in _zones_runes:
-				if (_zones_runes[id] as Rect2).has_point(p):
-					if _voilee(id):
-						joueur.arene.message("Une rune que personne ne sait plus tracer.", Color(0.72, 0.8, 1.0))
-						return
-					rune_choisie = id
-					Sfx.ui()
-					return
-			for z in _zones_recettes:
-				if (z[0] as Rect2).has_point(p):
-					if monde and _cache(z[1]):
-						joueur.arene.message("Ce sort dort dans un sanctuaire. Une quête t'y mènera." if Runes.PARCHEMINS.has(z[1]) else "Ce sort est oublié depuis longtemps.", Color(1, 0.8, 0.5))
-						return
-					joueur.grilles[emplacement] = Runes.grille_de(z[1])
-					joueur.recompiler()
-					Sfx.ui("ui_switch")
-					return
-			for z in _zones_emplacements:
-				if (z[0] as Rect2).has_point(p):
-					emplacement = z[1]
-					joueur.choisir(emplacement)
-					Sfx.ui()
-					return
-			var c := _case_sous(p)
-			if c != Vector2i(99, 99):
-				poser(c, rune_choisie)
-		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			var c := _case_sous(p)
-			if c != Vector2i(99, 99):
-				retirer(c)
+		if e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			_cliquer(e.position, e.button_index == MOUSE_BUTTON_LEFT)
 		accept_event()
+
+
+func _survoler(p: Vector2) -> void:
+	_survol_case = _case_sous(p)
+	_survol_rune = ""
+	for id in _zones_runes:
+		if (_zones_runes[id] as Rect2).has_point(p):
+			_survol_rune = id
+	_survol_recette = -1
+	for i in _zones_recettes.size():
+		if (_zones_recettes[i][0] as Rect2).has_point(p):
+			_survol_recette = i
+
+
+func _cliquer(p: Vector2, gauche: bool) -> void:
+	if gauche:
+		for id in _zones_runes:
+			if (_zones_runes[id] as Rect2).has_point(p):
+				if _voilee(id):
+					joueur.arene.message("Une rune que personne ne sait plus tracer.", Color(0.72, 0.8, 1.0))
+					return
+				rune_choisie = id
+				Sfx.ui()
+				return
+		for z in _zones_recettes:
+			if (z[0] as Rect2).has_point(p):
+				if monde and _cache(z[1]):
+					joueur.arene.message("Ce sort dort dans un sanctuaire. Une quête t'y mènera." if Runes.PARCHEMINS.has(z[1]) else "Ce sort est oublié depuis longtemps.", Color(1, 0.8, 0.5))
+					return
+				joueur.grilles[emplacement] = Runes.grille_de(z[1])
+				joueur.recompiler()
+				Sfx.ui("ui_switch")
+				return
+		for z in _zones_emplacements:
+			if (z[0] as Rect2).has_point(p):
+				emplacement = z[1]
+				joueur.choisir(emplacement)
+				Sfx.ui()
+				return
+		var c := _case_sous(p)
+		if c != Vector2i(99, 99):
+			poser(c, rune_choisie)
+	else:
+		var c := _case_sous(p)
+		if c != Vector2i(99, 99):
+			retirer(c)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -207,7 +296,31 @@ func _draw() -> void:
 	_palette(vp)
 	_grille_dessin()
 	_fiche(vp)
+	if Touches.manette:
+		_curseur_dessin()
+		_texte(Vector2(0, vp.y - 22), "%s : choisir / poser   ·   %s : retirer   ·   %s : runes ↔ grille   ·   %s / %s : emplacement   ·   %s : vider   ·   %s : revenir" % [JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_Y,
+			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_BACK, JOY_BUTTON_B].map(Touches.nom_bouton), 15, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
+		return
 	_texte(Vector2(0, vp.y - 22), "Clic gauche : choisir / poser une rune   ·   Clic droit : retirer   ·   1 à 6 : emplacement   ·   Suppr : vider   ·   Tab : revenir au combat", 15, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
+
+
+## Quatre coins dorés autour de ce que la manette vise
+func _curseur_dessin() -> void:
+	if _curseur == Vector2.ZERO and _zones_runes.has(rune_choisie):
+		_viser((_zones_runes[rune_choisie] as Rect2).get_center())
+	var r := Rect2(_curseur - Vector2.ONE * TAILLE_HEX * 0.8, Vector2.ONE * TAILLE_HEX * 1.6)
+	if _survol_rune != "":
+		r = _zones_runes[_survol_rune]
+	elif _survol_recette >= 0:
+		r = _zones_recettes[_survol_recette][0]
+	coins(self, r.grow(3.0 + sin(_t * 6.0) * 1.5))
+
+
+static func coins(toile: CanvasItem, r: Rect2) -> void:
+	var l := minf(minf(r.size.x, r.size.y) * 0.3, 16.0)
+	for c in [[r.position, 1, 1], [Vector2(r.end.x, r.position.y), -1, 1], [r.end, -1, -1], [Vector2(r.position.x, r.end.y), 1, -1]]:
+		var p: Vector2 = c[0]
+		toile.draw_polyline(PackedVector2Array([p + Vector2(l * c[1], 0), p, p + Vector2(0, l * c[2])]), Color(1, 0.85, 0.4), 3.0)
 
 
 ## Un sort de parchemin pas encore trouvé reste un mystère
@@ -374,7 +487,7 @@ func _fiche(vp: Vector2) -> void:
 	# les recettes tiennent toujours en entier au bas de la fiche
 	var haut_recettes := ceili(Runes.RECETTES.size() / 2.0) * PAS_RECETTE + 18.0
 	y = maxf(y + 10, r.end.y - haut_recettes)
-	_texte(Vector2(x, y), "RECETTES (clic pour charger)", 14, Color(1, 0.85, 0.55, 0.9))
+	_texte(Vector2(x, y), "RECETTES (%s pour charger)" % (Touches.nom_bouton(JOY_BUTTON_A) if Touches.manette else "clic"), 14, Color(1, 0.85, 0.55, 0.9))
 	y += 10
 	_zones_recettes.clear()
 	var col_w := (r.size.x - 36) * 0.5

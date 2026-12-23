@@ -48,7 +48,7 @@ func ouvrir(partie: Dictionary) -> void:
 		b.focus_entered.connect(func():
 			_choix = i
 			ThemeOnirique.son(self, 520.0 + 45.0 * i))
-		b.mouse_entered.connect(b.grab_focus)
+		b.mouse_entered.connect(func(): if not Touches.manette: b.grab_focus())
 		b.draw.connect(_bande.bind(b, i))
 		add_child(b)
 		_bandes.append(b)
@@ -123,7 +123,7 @@ func _draw() -> void:
 	for i in range(1, 4):
 		draw_line(Vector2(66 + 598 * i * 0.25 + 5, 347), Vector2(66 + 598 * i * 0.25, 363), Color(NOIR, 0.8), 3.0)
 	_feuille(g, c, vp)
-	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 24), "ÉCHAP : RETOUR", HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
+	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 24), "%s : RETOUR" % Touches.retour(), HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
 
 
 func _feuille(g: Dictionary, c: Color, vp: Vector2) -> void:

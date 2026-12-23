@@ -10,6 +10,7 @@ var _police: Font
 var _cartes := {}             # id -> Rect2
 var _boutons := []            # [Rect2, slot, delta]
 var _survol := ""
+var _curseur := Vector2.ZERO    # manette : point visé
 
 
 func _ready() -> void:
@@ -23,6 +24,8 @@ func _ready() -> void:
 
 
 func ouvrir() -> void:
+	_curseur = Vector2.ZERO
+	Manette.oublier()
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -35,39 +38,75 @@ func fermer() -> void:
 	joueur.regler_vue(joueur.iso)
 
 
-func _process(_dt: float) -> void:
+## Manette : croix ou stick pour viser, A première spécialité, X seconde, B fermer
+func _input(e: InputEvent) -> void:
+	if not visible or not (e is InputEventJoypadButton):
+		return
+	get_viewport().set_input_as_handled()
+	if not e.pressed:
+		return
+	match e.button_index:
+		JOY_BUTTON_A:
+			_cliquer(_curseur, true)
+		JOY_BUTTON_X:
+			_cliquer(_curseur, false)
+		JOY_BUTTON_B, JOY_BUTTON_START:
+			fermer()
+
+
+func _viser(p: Vector2) -> void:
+	_curseur = p
+	_survoler(p)
+
+
+func _process(dt: float) -> void:
 	if visible:
+		var d := Manette.pas(dt)
+		if d != Vector2i.ZERO:
+			var pts := _cartes.values().map(func(r): return (r as Rect2).get_center()) + _boutons.map(func(b): return (b[0] as Rect2).get_center())
+			var i := Manette.voisin(_curseur, d, pts)
+			if i >= 0:
+				_viser(pts[i])
+				Sfx.ui("ui_tap")
 		size = get_viewport_rect().size
 		queue_redraw()
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion:
-		_survol = ""
-		for id in _cartes:
-			if (_cartes[id] as Rect2).has_point(e.position):
-				_survol = id
+	if e is InputEventMouseMotion and not Touches.manette:
+		_survoler(e.position)
 	elif e is InputEventMouseButton and e.pressed:
-		for b in _boutons:
-			if (b[0] as Rect2).has_point(e.position):
-				var i: int = b[1]
-				joueur.niveaux_spe[i] = clampi(int(joueur.niveaux_spe[i]) + int(b[2]), 1, Specialites.NIVEAU_MAX)
-				joueur.xp[i] = 0.0
-				joueur.calculer_stats(true)
-				return
-		for id in _cartes:
-			if (_cartes[id] as Rect2).has_point(e.position):
-				var slot := 0 if e.button_index == MOUSE_BUTTON_LEFT else 1
-				if joueur.has_method("changer_duo"):
-					joueur.changer_duo(slot, id)
-					return
-				var autre: String = joueur.duo[1 - slot]
-				if id == autre:
-					joueur.duo[1 - slot] = joueur.duo[slot]       # on échange les deux
-				joueur.duo[slot] = id
-				joueur.calculer_stats(true)
-				return
+		_cliquer(e.position, e.button_index == MOUSE_BUTTON_LEFT)
 		accept_event()
+
+
+func _survoler(p: Vector2) -> void:
+	_survol = ""
+	for id in _cartes:
+		if (_cartes[id] as Rect2).has_point(p):
+			_survol = id
+
+
+func _cliquer(p: Vector2, gauche: bool) -> void:
+	for b in _boutons:
+		if (b[0] as Rect2).has_point(p):
+			var i: int = b[1]
+			joueur.niveaux_spe[i] = clampi(int(joueur.niveaux_spe[i]) + int(b[2]), 1, Specialites.NIVEAU_MAX)
+			joueur.xp[i] = 0.0
+			joueur.calculer_stats(true)
+			return
+	for id in _cartes:
+		if (_cartes[id] as Rect2).has_point(p):
+			var slot := 0 if gauche else 1
+			if joueur.has_method("changer_duo"):
+				joueur.changer_duo(slot, id)
+				return
+			var autre: String = joueur.duo[1 - slot]
+			if id == autre:
+				joueur.duo[1 - slot] = joueur.duo[slot]       # on échange les deux
+			joueur.duo[slot] = id
+			joueur.calculer_stats(true)
+			return
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -99,10 +138,14 @@ func _draw() -> void:
 	var vp := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.025, 0.06, 0.9))
 	_texte(Vector2(0, 52), "FICHE PERSONNAGE", 34, Color(1.0, 0.85, 0.55), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
-	_texte(Vector2(0, 80), "Deux spécialités : chacune a son niveau (1 à 20) et donne de la vie et de la mana à chaque niveau. Clic gauche : 1re spécialité · clic droit : 2de.", 15, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
+	_texte(Vector2(0, 80), "Deux spécialités : chacune a son niveau (1 à 20) et donne de la vie et de la mana à chaque niveau. %s : 1re spécialité · %s : 2de." % ([Touches.nom_bouton(JOY_BUTTON_A), Touches.nom_bouton(JOY_BUTTON_X)] if Touches.manette else ["Clic gauche", "clic droit"]), 15, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
 	_cartes_dessin(vp)
 	_duo(vp)
-	_texte(Vector2(0, vp.y - 20), ("I ou Échap : revenir   ·   les niveaux montent en battant des monstres" if monde else "C : revenir au combat   ·   les niveaux montent en battant des adversaires (− / + ici pour essayer)"), 15, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
+	if Touches.manette and not _cartes.is_empty():
+		if _curseur == Vector2.ZERO:
+			_viser((_cartes[joueur.duo[0]] as Rect2).get_center())
+		Forge.coins(self, (_cartes[_survol] as Rect2 if _cartes.has(_survol) else Rect2(_curseur - Vector2(18, 14), Vector2(36, 28))).grow(4.0))
+	_texte(Vector2(0, vp.y - 20), ("%s : revenir   ·   les niveaux montent en battant des monstres" % (Touches.retour() if Touches.manette else "%s ou Échap" % Touches.nom("fiche")) if monde else "C : revenir au combat   ·   les niveaux montent en battant des adversaires (− / + ici pour essayer)"), 15, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
 
 
 func _cartes_dessin(vp: Vector2) -> void:

@@ -28,7 +28,7 @@ func _ready() -> void:
 			choix = i
 			ThemeOnirique.son(self, 560.0 + 50.0 * i))
 		b.pressed.connect(_agir)
-		b.mouse_entered.connect(b.grab_focus)
+		b.mouse_entered.connect(func(): if not Touches.manette: b.grab_focus())
 		b.draw.connect(_dessiner_avis.bind(b, i))
 		add_child(b)
 		_avis.append(b)
@@ -36,7 +36,7 @@ func _ready() -> void:
 	_carnet.position = Vector2(56, 740)
 	_carnet.size = Vector2(520, 96)
 	_carnet.focus_entered.connect(func(): ThemeOnirique.son(self, 820.0))
-	_carnet.mouse_entered.connect(_carnet.grab_focus)
+	_carnet.mouse_entered.connect(func(): if not Touches.manette: _carnet.grab_focus())
 	_carnet.pressed.connect(_ouvrir_carnet)
 	_carnet.draw.connect(_dessiner_carnet)
 	add_child(_carnet)
@@ -238,4 +238,4 @@ func _draw() -> void:
 	draw_string(gras, Vector2(x + 48, ry - 26), "RÉCOMPENSE", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(NOIR, 0.6))
 	draw_string(gras, Vector2(x + 48, ry + 8), "Un sanctuaire", HORIZONTAL_ALIGNMENT_LEFT, 280, 28, NOIR)
 	draw_string(gras, Vector2(x + 48, ry + 40), (String(d.sort) if q.finie(choix) else "et son parchemin secret"), HORIZONTAL_ALIGNMENT_LEFT, 270, 24, Color(NOIR, 0.75))
-	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 26), "%s OU ÉCHAP : FERMER" % Touches.nom("journal"), HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
+	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 26), "%s OU %s : FERMER" % [Touches.nom("journal"), Touches.retour()], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))

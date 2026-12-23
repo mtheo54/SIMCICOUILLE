@@ -67,7 +67,7 @@ func _init() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	mouse_filter = Control.MOUSE_FILTER_PASS      # la molette fait défiler la liste
 	mouse_entered.connect(func():
-		if not _ecoute:
+		if not _ecoute and not Touches.manette:
 			grab_focus())
 	focus_entered.connect(func(): ThemeOnirique.son(self, 620.0))
 
@@ -95,10 +95,10 @@ func _gui_input(e: InputEvent) -> void:
 			queue_redraw()
 			accept_event()
 		return
-	if e.is_action_pressed("ui_left", true):
+	if Touches.cran(e, "ui_left"):
 		_changer(valeur - cran, -1.0)
 		accept_event()
-	elif e.is_action_pressed("ui_right", true) or (not choix.is_empty() and e.is_action_pressed("ui_accept")):
+	elif Touches.cran(e, "ui_right") or (not choix.is_empty() and e.is_action_pressed("ui_accept")):
 		_changer(valeur + cran)
 		accept_event()
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
@@ -113,7 +113,7 @@ func _gui_input(e: InputEvent) -> void:
 		_au_curseur(e.position.x)
 
 
-## Écoute de la nouvelle touche (Échap : annuler)
+## Écoute de la nouvelle touche ou du nouveau bouton (Échap ou le bouton Menu : annuler)
 func _input(e: InputEvent) -> void:
 	if not _ecoute:
 		return
@@ -122,6 +122,20 @@ func _input(e: InputEvent) -> void:
 		code = e.physical_keycode
 	elif e is InputEventMouseButton and e.pressed:
 		code = -e.button_index
+	var b := -1
+	if e is InputEventJoypadButton and e.pressed:
+		b = e.button_index
+	elif e is InputEventJoypadMotion and e.axis >= JOY_AXIS_TRIGGER_LEFT and e.axis_value > 0.6:
+		b = 100 + e.axis
+	if b >= 0:
+		get_viewport().set_input_as_handled()
+		_ecoute = false
+		if b != JOY_BUTTON_START and not Touches.au_stick(action):
+			var autre := Touches.changer_bouton(action, b)
+			ThemeOnirique.son(self, 880.0)
+			quand.call(autre)
+		queue_redraw()
+		return
 	if code == 0:
 		return
 	get_viewport().set_input_as_handled()
@@ -162,9 +176,11 @@ func _draw() -> void:
 		var clignote := fmod(Time.get_ticks_msec() / 300.0, 2.0) < 1.2
 		if _ecoute:
 			if clignote:
-				Decoupe.etiquette(self, Vector2(size.x * 0.72, h - 7), "APPUIE SUR UNE TOUCHE", 22, BLANC, Color(1.0, 0.16, 0.3), 0.5, 3)
+				Decoupe.etiquette(self, Vector2(size.x * 0.72, h - 7), "APPUIE SUR UNE TOUCHE OU UN BOUTON", 20, BLANC, Color(1.0, 0.16, 0.3), 0.5, 3)
 		else:
-			Decoupe.etiquette(self, Vector2(size.x * 0.72, h - 7), Touches.nom(action), 22, NOIR if _k < 0.5 else BLANC, BLANC if _k < 0.5 else NOIR, 0.5, get_index())
+			Decoupe.etiquette(self, Vector2(size.x * 0.56, h - 7), Touches.nom_code(Touches.de(action)), 21, NOIR if _k < 0.5 else BLANC, BLANC if _k < 0.5 else NOIR, 0.5, get_index())
+			var b := "STICK GAUCHE" if Touches.au_stick(action) else Touches.nom_bouton(Touches.bouton(action))
+			Decoupe.etiquette(self, Vector2(size.x * 0.82, h - 7), b, 21 if b.length() < 13 else 16, BLANC, EcranReglages.BLEU, 0.5, get_index() + 3)
 	elif choix.is_empty():
 		var b := size.x * 0.82
 		var x := lerpf(a, b, inverse_lerp(mini, maxi, valeur))

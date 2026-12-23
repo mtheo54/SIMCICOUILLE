@@ -63,9 +63,9 @@ func _input(e: InputEvent) -> void:
 	if not visible or _t < 0.25:
 		return
 	var vp := get_viewport()
-	if e.is_action_pressed("ui_left"):
+	if Touches.cran(e, "ui_left"):
 		_aller(-1)
-	elif e.is_action_pressed("ui_right"):
+	elif Touches.cran(e, "ui_right"):
 		_aller(1)
 	elif Touches.appui(e, "agir") or Touches.appui(e, "journal") or e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_accept") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and absf(e.position.x - size.x * 0.5) < 640.0):
 		fermer()
