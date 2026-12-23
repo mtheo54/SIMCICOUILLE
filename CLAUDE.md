@@ -39,7 +39,7 @@ Voix anglaise grave et sous-titres français restent tels quels ; minutage dans 
 | ville, reveil, insomnie, chute, monde, royaume | faits, à faire valider | à faire après validation |
 | faim, veille, marais, endormi, ames, appel, nuit | pas dessinés (descriptions prêtes dans `plans.py`) | à faire |
 
-**En pause à la demande du créateur : ne pas relancer les dessins sans son accord.**
+**Tout continue sur l'ordinateur du créateur, intro comprise : la session en ligne est à l'arrêt et ne modifie plus rien.** Les dessins sont en pause : lui demander avant de les reprendre.
 
 `reveil` est à refaire : immeubles trop anciens et trop clairs autour de l'horloge, il faut des tours futuristes sombres. `insomnie` aussi : tous les yeux doivent être blancs. Descriptions corrigées : `reveil2` et `insomnie2`.
 Ensuite : assembler les plans sur la voix, encoder en `film.ogv` (Theora, sans son), le jeu ajoute lui-même noms, titre et sous-titres (`godot/scripts/intro.gd`), puis relancer les contrôles `it`.
