@@ -28,7 +28,7 @@ F5 ouvre l'accueil. **Continuer / Nouvelle partie** mènent au monde du dessus ;
 | E dans l'ascenseur (place du marché) | descendre dans le monde à l'envers ; E pendant le trajet : passer |
 | Échap / F1 | pause et paramètres / caméra libre |
 
-**En ligne** (quatre joueurs) : JOUER EN LIGNE à l'accueil, ou EN LIGNE dans la pause. Par Steam, chaque joueur installe d'abord le module (`tools/import_steam.py`, mode d'emploi en tête du fichier) ; sans Steam, par adresse IP (port 24555).
+**En ligne** (quatre joueurs) : JOUER EN LIGNE à l'accueil, ou EN LIGNE dans la pause. Par Steam, chaque joueur installe d'abord le module (`tools/import_steam.py`, mode d'emploi en tête du fichier) ; sans Steam, par adresse IP (port 24555). Dans la ville du dessous, « agir » au départ d'un circuit de skate invite les amis à courir.
 
 **Manette** (Xbox, PlayStation, Nintendo ; noms de la manette Xbox) :
 

@@ -18,6 +18,7 @@ T = {
     "rt_vrille": ("rt", {"PART": "vrille"}, 14, False), "rt_tour": ("rt", {"PART": "tour"}, 10, False), "pad": ("pad", {}, 18, False), "voies": ("voies", {}, 4, False), "vm": ("vm", {}, 1, False), "comp": ("comp", {}, 1, False),
     # deux jeux ouverts en même temps, en temps réel
     "ligne_combat": ("ligne", {"PART": "combat", "ROLE": "hote", "SORT": "Tempête"}, 41, True), "ligne_monde": ("ligne", {"PART": "monde", "ROLE": "hote"}, 34, True), "ligne_serpents": ("ligne", {"PART": "serpents", "ROLE": "hote"}, 31, True),
+    "ligne_course": ("ligne", {"PART": "course", "ROLE": "hote"}, 32, True), "ligne_grille": ("ligne", {"PART": "grille", "ROLE": "hote"}, 29, True),
 }
 
 def godot():

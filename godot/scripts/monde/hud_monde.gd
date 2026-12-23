@@ -717,6 +717,35 @@ func _etoile(p: Vector2, r: float, c: Color) -> void:
 	draw_colored_polygon(pts, c)
 
 
+## Course entre amis : l'attente sur la grille, puis qui est où, puis les temps
+func _classement(vp: Vector2, r: RouteSkate) -> void:
+	var k: CourseAmis = Reseau.course
+	if r.phase == "grille":
+		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.29), -0.03)
+		Decoupe.etiquette(self, Vector2.ZERO, "DÉPART DANS %d S" % ceili(k.t), 46, NOIR, BLANC, 0.5, 170, _pas, BLEU_SK)
+	# à gauche sous la place ; à l'arrivée les défis sont là : à droite, avant la jauge de profondeur
+	var fini := r.phase == "fini"
+	draw_set_transform(Vector2(vp.x - 240, vp.y * 0.3) if fini else Vector2(80, vp.y * 0.24 + 66), 0.02 if fini else -0.03)
+	var l := k.classement()
+	for i in l.size():
+		var d: Dictionary = l[i]
+		var fin := Envers.temps(d.temps) if d.temps > 0.0 else ("ABANDON" if d.parti else "")
+		if fin == "" and r.phase == "course" and d.id != Reseau.moi:
+			fin = "%+d M" % roundi(d.avance - r.avance)
+		var y := i * 44.0
+		var qui := String(d.nom).to_upper().left(16)
+		if r.phase != "grille":
+			qui = "%d  %s" % [i + 1, qui]
+		if fini:
+			var w := Decoupe.etiquette(self, Vector2(0, y), fin, 22, BLANC, NOIR, 1.0, 171 + i, 0) + 6.0 if fin != "" else 0.0
+			Decoupe.etiquette(self, Vector2(-w, y), qui, 26, NOIR, d.couleur, 1.0, 175 + i, 0, NOIR)
+		else:
+			var w := Decoupe.etiquette(self, Vector2(0, y), qui, 26, NOIR, d.couleur, 0.0, 175 + i, 0, NOIR)
+			if fin != "":
+				Decoupe.etiquette(self, Vector2(w + 6.0, y), fin, 22, BLANC, NOIR, 0.0, 171 + i, 0)
+	_droit()
+
+
 ## Circuit de skate : décompte, chrono, tour et place ; au départ et à l'arrivée, les défis et leurs étoiles
 func _route(vp: Vector2, r: RouteSkate) -> void:
 	if r.phase == "decompte" and r.decompte < RouteSkate.DUREE_DECOMPTE - 0.2:
@@ -737,8 +766,10 @@ func _route(vp: Vector2, r: RouteSkate) -> void:
 		if r.duel and r.place > 0:
 			draw_set_transform(Vector2(80, vp.y * 0.24), -0.05)
 			var w := Decoupe.etiquette(self, Vector2.ZERO, "%d" % r.place, 104, NOIR, OR if r.place == 1 else BLANC, 0.0, 159, _pas, BLEU_SK)
-			Decoupe.etiquette(self, Vector2(w + 12, 0), "%s / %d" % ["ER" if r.place == 1 else "E", r.rivaux.size() + 1], 30, BLANC, NOIR, 0.0, 160, 0)
+			Decoupe.etiquette(self, Vector2(w + 12, 0), "%s / %d" % ["ER" if r.place == 1 else "E", r.combien()], 30, BLANC, NOIR, 0.0, 160, 0)
 			_droit()
+	if r.amis and (r.phase != "fini" or r.bilan_t > 0.0):
+		_classement(vp, r)
 	if r.bilan_t <= 0.0 and not r.au_depart(monde.envers.to_local(heros.global_position)):
 		return
 	draw_set_transform(Vector2(66, vp.y * 0.26), -0.02)

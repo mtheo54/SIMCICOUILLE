@@ -1,6 +1,7 @@
 extends "base.gd"
 # le jeu en ligne : deux vrais jeux, l'un héberge, l'autre rejoint par 127.0.0.1. ROLE=hote (il ouvre lui-même l'invité)
 # PART=combat (monstres, sorts, boss) | serpents (hydre, dragon, ver) | monde (quêtes, sanctuaire, ville du dessous, départ)
+# | course (La Vrille en entier, départ commun) | grille (appel sans réponse, annulé, abandon, revanche)
 var bon := 0; var faux := 0; var fil; var dossier := ""
 func v(t, k):
 	if k: bon += 1
@@ -22,7 +23,7 @@ func jusque(f: Callable, t := 6.0) -> bool:
 func betes(): return get_tree().get_nodes_in_group("monstres").filter(func(x): return x is Monstre and x.horde and not x.mort and not x.is_queued_for_deletion())
 func par(n): return Reseau._betes.get(n)
 func _ready():
-	Reseau.port = 24600 + ["combat", "monde", "serpents"].find(OS.get_environment("PART"))
+	Reseau.port = 24600 + ["combat", "monde", "serpents", "course", "grille"].find(OS.get_environment("PART"))
 	fil = Fil.new(); fil.name = "Fil"; get_tree().root.add_child.call_deferred(fil)
 	if OS.get_environment("ROLE") == "invite":
 		process_mode = Node.PROCESS_MODE_ALWAYS; await get_tree().process_frame
@@ -57,6 +58,7 @@ func scenario():
 	await fil.lire("vu")
 	if OS.get_environment("PART") == "monde": await h_monde(a, autre); return
 	if OS.get_environment("PART") == "serpents": await h_serpents(a); return
+	if OS.get_environment("PART") in ["course", "grille"]: await call("h_" + OS.get_environment("PART"), a, autre); return
 	# un monstre
 	m.menaces.actif = false; place(); await att(0.3)
 	var s = m.menaces.apparaitre("slime", h.global_position + Vector3(6, 0.5, 0), 8); s._xp = 40.0; await att(0.1); var ns = s.get_meta("numero", 0); s.pv_max = 500.0; s.pv = 500.0
@@ -99,6 +101,53 @@ func h_serpents(a):
 func faits(b):
 	if b is BossHydre: return b._cous.filter(func(x): return x.etat != "").map(func(x): return x.etat)
 	return [b.action] if b.action != "" else []
+# --- courses de skate
+var e; var r
+func en_bas(n := 0): e = m.envers; e.entrer(); e.arriver(e.cab_depart); e.rondes.actif = false; r = e.circuits[n]; h.global_position = Vector3(8.0, Envers.FOND + 0.5, 6.0); h.velocity = Vector3.ZERO; await jusque(func(): return Reseau.ma_zone == 1 and Reseau._voisins(1).size() == 1, 40.0)
+func au_depart(): h.global_position = e.to_global(r.depart() + Vector3(0, 0.3, 0)); h.velocity = Vector3.ZERO; await att(0.4)
+func guider(u):
+	var rp = r.piste.repere(r.s); var la = (e.to_local(h.global_position) - rp[0]).dot(rp[2]) / 8.0; u += clampf(u - la, -0.5, 0.5) * 0.8
+	var d = h.grav.transposed() * (e.to_global(r.piste.point(minf(r.s + 9.0 + h.skate.vit * 0.35, r.piste.longueur), u)) - h.global_position)
+	if h.skate.sur and h.skate.etat == "sol": h.skate.cap = lerp_angle(h.skate.cap, atan2(d.x, d.z), 0.25); h.skate.vit = maxf(h.skate.vit, 9.0)
+## La course entière au pilote automatique ; relève l'heure du départ, puis où l'on voit l'autre à mi-course
+func rouler(u, autre, mi):
+	var dit = {"depart": 0.0, "places": {}, "trace": []}; var t = 0.0; var dep = false
+	while t < 100.0 and not (dep and r.phase != "course"):
+		guider(u); await get_tree().physics_frame; t += 1.0 / 60.0
+		if r.phase == "course" and not dep: dep = true; dit.depart = Time.get_unix_time_from_system()
+		if dep: dit.places[r.place] = 1
+		if dep and r.phase == "course" and Engine.get_physics_frames() % 6 == 0: dit.trace.append([Time.get_unix_time_from_system(), r.avance, Reseau.course.ou_en_est(autre), r.place])
+		if r.avance > mi and not dit.has("mi"): dit.mi = [r.avance, Reseau.course.avances.get(autre), Time.get_unix_time_from_system()]
+	return dit
+func h_course(a, autre):
+	await en_bas(); await fil.lire("bas"); await au_depart(); v("on propose la course aux amis", r.invite(e.to_local(h.global_position)).contains("AMIS"))
+	e.agir(); v("sur la grille, on attend", r.phase == "grille" and h.fige and Reseau.course.etat == "appel"); fil.dire("appel")
+	v("l'ami prend place", await jusque(func(): return Reseau.course.inscrits.size() == 2, 10.0)); v("le décompte part", await jusque(func(): return r.phase == "decompte", 5.0)); var g = a.global_position.distance_to(h.global_position); v("côte à côte (%.1f m)" % g, g > 2.0 and g < 5.0)
+	var c1 = await rouler(-0.45, autre, 300.0); var x = await fil.lire("resultat", 60.0)
+	v("départs simultanés (%.0f ms)" % (absf(c1.depart - x.depart) * 1000.0), absf(c1.depart - x.depart) < 0.12); print("  mi-course ", c1.get("mi"), x.get("mi"))
+	var pire = 0.0; var memes = 0; var n = 0; var pas = []
+	for q in c1.trace:
+		var z = x.trace.filter(func(y): return absf(y[0] - q[0]) < 0.06)
+		if z.size(): n += 1; pire = maxf(pire, absf(z[0][1] - q[2])); pas.append(absf(z[0][1] - q[2])); memes += int(z[0][3] + q[3] == 3)
+	pas.sort(); print("  relevés ", n, " écart médian ", pas[n / 2], " pire ", pire, " places en accord ", memes)
+	v("l'écran dit vrai sur l'autre : %.1f m d'écart en général" % pas[n / 2], n > 200 and pas[n / 2] < 3.0); v("places en accord %d %%" % (100 * memes / n), memes > n * 0.95)
+	v("jusqu'au bout, sans adversaire", r.phase == "fini" and r.rivaux.is_empty() and r.combien() == 2); await jusque(func(): return Reseau.course.etat == "fini", 10.0)
+	var l = Reseau.course.classement().map(func(q): return [q.id, snappedf(q.temps, 0.01)]); fil.dire("classement", [l, r.place]); v("même classement %s" % [l], l == x.l); v("l'étoile de la course se gagne contre les adversaires", not r.etoiles.has("vrille_course") and r.etoiles.has("vrille_bout")); await fil.lire("vu_classement"); await h_fin()
+func i_course(o):
+	await en_bas(); fil.dire("bas"); await fil.lire("appel"); await att(0.3)
+	v("invité d'où l'on est : %s" % Reseau.course.invite(), Reseau.course.invite().contains("HOTE") and m.interface.invite.contains("REJOINDRE")); e.agir(); v("sur la grille", await jusque(func(): return r.phase in ["grille", "decompte"], 5.0))
+	await jusque(func(): return r.phase == "decompte", 8.0); var c1 = await rouler(0.45, 1, 300.0); await jusque(func(): return Reseau.course.etat == "fini", 20.0)
+	c1.l = Reseau.course.classement().map(func(q): return [q.id, snappedf(q.temps, 0.01)]); fil.dire("resultat", c1); var x = await fil.lire("classement", 60.0); print("  l'hôte ", x, " nous ", c1.l, " place ", r.place, " vues ", c1.places)
+	v("même classement ici", x[0] == c1.l and x[1] + r.place == 3); fil.dire("vu_classement"); await i_fin()
+func h_grille(a, autre):
+	await en_bas(1); await fil.lire("bas"); await au_depart(); e.agir(); fil.dire("a1"); await fil.lire("vu1"); e.agir(); v("personne ne vient : contre les trois adversaires", r.phase == "decompte" and r.rivaux.size() == 3 and not r.amis); fil.dire("a2"); await fil.lire("vu2"); r.oublier(); await att(0.3)
+	await au_depart(); e.agir(); fil.dire("a3"); await jusque(func(): return Reseau.course.inscrits.size() == 2); r.oublier(); v("on peut renoncer", not h.fige and Reseau.course.etat == "" and r.phase == "pret"); await fil.lire("vu3")
+	await au_depart(); e.agir(); fil.dire("a4"); v("départ à deux", await jusque(func(): return r.phase == "course", 12.0)); await fil.lire("parti"); v("il abandonne, on est premier", await jusque(func(): return Reseau.course.partis.has(autre)) and Reseau.course.place(r.avance) == 1)
+	r.avance = r.distance() + 1.0; await att(0.3); v("la course est finie", r.phase == "fini" and Reseau.course.etat == "fini" and r.place == 1); e.agir(); v("revanche proposée aux amis", r.phase == "grille" and Reseau.course.etat == "appel"); fil.dire("a5"); await fil.lire("vu5"); r.oublier(); await h_fin()
+func i_grille(o):
+	await en_bas(1); fil.dire("bas"); await fil.lire("a1"); await att(0.2); v("appel vu", Reseau.course.invite() != ""); fil.dire("vu1"); await fil.lire("a2"); await att(0.2); v("appel retiré", Reseau.course.invite() == "" and not e.agir()); fil.dire("vu2")
+	await fil.lire("a3"); await att(0.2); e.agir(); await jusque(func(): return r.phase == "grille"); v("course annulée, héros libre", await jusque(func(): return r.phase == "pret" and not h.fige and Reseau.course.etat == "")); fil.dire("vu3")
+	await fil.lire("a4"); await att(0.2); e.agir(); await jusque(func(): return r.phase == "course", 12.0); r.oublier(); fil.dire("parti"); v("abandon", Reseau.course.partis.has(Reseau.moi) and r.phase == "pret"); await fil.lire("a5"); await att(0.3); v("on nous propose la revanche", Reseau.course.invite() != ""); fil.dire("vu5"); await i_fin()
 func h_monde(a, autre):
 	# un sort lancé pour de vrai, au clic
 	var vus = [0, false]; a.magie.child_entered_tree.connect(func(_n): vus[0] += 1); fil.dire("tire"); await jusque(func(): vus[1] = vus[1] or a._geste != ""; return vus[1] and vus[0] > 0, 8.0)
@@ -144,6 +193,7 @@ func invite():
 	var ar = await fil.lire("arret"); await att(0.4); v("il marche et s'arrête au même endroit (%.2f m)" % o.global_position.distance_to(ar), o.global_position.distance_to(ar) < 0.4 and dep.distance_to(ar) > 2.0); v("en courant %s" % [anims.keys()], anims.keys().max() > 4); fil.dire("vu")
 	if OS.get_environment("PART") == "monde": await i_monde(o); return
 	if OS.get_environment("PART") == "serpents": await i_serpents(ici); return
+	if OS.get_environment("PART") in ["course", "grille"]: await call("i_" + OS.get_environment("PART"), o); return
 	var sl = await fil.lire("slime"); v("le même monstre", await jusque(func(): return par(sl[0]) != null)); var s = par(sl[0]); await att(0.3); v("au même nombre de vies (%d)" % s.pv, s.pv == 500.0)
 	s.subir(40.0, Vector3.ZERO, s.global_position); fil.dire("frappe"); v("sa vie suit", await jusque(func(): return s.pv == 460.0)); var x0 = c.xp.duplicate(); var n0 = str(c.tues)
 	s.subir(600.0, Vector3.ZERO, s.global_position); fil.dire("tue"); v("il meurt chez nous", await jusque(func(): return not is_instance_valid(s) or s.mort)); await att(0.2); v("et compte pour nous", str(c.tues) != n0)

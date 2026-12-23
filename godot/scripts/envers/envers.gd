@@ -467,6 +467,8 @@ func _invites() -> void:
 	if _a_la_lunette():
 		t = "%s : REGARDER LA LUNE" % Touches.nom("agir")
 	var tr := route.invite(to_local(heros.global_position))
+	if tr == "" and t == "":
+		t = Reseau.course.invite()           # un ami lance une course
 	monde.interface.invite = tr if tr != "" else t
 
 
@@ -736,7 +738,7 @@ func agir() -> bool:
 				"depart":
 					retour_depart()
 			return true
-	return false
+	return Reseau.course.agir()
 
 
 func _unhandled_input(e: InputEvent) -> void:

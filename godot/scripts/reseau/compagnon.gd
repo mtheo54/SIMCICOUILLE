@@ -95,7 +95,7 @@ func fiche(f: Dictionary) -> void:
 
 static func emballer(h: Heros, c: Combat) -> Array:
 	var f := int(h.au_sol) | int(h.glisse) << 1 | int(h.reacteur) << 2 | int(h.nage) << 3 | int(h.pique) << 4 | int(h.skate.sur) << 5 | int(h._dash_t > 0.0) << 6
-	var d := [h.global_position, h.velocity, h._cap, h._vitesse_plate, f, h._anim, h.grav.y, c.pv / maxf(c.pv_max, 1.0), h._geste_u, h._geste_charge]
+	var d := [h.global_position, Vector3.ZERO if h.fige else h.velocity, h._cap, h._vitesse_plate, f, h._anim, h.grav.y, c.pv / maxf(c.pv_max, 1.0), h._geste_u, h._geste_charge]
 	if h.skate.sur:
 		var k := h.skate
 		d.append([k.cap, k.etat, k.vrille, k._penche, k.vit, k._fig, k._fig_t, k._n, k._plie, k._chute_t, k.switch, k._air_t, k._barre_nom])

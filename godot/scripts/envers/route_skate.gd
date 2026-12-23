@@ -3,7 +3,8 @@ extends Node3D
 ## Les circuits de skate suspendus de la ville du dessous. Chacun tient dans CIRCUITS : tracé, sauts, jetons, défis, adversaires.
 ##   LA VRILLE : la grande descente, de l'esplanade de l'ascenseur aux Bas-Fonds, avec un passage la tête en bas.
 ##   LE TOUR DU VIDE : un circuit fermé en trois tours, au bord de la ville, à l'autre bout de la première rue.
-## Passer le portique lance le chrono, seul ; « agir » au départ lance une course contre trois adversaires (voir Rival).
+## Passer le portique lance le chrono, seul ; « agir » au départ lance une course contre trois adversaires (voir Rival),
+## ou, en ligne, contre les amis présents (voir CourseAmis).
 ## Chaque défi réussi donne une étoile. La géométrie est dans Piste.
 
 const RANG := 13                         # LA VRILLE débouche dans la 14e rue
@@ -54,8 +55,9 @@ var etoiles := {}                        # défis réussis (tous circuits), gard
 var records := {}                        # circuit → meilleur temps (meilleur tour sur le circuit fermé)
 
 var en_route := false
-var phase := "pret"                      # pret, decompte, course, fini
+var phase := "pret"                      # pret, grille (on attend les amis), decompte, course, fini
 var duel := false                        # contre les adversaires
+var amis := false                        # contre des amis, en ligne
 var rivaux: Array[Rival] = []
 var s := 0.0
 var chrono := 0.0
@@ -494,11 +496,16 @@ func vivre(dt: float, p: Vector3) -> bool:
 		elif en_route:
 			_quitter()
 	if not en_route:
+		if phase == "fini" and bilan_t <= 0.0:
+			phase = "pret"                 # la course est loin : on peut reprendre un départ
+			_ranger()
 		if duel and phase == "pret" and rivaux.size() and _t > _fin_t:
 			_ranger()
 		return false
 	var h := piste.haut_pesanteur(s, clampf(x, -9.0, 9.0))
 	heros.haut_vise = h
+	if phase == "grille":
+		return true
 	if phase == "decompte":
 		_decompter(dt)
 		return true
@@ -527,10 +534,14 @@ func _quitter() -> void:
 	heros.skate.colle = false
 	heros.haut_vise = Vector3.UP
 	_fin_t = _t + 4.0
-	if phase == "decompte":
+	if phase in ["grille", "decompte"]:
 		heros.fige = false
 	if phase != "fini":
 		phase = "pret"
+		if amis:
+			amis = false
+			duel = false
+			Reseau.course.abandonner()
 
 
 ## Quitte la route sans délai (trajet en ascenseur, retour en haut)
@@ -547,6 +558,7 @@ func _ranger() -> void:
 		r.queue_free()
 	rivaux.clear()
 	duel = false
+	amis = false
 
 
 func _partir() -> void:
@@ -585,6 +597,29 @@ func defier() -> void:
 	envers.monde.interface.annoncer(nom, Envers.CYAN, "TROIS ADVERSAIRES, %s" % ("%d TOURS" % tours if tours > 1 else "UNE DESCENTE"))
 
 
+## En ligne : sur la grille, en attendant les autres
+func attendre(rang: int) -> void:
+	_ranger()
+	duel = true
+	amis = true
+	_placer(c.grille, 0.0, true, [-0.6, -0.2, 0.2, 0.6][rang % 4])
+	_avant_s = s
+	phase = "grille"
+	bilan_t = 0.0
+	heros.fige = true
+
+
+## Tout le monde est là. avance_ : ce que le message a mis à venir
+func decompter(avance_: float) -> void:
+	phase = "decompte"
+	decompte = DUREE_DECOMPTE - avance_
+	envers.monde.interface.annoncer(nom, Envers.CYAN, "%d JOUEURS, %s" % [combien(), "%d TOURS" % tours if tours > 1 else "UNE DESCENTE"])
+
+
+func combien() -> int:
+	return Reseau.course.inscrits.size() if amis else rivaux.size() + 1
+
+
 func _decompter(dt: float) -> void:
 	var avant := ceili(decompte)
 	decompte -= dt
@@ -619,6 +654,8 @@ func _courir(dt: float, p: Vector3, r: Array) -> void:
 			place = 1
 			for v in rivaux:
 				place += int(v.avance > avance)
+			if amis:
+				place = Reseau.course.place(avance)
 		var ici := p + heros.grav.y * 0.9
 		for i in liste_jetons.size():
 			if not _pris.has(i) and place_jeton(i).distance_to(ici) < 2.3:
@@ -663,12 +700,15 @@ func _reussi(d: Array) -> bool:
 		"figures":
 			return score >= d[3]
 		"gagner":
-			return duel and place == 1
+			return duel and not amis and place == 1      # l'étoile se gagne contre les trois adversaires
 	return true
 
 
 func _arriver() -> void:
 	phase = "fini"
+	if amis:
+		Reseau.course.arrive(chrono)
+		place = Reseau.course.place(avance)
 	if heros.skate.sur:
 		heros.skate._encaisser()             # le combo en cours compte
 	var t := meilleur_tour if piste.ferme else chrono
@@ -709,14 +749,22 @@ func au_depart(p: Vector3) -> bool:
 
 ## Touche « agir » près du départ ou à l'arrivée
 func agir(p: Vector3) -> bool:
+	if phase == "grille":
+		Reseau.course.partir()
+		return true
 	if peut_refaire():
-		if duel:
+		if amis:
+			Reseau.course.proposer(self)
+		elif duel:
 			defier()
 		else:
 			recommencer()
 		return true
 	if au_depart(p):
-		defier()
+		if Reseau.course.possible():
+			Reseau.course.proposer(self)
+		else:
+			defier()
 		return true
 	return false
 
@@ -765,8 +813,14 @@ func _placer(d: float, v: float, skate: bool, u := 0.0) -> void:
 
 
 func invite(p: Vector3) -> String:
+	if phase == "grille":
+		if Reseau.course.orga != Reseau.moi:
+			return "EN ATTENTE DU DÉPART"
+		return "%s : PARTIR MAINTENANT" % Touches.nom("agir") + (" CONTRE 3 ADVERSAIRES" if combien() < 2 else "")
 	if peut_refaire():
 		return "%s : %s" % [Touches.nom("agir"), "REVANCHE" if duel else "REFAIRE " + nom]
+	if au_depart(p) and Reseau.course.possible():
+		return "%s : COURSE AVEC TES AMIS     %s : SEUL, CONTRE LA MONTRE" % [Touches.nom("agir"), Touches.nom("skate")]
 	if au_depart(p):
 		return "%s : COURSE CONTRE 3 ADVERSAIRES     %s : SEUL, CONTRE LA MONTRE" % [Touches.nom("agir"), Touches.nom("skate")] if not heros.skate.sur \
 			else "%s : COURSE CONTRE 3 ADVERSAIRES" % Touches.nom("agir")

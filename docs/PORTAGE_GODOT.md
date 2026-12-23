@@ -509,10 +509,11 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 - **Coups portés.** `Reseau.coup(...)` en tête de `subir` : l'effet se voit tout de suite, le directeur compte. **Coups reçus** : chacun les juge pour son propre héros (`Cible.victime()`), pour que l'esquive reste juste malgré le délai.
 - **Amis.** `compagnon.gd` : un `Heros` mené par vingt messages par seconde. Ses sorts sont rejoués sans dégâts (`Sorts.fantome`) ; un nouveau sort doit blesser par `sorts.toucher(...)`, jamais par `subir` directement.
 - **Quêtes** : celles de l'hôte, partagées. Chacun gagne son expérience, ses gemmes et ses parchemins. **Sauvegarde** : l'invité garde son monde, seul son héros progresse (`Partie.HEROS`).
+- **Courses de skate** (`course_amis.gd`) : « agir » au départ d'un circuit lance un appel de vingt secondes ; les amis présents dans la ville du dessous le rejoignent d'une touche, d'où qu'ils soient. Le décompte part quand tous sont sur la grille, ou quand l'organisateur appuie. Personne ne vient : course contre les trois adversaires. Entre amis il n'y a pas d'adversaires, et l'étoile « Gagner la course » ne se gagne que contre eux. Chacun mesure son temps, c'est lui qui classe à l'arrivée ; en route, dix messages par seconde disent où en est chacun. Après le premier arrivé, les autres ont une minute.
 - **Pause** : en ligne rien ne se fige. Utiliser `Reseau.pause(oui)`, jamais `get_tree().paused`. Les ralentis et arrêts sur image sont coupés.
-- **Pas partagé** : la tournée et la porte bleue (hôte seulement), la face cachée (chacun seul), les passants et la circulation, la course de skate (on se voit rouler, sans départ commun), « Nouveau monde » (il faut d'abord fermer la partie).
+- **Pas partagé** : la tournée et la porte bleue (hôte seulement), la face cachée (chacun seul), les passants et la circulation, « Nouveau monde » (il faut d'abord fermer la partie).
 
-Essais : `lance.py ligne` ouvre deux jeux en même temps sur 127.0.0.1. `ligne_film.tscn` puis `ligne_film.py` filment les deux joueurs côte à côte. `steam.tscn` vérifie que le module contient tout ce que `salon.gd` appelle.
+Essais : `lance.py ligne` ouvre deux jeux en même temps sur 127.0.0.1. `ligne_film.tscn` puis `ligne_film.py` filment les deux joueurs côte à côte. `PART=course` avec `ligne_film.tscn` filme une course. `steam.tscn` vérifie que le module contient tout ce que `salon.gd` appelle.
 
 ## Fluidité
 - L'herbe (`herbe.gd`) est calculée sur un autre cœur puis plantée par paquets ; `attendre()` pour l'avoir tout de suite (film, essais).

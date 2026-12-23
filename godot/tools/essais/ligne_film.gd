@@ -13,6 +13,7 @@ func scenario():
 	c.niveaux_spe = [9, 9]; Reseau.heberger("ip"); var pid = ouvrir_invite()
 	await jusque(func(): return Reseau.joueurs.size() == 2, 90.0)
 	var a = Reseau.compagnons[Reseau.joueurs.keys().max()]
+	if OS.get_environment("PART") == "course": await fil.lire("pret"); await h_film_course(a, Reseau.joueurs.keys().max()); return
 	place(0.4); await fil.lire("pret"); fil.dire("ici", h.global_position); await att(1.5); fil.dire("moteur"); demarrer()
 	h.force_entree = Vector2(0, 1); await att(2.6); h.force_entree = Vector2.ZERO; await att(0.6)
 	fil.dire("groupe", h.global_position)
@@ -31,6 +32,19 @@ func scenario():
 	m.menu.ouvrir(); m.menu._tuiles[11].grab_focus(); await att(1.0); await photo("pause"); m.menu._tuiles[11].pressed.emit(); await att(0.6); await photo("salon"); m.menu._voir_ligne(); m.menu.fermer()
 	m.interface.carte_ouverte = true; await att(0.4); await photo("carte"); fil.dire("fin"); await att(1.5)
 	for l in FileAccess.get_file_as_string(dossier.path_join("invite.log")).split("\n", false): if "ERROR" in l or "at:" in l: print(l)
+func h_film_course(a, autre):
+	await en_bas(); await fil.lire("bas"); await au_depart(); fil.dire("moteur2"); demarrer(); await att(1.2); e.agir()
+	await jusque(func(): return r.phase == "decompte", 14.0); await photo("grille_hote"); var fin = Time.get_ticks_msec() + 90000
+	while Time.get_ticks_msec() < fin and r.phase != "fini": guider(-0.35); await get_tree().physics_frame
+	await jusque(func(): return Reseau.course.etat == "fini", 20.0); await att(3.0); await photo("arrivee_hote"); filme = false; await fil.lire("vu_fin", 20.0); fil.dire("fini2"); await att(1.0)
+	for l in FileAccess.get_file_as_string(dossier.path_join("invite.log")).split("\n", false): if "ERROR" in l or "at:" in l: print(l)
+func i_film_course():
+	await en_bas(); fil.dire("bas"); await fil.lire("moteur2"); demarrer(); await jusque(func(): return Reseau.course.invite() != ""); await att(1.6); await photo("invitation"); e.agir()
+	await jusque(func(): return r.phase == "decompte", 14.0); await rouler_film(); filme = false; await fil.lire("fini2")
+func rouler_film():
+	while r.phase != "fini" and r.phase != "pret":
+		guider(0.35); await get_tree().physics_frame
+	await att(4.0); await photo("arrivee_invite"); fil.dire("vu_fin")
 func sol_en(q): return Vector3(q.x, m.gen.hauteur(q.x, q.z) + 0.6, q.z)
 func viser(b): var d = b.global_position - h.global_position; h.yaw_cam = atan2(-d.x, -d.z)
 func invite():
@@ -41,6 +55,7 @@ func invite():
 	get_tree().change_scene_to_file("res://scenes/accueil.tscn"); await att(1.8); get_tree().current_scene._aller("ligne"); await att(0.8); await photo("accueil_ligne"); get_tree().current_scene._aller("principal"); await att(0.8); await photo("accueil")
 	Reseau.rejoindre_ip("127.0.0.1"); await jusque(func(): return Reseau.monde != null and Reseau.joueurs.has(Reseau.moi) and Reseau.compagnons.size() == 1, 90.0)
 	m = Reseau.monde; c = m.combat; h = m.heros; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if OS.get_environment("PART") == "course": fil.dire("pret"); await i_film_course(); return
 	fil.dire("pret"); var ici = await fil.lire("ici"); h.global_position = sol_en(ici + Vector3(2.5, 0, 1.0)); h.velocity = Vector3.ZERO; h.yaw_cam = 0.4; h._cap = 0.4 + PI; h.pitch_cam = -0.12
 	await fil.lire("moteur"); demarrer(); await att(0.4); h.force_entree = Vector2(0, 1); await att(1.0); h.force_saut = true; await att(0.35); h.force_saut = true; await att(1.0); h.force_entree = Vector2.ZERO
 	await fil.lire("groupe"); await att(0.7)

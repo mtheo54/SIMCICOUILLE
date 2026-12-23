@@ -10,7 +10,7 @@ extends Node
 ## Le transport est interchangeable : Steam (salon.gd) entre amis, ou une adresse IP. Rien ici ne dépend de Steam.
 ## Mode d'emploi : docs/PORTAGE_GODOT.md, « Jeu en ligne ».
 
-const VERSION := 1                        # à augmenter dès que les messages ou la génération du monde changent
+const VERSION := 2                        # à augmenter dès que les messages ou la génération du monde changent
 const PORT := 24555
 const PLACES := 4
 const COULEURS := [Color(1.0, 0.78, 0.25), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.6), Color(0.55, 1.0, 0.5)]
@@ -34,6 +34,7 @@ var ma_zone := 0                          # 0 : en haut, 1 : ville du dessous, �
 var en_menu := false                      # un écran est ouvert : en ligne le jeu ne se fige pas, le héros attend
 var sans_credit := false                  # un coup porté par un autre : ni expérience ni maîtrise pour nous
 var salon: Salon
+var course: CourseAmis                    # courses de skate, départ commun
 var etat := ""                            # ce qui se passe, pour l'écran « En ligne »
 var _a_heberger := ""
 var _info := {}                           # l'invité : ce que l'hôte a envoyé de son monde
@@ -62,6 +63,9 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_parti)
 	salon = Salon.new()
 	add_child(salon)
+	course = CourseAmis.new()
+	course.name = "Course"                  # les messages passent par ce nom : le même chez tous
+	add_child(course)
 
 
 func invite() -> bool:
@@ -143,6 +147,7 @@ func _patienter(id: int) -> void:
 func quitter() -> void:
 	if not actif and etat == "":
 		return
+	course.fermer()
 	if hote:
 		salon.fermer()
 	elif actif:
@@ -343,6 +348,9 @@ func _zone_actuelle() -> int:
 func zone(z: int) -> void:
 	if not actif or z == ma_zone:
 		return
+	if ma_zone == 1:
+		course.abandonner()
+		course.fermer()
 	ma_zone = z
 	_attente = true
 	partir()                                  # ceux qui restent gardent leurs monstres
@@ -404,6 +412,7 @@ func _appliquer_liste() -> void:
 			_demander_zone.rpc_id(directeurs[ma_zone], ma_zone)
 		else:
 			_recenser()
+	course.verifier()
 	change.emit()
 
 
