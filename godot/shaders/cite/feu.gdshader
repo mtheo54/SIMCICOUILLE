@@ -1,6 +1,6 @@
 shader_type spatial;
 // Feu des barils et des campements : trois plans croisés, même dessin que shaders/flamme.gdshader
-render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled;
 #include "res://shaders/cite/commun.gdshaderinc"
 varying float ph;
 void vertex() { ph = hach((MODEL_MATRIX[3]).xz) * 20.0; }

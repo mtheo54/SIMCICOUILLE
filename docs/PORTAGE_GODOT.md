@@ -468,3 +468,18 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 - `heros.gd`, `_pose_capturee` : repos, marche → trot → course selon la vitesse (même foulée), saut, chute, atterrissage, nage.
 - Les gestes de sorts, coups, skate, grappin et figures restent posés à la main par `_p` et prennent le dessus **os par os** : on peut
   lancer un sort sans casser la foulée. Un nouvel état s'ajoute dans `_pose_capturee`.
+
+## Circulation de la ville du dessous
+- Après la construction, `Circulation` balaie chaque voie au gabarit d'un autobus et calcule un détour en hauteur au-dessus
+  de ce qui la coupe (gares, passerelles, antennes). Aucun véhicule ne traverse un bâtiment, y compris les tours du fond,
+  rangées entre les voies.
+- Une seule allure par voie, voies croisées étagées : les véhicules ne se traversent pas.
+- Le balancement suit le temps du jeu, pas l'horloge de la machine : c'était la cause du tremblement dans le film.
+
+## Souffle de feu
+- `Flammes.Souffle` : jet continu en trois couches (cœur blanc, flammes, fumée), braises et lumières ; `viser()` à chaque
+  image, `couper()` pour l'éteindre. `Flammes.trainee()` laisse le sol brûler un moment.
+- Les matières de feu ignorent le brouillard : avec l'alpha prémultiplié, il dessinait tout le carré de chaque flamme.
+
+## Introduction
+- Film à refaire avec des clips générés : un prompt par plan dans `PROMPTS_INTRO.md`, minutés sur la voix actuelle.

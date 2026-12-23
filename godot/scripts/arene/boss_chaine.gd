@@ -40,6 +40,8 @@ var _calme := 0.0                        # l'onde du corps s'apaise au repos
 var _roulis := 0.0
 var _mur_t := 0.0                        # minuterie interne d'une attaque
 var _derniere_attaque := ""
+var _feu: Flammes.Souffle                # le souffle en cours
+const FEU := Color(1.0, 0.36, 0.05)
 
 
 func _monter() -> void:
@@ -189,6 +191,8 @@ func _clignoter() -> void:
 
 func _process(dt: float) -> void:
 	_degager_vue()
+	if _feu and (action != "souffle" or etat != "combat"):
+		_eteindre()
 	if _flash_t > 0.0:
 		_flash_t -= dt
 		if _flash_t <= 0.0:
@@ -518,7 +522,7 @@ func _charge(dt: float, h: Vector3, rap: float) -> void:
 
 
 func _souffle_noir(dt: float, h: Vector3) -> void:
-	# il plane, tête levée, et balaie le sol de flammes noires et rouges
+	# il plane, tête levée, et balaie le sol d'un jet de feu
 	if _passe(0.0):
 		_sens = -_sens
 	_angle = atan2(global_position.z - h.z, global_position.x - h.x) + 0.25 * _sens
@@ -534,21 +538,39 @@ func _souffle_noir(dt: float, h: Vector3) -> void:
 		return
 	_regard = _balai
 	_balai = Danger.au_sol(_balai.move_toward(h, dt * _l * (8.5 if fureur else 6.8)))
-	var bouche := tete.global_position + tete.global_basis.z.normalized() * 3.2 * _g
-	_tir_t -= dt
+	var bouche := tete.global_position + (tete.global_basis.z.normalized() * 1.35 - tete.global_basis.y.normalized() * 0.75) * _g    # entre les mâchoires
+	var fin := 4.6 if fureur else 3.9
 	if _passe(1.3) or _passe(2.6):
 		Bruits.jouer(self, "souffle_feu", bouche, 0.8, 4.0)
+	if _feu == null and _at < fin - 0.5:
+		_feu = Flammes.Souffle.new()
+		add_child(_feu)
+		_feu.monter(FEU, _g * 1.05)
+	if _feu:
+		_feu.viser(bouche, _balai)
+	# le feu brûle ce qui se trouve dans le jet, et là où il touche le sol
+	_tir_t -= dt
 	if _tir_t <= 0.0:
-		_tir_t = 0.055
-		var d := (_balai - bouche)
-		for i in 2:
-			var c := Color(0.9, 0.02, 0.04) if randf() < 0.65 else Color(0.3, 0.0, 0.4)
-			Danger.tir(get_parent(), bouche, (d.normalized() + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.05) * 62.0, _degats * 0.3, joueur, c, {"vie": d.length() / 62.0 + 0.05, "taille": randf_range(0.35, 0.7) * _g * 0.8, "rayon": 1.3, "force": 2.0, "trainee": false, "coeur": Color(0.95, 0.12, 0.06)})
-		Vfx.gerbe(get_parent(), bouche.lerp(_balai, randf()), "fumee", 3, 0.9 * _g, Color(0.02, 0.0, 0.02))
+		_tir_t = 0.2
+		_trembler(0.12, _balai)
+		var c := joueur.global_position + Vector3.UP * 0.9
+		var u := Geometry3D.get_closest_point_to_segment(c, bouche, _balai)
+		var large := lerpf(0.8, 2.6, clampf(bouche.distance_to(u) / maxf(bouche.distance_to(_balai), 0.1), 0.0, 1.0))
+		if u.distance_to(c) < large:
+			joueur.subir(_degats * 0.32, (c - _balai).slide(Vector3.UP).normalized() * 3.0 + Vector3.UP * 2.0)
 	if fmod(_at, 0.3) < dt * 1.2:
-		_zone(_balai, 2.4, 0.3, 0.55, func(q: Vector3): Vfx.gerbe(get_parent(), q, "boule", 16, 1.1 * _z, Color(1.0, 0.1, 0.12)))
-	if _at > (4.6 if fureur else 3.9):
+		Flammes.trainee(get_parent(), _balai, 1.5 * _z, FEU)
+		_zone(_balai, 2.4, 0.3, 0.55)
+	if _at > fin - 0.25:
+		_eteindre()
+	if _at > fin:
 		_nouvelle("ronde")
+
+
+func _eteindre() -> void:
+	if is_instance_valid(_feu):
+		_feu.couper()
+	_feu = null
 
 
 ## Dragon d'acier : lueurs du corps et rayon de la gueule

@@ -216,3 +216,122 @@ class Lueur extends OmniLight3D:
 	func _process(dt: float) -> void:
 		_t += dt
 		light_energy = force * (1.0 + 0.16 * sin(_t * 9.1) + 0.1 * sin(_t * 17.3 + 1.0) + 0.06 * sin(_t * 31.0))
+
+
+## Souffle de dragon : un jet continu qui sort serré de la gueule, s'ouvre, roule en volutes et noircit au bout.
+## viser() à chaque image ; couper() arrête le jet et laisse mourir ce qui vole encore.
+class Souffle extends Node3D:
+	const COUCHES := 3
+	var portee := 30.0
+	var _jets: Array[GPUParticles3D] = []
+	var _pm: Array[ParticleProcessMaterial] = []
+	var _lum: Array = []
+	var _ech := 1.0
+	var _fin := -1.0
+
+	## ech : rayon de la gueule en mètres
+	func monter(couleur: Color, ech: float) -> void:
+		_ech = ech
+		top_level = true
+		# le cœur, presque blanc et rapide ; le corps, qui s'ouvre ; la fumée, qui traîne derrière
+		var fiches := [
+			{"n": 70, "vie": 0.62, "cote": 1.5, "ouv": 2.5, "v": 1.12, "all": 2.3, "chaud": 1.35, "courbe": [Vector2(0, 0.35), Vector2(0.5, 0.9), Vector2(1, 1.1)]},
+			{"n": 130, "vie": 0.85, "cote": 2.6, "ouv": 6.5, "v": 1.0, "all": 1.7, "chaud": 0.85, "courbe": [Vector2(0, 0.22), Vector2(0.4, 0.95), Vector2(1, 1.75)]},
+			{"n": 46, "vie": 1.7, "cote": 3.0, "ouv": 9.0, "v": 0.72, "all": 1.0, "chaud": 1.0, "courbe": [Vector2(0, 0.15), Vector2(0.35, 0.8), Vector2(1, 2.4)]}]
+		for i in COUCHES:
+			var f: Dictionary = fiches[i]
+			var pm := ParticleProcessMaterial.new()
+			pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+			pm.emission_sphere_radius = ech * 0.3
+			pm.direction = Vector3.BACK
+			pm.spread = f.ouv
+			pm.particle_flag_align_y = i < 2
+			pm.gravity = Vector3(0, 2.2 + i * 2.6, 0) * ech
+			pm.turbulence_enabled = i > 0
+			pm.turbulence_noise_strength = 0.9
+			pm.turbulence_noise_scale = 2.2
+			pm.turbulence_influence_min = 0.008
+			pm.turbulence_influence_max = 0.03
+			pm.scale_min = 0.7
+			pm.scale_max = 1.25
+			pm.scale_curve = Flammes._courbe(f.courbe)
+			if i == 2:
+				pm.angle_min = -180.0
+				pm.angle_max = 180.0
+				pm.angular_velocity_min = -40.0
+				pm.angular_velocity_max = 40.0
+			var m := Flammes.matiere(couleur, i == 2, f.all, 1.5, f.chaud).duplicate() as ShaderMaterial
+			m.set_shader_parameter("jet", 1.0 if i < 2 else 0.0)
+			var p := Flammes._systeme(self, m, float(f.cote) * ech, f.n, f.vie, pm, 1.0)
+			p.visibility_aabb = AABB(Vector3(-20, -20, -8) * ech, Vector3(40, 40, 90) * ech)
+			p.randomness = 0.25
+			p.set_meta("v", f.v)
+			_jets.append(p)
+			_pm.append(pm)
+		var pb := ParticleProcessMaterial.new()
+		pb.direction = Vector3.BACK
+		pb.spread = 11.0
+		pb.gravity = Vector3(0, -5.0, 0)
+		pb.turbulence_enabled = true
+		pb.turbulence_noise_strength = 1.4
+		pb.turbulence_influence_min = 0.01
+		pb.turbulence_influence_max = 0.04
+		pb.scale_min = 0.4
+		pb.scale_max = 1.3
+		pb.scale_curve = Flammes._courbe([Vector2(0, 1), Vector2(0.7, 0.8), Vector2(1, 0)])
+		var b := Flammes._systeme(self, Flammes._braise(couleur), 0.11 * ech, 90, 1.5, pb, 1.0)
+		b.visibility_aabb = _jets[0].visibility_aabb
+		b.set_meta("v", 0.8)
+		_jets.append(b)
+		_pm.append(pb)
+		for k in 3:
+			var l := Lueur.new()
+			l.light_color = couleur.lerp(Color(1.0, 0.7, 0.35), 0.35)
+			l.force = [5.0, 6.0, 9.0][k]
+			l.omni_range = ech * [7.0, 9.0, 12.0][k]
+			add_child(l)
+			_lum.append(l)
+
+	func viser(bouche: Vector3, but: Vector3) -> void:
+		var d := but - bouche
+		portee = maxf(d.length(), 1.0)
+		var h := Vector3.UP if absf(d.normalized().y) < 0.97 else Vector3.BACK
+		global_transform = Transform3D(Basis.looking_at(d, h, true), bouche)
+		for i in _jets.size():
+			# la flamme arrive au bout quand elle s'éteint, un peu au-delà pour lécher le sol
+			var v: float = portee * 1.12 / _jets[i].lifetime * float(_jets[i].get_meta("v")) * (1.0 if i != 2 else 1.5)
+			_pm[i].initial_velocity_min = v * 0.88
+			_pm[i].initial_velocity_max = v * 1.08
+		for k in 3:
+			(_lum[k] as Node3D).position = Vector3(0, 0.4 * _ech, portee * [0.12, 0.5, 0.92][k])
+
+	func couper() -> void:
+		if _fin < 0.0:
+			_fin = 0.0
+			for p in _jets:
+				p.emitting = false
+
+	func _process(dt: float) -> void:
+		if _fin >= 0.0:
+			_fin += dt
+			for l in _lum:
+				(l as Lueur).force *= exp(-dt * 6.0)
+			if _fin > 2.0:
+				queue_free()
+
+
+## Sol qui brûle un moment après le passage du souffle, puis s'éteint
+static func trainee(parent: Node3D, p: Vector3, taille: float, couleur: Color, duree := 1.6) -> void:
+	var n := Node3D.new()
+	parent.add_child(n)
+	n.global_position = p
+	var f := brasier(n, taille, couleur, true, true, false, taille * 0.35)
+	var t := n.create_tween()
+	t.tween_interval(duree)
+	t.tween_callback(func() -> void:
+		f.emitting = false
+		for g in f.get_children():
+			if g is GPUParticles3D:
+				g.emitting = false)
+	t.tween_interval(2.2)
+	t.tween_callback(n.queue_free)

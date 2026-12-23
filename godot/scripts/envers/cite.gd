@@ -1033,7 +1033,7 @@ func _belvedere() -> void:
 	rails.append([Vector3(-103, h + 1.06, z0 - 109.6), Vector3(103, h + 1.06, z0 - 109.6)])
 	for c in [-1.0, 1.0]:
 		rails.append([Vector3(c * 103.6, h + 1.06, z0 - 1.0), Vector3(c * 103.6, h + 1.06, z0 - 109.0)])
-		batiment(RANGS, "tour_f" if c < 0 else "tour_a", Vector3(c * 82.0, h, z0 - 14.0), 0.0)
+		batiment(RANGS, "tour_f" if c < 0 else "tour_a", Vector3(c * 44.0, h, z0 - 14.0), 0.0)      # entre deux avenues
 		for k in 4:
 			var p := Vector3(c * (30.0 + k * 22.0), h, z0 - 100.0)
 			_lampadaire(RANGS, p, 1.0 if c > 0 else -1.0, 6)
@@ -1106,6 +1106,9 @@ func _poser_t(r: int, nom: String, t: Transform3D, dur := true) -> void:
 
 
 ## Les autres villes au loin, plantées dans la brume du vide
+var fond: Array[AABB] = []               # emprise des tours du fond
+
+
 func _horizon() -> void:
 	var tailles := [Vector3(34, 330, 30), Vector3(26, 420, 26), Vector3(48, 270, 24), Vector3(22, 360, 40), Vector3(40, 520, 34), Vector3(30, 300, 30)]
 	for k in 6:
@@ -1120,12 +1123,20 @@ func _horizon() -> void:
 					break
 			if absf(p.x) <= (285.0 if absf(p.z - LUNE.z) > 190.0 or p.x > 0.0 else 520.0) and p.z <= 135.0 and p.z >= -1470.0:
 				continue
+			# les voies volantes vont jusque-là : les tours se rangent entre elles, comme de vrais îlots
+			if absf(p.x) < 800.0 and p.z < 40.0 and p.z > -1340.0:
+				p.z = -(roundf((-p.z - 40.0) / PAS) * PAS + 40.0)
+			elif absf(p.x) < 225.0:
+				p.x = signf(p.x) * [35.5, 103.5, 168.0][clampi(int(absf(p.x) / 69.5), 0, 2)]
 			var base := clampf(p.z * 0.18, -230.0, 0.0)
 			p.y = base - (tailles[k] as Vector3).y * rng.randf_range(0.35, 0.8)
 			# rien entre la lunette de l'observatoire et la lune
 			if p.z < LUNE.z and absf(p.x - LUNE.x - 15.0 - (LUNE.z + 20.0 - p.z) * Lune.DIR.x / -Lune.DIR.z) < 95.0:
 				continue
 			ts.append(Transform3D(Basis(Vector3.UP, roundf(a / (PI * 0.5)) * PI * 0.5), p))
+			var g: Vector3 = ts[-1].basis * (tailles[k] as Vector3)
+			g = g.abs()
+			fond.append(AABB(p - Vector3(g.x * 0.5, 0, g.z * 0.5), g))
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = m

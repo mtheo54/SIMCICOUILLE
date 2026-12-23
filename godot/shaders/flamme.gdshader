@@ -1,7 +1,7 @@
 shader_type spatial;
 // Feu original du jeu : chaque particule est une langue rongée par un bruit qui monte. Cœur presque blanc, corps, bord,
 // puis elle noircit en fumée. Alpha prémultiplié : la flamme ajoute sa lumière, la fumée cache ce qu'il y a derrière.
-render_mode blend_premul_alpha, unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode blend_premul_alpha, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;   // sinon le brouillard dessine tout le carré
 
 uniform sampler2D bruit : repeat_enable, filter_linear_mipmap;
 uniform vec3 coeur : source_color = vec3(1.0, 0.93, 0.62);
@@ -14,6 +14,7 @@ uniform float vitesse = 0.9;
 uniform float chaleur = 1.0;      // en dessous de 1 : moins de cœur blanc (feux larges, où les langues se cumulent)
 uniform sampler2D profondeur : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float allonge = 1.0;      // au-dessus de 1, langues étirées vers le haut
+uniform float jet = 0.0;          // 1 : la langue suit sa vitesse (axe Y de la particule) au lieu de monter
 
 varying float vie;
 varying float graine;
@@ -23,6 +24,17 @@ void vertex() {
 	float a = INSTANCE_CUSTOM.x * fumee;
 	mv = mv * mat4(vec4(cos(a), -sin(a), 0.0, 0.0), vec4(sin(a), cos(a), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 	mv = mv * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz) * allonge, 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	if (jet > 0.5) {
+		// de trois quarts, la langue s'étire dans le sens du jet ; vue dans l'axe, elle redevient ronde
+		vec3 centre = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
+		vec3 vue = normalize(-centre);
+		vec3 y = normalize((VIEW_MATRIX * vec4(MODEL_MATRIX[1].xyz, 0.0)).xyz);
+		vec3 plat = y - vue * dot(y, vue);
+		float l = length(plat);
+		plat = l > 0.02 ? plat / l : vec3(0.0, 1.0, 0.0);
+		float g = length(MODEL_MATRIX[1].xyz);
+		mv = mat4(vec4(cross(plat, vue) * g, 0.0), vec4(plat * g * mix(1.0, allonge, l), 0.0), vec4(vue * g, 0.0), vec4(centre, 1.0));
+	}
 	MODELVIEW_MATRIX = mv;
 	vie = INSTANCE_CUSTOM.y;
 	graine = fract(float(INSTANCE_ID) * 0.6180339);
