@@ -18,7 +18,7 @@ void fragment() {
 	vec2 dec = floor(vec2(hach(NODE_POSITION_WORLD.xz + 0.5), hach(NODE_POSITION_WORLD.zx + 2.0)) * trame) / trame;
 	vec3 c = texture(coul, uv).rgb * teinte * variante.rgb;
 	vec3 o = texture(orm, uv).rgb;
-	vec4 q = quartier(pm.z);
+	vec4 q = quartier(pm);
 	float x = pm.x * abs(nm.z) + pm.z * abs(nm.x);
 	float g = bruit(vec2(x * 0.9, pm.y * 0.05)) * bruit(vec2(x * 3.0, pm.y * 0.12));
 	c *= 1.0 - 0.5 * smoothstep(0.2, 0.6, g);

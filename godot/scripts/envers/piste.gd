@@ -1,10 +1,10 @@
 class_name Piste
 extends RefCounted
-## Une route de skate suspendue : dessinée tronçon par tronçon, puis échantillonnée tous les 3 m. Chaque échantillon a son
+## Une route de skate suspendue entre les immeubles : dessinée par ses virages, puis échantillonnée tous les 3 m. Chaque échantillon a son
 ## repère (avant, droite, haut) : tout le reste s'y accroche (parapets, barres, tremplins, élans). Voir RouteSkate.
 
 const PAS := 3.0
-const LARGE := 8.0                       # demi-largeur
+const LARGE := 7.0                       # demi-largeur
 const LIEN := 30                         # échantillons par tronçon de collision (90 m)
 const APPEL := 12.0                      # longueur du tremplin avant un vide
 const APPEL_H := 1.15
@@ -27,75 +27,110 @@ var ferme := false                       # circuit : la fin rejoint le début
 var ouvertures: Array = []               # [début, fin, côté (+1 : droite)] : pas de parapet, on entre par là
 
 
-## d : {depart, cap (radians), arrivee, trace, sauts, elans, barres}
-## trace : [longueur, virage en degrés (+ : à gauche), pente, creux (0 plat, 1 demi-tube), vrille en degrés]
-## sauts : [distance, longueur du vide, hauteur perdue dans le vide]. Les pentes sont multipliées par un même facteur pour
-## tomber exactement à la hauteur de l'arrivée ; le petit écart restant à plat est réparti sur toute la longueur (voir ecart).
-## Un circuit fermé revient à son départ : la pente en trop se répartit loin de la ligne, qui reste à plat.
-var ecart := Vector3.ZERO
+## d : {points, boucles, vrilles, creux, sauts, elans, barres, ferme}
+## points : [quartier (−1 : repère de la ville), x, z, hauteur au-dessus du sol, rayon du virage] ; les virages sont arrondis
+## boucles : [rang du point d'où part la ligne droite, part de cette ligne où elle commence, rayon, tours (+ : à gauche)]
+## vrilles : [début, fin, degrés] ; creux : [début, fin, profondeur 0 à 1] ; sauts : [distance, longueur du vide, 0]
+var _raides := []
 
 
 func _init(d: Dictionary) -> void:
-	var c0 := PackedFloat32Array()
-	var p0 := PackedFloat32Array()
-	var h0 := PackedFloat32Array()
-	var v0 := PackedFloat32Array()
 	sauts = d.sauts
 	elans = d.elans
 	barres = d.barres
 	ferme = d.get("ferme", false)
 	ouvertures = d.get("ouvertures", [])
-	for t in d.trace:
-		_ajouter(t, c0, p0, h0, v0)
-	courbe = _lisser(c0, 5, ferme)
-	pente = _lisser(p0, 6, ferme)
-	creux = _lisser(h0, 7, ferme)
-	v0 = _lisser(v0, 5, ferme)
+	var l := _ligne(d)                           # points à plat, avec la hauteur voulue au-dessus du sol
+	n = l.size()
+	var sol := PackedFloat32Array()
+	var y := PackedFloat32Array()
+	for q in l:
+		sol.append(Plan.terrain(q.x, q.z))
+		y.append(sol[-1])
+	y = Plan.lisser(y, 9, 5, false)
+	for i in n:
+		y[i] = maxf(y[i] + l[i].y, sol[i] + l[i].y * 0.8)
 	if ferme:
-		for a in [courbe, pente, creux, v0]:
-			a.append(a[0])                       # le dernier échantillon est le premier
-	n = courbe.size()
+		# la fin rejoint le début : le même sol, la même hauteur
+		y.resize(n - 1)
+		y = Plan.lisser(y, 7, 3, true)
+		y.append(y[0])
+	else:
+		y[0] = sol[0] + l[0].y
+		y[n - 1] = sol[n - 1] + l[n - 1].y
+		y = Plan.lisser(y, 7, 3, false)
 	var plat := PackedFloat32Array()             # 0 aux deux bouts, 1 ailleurs : la route se pose à plat sur la rue
 	for i in n:
 		plat.append(smoothstep(27.0, 57.0, mini(i, n - 1 - i) * PAS) if ferme else smoothstep(0.0, 30.0, mini(i, n - 1 - i) * PAS))
-	var depart: Vector3 = d.depart
-	var arrivee: Vector3 = d.get("arrivee", depart)
-	var descente := 0.0
-	var perdu := 0.0
-	for v in sauts:
-		perdu += float(v[2])
-	for i in n:
-		pente[i] *= plat[i]
-		if not ferme:
-			creux[i] *= plat[i]
-	for i in n - 1:
-		descente += pente[i] * PAS
 	if ferme:
-		var libre := 0.0
-		for i in n - 1:
-			libre += smoothstep(30.0, 90.0, mini(i, n - 1 - i) * PAS) * PAS
+		y[0] = sol[0] + l[0].y                   # le départ est au ras du sol : on y entre de côté
+		y[n - 1] = y[0]
 		for i in n:
-			pente[i] -= (descente + perdu) / libre * smoothstep(30.0, 90.0, mini(i, n - 1 - i) * PAS)
+			y[i] = lerpf(y[0], y[i], plat[i])
+		var k := y.slice(0, n - 1)
+		k = Plan.lisser(k, 4, 2, true)
+		for i in n:
+			y[i] = lerpf(y[0], k[i % (n - 1)], smoothstep(9.0, 40.0, mini(i, n - 1 - i) * PAS))
 	else:
-		var k := (depart.y - arrivee.y - perdu) / descente
+		var y0 := y.duplicate()
 		for i in n:
-			pente[i] *= k
-	var cap: float = d.cap
-	var p := depart
+			var bout := mini(i, n - 1 - i)
+			y[i] = lerpf(y0[0] if i < n / 2 else y0[n - 1], y0[i], smoothstep(0.0, 36.0, bout * PAS))
+		y = Plan.lisser(y, 3, 2, false)
+		# toujours en descente : une colline sur le chemin est tranchée, on ne remonte pas
+		var bas := y[n - 1]
+		for q in d.get("boucles", []):
+			_raides.append(_boucles_s(d, l, q))
+		for i in range(40, n):                    # le départ, lui, monte un peu pour quitter la place
+			var mini_ := 0.035
+			for q in _raides:
+				if i * PAS > q[0] and i * PAS < q[1]:
+					mini_ = 0.085
+			y[i] = minf(y[i], y[i - 1] - mini_ * PAS * smoothstep(120.0, 170.0, i * PAS))
+		for i in range(n - 2, 0, -1):
+			y[i] = maxf(y[i], bas + 0.015 * minf((n - 1 - i) * PAS, 3.0) * 0.0)
+		y = Plan.lisser(y, 6, 3, false)
 	for i in n:
-		pos.append(p)
-		p += Vector3(-sin(cap), -pente[i], -cos(cap)) * PAS
-		for v in sauts:
-			if i * PAS >= v[0] - 0.01 and i * PAS < v[0] + v[1] - 0.01:
-				p.y -= float(v[2]) * PAS / float(v[1])
-		cap += courbe[i] * PAS
-	ecart = arrivee - pos[n - 1]
-	for i in n:
-		pos[i] += ecart * (float(i) / (n - 1))
+		pos.append(Vector3(l[i].x, y[i], l[i].z))
+	var caps := PackedFloat32Array()
+	var c0 := PackedFloat32Array()
+	for i in n - 1:
+		var v := pos[i + 1] - pos[i]
+		caps.append(atan2(-v.x, -v.z))
+	for i in n - 1:
+		var j := (i + n - 2) % (n - 1) if ferme else maxi(i - 1, 0)
+		c0.append(angle_difference(caps[j], caps[i]) / PAS)
+	courbe = _lisser(c0, 2, ferme)
+	courbe.append(courbe[0] if ferme else 0.0)
+	var h0 := PackedFloat32Array()
+	var v0 := PackedFloat32Array()
+	for i in n - 1:
+		var h := 0.0
+		for q in d.get("creux", []):
+			if i * PAS >= q[0] and i * PAS < q[1]:
+				h = q[2]
+		h0.append(h)
+		var w := 0.0
+		for q in d.get("vrilles", []):
+			if i * PAS >= q[0] and i * PAS < q[1]:
+				w = deg_to_rad(q[2]) / roundf((q[1] - q[0]) / PAS)
+		v0.append(w)
+	creux = _lisser(h0, 7, ferme)
+	creux.append(creux[0] if ferme else 0.0)
+	v0 = _lisser(v0, 5, ferme)
+	v0.append(0.0)
 	var vr := 0.0
-	cap = d.cap
 	for i in n:
-		var a := Vector3(-sin(cap), -pente[i], -cos(cap)).normalized()
+		var a: Vector3
+		if ferme:
+			a = (pos[(i + 1) % (n - 1)] - pos[(i + n - 2) % (n - 1)]).normalized()
+		else:
+			a = (pos[mini(i + 1, n - 1)] - pos[maxi(i - 1, 0)]).normalized()
+			if i == 0 or i == n - 1:
+				a = Vector3(a.x, 0, a.z).normalized()
+				creux[i] = 0.0
+			creux[i] *= plat[i]
+		pente.append(-a.y / maxf(Vector2(a.x, a.z).length(), 0.01))
 		avant.append(a)
 		var dr := a.cross(Vector3.UP).normalized()
 		var h := dr.cross(a)
@@ -106,17 +141,116 @@ func _init(d: Dictionary) -> void:
 		cote.append(dr)
 		haut.append(h)
 		droite.append(a.cross(h).normalized())
-		cap += courbe[i] * PAS
 	longueur = (n - 1) * PAS
 
 
-func _ajouter(t: Array, c0: PackedFloat32Array, p0: PackedFloat32Array, h0: PackedFloat32Array, v0: PackedFloat32Array) -> void:
-	var k := roundi(float(t[0]) / PAS)
-	for i in k:
-		c0.append(deg_to_rad(float(t[1])) / (k * PAS))
-		p0.append(float(t[2]))
-		h0.append(float(t[3]))
-		v0.append(deg_to_rad(float(t[4])) / k if t.size() > 4 else 0.0)
+## Le tracé à plat : lignes droites, virages arrondis, boucles ; un point tous les 3 m, y = hauteur voulue au-dessus du sol
+static func _ligne(d: Dictionary) -> PackedVector3Array:
+	var f: bool = d.get("ferme", false)
+	var p: Array = []
+	for q in d.points:
+		var a := Vector2(q[1], q[2])
+		if q[0] >= 0:
+			var w := Plan.repere(q[0]) * Vector3(q[1], 0, q[2])
+			a = Vector2(w.x, w.z)
+		p.append([a, float(q[3]), float(q[4]) if q.size() > 4 else 36.0])
+	var fin := PackedVector3Array()
+	var m := p.size()
+	for i in m if f else m:
+		var a: Vector2 = p[i][0]
+		if not f and (i == 0 or i == m - 1):
+			fin.append(Vector3(a.x, p[i][1], a.y))
+		else:
+			var u: Vector2 = (a - (p[(i + m - 1) % m][0] as Vector2)).normalized()
+			var w: Vector2 = ((p[(i + 1) % m][0] as Vector2) - a).normalized()
+			var ang := u.angle_to(w)
+			var r: float = p[i][2]
+			if absf(ang) < 0.02:
+				fin.append(Vector3(a.x, p[i][1], a.y))
+			else:
+				var t := r * tan(absf(ang) * 0.5)
+				var c := a - u * t + u.orthogonal() * -signf(ang) * r
+				var k := maxi(int(absf(ang) * r / 1.5), 2)
+				for j in k + 1:
+					var b := c + (a - u * t - c).rotated(ang * j / k)
+					fin.append(Vector3(b.x, p[i][1], b.y))
+		for b in d.get("boucles", []):
+			if b[0] == i:
+				var s0: Vector3 = fin[-1]
+				var e: Vector2 = p[i + 1][0]
+				var dir := (e - Vector2(s0.x, s0.z)).normalized()
+				var o := Vector2(s0.x, s0.z) + dir * Vector2(s0.x, s0.z).distance_to(e) * float(b[1])
+				var sens := -signf(b[3])
+				var c := o + dir.orthogonal() * -sens * float(b[2])
+				var k := int(absf(b[3]) * TAU * b[2] / 1.5)
+				for j in k + 1:
+					var g := c + (o - c).rotated(sens * absf(b[3]) * TAU * j / k)
+					fin.append(Vector3(g.x, lerpf(p[i][1], p[i + 1][1], float(j) / k), g.y))
+	if f:
+		fin.append(fin[0])
+	# tours réguliers, puis lissés : les virages s'arrondissent, les lignes droites ne bougent pas
+	for passe in 2:
+		var long := 0.0
+		for i in fin.size() - 1:
+			long += _plat(fin[i], fin[i + 1])
+		var nb := roundi(long / PAS)
+		var pas := long / nb
+		var o := PackedVector3Array([fin[0]])
+		var reste := pas
+		for i in fin.size() - 1:
+			var a := fin[i]
+			var b := fin[i + 1]
+			var e := _plat(a, b)
+			while e >= reste and o.size() < nb and e > 0.0001:
+				a = a.lerp(b, reste / e)
+				e -= reste
+				o.append(a)
+				reste = pas
+			reste -= e
+		o.append(fin[-1])
+		if passe == 0:
+			for k in 3:
+				var g := o.duplicate()
+				var q := o.size() - 1
+				for i in range(0 if f else 1, q):
+					var s := Vector3.ZERO
+					var c := 2 if f else mini(2, mini(i, q - i))
+					for j in range(-c, c + 1):
+						s += o[posmod(i + j, q)] if f else o[i + j]
+					g[i] = s / (2 * c + 1)
+				if f:
+					g[q] = g[0]
+				o = g
+			if f:
+				# le départ reste où il est demandé : sur sa ligne droite
+				pass
+		fin = o
+	if f:
+		# le premier point de la liste est le premier virage : on fait partir la boucle du point voulu
+		var dep: Vector2 = d.depart_ici
+		var j := 0
+		for i in fin.size() - 1:
+			if Vector2(fin[i].x, fin[i].z).distance_squared_to(dep) < Vector2(fin[j].x, fin[j].z).distance_squared_to(dep):
+				j = i
+		fin.resize(fin.size() - 1)
+		fin = fin.slice(j) + fin.slice(0, j)
+		fin.append(fin[0])
+	return fin
+
+
+## Où commence et finit une boucle, en mètres
+static func _boucles_s(d: Dictionary, l: PackedVector3Array, q: Array) -> Array:
+	var a: Array = d.points[q[0]]
+	var o := Vector2(a[1], a[2])
+	var j := 0
+	for i in l.size():
+		if Vector2(l[i].x, l[i].z).distance_squared_to(o) < Vector2(l[j].x, l[j].z).distance_squared_to(o):
+			j = i
+	return [j * PAS + 20.0, j * PAS + 60.0 + absf(q[3]) * TAU * q[2]]
+
+
+static func _plat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 static func _lisser(v: PackedFloat32Array, r: int, boucle := false) -> PackedFloat32Array:

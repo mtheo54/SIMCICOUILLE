@@ -147,8 +147,8 @@ func etat_partie() -> Dictionary:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
 	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
-		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_10": envers.record if envers else record_descente, "eclats_cite_2": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {},
-		"etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits": envers.records_skate if envers and envers.route else records_skate}
+		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {},
+		"etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -168,12 +168,10 @@ func _charger_partie(d: Dictionary) -> void:
 	choix = clampi(int(d.get("choix", 0)), 0, 5)
 	if heros and heros.skate:
 		heros.skate.record = int(d.get("skate", 0))
-	record_descente = float(d.get("descente_10", 0.0))
-	eclats_cite = d.get("eclats_cite_2", [])
+	record_descente = float(d.get("descente_11", 0.0))
+	eclats_cite = d.get("eclats_cite_3", [])
 	etoiles = d.get("etoiles", [])
-	records_skate = d.get("circuits", {})
-	if float(d.get("route", 0.0)) > 0.0 and not records_skate.has("vrille"):
-		records_skate["vrille"] = float(d.route)     # anciennes sauvegardes
+	records_skate = d.get("circuits_2", {})
 	for id in d.get("boss", {}):
 		boss_vaincus[id] = int(d.boss[id])
 

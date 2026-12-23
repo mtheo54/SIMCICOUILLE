@@ -12,10 +12,10 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 
 ## Le jeu en bref
 - Troisième personne, sorts lancés à la main, double classe. Rangs 1 à 8 à la Forge, 9 et 10 par parchemins. Pas de course « ninja ».
-- Monde du dessus : médiéval, généré, dessin animé low poly. Monde du dessous : ville futuriste réaliste, sombre, en pente, en bleu et violet, atteinte par un ascenseur d'immeuble ordinaire. Pas de petites planètes.
+- Monde du dessus : médiéval, généré, dessin animé low poly. Monde du dessous : **monde ouvert** futuriste réaliste, sombre, tout en pente, sept quartiers et six biomes où l'on va à gauche comme à droite (jamais une simple descente toute droite), robots dans la nature, atteint par un ascenseur d'immeuble ordinaire. Pas de petites planètes.
 - Boss massifs. Le feu de couleur n'existe que pour l'élément feu ; la boule de feu grossit et change de couleur en chargeant.
 - Un boss est secret (voir `docs/HISTOIRE.md`) : ne jamais le montrer dans l'intro, les menus ou le pourcentage de complétion.
-- Mini-jeux à étoiles dans la ville du dessous : chaque défi réussi donne une étoile. Deux circuits de skate, « La Vrille » et « Le Tour du Vide », avec courses contre trois adversaires. Pas de skatepark dans la ville du dessous (abandonné par le créateur). Courses entre amis en ligne, départ commun (`reseau/course_amis.gd`).
+- Mini-jeux à étoiles dans la ville du dessous : chaque défi réussi donne une étoile. Deux circuits de skate, « La Vrille » et « Le Tour des Toits », qui passent entre les immeubles, avec courses contre trois adversaires. Pas de skatepark dans la ville du dessous (abandonné par le créateur). Courses entre amis en ligne, départ commun (`reseau/course_amis.gd`).
 - Jeu en ligne : on rejoint le monde de celui qui héberge, par Steam (module installé à part, numéro d'essai 480 en attendant celui d'Onirique) ou par adresse IP. Lire « Jeu en ligne » dans `docs/PORTAGE_GODOT.md` avant de toucher à un monstre, un sort ou une pause.
 - Tout le jeu se joue aussi à la manette.
 - Le jeu démarre en plein écran 1920 × 1080.

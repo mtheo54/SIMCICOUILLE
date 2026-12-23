@@ -33,7 +33,7 @@ func scenario():
 	# sauvegarde
 	e.pris[3] = true; c.sauver()
 	var f = FileAccess.get_file_as_string("user://partie.json")
-	v("sauvegarde des éclats", f.contains("eclats_cite_2") and f.contains("descente_10"))
+	v("sauvegarde des éclats", f.contains("eclats_cite_3") and f.contains("descente_11"))
 	for n in 4:
 		Qualite.niveau = n; m.appliquer_qualite(); await att(0.15)
 	v("quatre qualités sans erreur", e.env.volumetric_fog_enabled)

@@ -28,13 +28,14 @@ func scenario():
 	# patrouilles
 	r.actif = true; c.pv = c.pv_max
 	var n = 0; var noms = {}
-	for z in [-150.0, -460.0, -560.0, -780.0, -940.0]:
-		h.global_position = Vector3(71, Envers.FOND + Cite.sol(71, z) + 0.4, z); h.velocity = Vector3.ZERO
+	for l in [[0, -150], [-620, -300], [560, -420], [40, -760], [-700, -900], [330, -640], [-190, -1180]]:
+		var z = l[1]
+		h.global_position = Vector3(l[0], Envers.FOND + Cite.sol(l[0], z) + 0.4, z); h.velocity = Vector3.ZERO
 		for k in 8: await att(0.5); c.pv = c.pv_max
 		var q = 0
 		for x in get_tree().get_nodes_in_group("monstres"):
 			if x is Robot: q += 1; noms[x.espece] = int(noms.get(x.espece, 0)) + 1
-		print("  z ", z, " robots ", q, " ", Cite.QUARTIERS[Cite.quartier(z)][1]); n += q
+		print("  ", l, " robots ", q, " ", Plan.LIEUX[Cite.zone(l[0], z)][1]); n += q
 	v("patrouilles présentes", n >= 8 and noms.size() >= 3)
 	v("pas trop de robots", get_tree().get_nodes_in_group("monstres").size() < 30)
 	e.sortir(); await att(0.3)

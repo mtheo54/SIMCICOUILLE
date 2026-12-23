@@ -1,39 +1,34 @@
 class_name RouteSkate
 extends Node3D
 ## Les circuits de skate suspendus de la ville du dessous. Chacun tient dans CIRCUITS : tracé, sauts, jetons, défis, adversaires.
-##   LA VRILLE : la grande descente, de l'esplanade de l'ascenseur aux Bas-Fonds, avec un passage la tête en bas.
-##   LE TOUR DU VIDE : un circuit fermé en trois tours, au bord de la ville, à l'autre bout de la première rue.
+##   LA VRILLE : la grande descente, de l'esplanade de l'ascenseur au Belvédère, entre les tours du Centre, dans le canyon,
+##   la tête en bas au-dessus des Ateliers, puis une boucle dans la toundra.
+##   LE TOUR DES TOITS : un circuit fermé en trois tours, entre les immeubles du Centre et les collines aux cerisiers.
 ## Passer le portique lance le chrono, seul ; « agir » au départ lance une course contre trois adversaires (voir Rival),
 ## ou, en ligne, contre les amis présents (voir CourseAmis).
 ## Chaque défi réussi donne une étoile. La géométrie est dans Piste.
 
-const RANG := 13                         # LA VRILLE débouche dans la 14e rue
-## parapets de la ville à laisser ouverts : [rang, côté]
-const OUVERTURES := [[13, 1.0], [0, -1.0]]
 const DUREE_DECOMPTE := 3.0
-## trace : voir Piste ; jetons : [distance, place en travers, hauteur] ; defis : [étoile, nom affiché, sorte, valeur]
+## points, boucles, vrilles, creux : voir Piste ; jetons : [distance, place en travers, hauteur] ; defis : [étoile, nom affiché, sorte, valeur]
 ## rivaux : temps (en secondes) que visent les trois adversaires ; grille : distance du départ arrêté ; ligne : le portique
 const CIRCUITS := {
-	"vrille": {"nom": "LA VRILLE", "depart": Vector3(61.5, 0.18, 13.0), "cap": -PI * 0.5, "tours": 1, "ligne": 6.0, "grille": 2.0,
-		"trace": [[42, 0, 0.05, 0.0], [96, 0, 0.24, 0.0], [75, 90, 0.17, 0.3], [90, 0, 0.24, 0.0],
-			[111, 0, 0.17, 0.0, 180], [90, 0, 0.2, 0.0], [111, 0, 0.17, 0.0, 180],
-			[51, 25, 0.2, 1.0], [99, -50, 0.2, 1.0], [51, 25, 0.2, 1.0],
-			[252, -360, 0.13, 0.15], [192, 0, 0.2, 0.0], [39, 90, 0.1, 0.5], [36, 0, 0.02, 0.0]],
-		"sauts": [[273.0, 18.0, 3.0], [1176.0, 21.0, 3.5]],
-		"elans": [[33.0, 0.0], [66.0, 0.0], [234.0, 0.0], [450.0, 0.0], [630.0, 0.0], [798.0, 0.0], [954.0, 0.0], [1080.0, 0.0], [1136.0, 0.0]],
-		"barres": [[96.0, 126.0, -0.35], [402.0, 432.0, 0.3], [474.0, 498.0, -0.3], [1092.0, 1122.0, 0.35]],
-		"anneaux": [303.0, 615.0], "spirale": [816.0, 1068.0],
-		"jetons": [[111.0, -0.35, 1.7], [180.0, 0.2, 1.1], [283.0, 0.0, 3.4], [417.0, 0.3, 1.7], [470.0, 0.45, 1.1], [560.0, -0.5, 1.1], [690.0, 0.85, 1.1], [764.0, -0.5, 1.1], [945.0, 0.6, 1.1], [1188.0, 0.0, 3.6]],
-		"defis": [["vrille_bout", "ALLER AU BOUT", "finir", 0], ["vrille_temps", "EN MOINS DE 50 SECONDES", "temps", 50.0], ["vrille_jetons", "LES 10 JETONS EN UNE FOIS", "jetons", 0],
+	"vrille": {"nom": "LA VRILLE", "tours": 1, "ligne": 6.0, "grille": 2.0,
+		"points": [[-1, 56, 13, 0.18], [-1, 136, 13, 4.0], [0, 136, -200, 11.0], [0, 0, -200, 11.0], [-1, 0, -470, 11.0], [-1, 90, -570, 10.0], [3, 225, -72, 10.0], [3, 0, -72, 11.0], [3, 0, -430, 11.0],
+			[-1, 345, -985, 20.0], [-1, 290, -1200, 8.0], [-1, 262, -1298, 5.0], [-1, 150, -1298, 0.1]],
+		"boucles": [[9, 0.3, 40.0, 1]], "vrilles": [[1110.0, 1194.0, 180.0], [1266.0, 1350.0, 180.0]], "creux": [[1620.0, 1860.0, 0.85]],
+		"sauts": [[470.0, 18.0, 0.0], [936.0, 20.0, 0.0], [1950.0, 21.0, 0.0]],
+		"elans": [[33.0, 0.0], [114.0, 0.0], [234.0, 0.0], [336.0, 0.0], [435.0, 0.0], [546.0, 0.0], [660.0, 0.0], [780.0, 0.0], [900.0, 0.0], [1014.0, 0.0], [1095.0, 0.0], [1374.0, 0.0], [1485.0, 0.0], [1599.0, 0.0], [1866.0, 0.0], [1914.0, 0.0], [2040.0, 0.0]],
+		"barres": [[162.0, 198.0, -0.35], [576.0, 612.0, 0.35], [1026.0, 1056.0, -0.3], [2004.0, 2034.0, 0.3]], "anneaux": [1104.0, 1356.0],
+		"jetons": [[180.0, -0.35, 1.7], [276.0, -0.5, 1.1], [480.0, 0.0, 3.4], [594.0, 0.35, 1.7], [756.0, -0.5, 1.1], [946.0, 0.0, 3.4], [1002.0, 0.4, 1.1], [1230.0, 0.3, 1.1], [1720.0, -0.5, 1.1], [1961.0, 0.0, 3.6]],
+		"defis": [["vrille_bout", "ALLER AU BOUT", "finir", 0], ["vrille_temps", "EN MOINS DE 80 SECONDES", "temps", 80.0], ["vrille_jetons", "LES 10 JETONS EN UNE FOIS", "jetons", 0],
 			["vrille_figures", "5000 POINTS DE FIGURES", "figures", 5000], ["vrille_course", "GAGNER LA COURSE", "gagner", 0]],
-		"rivaux": [49.0, 52.0, 56.0]},
-	"tour": {"nom": "LE TOUR DU VIDE", "depart": Vector3(-216.0, 0.18, 8.0), "cap": 0.0, "tours": 3, "ligne": 27.0, "grille": 20.0, "ferme": true,
-		"trace": [[42, 0, 0.0, 0.0], [57, 90, 0.1, 0.2], [48, 0, 0.16, 0.0], [57, -90, 0.1, 0.2], [60, 0, 0.06, 0.0], [114, 180, 0.02, 1.0],
-			[36, 0, -0.02, 0.0], [150, 0, -0.02, 0.0, 360], [36, 0, -0.02, 0.0], [57, 90, -0.04, 0.3], [120, 0, -0.1, 0.0], [57, 90, -0.1, 0.2], [48, 0, 0.0, 0.0]],
-		"sauts": [[711.0, 15.0, 0.0]],
-		"elans": [[51.0, 0.0], [120.0, 0.0], [234.0, 0.35], [390.0, 0.0], [540.0, 0.0], [585.0, 0.0], [678.0, 0.0], [765.0, 0.0], [846.0, 0.0]],
-		"barres": [[216.0, 252.0, -0.35], [576.0, 600.0, 0.45]],
-		"anneaux": [414.0, 564.0], "ouvertures": [[6.0, 24.0, 1.0]],
+		"rivaux": [76.0, 80.0, 86.0]},
+	"tour": {"nom": "LE TOUR DES TOITS", "tours": 3, "ligne": 27.0, "grille": 20.0, "ferme": true, "depart_ici": Vector2(-150, 9),
+		"points": [[-1, -420, 9, 7.0], [-1, -420, -136, 12.0], [0, -71, -136, 12.0], [0, -71, 9, 6.5], [-1, -128, 9, 0.18], [-1, -205, 9, 0.18]],
+		"boucles": [], "vrilles": [], "creux": [[438.0, 516.0, 0.7]],
+		"sauts": [[561.0, 15.0, 0.0]],
+		"elans": [[60.0, 0.0], [150.0, 0.0], [222.0, 0.0], [330.0, 0.3], [432.0, 0.0], [528.0, 0.0], [630.0, 0.0], [768.0, 0.0], [870.0, 0.0]],
+		"barres": [[96.0, 132.0, -0.35], [648.0, 678.0, 0.4]], "anneaux": [0.0, -1.0], "ouvertures": [[6.0, 24.0, 1.0]],
 		"jetons": [],
 		"defis": [["tour_bout", "FINIR LES 3 TOURS", "finir", 0], ["tour_temps", "UN TOUR EN MOINS DE 34 SECONDES", "tour", 34.0],
 			["tour_figures", "3000 POINTS DE FIGURES", "figures", 3000], ["tour_course", "GAGNER LA COURSE", "gagner", 0]],
@@ -81,15 +76,8 @@ var _t := 0.0
 var _astres: Array = []                  # les étoiles des portiques : [noeud, défi]
 
 
-static func arrivee() -> Vector3:
-	return Vector3(207.5, Cite.niveaux()[RANG] + 0.18, -(RANG * Cite.PAS + Cite.RUE * 0.5))
-
-
 static func tracer(nom_: String) -> Piste:
-	var d: Dictionary = CIRCUITS[nom_].duplicate()
-	if not d.get("ferme", false):
-		d["arrivee"] = arrivee()
-	return Piste.new(d)
+	return Piste.new(CIRCUITS[nom_])
 
 
 func depart() -> Vector3:
@@ -107,7 +95,7 @@ func construire(e: Envers, quoi: String) -> void:
 	defis = c.defis
 	tours = c.tours
 	liste_jetons = c.jetons
-	piste = tracer(id)
+	piste = Plan.pistes[id]
 	_chaussee()
 	_seuils()
 	_plaques()
@@ -199,8 +187,15 @@ func _seuils() -> void:
 		bords.append([piste.point(0.0, -1.0), piste.point(0.0, 1.0), -piste.avant[0]])
 		bords.append([piste.point(piste.longueur, -1.0), piste.point(piste.longueur, 1.0), piste.avant[piste.n - 1]])
 	for b in bords:
-		var d: Vector3 = (b[2] as Vector3).slide(Vector3.UP).normalized() * 3.2 - Vector3.UP * 0.21
-		var q := [b[0], b[1], b[1] + d, b[0] + d]
+		# le biseau descend jusqu'au vrai sol, d'autant plus long que la route est haute
+		var dir := (b[2] as Vector3).slide(Vector3.UP).normalized()
+		var bas := []
+		for k in 2:
+			var p: Vector3 = b[k]
+			var long := clampf((p.y - Cite.sol(p.x + dir.x * 3.2, p.z + dir.z * 3.2)) * 4.5, 3.2, 9.0)
+			var f := p + dir * long
+			bas.append(Vector3(f.x, minf(Cite.sol(f.x, f.z) - 0.06, p.y - 0.03), f.z))
+		var q := [b[0], b[1], bas[1], bas[0]]
 		if (q[1] - q[0]).cross(q[2] - q[0]).y > 0.0:
 			q.reverse()
 		for t in [0, 1, 2, 0, 2, 3]:
@@ -287,10 +282,16 @@ func _supports() -> void:
 			var sens := 1.0 if piste.courbe[int(d / Piste.PAS)] >= 0.0 else -1.0
 			for essai in [sens, -sens]:
 				var lat: Vector3 = (r[2] as Vector3).slide(Vector3.UP).normalized() * essai
-				var p: Vector3 = r[0] + lat * (Piste.LARGE + 2.6)
+				var p: Vector3 = r[0] + lat * (Piste.LARGE + 3.4)
 				p.y = piste.point(d, essai).y - 1.6
-				if _mat_libre(p):
-					_tige(p, p - Vector3(0, 170.0, 0), 0.9, acier, lat)
+				if Cite.dans_ilot(p.x, p.z) and Cite.sol(p.x, p.z) < p.y:
+					# entre deux immeubles : une console plantée dans la façade
+					_tige(r[0] - r[3] * 1.8, p - Vector3(0, 1.2, 0), 0.5, acier)
+					_tige(r[0] - r[3] * 1.8, p - Vector3(0, 5.0, 0), 0.35, acier)
+					break
+				var bas := Cite.sol(p.x, p.z) - 1.5
+				if _mat_libre(p) and p.y > bas + 2.0 and Plan.route_en(p.x, p.z)[0] > 7.0:
+					_tige(p, Vector3(p.x, bas, p.z), 0.9, acier, lat)
 					_tige(r[0] - r[3] * 1.8 + lat * 2.0, p - Vector3(0, 1.2, 0), 0.5, acier)
 					break
 		d += 48.0
@@ -414,7 +415,7 @@ func _jetons() -> void:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = _mm
 	n.material_override = _lueur(OR, 2.6)
-	n.custom_aabb = AABB(Vector3(-100, -300, -1000), Vector3(600, 400, 1100))
+	n.custom_aabb = AABB(Vector3(-1000, -500, -1600), Vector3(2000, 800, 2000))
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	_tourner_jetons()
@@ -494,6 +495,10 @@ func vivre(dt: float, p: Vector3) -> bool:
 				_avant_s = 0.0 if s < 12.0 else s
 			_sol_s = s
 		elif en_route:
+			# en pleine course, tomber de la route ramène dessus ; à pied, ou sorti au ras du sol, on la quitte
+			if phase == "course" and heros.skate.sur and dessus < -2.0 and (piste.ferme or s < piste.longueur - 12.0):
+				relever()
+				return true
 			_quitter()
 	if not en_route:
 		if phase == "fini" and bilan_t <= 0.0:
@@ -576,7 +581,7 @@ func _partir() -> void:
 	_pris = {}
 	Bruits.jouer(heros, "depart", heros.global_position)
 	if not duel:
-		envers.monde.interface.annoncer(nom, Envers.CYAN, "%d TOURS" % tours if piste.ferme else "%d MÈTRES DE DESCENTE" % int(depart().y - arrivee().y))
+		envers.monde.interface.annoncer(nom, Envers.CYAN, "%d TOURS" % tours if piste.ferme else "%d MÈTRES DE DESCENTE" % int(depart().y - piste.pos[piste.n - 1].y))
 
 
 ## Course contre les adversaires : tout le monde sur la grille, trois secondes, partez

@@ -34,7 +34,7 @@ float trou(vec2 p, float mis) {
 	return smoothstep(r, r * 0.62, length(d) + b * r * 1.5);
 }
 void fragment() {
-	vec4 q = quartier(pm.z);
+	vec4 q = quartier(pm);
 	float mis = misere(pm);
 	float x = UV.x, l = UV2.x, k = UV2.y;
 	float pres = smoothstep(75.0, 35.0, length(VERTEX));   // le détail fin s'efface au loin
@@ -47,8 +47,8 @@ void fragment() {
 	vec3 n = texture(rel, uv).rgb;
 	vec3 o = texture(orm, uv).rgb;
 	// chaque portion a été refaite à une époque différente : teinte et grain changent d'un tronçon à l'autre
-	float tz = pm.z + bruit(vec2(pm.x * 0.8, pm.z * 0.05)) * 1.1;
-	float por = hach(vec2(floor(tz / 23.0), floor(pm.x / 40.0) + 3.0));
+	float tz = UV.y + bruit(vec2(UV.x * 0.8, UV.y * 0.05)) * 1.1;
+	float por = hach(vec2(floor(tz / 23.0), floor(l * 3.0) + 3.0));
 	c *= mix(vec3(0.62, 0.64, 0.68), vec3(1.25, 1.2, 1.12), por);
 	float joint = smoothstep(0.045, 0.0, (0.5 - abs(fract(tz / 23.0) - 0.5)) * 23.0);
 	// rustines de goudron aux bords coulés
@@ -62,8 +62,8 @@ void fragment() {
 	float coule = ru * smoothstep(0.1, 0.03, abs(rb + 0.02));
 	c = mix(c, c * (0.38 + 0.4 * hach(rc + 7.0)), rust);
 	// tranchée rebouchée, tout le long d'un tronçon : l'eau et les câbles passent dessous
-	float th = hach(vec2(floor(pm.z / 64.0), floor(pm.x / 30.0) + 40.0));
-	float tx = abs(x - (th - 0.5) * l * 1.1 + (bruit(vec2(pm.z * 0.4, 1.0)) - 0.5) * 0.12) - 0.42;
+	float th = hach(vec2(floor(UV.y / 64.0), floor(l * 3.0) + 40.0));
+	float tx = abs(x - (th - 0.5) * l * 1.1 + (bruit(vec2(UV.y * 0.4, 1.0)) - 0.5) * 0.12) - 0.42;
 	float tr = step(0.38, fract(th * 7.0)) * step(5.0, k);
 	float tranche = tr * smoothstep(0.03, -0.02, tx);
 	coule = max(coule, tr * smoothstep(0.07, 0.02, abs(tx)) * 0.9);
@@ -86,9 +86,9 @@ void fragment() {
 	// taches d'huile, traces de gomme
 	vec2 hc = floor(pm.xz / 3.7), hf = (fract(pm.xz / 3.7) - 0.5) * 3.7 - (hach2(hc + 50.0) - 0.5) * 1.8;
 	float huile = step(hach(hc + 33.0), 0.22) * smoothstep(0.75, 0.15, length(hf) + (g2 - 0.5) * 0.9);
-	float gx = (th - 0.5) * 3.0 + sin(pm.z * 0.07 + th * 20.0) * 1.3;
-	float gz = pm.z / 31.0 + th * 9.0, gf = fract(gz);
-	float gomme = max(trait(x, gx - 0.8, 0.09), trait(x, gx + 0.8, 0.09) * 0.7) * step(0.55, hach(vec2(floor(gz), floor(pm.x / 30.0) + 70.0))) * smoothstep(0.1, 0.35, gf) * smoothstep(0.72, 0.5, gf) * (0.5 + 0.7 * a.g * 4.0) * step(5.0, k);
+	float gx = (th - 0.5) * 3.0 + sin(UV.y * 0.07 + th * 20.0) * 1.3;
+	float gz = UV.y / 31.0 + th * 9.0, gf = fract(gz);
+	float gomme = max(trait(x, gx - 0.8, 0.09), trait(x, gx + 0.8, 0.09) * 0.7) * step(0.55, hach(vec2(floor(gz), floor(l * 3.0) + 70.0))) * smoothstep(0.1, 0.35, gf) * smoothstep(0.72, 0.5, gf) * (0.5 + 0.7 * a.g * 4.0) * step(5.0, k);
 	c *= 1.0 - 0.62 * max(huile, gomme * 0.8);
 	// pavés dans le vieux quartier
 	float pv = smoothstep(0.4, 0.6, q.w);

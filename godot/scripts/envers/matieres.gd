@@ -3,6 +3,7 @@ extends RefCounted
 ## Matières réalistes de la ville du dessous. Les modèles (assets/cite/modeles) nomment leurs matières ; ici chacune devient un vrai
 ## matériau : photo CC0 (ambientCG) avec relief et rugosité, vitre avec pièce derrière, façade de nuit, néon, écran.
 
+const SOL := "res://assets/textures/terrain/%s_%s.webp"
 const TEX := "res://assets/cite/tex/%s_%s.jpg"
 const ROBOT := "res://assets/cite/robots/%s.glb"
 const MODELE := "res://assets/cite/modeles/%s.glb"
@@ -48,6 +49,7 @@ const PHOTOS := {
 	"tole_b": ["tole", 2.4, Color(0.2, 0.36, 0.46), 1.3, 1.0, 0.2, 1.0, 0.0],
 	"tole_v": ["tole", 2.4, Color(0.3, 0.42, 0.26), 1.3, 1.0, 0.2, 1.0, 0.0],
 	"laiton": ["acier", 1.4, Color(2.1, 1.45, 0.68), 0.5, 0.75, 0.9, 0.55, 0.0],
+	"rouge": ["peint", 2.2, Color(0.72, 0.075, 0.03), 0.7, 0.75, 0.0, 0.55, 0.0],
 	"carrosserie": ["peint", 6.0, Color(0.42, 0.05, 0.05), 0.2, 0.5, 0.0, 0.3, 0.8],
 }
 ## façades de tours : [mètres par motif, fenêtres par motif, force de la nuit, teinte]
@@ -277,6 +279,45 @@ static func mat(nom: String) -> Material:
 				s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 				s.alpha_scissor_threshold = 0.45
 				s.roughness = 0.6
+				r = s
+			"roche":
+				var s := ShaderMaterial.new()
+				s.shader = load("res://shaders/cite/roche.gdshader")
+				s.set_shader_parameter("coul", load(SOL % ["rock", "alb_h"]))
+				s.set_shader_parameter("rel", load(SOL % ["rock", "nrm_r"]))
+				s.set_shader_parameter("mousse", tex("mousse", "c"))
+				r = s
+			"terrain":
+				var s := ShaderMaterial.new()
+				s.shader = load("res://shaders/cite/terrain.gdshader")
+				for k in [["bois", "forestmoss"], ["herbe", "darkgrass"], ["terre", "dirt"], ["gravier", "gravel"], ["roche", "rock"]]:
+					s.set_shader_parameter(k[0] + "_c", load(SOL % [k[1], "alb_h"]))
+					s.set_shader_parameter(k[0] + "_n", load(SOL % [k[1], "nrm_r"]))
+				s.set_shader_parameter("neige_c", tex("neige", "c"))
+				r = s
+			"cristal", "glace":
+				var s := ShaderMaterial.new()
+				s.shader = load("res://shaders/cite/cristal.gdshader")
+				if nom == "glace":
+					s.set_shader_parameter("profond", Color(0.03, 0.12, 0.24))
+					s.set_shader_parameter("clair", Color(0.5, 0.8, 1.0))
+					s.set_shader_parameter("force", 0.55)
+					s.set_shader_parameter("bat", 0.0)
+				r = s
+			"champi_pied", "champi_chapeau", "lamelle":
+				var s := ShaderMaterial.new()
+				s.shader = load("res://shaders/cite/champi.gdshader")
+				s.set_shader_parameter("genre", {"champi_pied": 0.0, "champi_chapeau": 1.0, "lamelle": 2.0}[nom])
+				r = s
+			"herbe", "roseau", "feuille_b", "bambou":
+				var s := ShaderMaterial.new()
+				s.shader = load("res://shaders/cite/brin.gdshader")
+				var d: Array = {"herbe": [Color(0.06, 0.1, 0.045), Color(0.46, 0.55, 0.26), Color.BLACK, 1.0], "roseau": [Color(0.02, 0.06, 0.06), Color(0.1, 0.34, 0.3), Color(0.15, 1.0, 0.75), 1.0],
+					"feuille_b": [Color(0.12, 0.2, 0.06), Color(0.26, 0.38, 0.12), Color.BLACK, 0.12], "bambou": [Color(0.13, 0.24, 0.09), Color(0.27, 0.36, 0.13), Color.BLACK, 0.12]}[nom]
+				s.set_shader_parameter("pied", d[0])
+				s.set_shader_parameter("pointe", d[1])
+				s.set_shader_parameter("lueur", d[2])
+				s.set_shader_parameter("vent", d[3])
 				r = s
 			"ecorce":
 				var s := StandardMaterial3D.new()

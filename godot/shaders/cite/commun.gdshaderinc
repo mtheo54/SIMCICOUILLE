@@ -10,12 +10,14 @@ float bruit(vec2 p) {
 }
 float nuage(vec2 p) { return bruit(p) * 0.5 + bruit(p * 2.1 + 5.0) * 0.28 + bruit(p * 4.7 + 9.0) * 0.22; }
 
-float bande(float z, float a, float b) { return smoothstep(-a + 18.0, -a - 18.0, z) * smoothstep(-b - 18.0, -b + 18.0, z); }
-// x mousse (jardins), y neige (quartier gelé), z rouille (ateliers), w encens (vieux quartier)
-vec4 quartier(float z) { return vec4(bande(z, 448.0, 640.0), bande(z, 1024.0, 1232.0), bande(z, 640.0, 832.0), bande(z, 256.0, 448.0)); }
-
-// misère : les Bas-Fonds en entier, et les deux lisières de la ville
-float misere(vec3 p) { return max(bande(p.z, 832.0, 1024.0), smoothstep(120.0, 165.0, abs(p.x)) * 0.6 * (1.0 - bande(p.z, 1024.0, 1300.0))); }
+// la carte de la ville (voir Plan.image_quartiers et image_misere), posée à plat sur ses deux kilomètres
+global uniform sampler2D cite_carte : repeat_disable, filter_linear;
+global uniform sampler2D cite_misere : repeat_disable, filter_linear;
+vec2 sur_carte(vec3 p) { return (p.xz + vec2(1000.0, 1560.0)) / vec2(2000.0, 1860.0); }
+// x mousse (jardins, bois), y neige (quartier gelé, toundra), z rouille (ateliers, canyon), w encens (vieux quartier)
+vec4 quartier(vec3 p) { return textureLod(cite_carte, sur_carte(p), 0.0); }
+// misère : les Bas-Fonds, un peu le cimetière des machines
+float misere(vec3 p) { return textureLod(cite_misere, sur_carte(p), 0.0).r; }
 
 // rides de la pluie dans les flaques
 vec2 rides(vec2 p, float t) {

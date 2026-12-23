@@ -261,38 +261,49 @@ Une vraie ville réaliste, de nuit, bâtie sur une pente : on y circule libremen
   joue le trajet : la pesanteur se retourne dans la cabine, la vue bascule, puis « en bas » est redevenu le bas.
 - **La pesanteur** : le héros porte son repère, `Heros.grav` (colonne y = son « haut »). Elle ne tourne que pendant le trajet.
   Quand on ajoute du code au héros ou au skate : `grav * v` pour passer au monde, `grav.transposed() * v` pour en revenir.
-- **La ville** (`cite.gd`) : posée 1500 m sous le monde du dessus, dans la même scène, construite à la première descente
-  puis gardée. `Envers.avancer(ms)` la bâtit par morceaux derrière l'écran noir, sans figer le jeu. 7 avenues qui plongent, 20 rues à plat, 6 × 19 îlots en terrasse, 227 m de dénivelé, 1110 lampes.
-  `Cite.sol(x, z)` donne la chaussée, `Cite.sol_net(x, z)` le trottoir ou la terrasse.
-  `Cite.QUARTIERS` : centre néon, vieux quartier, jardins noyés, ateliers, **les Bas-Fonds**, quartier gelé, belvédère
-  (ambiance, brume, météo).
+- **La ville du dessous est un monde ouvert** : 2 km sur 1,9 km, 234 m de dénivelé, 1500 m sous le monde du dessus, dans la même scène.
+  Sept quartiers posés de travers sur la pente et six biomes entre eux, reliés par quinze routes. Construite à la première descente puis
+  gardée : `Envers.avancer(ms)` la bâtit par morceaux derrière l'écran noir (environ 9 s).
+  - `plan.gd` (classe `Plan`, tout en statique) : le dessin. Relief (`alt`, un point tous les 5 m), biomes (`LIEUX` : niveau des robots, nom, couleurs,
+    brume, météo ; 0 à 6 quartiers, 7 à 12 nature), quartiers (`VILLES` : place, angle, avenues, marches), `ROUTES`. Déplacer un quartier, une route ou
+    un circuit se fait ici ou dans `RouteSkate.CIRCUITS`, tout le reste suit. `Plan.en(quartier, x, z, h)` passe du repère d'un quartier à celui de la ville.
+    `tools/essais/plan.tscn` dessine la carte sans rien bâtir.
+  - `secteur.gd` (`Secteur`) : un quartier dans son propre repère : avenues, rues, îlots, crasse. `nature.gd` (`Nature`) : terrain par plaques de 100 m,
+    semis par biome (`SEMIS`), routes de campagne, clairières, monuments. `cite.gd` (`Cite`) : assemble tout, plus l'observatoire et l'horizon.
+  - `Cite.sol(x, z)` donne le sol partout (chaussée, route ou terrain), `Cite.sol_net` le trottoir ou la terrasse, `Cite.zone(x, z)` le lieu.
+  - Biomes : bois luisant (champignons géants), collines aux cerisiers, cimetière des machines, canyon de rouille, toundra bleue, champ de cristal.
+    Modèles faits par `tools/cite/nature.py` (Blender), matières `terrain`, `roche`, `cristal`, `champi`, `brin` dans `shaders/cite/`.
+  - **Carte** : la touche « carte » ouvre celle du dessous quand on y est ; une petite carte reste à l'écran (`HudMonde._radar`, `_carte_dessous`).
+    Un lieu pas encore visité s'y appelle « ??? ».
 - **La crasse** : la chaussée s'use toute seule (`rue.gdshader` : tronçons d'âges différents, rustines, tranchées, faïençage,
-  nids-de-poule, taches). `Cite._salir_avenue`, `_salir_traverse`, `_ruelle` et `_murs` posent bouches d'égout, vapeur, tags,
+  nids-de-poule, taches). `Secteur._salir_avenue`, `_salir_traverse`, `_ruelle` et `_murs` posent bouches d'égout, vapeur, tags,
   affiches, déchets ; `_devanture` et `_gargote` les chevalets, bannières et terrasses des restaurants. `misere(p)` (shader)
-  dit où la ville est pauvre : les Bas-Fonds et les deux lisières. Tirages à part (`sale`) : on peut salir sans déplacer la ville.
+  dit où la ville est pauvre (image tirée du plan). Tirages à part (`sale`) : on peut salir sans déplacer la ville.
 - **Matières** (`matieres.gd`) : les modèles nomment leurs matières, `Matieres.habiller` les remplace (photo, vitre avec pièce
   derrière, façade de nuit, néon, écran). `cite_pluie` (paramètre global de shader) mouille le sol : 1 en bas, 0 en haut.
 - **Circuits de skate** (`route_skate.gd`, géométrie dans `piste.gd`) : routes suspendues, chacune décrite dans `RouteSkate.CIRCUITS` (tracé, sauts,
-  élans, barres, jetons, défis, adversaires). **La Vrille** : descente de 1,3 km, de l'esplanade de l'ascenseur aux Bas-Fonds. **Le Tour du Vide** :
-  circuit fermé en trois tours, à l'autre bout de la première rue. Tant que `en_route` est vrai, la route impose `heros.haut_vise` (on roule tête en
+  élans, barres, jetons, défis, adversaires). **La Vrille** : 2,2 km, de l'esplanade de l'ascenseur au Belvédère, entre les tours du Centre, dans le canyon,
+  la tête en bas au-dessus des Ateliers, puis une boucle dans la toundra. **Le Tour des Toits** : circuit fermé de 921 m en trois tours, Centre et cerisiers.
+  Le tracé est une suite de points (`points`, dans le repère d'un quartier ou de la ville) ; `Piste` arrondit, suit le relief et tranche les collines.
+  Tomber de la route en pleine course ramène dessus. Tant que `en_route` est vrai, la route impose `heros.haut_vise` (on roule tête en
   bas), rattrape les chutes et tient le chrono. La planche suit la surface calculée de la piste, pas les triangles : c'est ce qui l'empêche de décoller.
 - **Courses** : passer le portique lance le chrono, seul ; « agir » au départ lance une course contre trois adversaires (`rival.gd`), qui avancent le
   long de la piste au temps donné par `rivaux`. Un défi réussi donne une étoile, gardée dans la sauvegarde ; elles ne comptent pas encore dans la complétion.
-  Contrôles : `lance.py rt` (un pilote automatique fait les deux circuits) et `sk1`.
+  Contrôles : `lance.py rt` (un pilote automatique fait les deux circuits), `PART=geo` pour ce qui gêne le passage, et `sk1`. `profil.tscn` écrit pente et courbe, pour placer sauts et jetons.
 - **Circulation** (`circulation.gd`) : bus, taxis, voitures, camions et motos volants. On peut se poser sur le toit des bus lents.
-- **Descente** : franchir le départ lance un chrono jusqu'au belvédère (`descente_10`), 213 éclats cachés (`eclats_cite_2`).
+- **Descente** : franchir le départ lance un chrono jusqu'au belvédère (`descente_11`), 254 éclats cachés dans toute la carte (`eclats_cite_3`).
 - **Robots** (`robots/robot.gd`, corps dans `automate.gd` : pattes à deux os, pieds plantés au sol, éclatement en débris) :
   guetteur (drone à visée laser), limier (chien qui bondit), milicien (bouclier de face, canon chargé), tisseuse (araignée
   électrique). Ajouter une espèce : `Robot.MODELES`, un comportement `_nom`, un groupe dans `Rondes.GROUPES`.
-- **Patrouilles** (`robots/rondes.gd`) : un groupe par lieu autour du héros, retour après 4 min, plafond lié au réglage « monstres ».
+- **Patrouilles** (`robots/rondes.gd`) : des groupes en ville et dans chaque clairière de la nature, autour du héros, retour après 4 min, plafond lié au réglage « monstres ».
 - **Boss** (`Boss.FICHES_BAS`) : KAITAÏ-09, démolisseur de 17 m, dans le chantier des ateliers (`boss_colosse.gd`) : après
   quelques attaques il surchauffe et encaisse 1,7 fois plus. TETSURYŪ, dragon d'acier, sur le belvédère (`boss_chaine.gd`,
-  forme `dragon`) : rayon continu, missiles, charge. Marqués d'un crâne sur la jauge de descente ; retour après 10 min.
-- **Monsieur Lune, le boss secret** (rien ne le signale : pas de crâne sur la jauge, pas de quête) :
+  forme `dragon`) : rayon continu, missiles, charge. Marqués d'un crâne sur la carte ; retour après 10 min.
+- **Monsieur Lune, le boss secret** (rien ne le signale : pas de crâne sur la carte, pas de quête) :
   - *Au ciel* (`envers/lune.gd`) : un croissant pâle, minuscule (3,5°), au bout de l'avenue. `Envers.progres()` suit la tournée
     (deux crans par service, le neuvième avec la lanterne) ; il s'éveille un peu, grossit un peu, un disque du cadran de l'observatoire s'allume.
-  - *La lunette* (`Envers.regarder()`, `envers/lunette.gd`) : « agir » derrière la lunette de l'observatoire (`Cite.LUNE`, au bout de la
-    15e rue). On le voit de près, avec une phrase différente à chaque étape (`Lunette.TEXTES`). À neuf sur neuf, il nous emporte. Sans la lanterne, il ne se passe rien.
+  - *La lunette* (`Envers.regarder()`, `envers/lunette.gd`) : « agir » derrière la lunette de l'observatoire (`Cite.LUNE`, au bout d'une
+    route, à l'ouest du Belvédère). On le voit de près, avec une phrase différente à chaque étape (`Lunette.TEXTES`). À neuf sur neuf, il nous emporte. Sans la lanterne, il ne se passe rien.
   - *La face cachée* (`envers/face_cachee.gd`) : son arène, à 6 km de la ville (`FaceCachee.CENTRE`). Cratère bordé de dents, pesanteur
     0,55 (`Heros.pesanteur`), sept dents de pierre pour se cacher, yeux enterrés, statues qui se tournent et avancent quand elles sont
     hors champ. `Danger.face` : le sol est celui du cratère. `noir` éteint tout, `rage` rougit tout.
@@ -485,9 +496,9 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 
 ## Circulation de la ville du dessous
 - Après la construction, `Circulation` balaie chaque voie au gabarit d'un autobus et calcule un détour en hauteur au-dessus
-  de ce qui la coupe (gares, passerelles, antennes). Aucun véhicule ne traverse un bâtiment, y compris les tours du fond,
-  rangées entre les voies.
-- Une seule allure par voie, voies croisées étagées : les véhicules ne se traversent pas.
+  de ce qui la coupe (passerelles, collines, circuits). Aucun véhicule ne traverse un bâtiment. 162 voies, 92 km : avenues et rues de chaque quartier,
+  routes de campagne, trois grandes boucles rapides ; 869 véhicules et 13 autobus où l'on peut se poser. Loin du joueur, un véhicule ne bouge qu'une image sur huit.
+- Une seule allure par voie, voies croisées étagées. Contrôles : `lance.py voies`. Photos de tous les lieux : `lance.py --image vues VUES=tout` (`PERF=1` : images par seconde).
 - Le balancement suit le temps du jeu, pas l'horloge de la machine : c'était la cause du tremblement dans le film.
 
 ## Souffle de feu

@@ -1429,7 +1429,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	elif Touches.appui(e, "libre"):
 		basculer_libre()
-	elif Touches.appui(e, "carte") and not en_bas:
+	elif Touches.appui(e, "carte"):
 		if libre:
 			carte.visible = not carte.visible
 		else:

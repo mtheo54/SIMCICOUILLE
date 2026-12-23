@@ -18,7 +18,7 @@ void vertex() {
 }
 void fragment() {
 	vec4 c = texture(image, UV);
-	vec4 q = quartier(pm.z);
+	vec4 q = quartier(pm);
 	vec3 k = mix(c.rgb, vec3(pow(dot(c.rgb, vec3(0.3, 0.6, 0.1)), 0.6)), gris) * mix(teinte, autre, al * al * 0.8) * (0.65 + 0.7 * al);
 	float dessus = clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0, 1.0);
 	k = mix(k, vec3(0.75, 0.8, 0.88), q.y * smoothstep(0.1, 0.7, dessus + al * 0.4 - 0.2) * 0.85);

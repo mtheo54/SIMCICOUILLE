@@ -38,10 +38,9 @@ var cab_retour: Ascenseur
 var gare: Ascenseur                      # celui du village
 var voile: Ascenseur.Voile
 var cam: Camera3D
-var quartier := 0                        # quartier où se trouve le héros
+var quartier := 0                        # lieu où se trouve le héros (Plan.LIEUX)
 var visites := {}
-var _q := -1.0                           # fondu d'un quartier à l'autre
-var _decale := 0.0                       # mètres ajoutés à z pour choisir le quartier
+var _teintes: Array = []                 # couleurs du moment : brume, densité, nuages, ambiante
 var _ciel: ShaderMaterial
 var _chutes := {}                        # pluie, neige, braises, pollen : nuages de particules qui suivent le héros
 
@@ -108,29 +107,30 @@ func regler() -> void:
 		monde.cam.far = 3200.0
 	get_viewport().use_occlusion_culling = visible
 	monde._soleil.directional_shadow_max_distance = minf(monde._soleil.directional_shadow_max_distance, 150.0)
-	_q = -1.0
+	_teintes = []
 
 
-## Couleurs du quartier (fondues sur 40 m d'un quartier à l'autre) : ciel, brume, lumière
-func _ambiance(z: float) -> void:
-	var a := Cite.quartier(z + 20.0)
-	var b := Cite.quartier(z - 20.0)
-	var u := 0.0
-	if a != b:
-		u = snappedf(clampf((-float(Cite.QUARTIERS[b][0]) * Cite.PAS - z) / 40.0 + 0.5, 0.0, 1.0), 0.02)
-	var cle := a + u
-	if absf(cle - _q) < 0.001:
+## Couleurs du lieu : ciel, brume, lumière ; elles glissent en deux secondes vers celles de l'endroit où l'on est
+func _ambiance(p: Vector3, dt := 0.0) -> void:
+	var l: Array = Plan.LIEUX[Cite.zone(p.x, p.z)]
+	if dt <= 0.0 or _teintes.is_empty():
+		_teintes = [l[5], l[6], l[7], l[8]]
+	elif _teintes[0] == l[5] and _teintes[3] == l[8]:
 		return
-	_q = cle
-	var qa: Array = Cite.QUARTIERS[a]
-	var qb: Array = Cite.QUARTIERS[b]
-	var brume := (qa[5] as Color).lerp(qb[5], u)
-	env.fog_light_color = brume
-	env.fog_density = lerpf(qa[6], qb[6], u)
-	env.ambient_light_color = (qa[8] as Color).lerp(qb[8], u)
-	_ciel.set_shader_parameter("brume", brume)
-	_ciel.set_shader_parameter("lueur", (qa[7] as Color).lerp(qb[7], u))
-	_ciel.set_shader_parameter("couvert", 0.55 if b != 6 else lerpf(0.55, 0.42, u))
+	else:
+		var k := minf(dt * 1.6, 1.0)
+		_teintes[0] = (_teintes[0] as Color).lerp(l[5], k)
+		_teintes[1] = lerpf(_teintes[1], l[6], k)
+		_teintes[2] = (_teintes[2] as Color).lerp(l[7], k)
+		_teintes[3] = (_teintes[3] as Color).lerp(l[8], k)
+		if absf((_teintes[3] as Color).v - (l[8] as Color).v) < 0.002 and absf((_teintes[0] as Color).b - (l[5] as Color).b) < 0.001:
+			_teintes = [l[5], l[6], l[7], l[8]]
+	env.fog_light_color = _teintes[0]
+	env.fog_density = _teintes[1]
+	env.ambient_light_color = _teintes[3]
+	_ciel.set_shader_parameter("brume", _teintes[0])
+	_ciel.set_shader_parameter("lueur", _teintes[2])
+	_ciel.set_shader_parameter("couvert", 0.5)
 
 
 func _particules() -> void:
@@ -168,6 +168,10 @@ func _particules() -> void:
 		ma.albedo_color = d[1]
 		ma.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y if d[0] == "pluie" else BaseMaterial3D.BILLBOARD_ENABLED
 		ma.billboard_keep_scale = true
+		# une goutte juste devant l'œil s'efface, sinon elle barre tout l'écran
+		ma.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		ma.distance_fade_min_distance = 2.0 if d[0] == "pluie" else 0.4
+		ma.distance_fade_max_distance = 6.0 if d[0] == "pluie" else 1.6
 		if d[0] in ["braises", "pollen"]:
 			ma.emission_enabled = true
 			ma.emission = d[1]
@@ -209,7 +213,7 @@ func avancer(ms: float) -> void:
 	_cout += (Time.get_ticks_usec() - t0) / 1000.0
 	if _etapes.is_empty():
 		construit = true
-		print("ville du dessous construite en %d ms (%d m de dénivelé, %d lampes)" % [_cout, int(-Cite.niv[Cite.RANGS]), cite.lampes.size()])
+		print("ville du dessous construite en %d ms (%d m de dénivelé, %d lampes)" % [_cout, int(-Cite.BELVEDERE.y), cite.lampes.size()])
 
 
 var _etoiles_skate := {}
@@ -238,10 +242,9 @@ func _circuler() -> void:
 
 func _finir() -> void:
 	cab_depart = _cabine(PORTE, "village")
-	var y := Cite.niv[Cite.RANGS]
-	var z := -(Cite.RANGS * Cite.PAS + Cite.RUE) - 8.4
-	cab_retour = _cabine(Vector3(-9.0, y + 0.16, z), "depart")
-	cab_village = _cabine(Vector3(9.0, y + 0.16, z), "village")
+	var b := Cite.BELVEDERE + Vector3(0, 0, 53.6)
+	cab_retour = _cabine(b + Vector3(-9.0, 0, 0), "depart")
+	cab_village = _cabine(b + Vector3(9.0, 0, 0), "village")
 	_semer_eclats()
 	_particules()
 	lune = Lune.new()
@@ -270,16 +273,19 @@ func _semer_eclats() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	for r in cite.rails:
-		if rng.randf() < 0.3 and (r[0] as Vector3).distance_to(r[1]) > 6.0:
+		if rng.randf() < 0.14 and (r[0] as Vector3).distance_to(r[1]) > 6.0:
 			_eclats.append((r[0] as Vector3).lerp(r[1], 0.5) + Vector3(0, 0.9, 0))
-	for r in Cite.RANGS:
-		for k in 3:
-			var x: float = Cite.AVENUES[rng.randi_range(1, 5)][0]
-			var z := -(r * Cite.PAS + Cite.RUE) - rng.randf_range(4.0, 9.0)
-			_eclats.append(Vector3(x + (rng.randf_range(-3.0, 3.0) if x != 0.0 else 7.0), Cite.pente(z) + rng.randf_range(2.6, 4.2), z))
+	for s in cite.secteurs:
+		for r in s.rangs:
+			for k in 2:
+				var a: Array = s.avenues[rng.randi_range(0, s.avenues.size() - 1)]
+				var z := -(r * Plan.RANG + Plan.RUE) - rng.randf_range(4.0, 9.0)
+				_eclats.append(Plan.en(s.num, float(a[0]) + (rng.randf_range(-3.0, 3.0) if a[0] != 0.0 else 7.0), z, rng.randf_range(2.6, 4.2)))
 	for p in cite.places:
-		if rng.randf() < 0.5:
-			_eclats.append((p[0] as Vector3) + Vector3(rng.randf_range(-3, 3), rng.randf_range(1.2, 3.5), rng.randf_range(-3, 3)))
+		if rng.randf() < 0.32:
+			var q := (p[0] as Vector3) + Vector3(rng.randf_range(-3, 3), rng.randf_range(1.2, 3.5), rng.randf_range(-3, 3))
+			q.y = maxf(q.y, Cite.sol(q.x, q.z) + 1.0)
+			_eclats.append(q)
 	_mm_eclats = MultiMesh.new()
 	_mm_eclats.transform_format = MultiMesh.TRANSFORM_3D
 	var m := PrismMesh.new()
@@ -344,26 +350,21 @@ func _physics_process(dt: float) -> void:
 	var p := to_local(heros.global_position)
 	profondeur = maxf(-p.y, 0.0)
 	if _rouler(dt, p):
-		_ambiance(p.z)
+		_ambiance(p, dt)
 		_quartier(p)
 		_invites()
 		_suivre_skate(dt)
 		return
 	# dernier endroit sûr, pour repartir après une chute dans le vide
 	_sur_t -= dt
-	if heros.au_sol and _sur_t <= 0.0 and heros.get_floor_normal().y > 0.8 and p.y > Cite.sol(p.x, p.z) - 3.0 and absf(p.x) < 205.0:
+	if heros.au_sol and _sur_t <= 0.0 and heros.get_floor_normal().y > 0.8 and absf(p.y - Cite.sol(p.x, p.z)) < 3.0:
 		_sur_t = 0.4
 		_sur = p
-	if p.y < Cite.pente(p.z) - 45.0:
+	if p.y < Cite.sol(p.x, p.z) - 30.0 or p.y < Cite.BELVEDERE.y - 95.0:
 		relever()
 		return
-	# la cour du colosse est à cheval sur deux quartiers : tout le combat se passe dans la lumière des ateliers
-	var cour := absf(p.x - Cite.CHANTIER.x) < 28.0 and absf(p.z - Cite.CHANTIER.z) < 38.0
-	_decale = move_toward(_decale, -48.0 if cour else 0.0, dt * 40.0)
-	p.z += _decale
-	_ambiance(p.z)
+	_ambiance(p, dt)
 	_quartier(p)
-	p.z -= _decale
 	_course(dt, p)
 	_ramasser(p)
 	_invites()
@@ -386,16 +387,17 @@ func _rouler(dt: float, p: Vector3) -> bool:
 
 ## Changement de quartier : son nom s'affiche ; la pluie, la neige ou les braises restent autour du héros
 func _quartier(p: Vector3) -> void:
-	var q := Cite.quartier(p.z)
+	var q := Cite.zone(p.x, p.z)
 	if q != quartier:
 		quartier = q
 	# pendant un combat de boss, le nom du quartier attend : il ne couvre pas celui du boss
-	if not visites.has(q) and not heros.face_boss and _decale == 0.0:
+	if not visites.has(q) and not heros.face_boss:
 		visites[q] = true
-		var l: Array = Cite.QUARTIERS[q]
+		var l: Array = Plan.LIEUX[q]
 		Bruits.jouer(heros, "gemme", heros.global_position, 0.75, 4.0)
 		monde.interface.annoncer(l[1], l[3], l[2])
-	var actifs: Array = [["pluie"], ["pluie", "petales"], ["pluie", "pollen"], ["braises"], ["pluie", "cendres"], ["neige"], ["pluie"]][q]
+	var actifs: Array = [["pluie"], ["pluie", "petales"], ["pluie", "pollen"], ["braises"], ["pluie", "cendres"], ["neige"], ["pluie"],
+		["pluie", "pollen"], ["petales"], ["cendres"], ["braises"], ["neige"], ["pluie", "pollen"]][q]
 	var o := heros.global_position + Vector3(0, 5.0, 0) + heros.velocity.limit_length(40.0) * 0.5
 	for k in _chutes:
 		var g: GPUParticles3D = _chutes[k]
@@ -420,16 +422,18 @@ func _orage(dt: float) -> void:
 
 
 func _course(dt: float, p: Vector3) -> void:
-	if phase == "pret" and p.z < -Cite.RUE - 1.0:
-		if p.z < -60.0:
+	if phase == "pret" and p.z < -Plan.RUE - 1.0:
+		if p.z < -60.0 or absf(p.x) > 210.0:
 			phase = "libre"                 # parti autrement : pas de chrono
 			return
 		phase = "course"
 		chrono = 0.0
 	if phase == "course":
 		chrono += dt
-		if p.z <= -(Cite.RANGS * Cite.PAS):
+		if quartier == 6 and Plan.ville(p.x, p.z) == 6:
 			_arriver()
+		elif chrono > 300.0:
+			phase = "libre"                 # parti se promener
 
 
 func _ramasser(p: Vector3) -> void:
@@ -816,7 +820,7 @@ func entrer() -> void:
 	_clair_de_ville()
 	compter()
 	regler()
-	_ambiance(0.0)
+	_ambiance(Vector3.ZERO)
 
 
 func _clair_de_ville() -> void:
@@ -917,7 +921,7 @@ func _trajet() -> void:
 			var roulis := PI * (1.0 - smoothstep(0.1, 0.36, u))
 			cam.position = p
 			cam.basis = Basis.looking_at((vise - p).normalized(), Vector3.UP) * Basis(Vector3(0, 0, 1), roulis)
-			_ambiance(p.z)
+			_ambiance(p)
 		monde.interface.trajet = t / duree
 		if not fondu and t > 0.05:
 			fondu = true

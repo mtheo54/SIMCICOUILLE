@@ -38,7 +38,7 @@ void fragment() {
 	c *= mix(1.0, 0.72 + 0.5 * g, crasse);
 	float r = clamp(o.g * rugueux + sale * 0.15, 0.04, 1.0);
 	float m = o.b * metal;
-	vec4 q = quartier(pm.z) * (1.0 - nu);
+	vec4 q = quartier(pm) * (1.0 - nu);
 	// misère : murs plus noirs, boue et poussière au sol
 	float mis = misere(pm) * (1.0 - nu);
 	c *= 1.0 - mis * 0.4 * smoothstep(0.2, 0.55, coul_ + g * 0.25) * (1.0 - haut);

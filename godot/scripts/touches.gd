@@ -169,6 +169,9 @@ static func nom_code(code: int) -> String:
 		k = DisplayServer.keyboard_get_label_from_physical(code)
 		if k == 0:
 			k = code
+	const SIGNES := {KEY_COMMA: ",", KEY_SEMICOLON: ";", KEY_PERIOD: ".", KEY_COLON: ":", KEY_EXCLAM: "!", KEY_SLASH: "/", KEY_MINUS: "-", KEY_EQUAL: "="}
+	if SIGNES.has(k):
+		return "« %s »" % SIGNES[k]
 	return OS.get_keycode_string(k).to_upper()
 
 

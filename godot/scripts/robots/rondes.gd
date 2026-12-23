@@ -5,7 +5,7 @@ extends Menaces
 
 const RETOUR := 240.0                    # avant qu'une patrouille revienne
 const RETOUR_BOSS := 600.0
-## par quartier : groupes possibles
+## par lieu (Plan.LIEUX) : groupes possibles
 const GROUPES := [
 	[["guetteur", "guetteur"], ["milicien", "guetteur"], ["limier", "limier"]],
 	[["limier", "limier", "limier"], ["milicien", "limier"], ["guetteur", "guetteur", "guetteur"]],
@@ -13,7 +13,13 @@ const GROUPES := [
 	[["tisseuse", "guetteur"], ["milicien", "milicien"], ["tisseuse", "limier"]],
 	[["limier", "limier", "limier", "limier"], ["tisseuse", "limier"], ["guetteur", "guetteur", "milicien"], ["tisseuse", "tisseuse"]],
 	[["milicien", "milicien", "guetteur"], ["limier", "limier", "limier"], ["tisseuse", "guetteur", "guetteur"]],
-	[["milicien", "limier", "limier"]],
+	[["milicien", "limier", "limier"], ["guetteur", "guetteur", "milicien"]],
+	[["tisseuse"], ["limier", "limier", "limier"], ["guetteur", "guetteur"], ["tisseuse", "guetteur"]],
+	[["limier", "limier"], ["guetteur", "guetteur"], ["milicien", "limier"]],
+	[["tisseuse", "tisseuse"], ["limier", "limier", "limier", "limier"], ["milicien", "tisseuse"], ["guetteur", "guetteur", "guetteur"]],
+	[["limier", "limier", "limier"], ["milicien", "milicien"], ["tisseuse", "limier"], ["guetteur", "guetteur", "limier"]],
+	[["milicien", "milicien", "guetteur"], ["limier", "limier", "limier", "limier"], ["tisseuse", "guetteur"]],
+	[["guetteur", "guetteur", "guetteur"], ["tisseuse"], ["limier", "limier"]],
 ]
 
 var envers: Envers
@@ -29,7 +35,7 @@ func installer(e: Envers) -> void:
 	heros = e.heros
 	combat = e.monde.combat
 	magie = combat.magie
-	repaires = {"colosse": e.to_global(Cite.CHANTIER), "dragon": e.to_global(Vector3(0, Cite.niv[Cite.RANGS] + Cite.BORD, -(Cite.RANGS * Cite.PAS + Cite.RUE) - 62.0))}
+	repaires = {"colosse": e.to_global(Cite.CHANTIER), "dragon": e.to_global(Cite.BELVEDERE)}
 
 
 func vider() -> void:
@@ -43,7 +49,7 @@ func vider() -> void:
 
 
 func niveau(p: Vector3) -> int:
-	return clampi(int(3.0 + clampf(-p.z / Cite.PAS, 0.0, 17.0) * 0.55 + Reseau.niveau(1, combat.niveau_heros()) * 0.5), 3, 26)
+	return clampi(int(float(Plan.LIEUX[Cite.zone(p.x, p.z)][0]) + Reseau.niveau(1, combat.niveau_heros()) * 0.5), 3, 26)
 
 
 func apparaitre(esp: String, p: Vector3, niv: int, eveil := 24.0) -> Monstre:
@@ -95,13 +101,13 @@ func _physics_process(dt: float) -> void:
 	# le lieu le plus proche qui attend sa patrouille
 	var places: Array = envers.cite.places
 	var mieux := -1
-	var dm := 110.0
+	var dm := 130.0
 	for i in places.size():
-		if _tenus.has(i) or _vides.has(i) or int(places[i][2]) >= Cite.RANGS or hash(i * 7 + 3) % 100 > 55:
+		if _tenus.has(i) or _vides.has(i) or (hash(i * 7 + 3) % 100 > 55 and Cite.zone(places[i][0].x, places[i][0].z) < 7):    # dans la nature, chaque clairière a la sienne
 			continue
 		var p := envers.to_global(places[i][0])
 		var d := p.distance_to(o)
-		if d < dm and Reseau.proche(p, 1, heros) > 34.0 and absf(p.y - o.y) < 60.0 and p.distance_to(envers.cab_depart.global_position) > 45.0 and p.distance_to(repaires.colosse) > 45.0:
+		if d < dm and Reseau.proche(p, 1, heros) > 34.0 and absf(p.y - o.y) < 60.0 and p.distance_to(envers.cab_depart.global_position) > 45.0 and p.distance_to(repaires.colosse) > 45.0 and p.distance_to(repaires.dragon) > 75.0:
 			var cam := get_viewport().get_camera_3d()
 			if d < 60.0 and cam and cam.is_position_in_frustum(p):
 				continue
@@ -112,15 +118,16 @@ func _physics_process(dt: float) -> void:
 
 
 func _poster(i: int, c: Vector3, r: float) -> void:
-	var g: Array = GROUPES[Cite.quartier(c.z)]
+	var g: Array = GROUPES[Cite.zone(c.x, c.z)]
 	var l := []
+	var ecart := 1.2 if Cite.zone(c.x, c.z) < 7 else 4.5
 	var esp := get_world_3d().direct_space_state
 	for nom in g[randi() % g.size()]:
 		for essai in 6:
 			var p := c + Vector3(randf_range(-r, r), 0, randf_range(-r, r)) * 0.7
-			var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p + Vector3.DOWN * 4.0, 1)
+			var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p + Vector3.DOWN * 6.0, 1)
 			var t := esp.intersect_ray(q)
-			if t.is_empty() or absf(t.position.y - c.y) > 1.2:
+			if t.is_empty() or absf(t.position.y - c.y) > ecart:
 				continue                       # au-dessus d'un étal, d'un toit… : ailleurs
 			l.append(apparaitre(nom, (t.position as Vector3) + Vector3.UP * (3.4 if nom == "guetteur" else 0.15), niveau(p)))
 			l[-1].set_meta("lieu", i)          # un autre joueur peut prendre la suite

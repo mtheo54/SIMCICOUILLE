@@ -14,7 +14,7 @@ func _ready():
 func pc(d): return Progres.calculer(d).pour_cent
 func ph(n): get_viewport().disable_3d = false; await photo(n); get_viewport().disable_3d = true
 func plein():
-	var d = {"niveaux": [10, 11], "boss": {}, "parchemins": Runes.PARCHEMINS.duplicate(), "maitrise": {}, "quetes": {"etat": {}}, "eclats_cite_2": range(Progres.ECLATS_VILLE), "descente_10": 200.0, "skate": 3000, "tournee": {}}
+	var d = {"niveaux": [10, 11], "boss": {}, "parchemins": Runes.PARCHEMINS.duplicate(), "maitrise": {}, "quetes": {"etat": {}}, "eclats_cite_3": range(Progres.ECLATS_VILLE), "descente_11": 200.0, "skate": 3000, "tournee": {}}
 	for e in Maitrise.BASES: if e != "lune": d.maitrise[Maitrise.BASES[e]] = {"niv": 10, "xp": 0}
 	for b in Boss.FICHES: d.boss[b] = 1
 	d.boss["colosse"] = 1; d.boss["dragon"] = 1
@@ -36,7 +36,7 @@ func scenario():
 	var d = plein()
 	v("tout fait : 100 %% (%d)" % pc(d), pc(d) == 100)
 	for x in Progres.calculer(d).groupes: if x.faits != x.sur: v("complet : " + x.nom, false)
-	var presque = plein(); presque.eclats_cite_2 = range(Progres.ECLATS_VILLE - 1)
+	var presque = plein(); presque.eclats_cite_3 = range(Progres.ECLATS_VILLE - 1)
 	v("un éclat manque : 99 %", pc(presque) == 99)
 	# le secret
 	for t in [["neuve", vide], ["complète", d]]:

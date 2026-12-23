@@ -11,7 +11,7 @@ static var graine := -1                                 # −1 : au hasard
 static var reprise := {}                                # sauvegarde à recharger (vide : nouvelle partie)
 static var en_visite := false                           # dans le monde d'un autre : seul notre héros s'enregistre
 ## ce qui appartient au héros, et le suit de monde en monde ; le reste (graine, quêtes, tournée) appartient au monde
-const HEROS := ["duo", "niveaux", "xp", "grilles", "maitrise", "parchemins", "memoire", "tues", "choix", "boss", "skate", "etoiles", "circuits", "descente_10", "eclats_cite_2"]
+const HEROS := ["duo", "niveaux", "xp", "grilles", "maitrise", "parchemins", "memoire", "tues", "choix", "boss", "skate", "etoiles", "circuits_2", "descente_11", "eclats_cite_3"]
 
 
 ## Tenue portée par une première classe

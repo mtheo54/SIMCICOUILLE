@@ -41,6 +41,14 @@ arbres_rayon={
 "type": "float",
 "value": 0.0
 }
+cite_carte={
+"type": "sampler2D",
+"value": ""
+}
+cite_misere={
+"type": "sampler2D",
+"value": ""
+}
 cite_pluie={
 "type": "float",
 "value": 0.0

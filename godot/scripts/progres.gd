@@ -5,7 +5,7 @@ extends RefCounted
 ## ne l'ait trouvé de lui-même, et ses points s'ajoutent alors AU-DELÀ de 100 %. On peut donc lire « 100 % » sans rien savoir.
 
 const NIVEAU_MAX := 20                   # niveau du héros qui ouvre tous les rangs (Maitrise.NIVEAU_RANG)
-const ECLATS_VILLE := 150                # à ramasser, sur les 213 cachés dans la ville d'en bas (Envers._semer_eclats)
+const ECLATS_VILLE := 190                # à ramasser, sur les 254 cachés dans la ville d'en bas (Envers._semer_eclats)
 const INCONNU := "? ? ?"
 
 
@@ -124,8 +124,8 @@ static func _un_boss(boss: Dictionary) -> bool:
 
 static func _ville(d: Dictionary) -> Array:
 	var c := Color(0.0, 0.68, 0.78)
-	var e := mini((d.get("eclats_cite_2", []) as Array).size(), ECLATS_VILLE)
-	var t := float(d.get("descente_10", 0.0))
+	var e := mini((d.get("eclats_cite_3", []) as Array).size(), ECLATS_VILLE)
+	var t := float(d.get("descente_11", 0.0))
 	var s := int(d.get("skate", 0))
 	return [{"nom": "Éclats de la ville d'en bas", "detail": "%d / %d" % [e, ECLATS_VILLE], "k": float(e) / ECLATS_VILLE, "couleur": c},
 		{"nom": "Finir la grande descente", "detail": Envers.temps(t) if t > 0.0 else "Pas encore", "k": float(t > 0.0), "couleur": c},

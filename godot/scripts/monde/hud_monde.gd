@@ -164,7 +164,10 @@ func _draw() -> void:
 		_trajet(vp)
 		return
 	if carte_ouverte:
-		_carte(vp)
+		if monde.en_bas:
+			_carte_dessous(vp)
+		else:
+			_carte(vp)
 		return
 	_monstres(vp)
 	_viseur(vp * 0.5)
@@ -673,28 +676,9 @@ func _envers(vp: Vector2) -> void:
 	var e: Envers = monde.envers
 	if not e.construit or e.occupe or e.chez_lune:
 		return
-	var haut := vp.y * 0.24
-	var bas := vp.y * 0.66
-	var x := vp.x - 46.0
-	var fin := (Cite.RANGS + 1) * Cite.PAS
-	var u := clampf(-(heros.global_position.z) / fin, 0.0, 1.0)
-	draw_line(Vector2(x, haut), Vector2(x, bas), NOIR, 12.0)
-	draw_line(Vector2(x, haut), Vector2(x, bas), Color(BLANC, 0.35), 4.0)
-	draw_line(Vector2(x, haut), Vector2(x, lerpf(haut, bas, u)), BLEU_SK, 6.0)
-	for q in Cite.QUARTIERS.size():
-		var l: Array = Cite.QUARTIERS[q]
-		var y := lerpf(haut, bas, float(l[0]) * Cite.PAS / fin)
-		_losange(Vector2(x, y), 8, NOIR)
-		_losange(Vector2(x, y), 5, l[3] if e.visites.has(q) else BLANC)
-	for id in e.rondes.repaires:
-		var yb := lerpf(haut, bas, clampf(-(e.rondes.repaires[id] as Vector3).z / fin, 0.0, 1.0))
-		_crane(Vector2(x + 22, yb), 8.0, Boss.fiche_de(id).couleur if e.rondes.present(id) else Color(0.55, 0.55, 0.6))
-	var ici := Vector2(x, lerpf(haut, bas, u))
-	draw_colored_polygon(PackedVector2Array([ici + Vector2(-32, -15), ici + Vector2(-4, 0), ici + Vector2(-32, 15)]), NOIR)
-	draw_colored_polygon(PackedVector2Array([ici + Vector2(-28, -9), ici + Vector2(-11, 0), ici + Vector2(-28, 9)]), BLANC)
-	Decoupe.etiquette(self, ici + Vector2(-38, 8), "-%d M" % int(1500.0 + e.profondeur), 23, BLANC, NOIR, 1.0, 144, 0)
-	Decoupe.etiquette(self, Vector2(vp.x - 40, haut - 58), Cite.QUARTIERS[e.quartier][1], 19, NOIR, BLANC, 1.0, 150, 0)
-	Decoupe.etiquette(self, Vector2(vp.x - 40, haut - 28), "ÉCLATS %d/%d" % [e.pris.size(), e.total_eclats()], 19, BLANC, NOIR, 1.0, 146, 0)
+	_radar(vp, e)
+	Decoupe.etiquette(self, Vector2(vp.x - 40, vp.y * 0.2 + 226), Plan.LIEUX[e.quartier][1], 19, NOIR, BLANC, 1.0, 150, 0)
+	Decoupe.etiquette(self, Vector2(vp.x - 40, vp.y * 0.2 + 258), "-%d M     ÉCLATS %d/%d" % [int(1500.0 + e.profondeur), e.pris.size(), e.total_eclats()], 19, BLANC, NOIR, 1.0, 146, 0)
 	_route(vp, e.route)
 	if e.phase == "course" and heros.skate.sur and not e.route.en_route:
 		draw_set_transform(Vector2(vp.x * 0.5, 80), -0.03)
@@ -708,6 +692,90 @@ func _envers(vp: Vector2) -> void:
 		Decoupe.etiquette(self, Vector2.ZERO, str(v), 66 + mini(v / 8, 20), NOIR, BLANC, 1.0, 148, _pas if v > 120 else 0, VIOLET_SK if v > 140 else BLEU_SK)
 		Decoupe.etiquette(self, Vector2(8, 0), "KM/H", 22, BLANC, NOIR, 0.0, 149, 0)
 		_droit()
+
+
+static var _plan_tex: Texture2D
+
+
+static func plan_dessous() -> Texture2D:
+	if _plan_tex == null and Plan.fait:
+		_plan_tex = ImageTexture.create_from_image(Plan.image_carte())
+	return _plan_tex
+
+
+## Le plan autour du héros : le bas de la ville en haut de l'image, comme sur la carte
+func _radar(vp: Vector2, e: Envers) -> void:
+	var c := 196.0
+	var r := Rect2(vp.x - 40.0 - c, vp.y * 0.2, c, c)
+	var g := r.grow(7)
+	Decoupe.piece(self, Decoupe.froisser(PackedVector2Array([g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)]), 74, 4.0, 0), NOIR, BLANC, 3.0, BLEU_SK, Vector2(6, 6))
+	var h := e.to_local(heros.global_position)
+	var vue := 460.0                      # mètres d'un bord à l'autre
+	var o := Vector2(h.x, h.z)
+	draw_texture_rect_region(plan_dessous(), r, Rect2((o - Vector2.ONE * vue * 0.5 - Plan.COIN) / Plan.PAS, Vector2.ONE * vue / Plan.PAS))
+	var sur := func(p: Vector3) -> Vector2:
+		var q := (Vector2(p.x, p.z) - o) / vue * c
+		return r.get_center() + q.clamp(Vector2.ONE * -(c * 0.5 - 9.0), Vector2.ONE * (c * 0.5 - 9.0))
+	_reperes(e, sur, 0.72)
+	_fleche_moi(r.get_center(), 0.72)
+
+
+## Ce qui compte sur le plan de la ville du dessous : ascenseurs, circuits, boss, amis, service en cours
+func _reperes(e: Envers, sur: Callable, k: float) -> void:
+	for a in [e.cab_depart, e.cab_retour]:
+		var p: Vector2 = sur.call(e.to_local(a.global_position))
+		draw_rect(Rect2(p - Vector2(8, 8) * k, Vector2(16, 16) * k), NOIR)
+		draw_rect(Rect2(p - Vector2(5, 5) * k, Vector2(10, 10) * k), BLANC)
+	for c in e.circuits:
+		var p: Vector2 = sur.call(c.piste.pos[0])
+		draw_circle(p, 10.0 * k, NOIR)
+		_etoile(p, 8.0 * k, OR)
+	for id in e.rondes.repaires:
+		_crane(sur.call(e.to_local(e.rondes.repaires[id])), 9.0 * k, Boss.fiche_de(id).couleur if e.rondes.present(id) else Color(0.55, 0.55, 0.6))
+	for ami in Reseau.compagnons.values():
+		if ami.visible:
+			var p: Vector2 = sur.call(e.to_local(ami.global_position))
+			draw_circle(p, 9.0 * k, NOIR)
+			draw_circle(p, 6.0 * k, ami.couleur)
+	var tn: Vector3 = monde.tournee.cible()
+	if tn != Vector3.INF and tn.y < -700.0:
+		var p: Vector2 = sur.call(e.to_local(tn))
+		draw_circle(p, 12.0 * k, NOIR)
+		draw_circle(p, 9.0 * k, Tournee.BLEU)
+		draw_circle(p + Vector2(4, -3) * k, 6.5 * k, NOIR)
+
+
+func _fleche_moi(h: Vector2, k: float) -> void:
+	var av := Vector2(-sin(heros.yaw_cam), -cos(heros.yaw_cam)) * k
+	var dr := Vector2(-av.y, av.x)
+	draw_colored_polygon(PackedVector2Array([h + av * 17, h - av * 10 + dr * 11, h - av * 4, h - av * 10 - dr * 11]), Color(1, 0.3, 0.2))
+	draw_polyline(PackedVector2Array([h + av * 17, h - av * 10 + dr * 11, h - av * 4, h - av * 10 - dr * 11, h + av * 17]), Color.WHITE, 2.0, true)
+
+
+## La carte entière de la ville du dessous ; un lieu où l'on n'est jamais allé garde son nom pour lui
+func _carte_dessous(vp: Vector2) -> void:
+	var e: Envers = monde.envers
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(NUIT, 0.55))
+	var t := Vector2(2000.0, 1860.0) * (760.0 / 1860.0)
+	var r := Rect2(vp * 0.5 - t * 0.5 - Vector2(0, 10), t)
+	var g := r.grow(16)
+	Decoupe.piece(self, Decoupe.froisser(PackedVector2Array([g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)]), 73, 9.0, _pas), NOIR, BLANC, 6.0, BLEU_SK, Vector2(14, 14))
+	draw_texture_rect(plan_dessous(), r, false)
+	draw_set_transform(r.position + Vector2(-34, 44), -0.09)
+	Decoupe.etiquette(self, Vector2.ZERO, "SAKASA", 64, NOIR, BLANC, 0.0, 75, _pas, VIOLET_SK)
+	_droit()
+	var sur := func(p: Vector3) -> Vector2:
+		return r.position + (Vector2(p.x, p.z) - Plan.COIN) / Vector2(2000.0, 1860.0) * t
+	for k in Plan.LIEUX.size():
+		var p := Plan.en(k, 0.0, -Plan.fond(k) * 0.5) if k < 7 else Vector3([400, -560, -760, -190, 700, 660][k - 7], 0, [-640, -40, -760, -1180, -1380, -150][k - 7])
+		var vu: bool = e.visites.has(k)
+		Decoupe.etiquette(self, sur.call(p), Plan.LIEUX[k][1] if vu else "???", 17 if vu else 15, BLANC if k < 7 else NOIR, NOIR if k < 7 else Color(Plan.LIEUX[k][3], 0.9) if vu else Color(BLANC, 0.6), 0.5, 200 + k, 0)
+	_reperes(e, sur, 1.15)
+	for i in e.circuits.size():
+		var c: RouteSkate = e.circuits[i]
+		Decoupe.etiquette(self, sur.call(c.piste.pos[0]) + Vector2(24 if i == 0 else -24, 34), c.nom, 14, NOIR, OR, 0.0 if i == 0 else 1.0, 220, 0)
+	_fleche_moi(sur.call(e.to_local(heros.global_position)), 1.0)
+	Decoupe.etiquette(self, Vector2(r.position.x, r.end.y + 62), "%s : FERMER" % Touches.nom("carte"), 21, NOIR, OR, 0.0, 83, 0)
 
 
 func _etoile(p: Vector2, r: float, c: Color) -> void:
