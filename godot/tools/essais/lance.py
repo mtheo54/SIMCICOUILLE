@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Lance les essais du jeu (Windows, macOS, Linux). La partie sauvegardée du joueur n'est jamais touchée.
+
+  python tools/essais/lance.py                 tous les contrôles, sans fenêtre
+  python tools/essais/lance.py sk1 voies       seulement ceux-là
+  python tools/essais/lance.py --image poses PART=boss      captures, dans tools/essais/captures/
+Godot 4.8 : dans le PATH sous le nom godot, ou son chemin dans la variable GODOT."""
+import os, re, shutil, subprocess, sys, tempfile, time
+ICI = os.path.dirname(os.path.abspath(__file__)); JEU = os.path.dirname(os.path.dirname(ICI))
+# nom : (scène, variables, contrôles attendus, temps réel)
+T = {
+    "ca": ("ca", {}, 8, False), "cr": ("cr", {}, 15, False), "ct2": ("ct2", {}, 10, False), "sk1": ("sk1", {}, 17, False),
+    "cb_colosse": ("cb", {"BOSS": "colosse"}, 11, False), "cb_dragon": ("cb", {"BOSS": "dragon"}, 11, False),
+    "q2": ("q2", {}, 28, False), "b2": ("b2", {}, 24, False), "b3": ("b3", {"ESP": "ryu,ver"}, 16, False),
+    "lu_secret": ("lu", {"PART": "secret"}, 19, False), "lu_combat": ("lu", {"PART": "combat"}, 32, False),
+    "to_a": ("to", {"PART": "a"}, 31, False), "to_b": ("to", {"PART": "b"}, 21, False), "pg": ("pg", {"PART": "calcul"}, 20, False),
+    "it_joue": ("it", {"PART": "joue"}, 11, False), "it_accueil": ("it", {"PART": "accueil"}, 10, False), "it_passe": ("it", {"PART": "passe"}, 2, True),
+    "voies": ("voies", {}, 4, False), "vm": ("vm", {}, 1, False),
+}
+
+def godot():
+    g = os.environ.get("GODOT") or shutil.which("godot") or shutil.which("godot4")
+    if not g: sys.exit("Godot introuvable : mets son chemin dans la variable GODOT.")
+    return g
+
+def lancer(scene, var, options, dossier, limite):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        env = {**os.environ, **var, "XDG_DATA_HOME": d, "APPDATA": d}
+        if sys.platform == "darwin": env["HOME"] = d
+        c = [godot(), "--path", JEU, *options, "res://tools/essais/%s.tscn" % scene, "--", "--dos=" + dossier]
+        try: r = subprocess.run(c, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=limite)
+        except subprocess.TimeoutExpired as x: return (x.stdout or b"").decode("utf8", "replace") + "\nTEMPS DÉPASSÉ"
+        return r.stdout.decode("utf8", "replace")
+
+def main():
+    a = sys.argv[1:]; dos = os.path.join(ICI, "captures"); os.makedirs(dos, exist_ok=True)
+    open(os.path.join(dos, ".gdignore"), "a").close()
+    if a[:1] == ["--image"]:
+        var = dict(x.split("=", 1) for x in a[2:])
+        print(lancer(a[1], var, ["--resolution", var.pop("TAILLE", "1280x720"), "--fixed-fps", "30"], dos, 900)); return
+    rate = 0
+    for n in a or T:
+        for k in ([n] if n in T else [x for x in T if x.split("_")[0] == n]):
+            s, var, voulu, reel = T[k]; t = time.time()
+            o = lancer(s, var, ["--headless"] + ([] if reel else ["--fixed-fps", "60"]), dos, 300)
+            ok = len(re.findall(r"^(?:TEST )?OK", o, re.M)); bon = ok == voulu and "SCRIPT ERROR" not in o; rate += not bon
+            print("%-11s %s %2d/%-2d %3d s" % (k, "bon " if bon else "RATÉ", ok, voulu, time.time() - t), flush=True)
+            if not bon: print("\n".join([l for l in o.splitlines() if re.search(r"RAT|KO|ERROR|DÉPASSÉ", l)][:12]))
+    sys.exit(1 if rate else 0)
+
+main()

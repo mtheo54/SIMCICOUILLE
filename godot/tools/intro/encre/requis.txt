@@ -1,0 +1,12 @@
+diffusers>=0.43
+transformers
+accelerate
+safetensors
+sentencepiece
+ftfy
+imageio
+imageio-ffmpeg
+opencv-python-headless
+gguf
+protobuf
+huggingface_hub
