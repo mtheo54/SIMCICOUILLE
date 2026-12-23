@@ -58,6 +58,7 @@ func regler(r: int, d: float) -> void:
 
 
 func preparer(g: GenMonde) -> void:
+	attendre()
 	gen = g
 	for t in _tuiles.values():
 		(t as Node).queue_free()
@@ -177,20 +178,91 @@ func suivre(pos: Vector3, tout_de_suite := false) -> void:
 	_attente = _attente.filter(func(t): return voulues.has(t))
 	# les plus proches d'abord
 	_attente.sort_custom(func(a, b): return (a - c).length_squared() < (b - c).length_squared())
-	var n := _attente.size() if tout_de_suite else mini(2, _attente.size())
-	for i in n:
+	if tout_de_suite:
+		attendre()
+		for t: Vector2i in _attente:
+			var niv := _niveau_pour(t - c)
+			_planter(t, niv, _calculer(gen, t, niv, densite))
+		_attente.clear()
+		return
+	# le calcul se fait à côté, sur un autre cœur ; l'image ne fait que poser une tuile finie à la fois
+	for t: Vector2i in _calculs.keys():
+		var k: Array = _calculs[t]
+		if WorkerThreadPool.is_task_completed(k[0]):
+			WorkerThreadPool.wait_for_task_completion(k[0])
+			_calculs.erase(t)
+			if voulues.has(t):
+				_planter(t, k[1], k[2][0])
+			break
+	while _calculs.size() < 3 and not _attente.is_empty():
 		var t: Vector2i = _attente.pop_front()
+		if _calculs.has(t):
+			continue
 		var niv := _niveau_pour(t - c)
-		if _tuiles.has(t):
-			(_tuiles[t] as Node).queue_free()
-		var noeud := Node3D.new()
-		add_child(noeud)
-		var herbe := _construire(t, niv)
-		herbe.reparent(noeud, false)
-		if niv <= 1:
-			_pierres(t, noeud)
-		_tuiles[t] = noeud
-		_niveaux[t] = niv
+		var boite := [null]
+		var g := gen
+		var de := densite
+		_calculs[t] = [WorkerThreadPool.add_task(func() -> void: boite[0] = _calculer(g, t, niv, de)), niv, boite]
+
+
+var _calculs := {}                      # tuile → [tâche, niveau, résultat]
+
+
+## Attend la fin des calculs en cours (avant de changer de monde ou de quitter)
+func attendre() -> void:
+	for t in _calculs:
+		WorkerThreadPool.wait_for_task_completion(_calculs[t][0])
+	_calculs.clear()
+
+
+func _exit_tree() -> void:
+	attendre()
+
+
+## Tout ce qui pousse sur une tuile, prêt à être envoyé à la carte graphique : [nom, nombre, données]
+static func _calculer(g: GenMonde, t: Vector2i, niveau: int, de: float) -> Array:
+	var r := [_construire(g, t, niveau, de)]
+	if niveau <= 1:
+		r.append_array(_pierres(g, t))
+	return r
+
+
+static func _paquet(ts: Array, cs: Array) -> PackedFloat32Array:
+	var b := PackedFloat32Array()
+	b.resize(ts.size() * 16)
+	var k := 0
+	for i in ts.size():
+		var t: Transform3D = ts[i]
+		var c: Color = cs[i]
+		b[k] = t.basis.x.x; b[k + 1] = t.basis.y.x; b[k + 2] = t.basis.z.x; b[k + 3] = t.origin.x
+		b[k + 4] = t.basis.x.y; b[k + 5] = t.basis.y.y; b[k + 6] = t.basis.z.y; b[k + 7] = t.origin.y
+		b[k + 8] = t.basis.x.z; b[k + 9] = t.basis.y.z; b[k + 10] = t.basis.z.z; b[k + 11] = t.origin.z
+		b[k + 12] = c.r; b[k + 13] = c.g; b[k + 14] = c.b; b[k + 15] = c.a
+		k += 16
+	return b
+
+
+func _planter(t: Vector2i, niv: int, lots: Array) -> void:
+	if _tuiles.has(t):
+		(_tuiles[t] as Node).queue_free()
+	var noeud := Node3D.new()
+	for l in lots:
+		if l[1] == 0:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = {"herbe": _mesh if niv < 2 else _mesh_loin, "pave": _pave, "dalle": _dalle, "caillou": _caillou}[l[0]]
+		mm.instance_count = l[1]
+		mm.buffer = l[2]
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = _mat if l[0] == "herbe" else _mat_pierre
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if l[0] == "herbe" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		noeud.add_child(mmi)
+	add_child(noeud)
+	_tuiles[t] = noeud
+	_niveaux[t] = niv
 
 
 func _niveau_pour(ecart: Vector2i) -> int:
@@ -198,7 +270,7 @@ func _niveau_pour(ecart: Vector2i) -> int:
 	return 0 if d <= 1.5 else (1 if d <= 3.0 else 2)
 
 
-func _construire(t: Vector2i, niveau: int) -> MultiMeshInstance3D:
+static func _construire(gen: GenMonde, t: Vector2i, niveau: int, densite: float) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(t) ^ gen.graine
 	var x0 := t.x * TUILE
@@ -254,24 +326,11 @@ func _construire(t: Vector2i, niveau: int) -> MultiMeshInstance3D:
 		col = col.srgb_to_linear()
 		col.a = case * 0.25
 		cs.append(col)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = _mesh if niveau < 2 else _mesh_loin
-	mm.instance_count = ts.size()
-	for i in ts.size():
-		mm.set_instance_transform(i, ts[i])
-		mm.set_instance_color(i, cs[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.material_override = _mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
-	return mmi
+	return ["herbe", ts.size(), _paquet(ts, cs)]
 
 
 ## Pavés, dalles et cailloux en relief sur une tuile (là où le sol est une rue, la place, une route, de l'herbe)
-func _pierres(t: Vector2i, parent: Node3D) -> void:
+static func _pierres(gen: GenMonde, t: Vector2i) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(t) ^ (gen.graine * 7 + 1)
 	var x0 := t.x * TUILE
@@ -333,20 +392,7 @@ func _pierres(t: Vector2i, parent: Node3D) -> void:
 		lots.caillou[0].append(Transform3D(b, Vector3(x, gen.hauteur(x, z) + (0.03 if sur_route else 0.07), z)))
 		var g := rng.randf_range(0.42, 0.62)
 		lots.caillou[1].append(Color(g + 0.03, g, g - 0.03).srgb_to_linear())
+	var r := []
 	for nom in lots:
-		var ts: Array = lots[nom][0]
-		if ts.is_empty():
-			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = {"pave": _pave, "dalle": _dalle, "caillou": _caillou}[nom]
-		mm.instance_count = ts.size()
-		for i in ts.size():
-			mm.set_instance_transform(i, ts[i])
-			mm.set_instance_color(i, lots[nom][1][i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.material_override = _mat_pierre
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		parent.add_child(mmi)
+		r.append([nom, (lots[nom][0] as Array).size(), _paquet(lots[nom][0], lots[nom][1])])
+	return r

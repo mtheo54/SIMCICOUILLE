@@ -39,6 +39,7 @@ const SALE := [0.4, 0.55, 0.3, 0.7, 1.0, 0.25, 0.1]
 const RANG_LUNE := 14
 const LUNE := Vector3(-292.0, -164.0 + 0.16, -904.0)   # jetée de Monsieur Lune, au bout de la 15e rue
 
+const OBJETS := ["banc", "borne_incendie_usee", "fougere_a", "poubelle", "poubelle_rouillee"]   # voir _prop
 static var niv := PackedFloat32Array()
 
 var rails: Array = []                    # barres à glisser, dans le repère de la ville
@@ -119,26 +120,41 @@ static func sol_net(x: float, z: float) -> float:
 # ================================================================ construction
 
 func construire() -> void:
+	for e in etapes():
+		e.call()
+
+
+## La construction en petits morceaux, à appeler dans l'ordre (voir Envers.avancer)
+func etapes() -> Array[Callable]:
+	var l: Array[Callable] = [_commencer]
+	for r in RANGS + 1:
+		for i in AVENUES.size():
+			l.append(_carrefour.bind(r, i))
+			if r < RANGS:
+				l.append(_avenue.bind(r, i))
+			if i < AVENUES.size() - 1:
+				l.append(_traverse.bind(r, i))
+				if r < RANGS:
+					l.append(_ilot.bind(r, i))
+	l.append_array([_depart, _belvedere, _bords, _observatoire, _trier_lots] as Array[Callable])
+	for r in RANGS + 1:
+		l.append(_poser_lots.bind(r))
+	l.append_array([_horizon, _finir_cables] as Array[Callable])
+	return l
+
+
+func _commencer() -> void:
+	# les gros modèles se chargent à côté pendant que les rues se construisent
+	for nom in OBJETS:
+		ResourceLoader.load_threaded_request("res://assets/props/%s.glb" % nom)
 	niveaux()
 	rng.seed = 5
 	sale.seed = 11
 	_cables = SurfaceTool.new()
 	_cables.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for r in RANGS + 1:
-		for i in AVENUES.size():
-			_carrefour(r, i)
-			if r < RANGS:
-				_avenue(r, i)
-			if i < AVENUES.size() - 1:
-				_traverse(r, i)
-				if r < RANGS:
-					_ilot(r, i)
-	_depart()
-	_belvedere()
-	_bords()
-	_observatoire()
-	_poser_lots()
-	_horizon()
+
+
+func _finir_cables() -> void:
 	_cables.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = _cables.commit()
@@ -181,7 +197,7 @@ func pose(r: int, nom: String, p: Vector3, rot := 0.0, incl := 0.0, dur := true)
 	return t
 
 
-func _poser_lots() -> void:
+func _trier_lots() -> void:
 	# pas de table dans un distributeur : on retire les terrasses qui tombent sur un appareil déjà posé
 	var pris := []
 	for r in _lots:
@@ -192,7 +208,10 @@ func _poser_lots() -> void:
 			_lots[r]["terrasse"] = _lots[r]["terrasse"].filter(func(t: Transform3D) -> bool: return not pris.any(func(o: Vector3) -> bool: return o.distance_squared_to(t.origin) < 3.6))
 			if _lots[r]["terrasse"].is_empty():
 				_lots[r].erase("terrasse")
-	for r in _lots:
+
+
+func _poser_lots(r: int) -> void:
+	if _lots.has(r):
 		for nom in _lots[r]:
 			var l: Array = _lots[r][nom]
 			var m: Mesh
@@ -219,7 +238,7 @@ func _poser_lots() -> void:
 			if nom in ["garde", "muret", "barriere", "barre_skate"]:
 				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(n)
-	_lots.clear()
+		_lots.erase(r)
 
 
 static var _props := {}

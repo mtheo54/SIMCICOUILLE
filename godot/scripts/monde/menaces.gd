@@ -76,6 +76,8 @@ func diviser(m: Monstre) -> void:
 
 func _physics_process(dt: float) -> void:
 	_maj_gemmes(dt)
+	if not _file.is_empty() and Engine.get_physics_frames() % 4 == 0:
+		apparaitre.callv(_file.pop_front())
 	_t -= dt
 	if _t > 0.0 or not actif:
 		return
@@ -121,11 +123,14 @@ func _physics_process(dt: float) -> void:
 				return
 
 
+var _file: Array = []                    # monstres à faire apparaître, un par pas : un groupe entier ferait sauter une image
+
+
 func _groupe(esp: String, p: Vector3, n: int) -> void:
 	for i in n:
 		var q := p + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)) if n > 1 else p
 		if gen.hauteur(q.x, q.z) > GenMonde.NIVEAU_EAU + 0.4:
-			apparaitre(esp, q, niveau(q), 9.0 if esp == "epouvantail" else 20.0)
+			_file.append([esp, q, niveau(q), 9.0 if esp == "epouvantail" else 20.0])
 
 
 func gemme(pos: Vector3, xp: float) -> void:

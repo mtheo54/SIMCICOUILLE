@@ -100,10 +100,21 @@ func secouer(v: Vector3) -> void:
 	_vpenche += v
 
 
+var _saute := randi() % 3
+var _dette := 0.0
+
+
 func _physics_process(dt: float) -> void:
-	if not visible:
+	# caché ou lointain : il dort, ou ne bouge qu'un pas sur trois
+	if not is_visible_in_tree():
 		return
-	dt = minf(dt, 1.0 / 30.0)
+	_saute += 1
+	_dette += dt
+	var cam := get_viewport().get_camera_3d()
+	if cam and _saute % 3 != 0 and cam.global_position.distance_squared_to(global_position) > 45.0 * 45.0 * maxf(global_basis.get_scale().y, 1.0):
+		return
+	dt = minf(_dette, 1.0 / 20.0)
+	_dette = 0.0
 	for nom in _etat:
 		var e: Dictionary = _etat[nom]
 		var k: float = RAIDEUR.get(nom, RAIDEUR_DEF)

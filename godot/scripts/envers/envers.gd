@@ -182,27 +182,61 @@ func _particules() -> void:
 # ================================================================ construction
 
 func construire() -> void:
+	while not construit:
+		avancer(1000.0)
+
+
+var _etapes: Array[Callable] = []
+var _cout := 0.0
+
+
+## Construit un petit morceau de la ville, pendant ms millisecondes. À la première descente, elle se construit
+## derrière l'écran noir, un morceau par image : le son et la fenêtre ne se figent plus.
+func avancer(ms: float) -> void:
 	if construit:
 		return
-	construit = true
-	var t0 := Time.get_ticks_msec()
-	cite = Cite.new()
-	add_child(cite)
-	cite.construire()
-	var etoiles := {}
+	if cite == null:
+		cite = Cite.new()
+		add_child(cite)
+		_etapes = cite.etapes()
+		_etapes.append(_circuits)
+		for id in RouteSkate.CIRCUITS:       # avant la circulation : ses voies passent au-dessus
+			_etapes.append(_circuit.bind(id))
+		_etapes.append_array([_circuler, _finir] as Array[Callable])
+	var t0 := Time.get_ticks_usec()
+	while not _etapes.is_empty() and Time.get_ticks_usec() - t0 < ms * 1000.0:
+		_etapes.pop_front().call()
+	_cout += (Time.get_ticks_usec() - t0) / 1000.0
+	if _etapes.is_empty():
+		construit = true
+		print("ville du dessous construite en %d ms (%d m de dénivelé, %d lampes)" % [_cout, int(-Cite.niv[Cite.RANGS]), cite.lampes.size()])
+
+
+var _etoiles_skate := {}
+
+
+func _circuits() -> void:
 	for id in etoiles_gardees:
-		etoiles[id] = true
-	for id in RouteSkate.CIRCUITS:           # avant la circulation : ses voies passent au-dessus
-		route = RouteSkate.new()
-		add_child(route)
-		route.etoiles = etoiles                 # communes à tous les circuits
-		route.records = records_skate
-		route.construire(self, id)
-		circuits.append(route)
+		_etoiles_skate[id] = true
+
+
+func _circuit(id: String) -> void:
+	var r := RouteSkate.new()
+	add_child(r)
+	r.etoiles = _etoiles_skate              # communes à tous les circuits
+	r.records = records_skate
+	r.construire(self, id)
+	circuits.append(r)
+
+
+func _circuler() -> void:
 	route = circuits[0]
 	circulation = Circulation.new()
 	add_child(circulation)
 	circulation.construire(cite.rng)
+
+
+func _finir() -> void:
 	cab_depart = _cabine(PORTE, "village")
 	var y := Cite.niv[Cite.RANGS]
 	var z := -(Cite.RANGS * Cite.PAS + Cite.RUE) - 8.4
@@ -220,7 +254,6 @@ func construire() -> void:
 		barres.append_array(r.rails)
 	for r in barres:
 		rails.append([(r[0] as Vector3) + position, (r[1] as Vector3) + position])
-	print("ville du dessous construite en %d ms (%d m de dénivelé, %d lampes)" % [Time.get_ticks_msec() - t0, int(-y), cite.lampes.size()])
 
 
 func _cabine(p: Vector3, dest: String) -> Ascenseur:
@@ -749,6 +782,9 @@ func descendre() -> void:
 	await _attendre(0.65)
 	await voile.aller(1.0, 0.5)
 	await _attendre(0.7)
+	while not construit:
+		avancer(12.0)
+		await get_tree().process_frame
 	gare.cabine.position.y = 0.0
 	gare.bloque = false
 	await get_tree().process_frame

@@ -69,6 +69,8 @@ func vole() -> bool:
 
 
 func _process(dt: float) -> void:
+	if not is_visible_in_tree():
+		return                                 # le héros est dans la ville du dessous
 	dt = minf(dt, 0.05)
 	_t += dt
 	if vole():
