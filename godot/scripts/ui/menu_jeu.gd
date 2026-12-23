@@ -26,6 +26,8 @@ var _voile: ColorRect
 var _toile: Control
 var _tuiles: Array[Tuile] = []
 var _reglages: EcranReglages
+var _progres: EcranProgres
+var _fait := 0                           # pourcentage de complétion, recalculé à chaque ouverture
 var _photo: SubViewport
 var _pose: Node3D
 var _k := 0.0
@@ -54,7 +56,7 @@ func _ready() -> void:
 	_studio()
 	# [nom, pictogramme, couleur, aide, action, x, y, largeur, hauteur] (x mesuré sur la ligne du bas)
 	for d in [
-		["REPRENDRE", "reprendre", Color(1.0, 0.16, 0.3), "Retourner dans le monde", fermer, 46, 176, 518, 630],
+		["REPRENDRE", "reprendre", Color(1.0, 0.16, 0.3), "Retourner dans le monde", fermer, 46, 176, 518, 454],
 		["FORGE", "forge", Color(1.0, 0.5, 0.1), "Fabriquer et choisir tes six sorts", _ouvrir_forge, 578, 176, 296, 216],
 		["FICHE", "fiche", Color(0.56, 0.28, 1.0), "Tes deux classes, leurs niveaux et leur avantage commun", _ouvrir_fiche, 888, 176, 296, 216],
 		["CARTE", "carte", Color(0.1, 0.72, 0.42), "Voir tout le monde du dessus", _ouvrir_carte, 1198, 176, 296, 216],
@@ -64,13 +66,15 @@ func _ready() -> void:
 		["BANC D'ESSAI", "banc", Color(0.42, 0.5, 0.62), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 296, 160],
 		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 888, 646, 296, 160],
 		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 1198, 646, 296, 160],
+		["PROGRESSION", "acces", Color(0.98, 0.7, 0.1), "Ce que tu as déjà accompli, et ce qu'il te reste à faire", _voir_progres, 46, 646, 518, 160],
 	]:
 		var t := Tuile.new(d[0], d[1], d[2], d[3], d[4])
 		t.position = Vector2(d[5] + (BAS - d[6] - d[8]) * PENTE, d[6])
 		t.size = Vector2(d[7] + d[8] * PENTE, d[8])
-		t.venue = Vector2(-700, 0) if _tuiles.is_empty() else [Vector2(0, -500), Vector2(900, 0), Vector2(0, 500)][(_tuiles.size() - 1) / 3]
+		t.venue = Vector2(-700, 0) if _tuiles.is_empty() else [Vector2(0, -500), Vector2(900, 0), Vector2(0, 500)][mini((_tuiles.size() - 1) / 3, 2)]
 		_toile.add_child(t)
 		_tuiles.append(t)
+	_tuiles[10].venue = Vector2(-700, 0)
 	_tuiles[0].image = _photo.get_texture()
 	_reglages = EcranReglages.new()
 	_reglages.visible = false
@@ -79,6 +83,9 @@ func _ready() -> void:
 			monde.appliquer_qualite())
 	_reglages.retour.connect(_voir_reglages)
 	racine.add_child(_reglages)
+	_progres = EcranProgres.new()
+	_progres.retour.connect(_voir_progres)
+	racine.add_child(_progres)
 	visible = false
 
 
@@ -128,6 +135,16 @@ func _voir_reglages() -> void:
 	else:
 		_reglages.visible = false
 		_tuiles[4].grab_focus()
+
+
+func _voir_progres() -> void:
+	var on := not _progres.visible
+	_toile.visible = not on
+	if on:
+		_progres.ouvrir(monde.combat.etat_partie())
+	else:
+		_progres.visible = false
+		_tuiles[10].grab_focus()
 
 
 func _process(dt: float) -> void:
@@ -180,8 +197,11 @@ func ouvrir() -> void:
 	if monde:
 		monde.combat.relacher()
 		monde.combat.sauver()
+		_fait = Progres.calculer(monde.combat.etat_partie()).pour_cent
+		_tuiles[10].jauge = _fait
 	_k = 0.0
 	_reglages.visible = false
+	_progres.visible = false
 	_toile.visible = true
 	_photographier()
 	_photo.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -206,6 +226,8 @@ func _input(e: InputEvent) -> void:
 			return                     # Échap ferme d'abord la Forge ou la fiche
 		if _reglages._choisie and is_instance_valid(_reglages._choisie) and _reglages._choisie._ecoute:
 			return                     # Échap annule d'abord la touche qu'on redéfinit
+		if _progres.visible:
+			return                     # la page Progression se ferme elle-même
 		if not visible:
 			if monde and monde.interface and monde.interface.carte_ouverte:
 				monde.interface.carte_ouverte = false

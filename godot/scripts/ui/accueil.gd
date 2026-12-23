@@ -49,6 +49,7 @@ var _graine: LineEdit
 var _noir: ColorRect
 var _charge: Label
 var _env: Environment
+var _progres: EcranProgres
 var _soleil: DirectionalLight3D
 
 
@@ -260,14 +261,23 @@ func _interface() -> void:
 	t.material = m
 	v.add_child(t)
 	v.add_child(ThemeOnirique.texte("Le monde du dessus t'attend", 30, ThemeOnirique.DOUX))
-	v.add_child(_espace(56))
+	v.add_child(_espace(26 if Intro.a_voir() else 14))
 	var d := Partie.lire()
 	if not d.is_empty():
-		v.add_child(ItemMenu.new("CONTINUER", _continuer, 58))
+		var item := ItemMenu.new("CONTINUER", _continuer, 58)
+		v.add_child(item)
+		var pg := Progres.calculer(d)
+		var fiche := ThemeOnirique.texte("NIVEAU %d   ·   %d %%" % [_niveau(d), pg.pour_cent], 30, ThemeOnirique.OR, true)
+		item.add_child(fiche)
+		fiche.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+		fiche.position = Vector2(330, 22)
 		v.add_child(ItemMenu.new("NOUVELLE PARTIE", _aller.bind("heros"), 44))
+		v.add_child(ItemMenu.new("PROGRESSION", _progression.bind(d), 44))
 	else:
 		v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 58))
 	v.add_child(ItemMenu.new("PARAMÈTRES", _aller.bind("options"), 44))
+	if not Intro.a_voir():
+		v.add_child(ItemMenu.new("REVOIR L'INTRODUCTION", _revoir, 44))
 	v.add_child(ItemMenu.new("ARÈNE DE COMBAT", _partir.bind("res://scenes/arene.tscn"), 44))
 	v.add_child(ItemMenu.new("ANCIENNE VILLE", _partir.bind("res://scenes/main.tscn"), 44))
 	v.add_child(ItemMenu.new("QUITTER", func(): get_tree().quit(), 44))
@@ -342,6 +352,11 @@ func _interface() -> void:
 	o.change.connect(_regler)
 	o.retour.connect(_aller.bind("principal"))
 	_ecrans["options"] = o
+	# --- progression de la partie enregistrée
+	_progres = EcranProgres.new()
+	_progres.visible = false
+	r.add_child(_progres)
+	_progres.retour.connect(_aller.bind("principal"))
 	# fondu et chargement
 	_noir = ColorRect.new()
 	_noir.color = ThemeOnirique.NUIT
@@ -364,6 +379,7 @@ func _aller(nom: String) -> void:
 	_voile.visible = nom == "options"
 	for h in _heros:
 		h.visible = nom != "heros"
+	_progres.visible = false
 	var e: Control = _ecrans[nom]
 	e.position.x = 60.0
 	e.modulate.a = 0.0
@@ -432,7 +448,28 @@ func _jouer() -> void:
 	Partie.reprise = {}
 	var g := _graine.text.strip_edges()
 	Partie.graine = int(g) if g.is_valid_int() else (hash(g) % 100000 if g != "" else -1)
-	_partir("res://scenes/monde.tscn", "Création du monde…")
+	if Intro.a_voir():
+		Intro.suite = Intro.MONDE
+		_partir(Intro.SCENE, "")
+	else:
+		_partir(Intro.MONDE, "Création du monde…")
+
+
+static func _niveau(d: Dictionary) -> int:
+	var n: Array = d.get("niveaux", [1, 1])
+	return int(n[0]) + int(n[1]) - 1
+
+
+func _revoir() -> void:
+	Intro.suite = Intro.ACCUEIL
+	_partir(Intro.SCENE, "")
+
+
+func _progression(d: Dictionary) -> void:
+	_ecran = "progression"
+	(_ecrans["principal"] as Control).visible = false
+	_progres.visible = true
+	_progres.ouvrir(d)
 
 
 func _partir(scene: String, texte := "Chargement…") -> void:
@@ -442,7 +479,7 @@ func _partir(scene: String, texte := "Chargement…") -> void:
 	tw.tween_property(_noir, "modulate:a", 1.0, 0.45)
 	tw.tween_interval(0.1)
 	tw.tween_callback(func():
-		if not scene.ends_with("monde.tscn"):
+		if not scene.ends_with("monde.tscn") and scene != Intro.SCENE:
 			ThemeOnirique.adapter(get_window(), false)
 		get_tree().change_scene_to_file(scene))
 

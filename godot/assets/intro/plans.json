@@ -1,0 +1,109 @@
+[
+ {
+  "id": "ville",
+  "debut": 0.0,
+  "voix": 3.4,
+  "fin_voix": 8.033,
+  "fin": 9.633
+ },
+ {
+  "id": "reveil",
+  "debut": 9.633,
+  "voix": 10.933,
+  "fin_voix": 15.678,
+  "fin": 17.578
+ },
+ {
+  "id": "insomnie",
+  "debut": 17.578,
+  "voix": 18.778,
+  "fin_voix": 23.13,
+  "fin": 24.63
+ },
+ {
+  "id": "chute",
+  "debut": 24.63,
+  "voix": 25.83,
+  "fin_voix": 31.484,
+  "fin": 32.884
+ },
+ {
+  "id": "monde",
+  "debut": 32.884,
+  "voix": 34.184,
+  "fin_voix": 41.452,
+  "fin": 42.952
+ },
+ {
+  "id": "faim",
+  "debut": 42.952,
+  "voix": 44.452,
+  "fin_voix": 50.733,
+  "fin": 52.533
+ },
+ {
+  "id": "monstres",
+  "debut": 52.533,
+  "voix": 53.533,
+  "fin_voix": 57.97,
+  "fin": 59.17
+ },
+ {
+  "id": "grosh",
+  "debut": 59.17,
+  "voix": 59.72,
+  "fin_voix": 63.248,
+  "fin": 64.048
+ },
+ {
+  "id": "hydre",
+  "debut": 64.048,
+  "voix": 64.598,
+  "fin_voix": 67.337,
+  "fin": 68.137
+ },
+ {
+  "id": "ryu",
+  "debut": 68.137,
+  "voix": 68.737,
+  "fin_voix": 73.686,
+  "fin": 75.386
+ },
+ {
+  "id": "veille",
+  "debut": 75.386,
+  "voix": 76.586,
+  "fin_voix": 83.221,
+  "fin": 84.721
+ },
+ {
+  "id": "endormi",
+  "debut": 84.721,
+  "voix": 86.321,
+  "fin_voix": 90.467,
+  "fin": 92.867,
+  "noir": 89.917
+ },
+ {
+  "id": "ames",
+  "debut": 92.867,
+  "voix": 93.967,
+  "fin_voix": 98.755,
+  "fin": 99.955
+ },
+ {
+  "id": "appel",
+  "debut": 99.955,
+  "voix": 100.955,
+  "fin_voix": 106.558,
+  "fin": 108.058
+ },
+ {
+  "id": "nuit",
+  "debut": 108.058,
+  "voix": 109.658,
+  "fin_voix": 110.755,
+  "fin": 117.255,
+  "titre": 111.755
+ }
+]

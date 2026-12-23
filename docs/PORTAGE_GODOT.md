@@ -73,6 +73,18 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 - **Banc d'essai** (menu) : la caméra suit un parcours fixe de 30 s (ville, rue, forêt, cascade, vue d'ensemble)
   et donne la moyenne, le 1 % le plus lent et le minimum d'images par seconde (aussi dans `user://banc_essai.txt`).
 
+### Progression (`scripts/progres.gd`, `scripts/ui/ecran_progres.gd`)
+- Un pourcentage calculé sur la partie enregistrée : quêtes 20, boss du dessus 22, boss du dessous 8, parchemins 10, sorts 14, maîtrise 6, héros 8, ville d'en bas 12. Tuile **Progression** dans le menu pause, ligne **Progression** à l'accueil, et « Niveau · % » à côté de Continuer.
+- Les boss pas encore battus s'affichent « ? ? ? ». Le secret n'est **ni compté, ni annoncé** : on atteint 100 % sans lui. Quand on l'a commencé, une ligne SECRET apparaît et ajoute jusqu'à 10 points (110 %).
+
+### Introduction (`scripts/intro.gd`, `shaders/intro.gdshader`, `tools/intro/`)
+- Deux minutes, quinze tableaux, une voix grave. Elle passe **avant la première partie** (option `intro_vue`), se revoit depuis l'accueil, et se passe en tenant une touche.
+- **Tableaux** : `tableaux.py` monte les scènes avec les modèles du jeu (Blender, Cycles, couleur + profondeur), `peindre.py` les transforme en peinture (brume, coups de pinceau, étalonnage) et sort une carte de relief. Le shader s'en sert pour donner de la profondeur au mouvement ; brume, braises et passage à l'encre par-dessus.
+- **Voix** : `voix.py`, modèle libre Qwen3-TTS (Apache 2.0). Le timbre est inventé à partir d'une description écrite, il n'imite personne. Texte dans `narration.json`. Volume à part dans les paramètres.
+- **Son** : `mixer.py` choisit les prises, traite la voix et fabrique toute l'ambiance (aucun échantillon). Il écrit aussi `plans.json`, qui cale les images sur la voix. Une musique posée sous `assets/musique/intro.ogg` se joue par-dessus.
+- Polices Cinzel et Cormorant Garamond (licence OFL, dans `assets/fonts/`).
+- L'introduction ne révèle ni le boss secret, ni qui s'est endormi.
+
 ### Héros en troisième personne (`scripts/monde/heros.gd`, `tools/blender/make_heros.py`)
 - **Héros low poly avec squelette** (16 os : hanches, torse, tête, écharpe, bras / avant-bras / mains, cuisses /
   jambes / pieds) fait dans Blender ; chaque morceau est attaché à un os (peau rigide, facettes nettes). Quatre

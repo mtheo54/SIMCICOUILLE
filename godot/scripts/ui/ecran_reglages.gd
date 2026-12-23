@@ -165,6 +165,7 @@ func _remplir() -> void:
 			_titre("VOLUMES")
 			_curseur("Général", "volume", 0.0, 1.0, 0.05, "%", "Le volume de tout le jeu.")
 			_curseur("Musique", "musique", 0.0, 1.0, 0.05, "%", "Les musiques de l'accueil, des mondes et des combats.")
+			_curseur("Voix", "voix", 0.0, 1.0, 0.05, "%", "Le narrateur de l'introduction.")
 			_curseur("Effets", "effets", 0.0, 1.0, 0.05, "%", "Sorts, coups, pas, explosions, eau.")
 			_curseur("Interface", "interface", 0.0, 1.0, 0.05, "%", "Les petits sons des menus.")
 			_titre("FENÊTRE")

@@ -12,6 +12,7 @@ var picto := ""
 var couleur := Color.RED
 var aide := ""
 var image: Texture2D                    # à la place du pictogramme (le héros sur la grande tuile)
+var jauge := -1                         # pourcentage à montrer à la place du pictogramme (−1 : rien)
 var entree := 0.0                       # 0 → 1 : la tuile arrive
 var venue := Vector2.ZERO               # d'où elle arrive
 var terne := 0.0
@@ -79,6 +80,12 @@ func _draw() -> void:
 	if image:
 		var w := size.y * 0.82
 		draw_texture_rect(image, Rect2(Vector2(size.x * 0.5 - w * 0.5, 4 - saute * 0.4), Vector2(w, w)), false, teinte)
+	elif jauge >= 0:
+		var t := "%d %%" % jauge
+		Decoupe.gros(self, Vector2(size.x * 0.3, 88 - saute * 0.4), t, 84, BLANC.darkened(0.14 * terne), NOIR, 20, HORIZONTAL_ALIGNMENT_RIGHT, size.x * 0.62)
+		var lj := size.x - size.y * PENTE - 40.0
+		draw_colored_polygon(Decoupe.biais(Vector2(34, 18), lj * 0.42, 14, 4), Color(NOIR, 0.55))
+		draw_colored_polygon(Decoupe.biais(Vector2(34, 18), maxf(lj * 0.42 * minf(jauge / 100.0, 1.0), 2.0), 14, 4), BLANC)
 	else:
 		var dp := size.y * (0.36 if size.y > 180.0 else 0.37)
 		Picto.dessiner(self, picto, Vector2(size.x - dp * 1.05 - size.y * PENTE * 0.55, size.y * 0.44 - saute), dp * (1.0 + 0.1 * _k), teinte)

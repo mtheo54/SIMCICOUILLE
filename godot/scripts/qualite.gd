@@ -67,7 +67,7 @@ const IPS := [0, 30, 45, 60, 75, 90, 120, 144, 165, 240]
 const DEFAUTS := {
 	"anticrenelage": 0, "methode": "auto", "taille_rendu": 1, "nettete": 0.5, "champ_vision": 72.0, "fov_vitesse": true,
 	"fenetre": 0, "resolution": 2, "ecran": 0, "synchro": 1, "ips_max": 0, "luminosite": 1.0, "contraste": 1.0, "saturation": 1.0,
-	"volume": 0.8, "musique": 0.8, "effets": 1.0, "interface": 0.8, "muet_fond": true,
+	"volume": 0.8, "musique": 0.8, "effets": 1.0, "interface": 0.8, "voix": 1.0, "intro_vue": false, "muet_fond": true,
 	"sensibilite": 1.0, "sens_manette": 1.0, "inverser_y": false, "vibrations": true,
 	"secousses": 1.0, "arret_image": true, "chiffres": true, "apercu": true, "epaule": 0, "distance_cam": 4.6, "afficher_ips": true, "boussole": true,
 	"taille_hud": 1.0, "flashs": true, "distorsion": 1.0, "fremissement": true, "couleurs": 0,
@@ -91,7 +91,7 @@ static func charger() -> void:
 	if _charge:
 		return
 	_charge = true
-	for b in ["Musique", "Effets", "Interface"]:
+	for b in ["Musique", "Effets", "Interface", "Voix"]:
 		if AudioServer.get_bus_index(b) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
@@ -162,7 +162,7 @@ static func redimensionner() -> void:
 
 static func son(active: bool) -> void:
 	var muet: bool = o.muet_fond and not active
-	for b in [["Master", o.volume], ["Musique", o.musique], ["Effets", o.effets], ["Interface", o.interface]]:
+	for b in [["Master", o.volume], ["Musique", o.musique], ["Effets", o.effets], ["Interface", o.interface], ["Voix", o.voix]]:
 		var i := AudioServer.get_bus_index(b[0])
 		if i >= 0:
 			AudioServer.set_bus_volume_db(i, linear_to_db(maxf(float(b[1]) * float(b[1]), 0.00001)))

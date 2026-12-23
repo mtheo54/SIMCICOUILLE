@@ -128,14 +128,19 @@ func preparer(h: Heros, camera: Camera3D, s: Sorts, m: Magie, ecran: Node3D) -> 
 # ---------------------------------------------------------------- sauvegarde
 
 func sauver() -> void:
+	Partie.ecrire(etat_partie())
+
+
+## Tout ce que garde la sauvegarde (sert aussi au pourcentage de complétion, voir Progres)
+func etat_partie() -> Dictionary:
 	var g := []
 	for grille in grilles:
 		var l := []
 		for c in grille:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
-	Partie.ecrire({"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
-		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_10": envers.record if envers else record_descente, "eclats_cite_2": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}})
+	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
+		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_10": envers.record if envers else record_descente, "eclats_cite_2": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}}
 
 
 func _charger_partie(d: Dictionary) -> void:

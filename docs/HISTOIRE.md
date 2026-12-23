@@ -1,6 +1,6 @@
-# ONIRIQUE : l'histoire (proposition, à valider)
+# ONIRIQUE : l'histoire (validée)
 
-> Ce qui est **déjà dans le jeu** : la tournée de Monsieur Lune et son combat. Tout le reste est une proposition : rien n'est construit tant que ce n'est pas validé.
+> Ce qui est **déjà dans le jeu** : l'introduction (le mythe : la ville, le Réveil, les rêves tombés, la Nuit blanche), la tournée de Monsieur Lune et son combat. Le reste de l'histoire est validé et reste à construire.
 
 ## En une phrase
 En bas, une ville a décidé de ne plus jamais dormir. En haut, il y a tous les rêves qu'elle ne fait plus. Et entre les deux, un type gentil essayait de tenir tout seul.

@@ -9,5 +9,6 @@ Dépose ici tes fichiers `.ogg` (conseillé), `.mp3` ou `.wav` avec exactement c
 | `combat.ogg` | des monstres t'ont repéré (sinon la musique du monde continue) |
 | `sanctuaire.ogg` | épreuve d'un sanctuaire |
 | `envers.ogg` | monde à l'envers |
+| `intro.ogg` | introduction (une seule fois, sans boucle, dès la première image ; l'ambiance baisse pour lui laisser la place) |
 
 Le volume se règle dans les paramètres, onglet Son.
