@@ -477,11 +477,15 @@ static func calculer() -> void:
 				var v := int(pres[k]) - 1
 				var l_ := local(v, x, z)
 				var e := _ecart(v, l_)
-				if e < -3.0:
+				if e < -10.5:
 					alt[k] -= 2.0
 				elif e < 4.0:
+					if e < -3.0:
+						# descend en douceur sous le trottoir : pas de dents de scie au bord
+						alt[k] = minf(alt[k], VILLES[v][2] + pente(v, maxf(l_.y - 6.0, -fond(v)))) - 0.3
 					# au pied d'une pente, la maille de cinq mètres passerait au-dessus du trottoir
 					alt[k] -= 0.06 + maxf((pente(v, l_.y - PAS) + pente(v, l_.y + PAS)) * 0.5 - pente(v, l_.y), 0.0)
+					alt[k] = minf(alt[k], VILLES[v][2] + pente(v, clampf(l_.y - 2.5, -fond(v), 0.0)))
 			if absf(x) < 58.0 and z > 3.0 and z < 68.0 or absf(x) < 100.0 and z < -1434.0:
 				alt[k] -= 2.0
 	fait = true
