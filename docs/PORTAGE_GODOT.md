@@ -77,6 +77,11 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 - Un pourcentage calculé sur la partie enregistrée : quêtes 20, boss du dessus 22, boss du dessous 8, parchemins 10, sorts 14, maîtrise 6, héros 8, ville d'en bas 12. Tuile **Progression** dans le menu pause, ligne **Progression** à l'accueil, et « Niveau · % » à côté de Continuer.
 - Les boss pas encore battus s'affichent « ? ? ? ». Le secret n'est **ni compté, ni annoncé** : on atteint 100 % sans lui. Quand on l'a commencé, une ligne SECRET apparaît et ajoute jusqu'à 10 points (110 %).
 
+### Feu (`scripts/arene/flammes.gd`, `shaders/flamme.gdshader`)
+- `Flammes.brasier(parent, taille, couleur)` : langues rongées par un bruit qui monte, cœur presque blanc, fumée, braises, lueur qui tremble. Une seule couleur suffit, le reste s'en déduit : on peut donc avoir un feu vert, bleu, rouge ou violet.
+- Tout le feu passe par là : boules de feu et leur traînée, explosions, tapis, mur, tornade, soleil, braseros (`Vfx.feu_continu`, `Vfx.gerbe`, `Magie._flammes`). Les barils de la ville ont leur version légère, `shaders/cite/feu.gdshader`.
+- Dessin et code originaux. Les packs d'effets dont la licence interdit la redistribution ne vont pas dans ce dépôt, qui est public.
+
 ### Introduction (`scripts/intro.gd`, `scripts/envers/reveil.gd`, `tools/intro/`)
 - Presque deux minutes, quinze phrases, une voix anglaise très grave, sous-titres français. Elle passe **avant la première partie** (option `intro_vue`), se revoit depuis l'accueil, et se passe en tenant une touche.
 - **Film** : `film.tscn` tourne chaque prise **dans le jeu** (vrai monde, vraie ville du dessous, vrais boss, vrais sorts) avec un éclairage de cinéma sombre, sans contours. Une fonction `plan_…` par prise ; `decoupage.json` donne les prises de chaque phrase et leur part du temps. Il faut un écran, même virtuel :

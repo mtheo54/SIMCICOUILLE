@@ -3,6 +3,8 @@ extends RefCounted
 ## Effets visuels de l'arène : gerbes de particules GPU (feu, fumée, étincelles, magie, glace, poussière),
 ## flashs de lumière, ondes de choc, éclairs en zigzag. Tout est créé à la volée puis se détruit seul.
 
+const F := preload("res://scripts/arene/flammes.gd")
+
 static var _tex_doux: Texture2D
 static var _mats := {}
 
@@ -66,6 +68,7 @@ static func gerbe(parent: Node, pos: Vector3, kind: String, quantite := 40, eche
 	var pm := ParticleProcessMaterial.new()
 	var quad := QuadMesh.new()
 	var additif := true
+	var matiere: Material = null            # le feu et la fumée ont leur shader (flammes.gd)
 	var vie := 1.0
 	pm.direction = Vector3(0, 1, 0)
 	pm.spread = 180.0
@@ -76,10 +79,13 @@ static func gerbe(parent: Node, pos: Vector3, kind: String, quantite := 40, eche
 			pm.gravity = Vector3(0, 2.0, 0)
 			pm.damping_min = 3.0
 			pm.damping_max = 5.0
-			pm.color_ramp = _rampe(Color(3.0, 1.5, 0.5), Color(0.9, 0.15, 0.02))
-			pm.scale_curve = _courbe(1.0, 0.25)
-			quad.size = Vector2.ONE * 1.4 * echelle
-			vie = 0.7
+			pm.scale_min = 0.7
+			pm.scale_max = 1.25
+			pm.scale_curve = _courbe(0.75, 1.25)
+			quad.size = Vector2.ONE * 1.5 * echelle
+			matiere = F.matiere(couleur, false, 1.2)
+			quantite = maxi(int(quantite * 0.6), 4)
+			vie = 0.75
 		"fumee":
 			additif = false
 			pm.initial_velocity_min = 0.5 * echelle
@@ -87,10 +93,13 @@ static func gerbe(parent: Node, pos: Vector3, kind: String, quantite := 40, eche
 			pm.gravity = Vector3(0, 1.2, 0)
 			pm.damping_min = 0.8
 			pm.damping_max = 1.4
-			pm.color_ramp = _rampe(Color(0.16, 0.14, 0.13), Color(0.35, 0.33, 0.32), 0.7)
+			pm.angle_min = -180.0
+			pm.angle_max = 180.0
 			pm.scale_curve = _courbe(0.6, 1.6)
 			quad.size = Vector2.ONE * 2.2 * echelle
-			vie = 3.0
+			matiere = F.matiere(couleur, true)
+			quantite = maxi(int(quantite * 0.7), 4)
+			vie = 2.6
 		"etincelles":
 			pm.initial_velocity_min = 4.0 * echelle
 			pm.initial_velocity_max = 14.0 * echelle
@@ -130,7 +139,7 @@ static func gerbe(parent: Node, pos: Vector3, kind: String, quantite := 40, eche
 			vie = 1.8
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	pm.emission_sphere_radius = 0.3 * echelle
-	quad.material = mat_particule(additif)
+	quad.material = matiere if matiere else mat_particule(additif)
 	p.process_material = pm
 	p.draw_pass_1 = quad
 	p.amount = quantite
@@ -148,28 +157,8 @@ static func gerbe(parent: Node, pos: Vector3, kind: String, quantite := 40, eche
 
 
 ## Feu continu (objet qui brûle) : à arrêter en le supprimant.
-static func feu_continu(parent: Node3D, echelle := 1.0) -> GPUParticles3D:
-	var p := GPUParticles3D.new()
-	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3(0, 1, 0)
-	pm.spread = 12.0
-	pm.initial_velocity_min = 1.0
-	pm.initial_velocity_max = 2.4
-	pm.gravity = Vector3(0, 1.5, 0)
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pm.emission_sphere_radius = 0.4 * echelle
-	pm.color_ramp = _rampe(Color(2.6, 1.3, 0.4), Color(0.9, 0.12, 0.02))
-	pm.scale_curve = _courbe(1.0, 0.2)
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * 0.9 * echelle
-	quad.material = mat_particule(true)
-	p.process_material = pm
-	p.draw_pass_1 = quad
-	p.amount = 40
-	p.lifetime = 0.8
-	p.local_coords = false
-	parent.add_child(p)
-	return p
+static func feu_continu(parent: Node3D, echelle := 1.0, couleur := Color(1.0, 0.45, 0.07)) -> GPUParticles3D:
+	return F.brasier(parent, echelle * 1.3, couleur, true, true, false, 0.25 * echelle)
 
 
 ## Flash de lumière qui s'éteint

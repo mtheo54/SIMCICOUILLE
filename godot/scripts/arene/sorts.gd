@@ -271,8 +271,7 @@ func _projectile(pos: Vector3, v: Vector3, rayon: float, couleur: Color, gravite
 	p.add_child(l)
 	add_child(p)
 	p.global_position = pos
-	var feu := Vfx.feu_continu(p, rayon * 2.2)
-	feu.amount = 60
+	Vfx.feu_continu(p, rayon * 3.0, couleur)
 	return p
 
 

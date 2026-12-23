@@ -14,8 +14,6 @@ var arene: Node3D
 var lanceur: Node3D
 var ecoute := Callable()             # prévenu de chaque impact (la tournée : rallumer un réverbère)
 
-static var _tex_flamme: Texture2D
-static var _mat_flamme: StandardMaterial3D
 static var _bruit: NoiseTexture2D
 static var _mat_glace: StandardMaterial3D
 
@@ -416,7 +414,13 @@ func projectile(depart: Vector3, dir: Vector3, r: Dictionary, k: float, taille :
 	p.add_child(l)
 	add_child(p)
 	p.global_position = depart
-	trainee(p, col, rayon * 2.0)
+	if (r.elements as Array).has("feu"):
+		# le feu laisse derrière lui des langues, de la fumée et des braises
+		var f := Vfx.F.brasier(p, rayon * 3.4, col, true, true, false, rayon * 0.5)
+		f.amount = 34
+		f.lifetime = 0.7
+	else:
+		trainee(p, col, rayon * 2.0)
 	var masse: float = r.get("masse", 0.0)
 	if masse > 0.05:
 		# sort chargé : il a de la masse, l'espace se courbe autour, et au-delà il aspire ce qu'il frôle
@@ -1072,8 +1076,7 @@ func soleil(point: Vector3, r: Dictionary, k: float) -> void:
 	lum.light_energy = 5.0
 	lum.omni_range = 22.0
 	racine.add_child(lum)
-	var feu := Vfx.feu_continu(racine, 1.6)
-	feu.amount = 40
+	Vfx.feu_continu(racine, 1.6)
 	Distorsion.chaleur(racine, Vector3(0, 0.4, 0), 2.4, 2.6, 0.0, 0.014)
 	racine.scale = Vector3.ONE * 0.05
 	var tw := racine.create_tween()
@@ -1239,10 +1242,10 @@ func tornade(point: Vector3, r: Dictionary, k: float) -> void:
 	pm.color_ramp = gt
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * (0.3 if genre == "glace" else 0.7)
-	quad.material = Vfx.mat_particule(genre != "vent")
+	quad.material = Vfx.F.matiere(Color(1.0, 0.45, 0.07), false, 1.2, 0.9, 0.75) if genre == "feu" else Vfx.mat_particule(genre != "vent")
 	g.process_material = pm
 	g.draw_pass_1 = quad
-	g.amount = 360
+	g.amount = 200 if genre == "feu" else 360
 	g.lifetime = 2.2
 	g.local_coords = true
 	g.visibility_aabb = AABB(Vector3(-12, -2, -12), Vector3(24, 18, 24))
@@ -1703,14 +1706,6 @@ func _flammes(parent: Node3D, etendue: Vector3, nombre: int, hauteur: float, dis
 	pm.gravity = Vector3(0, 1.0, 0)
 	pm.scale_min = 0.6
 	pm.scale_max = 1.4
-	var gr := Gradient.new()
-	gr.set_color(0, Color(3.0, 2.2, 0.8, 0.0))
-	gr.add_point(0.12, Color(3.0, 1.8, 0.5, 1.0))
-	gr.add_point(0.5, Color(2.2, 0.6, 0.1, 0.9))
-	gr.set_color(gr.get_point_count() - 1, Color(0.6, 0.05, 0.0, 0.0))
-	var gt := GradientTexture1D.new()
-	gt.gradient = gr
-	pm.color_ramp = gt
 	var c := Curve.new()
 	c.add_point(Vector2(0, 0.6))
 	c.add_point(Vector2(0.3, 1.0))
@@ -1721,51 +1716,15 @@ func _flammes(parent: Node3D, etendue: Vector3, nombre: int, hauteur: float, dis
 	var q := QuadMesh.new()
 	q.size = Vector2(0.7, 1.3) * hauteur
 	q.center_offset = Vector3(0, 0.5 * hauteur, 0)
-	q.material = _materiau_flamme()
+	q.material = Vfx.F.matiere(Color(1.0, 0.45, 0.07), false, 1.0, 0.9, 0.62)
 	g.process_material = pm
 	g.draw_pass_1 = q
-	g.amount = maxi(nombre, 10)
-	g.lifetime = 0.8
+	g.amount = maxi(int(nombre * 0.55), 10)
+	g.lifetime = 0.9
 	g.local_coords = false
 	g.visibility_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 12, 40))
 	parent.add_child(g)
 	return g
-
-
-static func _materiau_flamme() -> StandardMaterial3D:
-	if _mat_flamme == null:
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.vertex_color_use_as_albedo = true
-		m.albedo_texture = _texture_flamme()
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-		m.billboard_keep_scale = true
-		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_mat_flamme = m
-	return _mat_flamme
-
-
-## Texture de flamme dessinée à la main : une goutte pointue vers le haut, chaude au centre
-static func _texture_flamme() -> Texture2D:
-	if _tex_flamme == null:
-		var w := 64
-		var h := 128
-		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-		for y in h:
-			for x in w:
-				var u := (x + 0.5) / w * 2.0 - 1.0
-				var v := 1.0 - (y + 0.5) / h            # 0 en bas, 1 en haut
-				var larg := pow(sin(clampf(v, 0.0, 1.0) * PI * 0.85 + 0.25), 1.4) * (1.0 - v * 0.75)
-				var d := absf(u) / maxf(larg, 0.001)
-				var a := clampf(1.0 - d, 0.0, 1.0)
-				a = pow(a, 0.7) * smoothstep(0.0, 0.12, v) * smoothstep(1.0, 0.55, v)
-				var coeur := clampf(1.0 - d * 1.6, 0.0, 1.0) * smoothstep(0.55, 0.1, v)
-				img.set_pixel(x, y, Color(1.0, 0.8 + 0.2 * coeur, 0.55 + 0.45 * coeur, a))
-		_tex_flamme = ImageTexture.create_from_image(img)
-	return _tex_flamme
 
 
 static func _texture_bruit() -> NoiseTexture2D:

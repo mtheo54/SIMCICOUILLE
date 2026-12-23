@@ -218,8 +218,7 @@ func _brasero(p: Vector3) -> void:
 	var n := Node3D.new()
 	add_child(n)
 	n.position = p
-	var feu := Vfx.feu_continu(n, 1.4)
-	feu.amount = 50
+	Vfx.feu_continu(n, 1.4)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.55, 0.2)
 	l.light_energy = 3.0
