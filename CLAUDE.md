@@ -15,38 +15,27 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 - Monde du dessus : médiéval, généré, dessin animé low poly. Monde du dessous : ville futuriste réaliste, sombre, en pente, en bleu et violet, atteinte par un ascenseur d'immeuble ordinaire. Pas de petites planètes.
 - Boss massifs. Le feu de couleur n'existe que pour l'élément feu ; la boule de feu grossit et change de couleur en chargeant.
 - Un boss est secret (voir `docs/HISTOIRE.md`) : ne jamais le montrer dans l'intro, les menus ou le pourcentage de complétion.
-- Mini-jeux à étoiles dans la ville du dessous : chaque défi réussi donne une étoile. Le premier est la route de skate « La Vrille » ; skatepark et courses entre amis sont demandés, à faire.
+- Mini-jeux à étoiles dans la ville du dessous : chaque défi réussi donne une étoile. Deux circuits de skate, « La Vrille » et « Le Tour du Vide », avec courses contre trois adversaires. Pas de skatepark dans la ville du dessous (abandonné par le créateur). Courses entre amis : demandées, écran partagé ou en ligne à décider avec lui.
+- Tout le jeu se joue aussi à la manette.
 - Le jeu démarre en plein écran 1920 × 1080.
 - La musique est faite par le créateur (`godot/assets/musique/`).
 - On reste sur Godot ; Unreal seulement si le jeu devient limité.
 
 ## Où tout se trouve
 - `docs/PORTAGE_GODOT.md` : fonctionnement de chaque système, fichier par fichier. À lire avant de modifier.
-- `docs/HISTOIRE.md`, `BOSS.md`, `MAGIE.md`, `EQUILIBRAGE.md` : contenu du jeu. `docs/PROMPTS_INTRO.md` : prompts vidéo (version réaliste, dépassée par le style encre).
+- `docs/HISTOIRE.md`, `BOSS.md`, `MAGIE.md`, `EQUILIBRAGE.md` : contenu du jeu. `docs/PROMPTS_INTRO.md` : prompts vidéo (abandonnés).
 - `godot/tools/essais/lance.py` : tous les contrôles automatiques et les bancs de capture (mode d'emploi en tête du fichier).
-- `godot/tools/intro/encre/` : fabrication de l'intro en style encre (`LISEZMOI.md`).
+- `godot/tools/intro/film.gd` : l'intro, tournée dans le jeu. `godot/tools/intro/encre/` : ancien essai en style encre, abandonné.
 - `godot/tools/blender/`, `tools/cite/`, `tools/mouvements/` : scripts qui fabriquent modèles, ville et mouvements capturés.
 
 Première ouverture : `godot --headless --path godot --import`, puis `godot --path godot`. Scène de départ : l'accueil.
 
-## Étape en cours : l'introduction en encre sur parchemin
-Le film 3D actuel (`godot/assets/intro/film.ogv`) a été jugé mauvais. Style choisi par le créateur : **encre peinte sur vieux parchemin, sombre** (modèle : `clips/ryu_gemini_encre.mp4`).
-Voix anglaise grave et sous-titres français restent tels quels ; minutage dans `godot/assets/intro/plans.json`.
+## L'introduction
+Décision du créateur (23/12/2026) : le film se fait **avec les éléments du jeu**, tourné dans Godot sur son ordinateur (l'horloge géante, les bâtiments qui tombent, la ville, les boss). Le style encre sur parchemin et les clips générés sont abandonnés ; ne pas les reprendre sans qu'il le demande.
+Voix anglaise grave et sous-titres français restent tels quels ; minutage dans `godot/assets/intro/plans.json`. Mode d'emploi : `docs/PORTAGE_GODOT.md`, « Introduction ».
+La version refaite sur sa carte graphique (1920 × 864) attend son avis.
 
-| Plan | Dessin (`img/`) | Animation |
-|---|---|---|
-| ryu | clip du créateur | montée : `clips/plan_ryu.mp4` |
-| hydre | fait | faite : `clips/plan_hydre.mp4`, sert de modèle |
-| monstres (yeti) | fait | à faire |
-| grosh | fait | essai fait sur la carte graphique (`prompts/grosh.txt`, graine 2), à faire valider |
-| ville, reveil, insomnie, chute, monde, royaume | faits, à faire valider | à faire après validation |
-| faim, veille, marais, endormi, ames, appel, nuit | pas dessinés (descriptions prêtes dans `plans.py`) | à faire |
-
-**Tout continue sur l'ordinateur du créateur, intro comprise : la session en ligne est à l'arrêt et ne modifie plus rien.** Les dessins sont en pause : lui demander avant de les reprendre.
-
-`reveil` est à refaire : immeubles trop anciens et trop clairs autour de l'horloge, il faut des tours futuristes sombres. `insomnie` aussi : tous les yeux doivent être blancs. Descriptions corrigées : `reveil2` et `insomnie2`.
-Modèles : ne rien télécharger sur le disque système. La variable `ONIRIQUE_MODELES` donne leur dossier (voir `LISEZMOI.md`).
-Ensuite : assembler les plans sur la voix, encoder en `film.ogv` (Theora, sans son), le jeu ajoute lui-même noms, titre et sous-titres (`godot/scripts/intro.gd`), puis relancer les contrôles `it`.
+**Tout se fait sur l'ordinateur du créateur : la session en ligne est à l'arrêt.** Ne rien télécharger sur le disque système (C:), tout va sur D:.
 
 ## Ensuite, dans cet ordre (proposé, à confirmer)
 1. Animations de combat avec les mouvements capturés déjà importés (coups d'épée, poings, coups reçus, roulade), puis villageois.

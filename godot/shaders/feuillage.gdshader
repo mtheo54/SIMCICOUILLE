@@ -42,5 +42,7 @@ void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float k = smoothstep(-0.05, 0.22, nl) * ATTENUATION;
 	float travers = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 3.0) * 0.5 * ATTENUATION;   // le soleil passe à travers les feuilles
-	DIFFUSE_LIGHT += mix(teinte_ombre.rgb * 0.45, vec3(1.0), k) * LIGHT_COLOR / PI * 1.15 + teinte_haut.rgb * LIGHT_COLOR * travers / PI;
+	// une lampe s'éteint avec la distance, même dans l'ombre : sinon le carré où elle est calculée se voit dans les feuilles
+	float portee = LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION;
+	DIFFUSE_LIGHT += mix(teinte_ombre.rgb * 0.45, vec3(1.0), k) * portee * LIGHT_COLOR / PI * 1.15 + teinte_haut.rgb * LIGHT_COLOR * travers / PI;
 }

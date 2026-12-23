@@ -28,7 +28,20 @@ F5 ouvre l'accueil. **Continuer / Nouvelle partie** mènent au monde du dessus ;
 | E dans l'ascenseur (place du marché) | descendre dans le monde à l'envers ; E pendant le trajet : passer |
 | Échap / F1 | pause et paramètres / caméra libre |
 
-Toutes ces touches se changent dans Paramètres, Commandes. Manette acceptée. Musiques : voir `assets/musique/LISEZMOI.md`.
+**Manette** (Xbox, PlayStation, Nintendo ; noms de la manette Xbox) :
+
+| Bouton | Action |
+|---|---|
+| Stick gauche / droit | se déplacer / caméra |
+| A / X / B | sauter / dash / glissade |
+| RT / LT | sort choisi / arme |
+| LB, RB | changer de sort |
+| Y | lire, agir, lancer une course |
+| Clic stick gauche / droit | skate / grappin |
+| Croix haut / droite / gauche / bas | Forge / fiche / échanger les classes / journal |
+| View / Menu | carte / pause |
+
+Toutes ces touches et tous ces boutons se changent dans Paramètres, Commandes. Musiques : voir `assets/musique/LISEZMOI.md`.
 
 Détails : [`docs/PORTAGE_GODOT.md`](../docs/PORTAGE_GODOT.md).
 

@@ -1,6 +1,6 @@
 extends Node
 ## LE FILM DE L'INTRODUCTION, tourné dans le jeu : vraie ville, vrai monde, vrais boss, vraie physique.
-## godot --path . --fixed-fps 24 --resolution 1280x544 tools/intro/film.tscn -- --dos=DOSSIER --plans=ville_a,ryu_a [--pas=24] [--de=0] [--a=9999]
+## godot --path . --fixed-fps 24 --resolution 1920x864 tools/intro/film.tscn -- --dos=DOSSIER --plans=ville_a,ryu_a [--pas=24] [--de=0] [--a=9999]
 ## Chaque prise écrit <nom>_00000.jpg… ; monter.py assemble le tout avec la voix. --pas : une image sur n (repérage).
 ## decoupage.json : les prises de chaque phrase et leur part de sa durée ; les durées viennent de assets/intro/plans.json.
 
@@ -79,7 +79,15 @@ func _ready() -> void:
 	add_child(cam)
 	cam.make_current()
 	_pellicule()
+	# image calculée plus grande que le film puis réduite, brume en volume fine : la carte graphique a le temps
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	get_viewport().scaling_3d_scale = float(OS.get_environment("SURECH")) if OS.has_environment("SURECH") else 1.0
+	RenderingServer.environment_set_volumetric_fog_volume_size(160, 128)
+	if m.nuages.effet:
+		m.nuages.effet.resolution_scale = 0
+		m.nuages.effet.max_step_count = 180
 	await att(3)
+	m.set_process(false)                   # il ramènerait l'herbe, le sol fin et les arbres détaillés autour du héros, loin de la caméra
 	var t0 := Time.get_ticks_msec()
 	for p in plans:
 		_neutre()
@@ -129,7 +137,9 @@ func _pellicule() -> void:
 	var fin := cascade.code.rfind("}")
 	cascade.code = cascade.code.substr(0, fin) + "\tALBEDO *= 0.12;\n\tEMISSION *= 0.12;\n}\n"
 	var lampions: Shader = load("res://shaders/toon.gdshader")
-	lampions.code = lampions.code.replace("EMISSION = lueur.rgb * force_lueur", "EMISSION = lueur.rgb * force_lueur * 0.3")
+	lampions.code = lampions.code.replace("EMISSION = lueur.rgb * force_lueur", "EMISSION = lueur.rgb * force_lueur * 0.55")
+	# la peau en gros carrés des boss fait camouflage vue de près : mêmes tons, bien plus doux
+	lampions.code = lampions.code.replace("vec3(0.5, 0.46, 0.56), vec3(1.22, 1.18, 1.08)", "vec3(0.82, 0.8, 0.84), vec3(1.1, 1.08, 1.04)").replace("boue) * 0.72", "boue) * 0.22").replace("step(0.985, h1) * crasse", "step(0.985, h1) * crasse * 0.3")
 	for x in [["toon", "1.0"], ["terrain_toon", "0.25"], ["sol_proche", "0.25"], ["herbe_brins", "0.6"]]:
 		var sh: Shader = load("res://shaders/%s.gdshader" % x[0])
 		var i := sh.code.find("void light()")
@@ -181,7 +191,7 @@ func tourner(nom: String, f: Callable) -> void:
 	_debut = true
 	f.call(0.0, 0.0)
 	_dessiner(true)
-	await att(3)
+	await att(14)                          # la brume en volume et les nuages se calculent sur plusieurs images
 	for i in mini(n, jusqua):
 		_garde = i >= de and (i - de) % pas == 0
 		if not m.en_bas:
@@ -198,6 +208,7 @@ func tourner(nom: String, f: Callable) -> void:
 		for z in get_tree().get_nodes_in_group("film_cache") + _zones():
 			(z as Node3D).visible = false
 		_ternir()
+		get_viewport().scaling_3d_scale = float(OS.get_environment("SURECH")) if OS.has_environment("SURECH") else 1.0
 		_dessiner(_garde)
 		if _garde:
 			await RenderingServer.frame_post_draw
@@ -218,9 +229,9 @@ func _zones() -> Array:
 ## La poussière du jeu est claire comme en plein jour : dans le noir, on l'éteint presque
 func _ternir() -> void:
 	# ni chiffres de dégâts, ni silhouettes blanches quand un coup porte
-	for x in m.combat.sorts.get_children():
-		if x is Label3D:
-			x.visible = false
+	for x in m.find_children("*", "Label3D", true, false) + (_plateau.find_children("*", "Label3D", true, false) if is_instance_valid(_plateau) else []):
+		if not x.is_in_group("cite_details"):
+			x.visible = m.en_bas
 	if Pantin._mat_blanc:
 		Pantin._mat_blanc.albedo_color.a = 0.02
 	if not is_instance_valid(_plateau):
@@ -265,11 +276,11 @@ func _nuit_ville(z: float, expo := 1.0) -> void:
 
 
 ## La pluie du quartier, autour de la caméra
-func _pleuvoir(quoi := ["pluie"]) -> void:
+func _pleuvoir(quoi := ["pluie"], devant := 10.0) -> void:
 	for k in e._chutes:
 		var g: GPUParticles3D = e._chutes[k]
 		g.emitting = k in quoi
-		g.position = cam.position + (-cam.basis.z) * 10.0 + Vector3(0, 4, 0)
+		g.position = cam.position + (-cam.basis.z) * devant + Vector3(0, 4, 0)
 
 
 const MZ := -392.0                       # où se dresse le Réveil, au bout de l'avenue
@@ -286,12 +297,17 @@ func machine() -> Reveil:
 
 func plan_ville_a() -> void:
 	machine().visible = false
+	var gens := _foule(46, -30.0, 10.5, 80.0, -4.0, 4.5)
 	await tourner("ville_a", func(t: float, u: float):
 		# au ras de la chaussée mouillée, puis on décolle entre les façades
 		var z := -20.0 - 74.0 * u
 		var y := Cite.pente(z) + 1.1 + 9.0 * u * u
-		voir(Vector3(-8.5 + 5.0 * u, y, z), Vector3(1.0, Cite.pente(z - 40.0) + 5.0 + 9.0 * u, z - 40.0), t, 0.04)
-		_nuit_ville(-60.0, 0.9)
+		voir(Vector3(-4.6 + 3.6 * u, y, z), Vector3(1.0, Cite.pente(z - 40.0) + 5.0 + 9.0 * u, z - 40.0), t, 0.04)
+		for p in gens:
+			p.position.z += 0.8 / IPS
+			p.position.y = Cite.pente(p.position.z)
+			p.marcher(0.8 / IPS, 1.0 / IPS)
+		_nuit_ville(-60.0, 0.95)
 		_pleuvoir())
 
 
@@ -322,7 +338,7 @@ func plan_reveil_b() -> void:
 	await tourner("reveil_b", func(t: float, u: float):
 		_machine.heure = -0.02 + floorf(t * 1.334) / 60.0
 		# au ras des rouages
-		voir(c + Vector3(-44.0 + 16.0 * u, -26.0 + 20.0 * u, 15.0 - 2.0 * u), c + Vector3(-6.0 + 8.0 * u, 2.0, 1.0), t, 0.04, 0.12 - 0.1 * u)
+		voir(c + Vector3(-40.0 + 24.0 * u, -24.0 + 15.0 * u, 26.0 + 2.0 * u), c + Vector3(-4.0 + 5.0 * u, 3.0, 2.0), t, 0.04, 0.12 - 0.1 * u)
 		flou(60.0, 40.0, 0.05)
 		_nuit_ville(MZ, 0.95)
 		_pleuvoir([]))
@@ -363,7 +379,7 @@ func _foule(n: int, z0: float, large: float, long: float, couloir: float, marge:
 func plan_insomnie_a() -> void:
 	machine().visible = true
 	_machine.heure = 0.0
-	var gens := _foule(84, -57.0, 9.5, 46.0, -4.0, 1.5)
+	var gens := _foule(84, -57.0, 9.5, 46.0, -4.0, 2.3)
 	var l := OmniLight3D.new()
 	l.light_color = Color(0.5, 0.65, 1.0)
 	l.light_energy = 3.0
@@ -457,6 +473,8 @@ func plan_veille_a() -> void:
 	await tourner("veille_a", func(t: float, u: float):
 		b._attente = 9.0                    # il ne se bat pas : il patrouille
 		var p := e.to_local(b.global_position)
+		if p.z > loc.z + 6.0:                # il avance vers nous, mais ne nous marche pas dessus
+			b.global_position.z -= p.z - loc.z - 6.0
 		voir(loc + Vector3(4.0 - 6.0 * u, 1.2 + 0.8 * u, 27.0 + 2.0 * u), p + Vector3(0, 11.5, 0), t, 0.05, 0.03)
 		choc(fmod(t, 1.1), 0.0, 0.05)
 		_nuit_ville(loc.z - 48.0, 0.95)
@@ -587,19 +605,26 @@ func plan_appel_c() -> void:
 	for i in 40:
 		await get_tree().physics_frame
 	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.16, 0.1)
-	l.omni_range = 9.0
-	l.light_energy = 1.6
+	l.light_color = Color(1.0, 0.2, 0.12)
+	l.omni_range = 14.0
+	l.light_energy = 6.0
 	loge(l, e)
-	l.position = o + Vector3(0, 3.0, -4.0)
+	l.position = o + Vector3(1.0, 3.6, -4.0)
+	# un néon quelque part derrière nous : le bleu de sa robe revient
+	var l2 := OmniLight3D.new()
+	l2.light_color = Color(0.5, 0.6, 1.0)
+	l2.omni_range = 16.0
+	l2.light_energy = 3.2
+	loge(l2, e)
+	l2.position = o + Vector3(-4.0, 3.5, 7.0)
 	await tourner("appel_c", func(t: float, u: float):
 		h._cap = PI
 		var k := lisse(u)
 		cam.fov = 52.0
 		# d'abord son dos, puis on s'élève et le vide s'ouvre sous lui
-		voir(o + Vector3(1.5 - 1.5 * k, 1.5 + 2.6 * k, 3.4 + 5.0 * k), o + Vector3(0, 1.7 - 1.6 * k, -6.0 - 8.0 * k), t, 0.04, 0.05 - 0.05 * u)
-		_nuit_ville(MZ + 40.0, 0.8)
-		_pleuvoir())
+		voir(o + Vector3(1.5 - 1.5 * k, 1.5 + 2.6 * k, 3.4 + 5.0 * k), o + Vector3(0, 2.0 + 0.9 * k, -6.0 - 8.0 * k), t, 0.04, 0.05 - 0.05 * u)
+		_nuit_ville(MZ + 40.0, 1.0)
+		_pleuvoir(["pluie"], 24.0))
 
 
 ## Minuit. Les aiguilles s'arrêtent, et la ville s'éteint
@@ -611,6 +636,24 @@ func plan_nuit_a() -> void:
 		forces[k] = float(Matieres.FACADES[k][2])
 	var lampes := e.cite.lampes.map(func(l): return l.light_energy)
 	var arret := float(durees.nuit_a) * 0.24
+	# la ville s'éteint : on revoit les étoiles, pour la première fois depuis cent ans
+	var voute := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 2600.0
+	sp.height = 5200.0
+	voute.mesh = sp
+	var me := StandardMaterial3D.new()
+	me.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	me.cull_mode = BaseMaterial3D.CULL_FRONT
+	me.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	me.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	me.albedo_texture = Tournee._etoiles()
+	me.disable_fog = true
+	me.uv1_scale = Vector3(2, 1, 1)
+	me.albedo_color = Color(0, 0, 0)
+	voute.material_override = me
+	loge(voute, e)
+	voute.position = c
 	await tourner("nuit_a", func(t: float, u: float):
 		_machine.heure = -1.0 / 60.0 if t < 0.5 else 0.0
 		var k := clampf((t - arret) / 1.1, 0.0, 1.0)
@@ -624,9 +667,12 @@ func plan_nuit_a() -> void:
 			e.cite.lampes[i].light_energy = lampes[i] * f
 		for n in Matieres.LUEURS:
 			(Matieres.mat(n) as StandardMaterial3D).emission_energy_multiplier = float(Matieres.LUEURS[n][1]) * f
-		voir(c + Vector3(0, 34.0 - 10.0 * u, 190.0 - 24.0 * u), c + Vector3(0, -14.0, 0), t, 0.1)
-		_nuit_ville(MZ, 1.25 * (1.0 - 0.5 * lisse(k)))
-		_pleuvoir())
+		voir(c + Vector3(0, 34.0 - 20.0 * lisse(k) * u, 190.0 - 10.0 * u), c + Vector3(0, -14.0 + 62.0 * lisse((t - arret) / 4.5), 0), t, 0.1)
+		var et := lisse((t - arret - 0.8) / 2.2)
+		me.albedo_color = Color(5.0, 5.4, 6.6) * et
+		voute.rotation.y = t * 0.004
+		_nuit_ville(MZ, 1.25 * (1.0 - 0.35 * lisse(k)))
+		_pleuvoir(["pluie"] if k < 1.0 else [], 30.0))
 
 
 # ================================================================ le monde du dessus
@@ -657,6 +703,8 @@ func nuit(haut: Color, bas: Color, brume: Color, densite: float, lune: Color, fo
 	_etoiles_vues = 0.8
 	env.fog_light_color = brume
 	_densite = densite
+	env.volumetric_fog_enabled = false
+	nuees(bas.lerp(haut, 0.35) * 1.25, haut * 1.6, bas)
 	env.fog_height_density = 0.0
 	env.fog_sky_affect = 0.35
 	c.sky_curve = 0.15
@@ -664,8 +712,8 @@ func nuit(haut: Color, bas: Color, brume: Color, densite: float, lune: Color, fo
 	env.ambient_light_color = bas.lerp(Color(0.3, 0.35, 0.6), 0.3)
 	env.ambient_light_energy = ambiance
 	env.tonemap_exposure = 0.95
-	env.adjustment_saturation = 0.6
-	env.adjustment_contrast = 1.15
+	env.adjustment_saturation = 0.95
+	env.adjustment_contrast = 1.1
 	env.glow_intensity = 0.5
 	env.glow_hdr_threshold = 1.0
 	env.ssao_enabled = true
@@ -676,13 +724,48 @@ func nuit(haut: Color, bas: Color, brume: Color, densite: float, lune: Color, fo
 	cam.far = 1800.0
 
 
+## Couleurs des nuages en volume (éclairés ensuite par la lune ou le soleil de la scène)
+func nuees(ambiante: Color, ombre: Color, loin: Color, couverture := 0.68, densite := 0.7) -> void:
+	var n := m.nuages.effet
+	if n == null:
+		return
+	n.cloud_ambient_color = ambiante
+	n.cloud_ambient_tint = ombre
+	n.sampled_environment_fog_color = loin
+	n.atmosphere_color = loin
+	n.clouds_coverage = couverture
+	n.clouds_density = densite
+
+
+## Rais de lumière : de la brume en volume, que les lampes et la lune traversent
+func rais(d: float, c := Color(0.5, 0.55, 0.7), portee := 140.0) -> void:
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = d
+	env.volumetric_fog_albedo = c
+	env.volumetric_fog_length = portee
+	env.volumetric_fog_ambient_inject = 0.0
+	env.volumetric_fog_sky_affect = 0.0
+	env.volumetric_fog_anisotropy = 0.55
+
+
+## L'heure rose : un soleil bas, des nuages en feu. Le monde des rêves est beau, avant la Nuit blanche
+func crepuscule(force := 1.9, dir := Vector3(0.5, -0.22, 0.85), densite := 0.0016) -> void:
+	_etoiles_vues = 0.35
+	nuit(Color(0.09, 0.1, 0.34), Color(0.98, 0.52, 0.32), Color(0.42, 0.33, 0.55), densite, Color(1.0, 0.63, 0.36), force, 0.85, dir)
+	env.ambient_light_color = Color(0.45, 0.42, 0.82)
+	env.adjustment_saturation = 1.08
+	nuees(Color(0.5, 0.36, 0.6), Color(0.26, 0.2, 0.42), Color(0.62, 0.4, 0.56))
+
+
 func bleue(force := 0.7, dir := Vector3(0.5, -0.45, 0.75), densite := 0.0022) -> void:
-	nuit(Color(0.014, 0.022, 0.065), Color(0.085, 0.13, 0.27), Color(0.095, 0.145, 0.29), densite, Color(0.55, 0.68, 1.0), force, 0.8, dir)
+	nuit(Color(0.02, 0.035, 0.12), Color(0.12, 0.2, 0.44), Color(0.1, 0.16, 0.34), densite, Color(0.55, 0.68, 1.0), force, 0.8, dir)
 
 
 func rouge(force := 0.8, dir := Vector3(0.3, -0.35, 0.8)) -> void:
 	_etoiles_vues = 0.0
-	nuit(Color(0.02, 0.006, 0.014), Color(0.3, 0.05, 0.03), Color(0.24, 0.045, 0.03), 0.009, Color(1.0, 0.42, 0.28), force, 0.6, dir)
+	nuit(Color(0.06, 0.012, 0.03), Color(0.62, 0.13, 0.06), Color(0.3, 0.07, 0.05), 0.0042, Color(1.0, 0.5, 0.32), force * 1.3, 0.75, dir)
+	env.ambient_light_color = Color(0.42, 0.2, 0.32)
+	rais(0.004, Color(0.5, 0.36, 0.42))
 
 
 func sol(x: float, z: float) -> float:
@@ -705,10 +788,14 @@ func voler(a: Vector2, b: Vector2, u: float, haut: float, regard: float, t: floa
 	_decor(cam.position)
 
 
-func _decor(p: Vector3, herbe := false) -> void:
+func _decor(p: Vector3, herbe := true) -> void:
 	m.herbe.visible = herbe
 	if herbe:
-		m.herbe.suivre(p, _debut or (_garde and pas > 1))
+		m.herbe.suivre(p, true)
+	m.arbres.suivre(p)
+	for x in m._pales:
+		if is_instance_valid(x):
+			x.rotate_object_local(Vector3(0, 0, 1), 0.9 / IPS)
 	m._suivre_sol(p)
 
 
@@ -718,24 +805,31 @@ func biome(b: int) -> Vector2:
 
 ## Les rêves abandonnés tombent
 func plan_chute_a() -> void:
-	bleue(1.2, Vector3(-0.3, -0.5, 0.8), 0.004)
+	bleue(1.7, Vector3(-0.5, -0.45, 0.7), 0.0055)
+	env.fog_light_color = Color(0.13, 0.12, 0.36)
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.045, 0.045, 0.16)
+	m._soleil.light_color = Color(1.0, 0.72, 0.56)      # encore éclairés par leur propre soir
+	m.nuages.montrer(false)
 	var o := Vector3(0, 900, 0)
-	var noms := ["maison_a", "maison_b", "maison_c", "maison_pierre", "eglise", "moulin", "tour", "charrette", "arbre_magique", "chene_geant", "ile_flottante", "puits", "arche_ruine", "lanterne", "cerisier", "torii_rouge", "porte_bleue", "reverbere", "echoppe_r"]
+	var noms := ["maison_a", "maison_b", "maison_c", "maison_pierre", "eglise", "moulin", "tour", "charrette", "arbre_magique", "chene_geant", "ile_flottante", "puits", "arche_ruine", "lanterne", "cerisier", "torii_rouge", "porte_bleue", "reverbere", "echoppe_r", "donjon", "maison_b", "maison_a"]
 	var objets: Array = []
-	for i in 54:
+	for i in 84:
 		var n: Node3D = m._scene(noms[i % noms.size()]).instantiate()
 		loge(n)
 		Toon.appliquer(n, 0.02, false)
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(9.0, 42.0)
+		var r := rng.randf_range(17.0, 62.0)
+		_allumer(n, 5.0 if i % 4 == 0 else 0.0)
 		n.position = o + Vector3(cos(a) * r, rng.randf_range(-150.0, 26.0), sin(a) * r)
 		n.rotation = Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU
 		objets.append([n, Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.25, 0.9), rng.randf_range(-9.0, 7.0)])
 	var nuages := _brumes(o, 34)
 	var fond := OmniLight3D.new()
-	fond.light_color = Color(0.45, 0.35, 1.0)
-	fond.omni_range = 260.0
-	fond.light_energy = 40.0
+	fond.light_color = Color(0.6, 0.3, 1.0)
+	fond.omni_range = 320.0
+	fond.light_energy = 90.0
+	_etincelles(o + Vector3(0, -60, 0), Vector3(50, 60, 50), 38.0, 900, Color(0.75, 0.7, 1.0))
 	fond.position = o + Vector3(0, -150, 0)
 	loge(fond)
 	m._decor.visible = false
@@ -749,7 +843,57 @@ func plan_chute_a() -> void:
 				x.position.y -= 230.0
 		var a := t * 0.22
 		voir(o + Vector3(sin(a) * 6.0, 30.0 - 6.0 * u, cos(a) * 6.0), o + Vector3(sin(a + 1.4) * 14.0, -60.0, cos(a + 1.4) * 14.0), t, 0.35, t * 0.09))
+	env.background_mode = Environment.BG_SKY
+	m.nuages.montrer(true)
 	m._decor.visible = true
+
+
+## Quelqu'un rêvait encore là-dedans : les fenêtres sont restées allumées
+func _allumer(n: Node3D, lampe := 0.0) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		for i in (mi as MeshInstance3D).get_surface_override_material_count():
+			var s := (mi as MeshInstance3D).get_active_material(i) as ShaderMaterial
+			if s and s.get_shader_parameter("force_lueur") != null and float(s.get_shader_parameter("force_lueur")) > 0.05:
+				s = s.duplicate()
+				s.set_shader_parameter("lueur", Color(1.0, 0.52, 0.16))
+				s.set_shader_parameter("force_lueur", 5.0)
+				(mi as MeshInstance3D).set_surface_override_material(i, s)
+	if lampe > 0.0:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.55, 0.2)
+		l.light_energy = lampe
+		l.omni_range = 16.0
+		l.position = Vector3(0, 3.0, 4.5)
+		n.add_child(l)
+
+
+## Poussière de rêve : des étincelles qui montent pendant qu'on tombe
+func _etincelles(o: Vector3, boite: Vector3, vitesse: float, n: int, c: Color) -> GPUParticles3D:
+	var g := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = boite
+	pm.direction = Vector3.UP
+	pm.spread = 4.0
+	pm.gravity = Vector3.ZERO
+	pm.initial_velocity_min = vitesse * 0.6
+	pm.initial_velocity_max = vitesse
+	pm.scale_min = 0.4
+	pm.scale_max = 1.5
+	pm.color = c
+	g.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.22, 0.22)
+	q.material = Vfx.mat_particule(true)
+	g.draw_pass_1 = q
+	g.amount = n
+	g.lifetime = 6.0
+	g.preprocess = 6.0
+	g.visibility_aabb = AABB(-boite * 4.0, boite * 8.0)
+	g.position = o
+	g.set_meta("vu", true)
+	loge(g)
+	return g
 
 
 func _brumes(o: Vector3, n: int) -> Array:
@@ -801,7 +945,9 @@ func _poussiere(p: Vector3, c := Color(0.2, 0.25, 0.42, 0.3)) -> void:
 
 ## … et s'entassent : vraie physique
 func plan_chute_b() -> void:
-	bleue(1.8, Vector3(-0.55, -0.4, 0.75), 0.011)
+	bleue(2.0, Vector3(-0.55, -0.3, 0.75), 0.007)
+	nappe(702.5, 0.16)
+	rais(0.0035, Color(0.5, 0.52, 0.7), 160.0)
 	var o := Vector3(0, 700, 0)
 	m._decor.visible = false
 	var terre := StaticBody3D.new()
@@ -828,12 +974,33 @@ func plan_chute_b() -> void:
 	terre.add_child(vitre)
 	var noms := ["maison_a", "maison_b", "maison_c", "maison_pierre", "tour", "charrette", "arbre_mort", "moulin", "puits", "eglise", "arche_ruine", "porte_bleue", "torii_rouge", "tonneau", "caisse"]
 	var chocs: Array = []
+	# ce qui reste des rêves tombés avant : tuiles, planches, pierres, à perte de vue
+	for d in [[Vector3(0.9, 0.12, 0.35), Color(0.3, 0.22, 0.2), 1500], [Vector3(0.5, 0.35, 0.45), Color(0.2, 0.2, 0.28), 1500], [Vector3(2.6, 0.16, 0.3), Color(0.24, 0.17, 0.13), 700]]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var bm := BoxMesh.new()
+		bm.size = d[0]
+		mm.mesh = bm
+		mm.instance_count = d[2]
+		for i in int(d[2]):
+			var aa := rng.randf() * TAU
+			var rr := 3.0 + pow(rng.randf(), 0.7) * 85.0
+			mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))).scaled(Vector3.ONE * rng.randf_range(0.6, 1.7)), Vector3(cos(aa) * rr, rng.randf_range(0.0, 0.25), sin(aa) * rr)))
+		var md := StandardMaterial3D.new()
+		md.albedo_color = d[1]
+		md.roughness = 0.85
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = md
+		terre.add_child(mmi)
+	_etincelles(o + Vector3(0, 10, -20), Vector3(45, 14, 35), 1.6, 260, Color(0.7, 0.75, 1.0))
 	for i in 62:
 		var c := RigidBody3D.new()
 		loge(c)
 		var n: Node3D = m._scene(noms[i % noms.size()]).instantiate()
 		c.add_child(n)
 		Toon.appliquer(n, 0.02, false)
+		_allumer(n, 4.0 if i % 5 == 0 else 0.0)
 		var ab := AABB()
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			var b: AABB = (n.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()
@@ -877,15 +1044,28 @@ func plan_chute_b() -> void:
 
 
 func plan_monde_a() -> void:
-	bleue(2.2, Vector3(0.35, -0.3, 0.85), 0.0095)
-	env.fog_light_color = Color(0.115, 0.175, 0.34)
+	crepuscule(2.2, Vector3(0.55, -0.24, 0.7), 0.003)
+	rais(0.0018, Color(0.9, 0.65, 0.55), 200.0)
 	var c := biome(B.FORET)
+	# du côté où l'horizon est le plus bas : la forêt, puis le ciel
+	var mieux := INF
+	var d := Vector2.RIGHT
+	for i in 32:
+		var a := Vector2.from_angle(i * TAU / 32.0)
+		var pire := 0.0
+		for k in range(4, 34):
+			var q := c + a * k * 9.0
+			pire = maxf(pire, (sol(q.x, q.y) - sol(c.x, c.y)) / (k * 9.0))
+		if pire < mieux:
+			mieux = pire
+			d = a
+	m._soleil.look_at_from_position(Vector3.ZERO, Vector3(-d.x, -0.2, -d.y).rotated(Vector3.UP, 0.5))
 	await tourner("monde_a", func(t: float, u: float):
-		voler(c + Vector2(22, 72), c + Vector2(4, 14), u, 7.5, 40.0, t, 0.06 - 0.1 * u, 1.5))
+		voler(c - d * 46.0, c + d * 26.0, u, 13.0, 40.0, t, 0.06 - 0.1 * u, 1.0))
 
 
 func plan_monde_b() -> void:
-	bleue(1.0, Vector3(0.6, -0.25, 0.7), 0.004)
+	crepuscule(2.0, Vector3(0.7, -0.25, 0.5), 0.0022)
 	var c := biome(B.TOUNDRA)
 	nappe(sol(c.x, c.y) + 3.0, 0.05)
 	await tourner("monde_b", func(t: float, u: float):
@@ -893,7 +1073,7 @@ func plan_monde_b() -> void:
 
 
 func plan_monde_c() -> void:
-	bleue(1.2, Vector3(0.4, -0.3, 0.85), 0.0042)
+	crepuscule(2.2, Vector3(0.6, -0.26, 0.6), 0.002)
 	nappe(sol(0, 0) + 6.0, 0.06)
 	await tourner("monde_c", func(t: float, u: float):
 		var a := 0.5 + 0.32 * u
@@ -904,7 +1084,8 @@ func plan_monde_c() -> void:
 
 
 func plan_monde_d() -> void:
-	bleue(1.5, Vector3(0.75, -0.35, -0.25), 0.0036)
+	crepuscule(2.2, Vector3(0.75, -0.3, -0.35), 0.0018)
+	m._soleil.light_energy *= 0.62      # les nuages restent dodus au lieu de brûler
 	# l'île la mieux entourée
 	var mieux: Vector3 = m._iles[0][0].position
 	var note := 0
@@ -934,7 +1115,7 @@ void fragment() {
 	float l = (br(y * 6.0) - 0.5) * 0.16 + (br(y * 23.0 + 9.0) - 0.5) * 0.05 + (br(y * 71.0) - 0.5) * 0.016;
 	float d = abs(UV.x - 0.5 - l);
 	float fin = smoothstep(0.0, 0.25, y) * smoothstep(1.0, 0.55, y);
-	float w = 0.05 * ouvert * fin * (0.55 + br(y * 11.0 + temps * 0.7));
+	float w = 0.03 * ouvert * fin * (0.55 + br(y * 11.0 + temps * 0.7));
 	float coeur = smoothstep(w, w * 0.55, d) * step(0.0005, w);
 	float veines = 0.0;
 	for (int i = 0; i < 5; i++) {
@@ -942,8 +1123,12 @@ void fragment() {
 		float o = l + (h(fi * 7.0) - 0.5) * 2.0 * abs(y - h(fi + 3.0)) * 0.9 + (br(y * 40.0 + fi * 31.0) - 0.5) * 0.03;
 		veines += smoothstep(0.0035, 0.0, abs(UV.x - 0.5 - o)) * smoothstep(0.42 * ouvert, 0.0, abs(y - h(fi + 3.0)));
 	}
-	float halo = exp(-d * 13.0) * 0.55 * ouvert * fin;
-	ALBEDO = vec3(0.86, 0.92, 1.0) * (coeur * 7.0 + veines * 1.6 * ouvert + halo);
+	float halo = exp(-d * 17.0) * 0.4 * ouvert * fin;
+	// le bord brûle, l'intérieur est une lumière froide qui coule
+	float bord = smoothstep(w * 0.45, w * 0.95, d) * coeur;
+	float coule = 0.35 + 0.65 * br(y * 34.0 - temps * 5.0 + br(UV.x * 160.0) * 3.0);
+	ALBEDO = mix(vec3(0.5, 0.62, 1.0) * (0.7 + 1.5 * coule), vec3(1.0, 0.97, 1.0) * 5.0, bord) * coeur
+		+ vec3(0.8, 0.86, 1.0) * veines * 1.4 * ouvert + vec3(0.5, 0.52, 1.0) * halo;
 }
 """
 
@@ -966,14 +1151,14 @@ func _dechirure(p: Vector3, l: float, hh: float) -> ShaderMaterial:
 ## La Nuit blanche : le ciel se déchire au-dessus de la forêt
 func plan_faim_a() -> void:
 	var y := sol(0, 0)
-	bleue(0.25, Vector3(-0.1, -0.3, 0.9), 0.0036)
+	bleue(0.6, Vector3(-0.1, -0.3, 0.9), 0.003)
 	nappe(y + 6.0, 0.05)
 	var s := _dechirure(Vector3(-30.0, y + 250.0, -620.0), 620.0, 560.0)
 	await tourner("faim_a", func(t: float, u: float):
 		var k := lisse((t - 0.5) / 2.4)
 		s.set_shader_parameter("ouvert", k)
 		s.set_shader_parameter("temps", t)
-		m._soleil.light_energy = 0.25 + 2.4 * k
+		m._soleil.light_energy = 0.7 + 0.35 * k
 		m._soleil.light_color = Color(0.55, 0.68, 1.0).lerp(Color(0.9, 0.95, 1.0), k)
 		env.fog_light_color = Color(0.095, 0.145, 0.29).lerp(Color(0.26, 0.31, 0.43), k)
 		# la ville dort sans dormir ; le ciel se fend derrière le donjon
@@ -984,12 +1169,12 @@ func plan_faim_a() -> void:
 
 func plan_faim_b() -> void:
 	var y := sol(0, 0)
-	bleue(2.6, Vector3(-0.1, -0.3, 0.9), 0.0034)
+	bleue(1.05, Vector3(-0.1, -0.3, 0.9), 0.003)
 	nappe(y + 6.0, 0.05)
 	env.fog_light_color = Color(0.26, 0.31, 0.43)
 	var s := _dechirure(Vector3(-30.0, y + 250.0, -620.0), 620.0, 560.0)
 	var fils: Array = []
-	for i in 15:
+	for i in 10:
 		fils.append([Vector3(rng.randf_range(-62, 62), 0, rng.randf_range(-70, 34)), rng.randf_range(0.0, 1.9)])
 	plateau()
 	await tourner("faim_b", func(t: float, u: float):
@@ -997,10 +1182,10 @@ func plan_faim_b() -> void:
 		s.set_shader_parameter("temps", t)
 		# des fils de lumière tombent sur les toits
 		for x in fils:
-			if t >= x[1] and fmod(t - x[1], 0.42) < 1.0 / IPS:
+			if t >= x[1] and fmod(t - x[1], 0.6) < 1.0 / IPS:
 				var q: Vector3 = x[0]
 				q.y = sol(q.x, q.z) + 5.0
-				Vfx.eclair(_plateau, Vector3(-30.0 + q.x * 0.3, y + 210.0, -420.0), q, Color(0.85, 0.92, 1.0), 0.55, 0.4)
+				Vfx.eclair(_plateau, Vector3(-30.0 + q.x * 0.3, y + 210.0, -420.0), q, Color(0.7, 0.78, 1.0), 0.13, 0.35)
 				Vfx.flash(_plateau, q + Vector3.UP * 3.0, Color(0.85, 0.92, 1.0), 14.0, 40.0, 0.3)
 		voir(Vector3(-24.0 + 16.0 * u, y + 30.0 - 9.0 * u, 92.0 - 20.0 * u), Vector3(-12.0, y + 40.0 + 14.0 * u, -120.0), t, 0.2, 0.08 - 0.12 * u)
 		_decor(cam.position))
@@ -1017,6 +1202,36 @@ func _scene_boss(id: String, devant: Vector3) -> Array:
 	return [b, o]
 
 
+## Le meilleur côté pour filmer : rien ne dépasse entre l'œil et le boss, et le sol monte doucement vers nous
+var _vers := 0.0
+
+
+func _bon_cote(o: Vector3, dist: float) -> float:
+	var mieux := INF
+	var r := 0.0
+	for i in 32:
+		var a := i * TAU / 32.0
+		var d := Vector2(sin(a), cos(a))
+		var fin := sol(o.x + d.x * dist, o.z + d.y * dist)
+		var note := absf(fin - o.y) * 0.35 + minf(absf(a), TAU - absf(a)) * 0.3
+		for k in 9:
+			var u := (k + 1) / 10.0
+			note += maxf(sol(o.x + d.x * dist * u, o.z + d.y * dist * u) - lerpf(o.y, fin, u) - 0.6, 0.0) * 2.0
+		# derrière lui, de l'air : pas de falaise collée au dos
+		for k in [40.0, 80.0, 140.0]:
+			note += maxf(sol(o.x - d.x * k, o.z - d.y * k) - o.y - 6.0 - k * 0.12, 0.0) * 0.12
+		if fin <= GenMonde.NIVEAU_EAU + 0.3:
+			note += 20.0
+		if note < mieux:
+			mieux = note
+			r = a
+	return r
+
+
+func _tourne(v: Vector3) -> Vector3:
+	return v.rotated(Vector3.UP, _vers)
+
+
 func _contre(o: Vector3, coul: Color, force: float, derriere: Vector3, jour := 1.7) -> void:
 	var s := SpotLight3D.new()
 	s.light_color = coul
@@ -1024,8 +1239,9 @@ func _contre(o: Vector3, coul: Color, force: float, derriere: Vector3, jour := 1
 	s.spot_range = 90.0
 	s.spot_angle = 48.0
 	s.shadow_enabled = true
+	s.light_volumetric_fog_energy = 0.4
 	loge(s)
-	s.look_at_from_position(o + derriere, o + Vector3(0, 6, 0))
+	s.look_at_from_position(o + _tourne(derriere), o + Vector3(0, 6, 0))
 	# et un peu de jour devant, sinon ce n'est qu'une ombre
 	var f := OmniLight3D.new()
 	f.light_color = coul.lerp(Color(0.55, 0.6, 1.0), 0.45)
@@ -1033,36 +1249,43 @@ func _contre(o: Vector3, coul: Color, force: float, derriere: Vector3, jour := 1
 	f.omni_range = 75.0
 	f.omni_attenuation = 0.6
 	loge(f)
-	f.position = o + Vector3(-derriere.x * 2.2, 17.0, 30.0)
+	f.position = o + _tourne(Vector3(-derriere.x * 2.2, 17.0, 30.0))
 
 
 func _reveil_de(nom: String, id: String, dist: float, haut: float, vise: float, coul: Color) -> void:
 	var o: Vector3 = m.repaires.lieux[id]
-	rouge(0.7)
-	var r := await _scene_boss(id, Vector3(0, 0, 45))
+	o.y = sol(o.x, o.z)
+	_vers = _bon_cote(o, dist)
+	rouge(1.0, _tourne(Vector3(0.3, -0.35, 0.8)))
+	_embraser(0.55)
+	var r := await _scene_boss(id, _tourne(Vector3(0, 0, 45)))
 	var b = r[0]
 	_contre(r[1], coul, 60.0, Vector3(-6, 16, -34), 1.0)
 	await tourner(nom, func(t: float, u: float):
 		if t > 0.15 and b.etat == "dort":
 			b._reveil()
 		b._attente = 9.0
-		var p := o + Vector3(-dist * 0.35 + dist * 0.3 * u, haut, dist * (1.0 - 0.16 * u))
+		var p := o + _tourne(Vector3(-dist * 0.35 + dist * 0.3 * u, haut, dist * (1.0 - 0.16 * u)))
+		for k in 5:                         # jamais sous la colline, ni derrière elle
+			var q := p.lerp(o, k * 0.12)
+			p.y = maxf(p.y, sol(q.x, q.z) + 2.0)
 		p.y = maxf(p.y, sol(p.x, p.z) + 1.0)
 		voir(p, Vector3(b.global_position.x, o.y + vise, b.global_position.z), t, 0.04, 0.05)
 		choc(t, 0.3, 0.22)
 		_decor(cam.position))
+	_vers = 0.0
 
 
 func plan_monstres_a() -> void:
-	await _reveil_de("monstres_a", "yeti", 40.0, 3.0, 12.0, Color(1.0, 0.35, 0.2))
+	await _reveil_de("monstres_a", "yeti", 47.0, 4.0, 12.0, Color(1.0, 0.35, 0.2))
 
 
 func plan_monstres_b() -> void:
-	await _reveil_de("monstres_b", "chene", 42.0, 4.0, 16.0, Color(1.0, 0.4, 0.12))
+	await _reveil_de("monstres_b", "chene", 49.0, 4.0, 15.0, Color(1.0, 0.4, 0.12))
 
 
 func plan_monstres_c() -> void:
-	await _reveil_de("monstres_c", "kitsune", 34.0, 5.0, 9.0, Color(1.0, 0.3, 0.3))
+	await _reveil_de("monstres_c", "kitsune", 46.0, 6.0, 9.0, Color(1.0, 0.3, 0.3))
 
 
 func plan_grosh_a() -> void:
@@ -1081,24 +1304,24 @@ func plan_grosh_a() -> void:
 	var coup := float(durees.grosh_a) * 0.36
 	await tourner("grosh_a", func(t: float, u: float):
 		if t >= coup - 0.95 * b._l and b.action == "":
-			b._commencer("massue" if t < 2.0 else "toupie")
+			b._commencer("massue")
 		var p := o + Vector3(-9.0 + 6.0 * u, 1.6, 43.0 - 5.0 * u)
 		p.y = maxf(p.y, sol(p.x, p.z) + 0.8)
 		voir(p, b.global_position + Vector3(0, 12.0, 0), t, 0.05, -0.06)
 		if t >= coup and t < coup + 1.0 / IPS:
 			for i in 6:
-				_poussiere(b.global_position + Vector3(rng.randf_range(-6, 6), 1.0, 17.0), Color(0.42, 0.16, 0.09, 0.34))
+				_poussiere(b.global_position + Vector3(rng.randf_range(-6, 6), 1.0, 17.0), Color(0.42, 0.16, 0.09, 0.2))
 		choc(t, coup, 0.9)
 		_decor(cam.position))
 
 
 func plan_hydre_a() -> void:
 	_etoiles_vues = 0.0
-	nuit(Color(0.01, 0.025, 0.014), Color(0.1, 0.2, 0.07), Color(0.1, 0.2, 0.07), 0.011, Color(0.7, 1.0, 0.5), 0.8, 0.4, Vector3(-0.4, -0.35, 0.8))
+	nuit(Color(0.015, 0.04, 0.05), Color(0.16, 0.34, 0.2), Color(0.08, 0.19, 0.13), 0.007, Color(0.8, 1.0, 0.7), 1.5, 0.7, Vector3(-0.4, -0.35, 0.8))
 	var r := await _scene_boss("hydre", Vector3(2, 0, 22))
 	var b = r[0]
 	var o: Vector3 = r[1]
-	_contre(o, Color(0.6, 1.0, 0.25), 60.0, Vector3(-10, 18, -30))
+	_contre(o, Color(0.8, 0.95, 0.6), 42.0, Vector3(-10, 18, -30), 3.6)
 	b._reveil()
 	b._cri = 0.0
 	b._pousser_cou()
@@ -1112,7 +1335,8 @@ func plan_hydre_a() -> void:
 			var c: Dictionary = b._cous[x[1]]
 			if t >= x[0] and t < x[0] + 1.0 / IPS + 0.001:
 				b._ordre(c, "mord")
-		voir(o + Vector3(-9.0 + 13.0 * u, 3.0 + 1.5 * u, 40.0 - 5.0 * u), o + Vector3(0, 11.0, 6.0), t, 0.06, 0.05 - 0.1 * u)
+		cam.fov = 56.0
+		voir(o + Vector3(-8.0 + 13.0 * u, 3.5 + 3.0 * u, 57.0 - 5.0 * u), o + Vector3(0, 17.5, 2.0), t, 0.06, 0.05 - 0.1 * u)
 		cam.position.y = maxf(cam.position.y, sol(cam.position.x, cam.position.z) + 1.2)
 		choc(t, 0.95, 0.35)
 		choc(t, 1.8, 0.3)
@@ -1124,11 +1348,12 @@ func plan_hydre_a() -> void:
 func _embraser(k := 1.0) -> void:
 	var c := env.sky.sky_material as ProceduralSkyMaterial
 	c.sky_top_color = Color(0.16, 0.02, 0.02) * k
-	c.sky_horizon_color = Color(0.95, 0.24, 0.08) * k
+	c.sky_horizon_color = Color(0.86, 0.27, 0.13) * k
 	c.ground_horizon_color = c.sky_horizon_color
 	c.sky_curve = 0.22
-	env.fog_light_color = Color(0.62, 0.13, 0.05) * k
-	_densite = 0.0048
+	env.fog_light_color = Color(0.27, 0.085, 0.13) * k
+	env.adjustment_saturation = 0.8
+	_densite = 0.0034
 
 
 func plan_ryu_a() -> void:
@@ -1142,21 +1367,35 @@ func plan_ryu_a() -> void:
 	b._nouvelle("charge")
 	# il a pris son recul : il fond sur nous
 	b._piste.clear()
-	var dep := o + Vector3(-30, 62, -150)
+	var dep := o + Vector3(-22, 112, -130)
+	var gueule := OmniLight3D.new()          # la braise dans sa gueule
+	gueule.light_color = Color(1.0, 0.45, 0.15)
+	gueule.light_energy = 6.0
+	gueule.omni_range = 26.0
+	loge(gueule)
 	b.global_position = dep
 	for i in 400:
 		b._piste.append(dep + Vector3(sin(i * 0.05) * 9.0, i * 0.22, -i * 1.0))
 	b._cap = Vector3(0.1, -0.2, 1.0).normalized()
-	b._allure = 22.0
+	b._allure = 17.0
 	b.set_physics_process(false)
-	var but := o + Vector3(8, 9, 60)
+	var but := o + Vector3(6, 24, 90)
+	var suivi := [Vector3.INF]             # dans un tableau : la fonction du plan garde sa valeur d'une image à l'autre
 	await tourner("ryu_a", func(t: float, u: float):
 		for i in 3:
 			b._t += 1.0 / 72.0
 			b._gueule = lisse((u - 0.35) * 2.0)
 			b._avancer_tete(1.0 / 72.0, but, 24.0, 1.4)
 			b._enfiler()
-		voir(o + Vector3(3.0, 7.0 + sol(o.x + 3.0, o.z + 44.0) - o.y, 44.0), b.global_position.lerp(o + Vector3(0, 30, -60), 0.35 * (1.0 - u)), t, 0.08, 0.12 * u)
+		gueule.global_position = b.global_position + Vector3(0, -2.0, 7.0)
+		var vu: Vector3 = b.global_position.lerp(o + Vector3(0, 40, -60), 0.2 * (1.0 - u))
+		# il passe au-dessus de nous : la caméra lève les yeux, elle ne se retourne pas
+		var oeil := o + Vector3(3.0, 7.0 + sol(o.x + 3.0, o.z + 44.0) - o.y, 44.0)
+		if vu.z > oeil.z - 24.0:
+			vu.z = oeil.z - 24.0
+		vu.y = minf(vu.y, oeil.y + (oeil.z - vu.z) * 1.1)
+		suivi[0] = vu if suivi[0] == Vector3.INF else (suivi[0] as Vector3).lerp(vu, 0.3)
+		voir(oeil, suivi[0], t, 0.08, 0.12 * u)
 		choc(t, float(durees.ryu_a) * 0.8, 0.8)
 		_decor(cam.position))
 
@@ -1178,6 +1417,7 @@ func plan_ryu_b() -> void:
 		if b.action != "souffle":
 			b._nouvelle("souffle")
 			b._at = 1.3
+		b._at = minf(b._at, 3.0)             # le feu dure tant que le plan dure
 		var p := cible.global_position + Vector3(20.0 - 10.0 * u, 3.0 + 5.0 * u, 22.0 - 6.0 * u)
 		p.y = maxf(p.y, sol(p.x, p.z) + 1.5)
 		voir(p, b.global_position.lerp(cible.global_position, 0.25), t, 0.08, -0.06)
@@ -1188,7 +1428,7 @@ func plan_ryu_b() -> void:
 ## En haut, les rêves pourrissent : le marais, les brumes, les bêtes
 func plan_veille_c() -> void:
 	_etoiles_vues = 0.0
-	nuit(Color(0.01, 0.022, 0.024), Color(0.13, 0.22, 0.17), Color(0.14, 0.24, 0.18), 0.017, Color(0.65, 0.95, 0.8), 1.6, 0.7, Vector3(0.3, -0.35, 0.85))
+	nuit(Color(0.015, 0.04, 0.05), Color(0.17, 0.32, 0.26), Color(0.12, 0.22, 0.19), 0.012, Color(0.65, 0.95, 0.8), 1.6, 0.7, Vector3(0.3, -0.35, 0.85))
 	var lh: Vector3 = m.repaires.lieux.hydre
 	var c := Vector2(lh.x, lh.z)
 	nappe(sol(c.x, c.y) + 1.5, 0.12)
@@ -1299,7 +1539,7 @@ func plan_ames_a() -> void:
 		var autre := (t > 1.0 and t < 1.13) or (t > 1.5 and t < 1.72) or t > 2.35
 		if (h.classe == "aventurier") != autre:
 			h.changer_classe("aventurier" if autre else "magicien")
-			Vfx.onde(_plateau, h.global_position + Vector3.UP, Color(0.7, 0.5, 1.0), 2.6, 0.35)
+			Vfx.onde(_plateau, h.global_position + Vector3.UP * 0.2, Color(0.3, 0.2, 0.5), 1.5, 0.3)
 		var a := PI - 0.95 + 0.7 * lisse(u)
 		var d := 4.6 - 1.6 * u
 		var p := o + Vector3(sin(a) * d, 0.35 + 0.25 * u, cos(a) * d)
@@ -1335,31 +1575,44 @@ func plan_ames_b() -> void:
 
 
 func _duel(nom: String, id: String, sort: String, coul: Color, haut: float) -> void:
-	rouge(1.4, Vector3(0.4, -0.35, 0.8))
+	var lieu: Vector3 = m.repaires.lieux[id]
+	lieu.y = sol(lieu.x, lieu.z)
+	_vers = _bon_cote(lieu, 42.0)
+	rouge(1.4, _tourne(Vector3(0.4, -0.35, 0.8)))
 	_embraser(0.6)
-	var r := await _scene_boss(id, Vector3(0, 0, 30))
+	var r := await _scene_boss(id, _tourne(Vector3(0, 0, 30)))
 	var b = r[0]
 	var o: Vector3 = r[1]
-	_heros(Vector2(o.x + 2.0, o.z + 38.0), 0.0, "magicien")
+	var q := o + _tourne(Vector3(3.0, 0, 38.0))
+	_heros(Vector2(q.x, q.z), _vers, "magicien")
 	_contre(o, coul, 60.0, Vector3(-8, 18, -30))
+	# une lampe derrière le héros : il se détache du sol
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.6, 0.66, 1.0)
+	l.light_energy = 2.4
+	l.omni_range = 11.0
+	loge(l)
+	l.position = q + _tourne(Vector3(-3.0, 4.0, 3.5))
 	b._reveil()
 	for i in 40:
 		b._attente = 9.0
 		await get_tree().physics_frame
 	h.regarder(b.milieu())
-	_sort(sort, Danger.au_sol(o + Vector3(0, 0, 15)) + Vector3(0, haut, 0))
+	_sort(sort, Danger.au_sol(o + _tourne(Vector3(0, 0, 15))) + Vector3(0, haut, 0))
 	m.combat.incante = minf(m.combat.incante, 0.35)
 	await tourner(nom, func(t: float, u: float):
 		b._attente = 9.0
 		if not is_instance_valid(b):
 			return
 		h.regarder(b.global_position)
-		var p := h.global_position + Vector3(-2.4 + 1.6 * u, 0.6 + 0.6 * u, 4.0 + 1.2 * u)
-		p.y = maxf(p.y, sol(p.x, p.z) + 0.5)
-		voir(p, b.global_position + Vector3(0, 9.0, 0), t, 0.04, -0.05)
+		var p := h.global_position + _tourne(Vector3(-2.6 + 1.6 * u, 2.0 + 0.9 * u, 4.6 + 1.6 * u))
+		p.y = maxf(p.y, sol(p.x, p.z) + 0.9)
+		cam.fov = 54.0
+		voir(p, b.global_position + Vector3(0, 8.5, 0), t, 0.04, -0.05)
 		choc(t, 0.55, 0.3)
 		choc(fmod(t, 0.6), 0.1, 0.10)
 		_decor(cam.position))
+	_vers = 0.0
 
 
 func plan_appel_a() -> void:

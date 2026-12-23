@@ -17,6 +17,99 @@ var _timbales: Array[Node3D] = []
 var _lueurs: Array = []                  # [matière, force]
 var _oeil: OmniLight3D
 var _froids: Array[SpotLight3D] = []
+var _faisceaux: Array = []               # [nœud, vitesse, départ] : les projecteurs qui balaient la ville
+var _iris: ShaderMaterial
+var _vapeurs: Array[GPUParticles3D] = []
+
+const IRIS := """
+shader_type spatial;
+render_mode unshaded, fog_disabled;
+uniform float force = 1.0;
+uniform float ouvert = 1.0;
+varying vec3 p;
+float h(float n) { return fract(sin(n) * 43758.5453); }
+float br(float x) { float i = floor(x); float f = fract(x); return mix(h(i), h(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+void vertex() { p = VERTEX; }
+void fragment() {
+	float r = length(p.xy) / 4.6;
+	float a = atan(p.y, p.x);
+	float fibres = br(a * 22.0 + 80.0) * 0.6 + br(a * 57.0 + 300.0 + r * 3.0) * 0.4;
+	vec3 c = mix(vec3(1.0, 0.42, 0.12), vec3(0.75, 0.02, 0.01), smoothstep(0.15, 0.85, r));
+	c *= 0.45 + 0.95 * fibres;
+	c += vec3(1.0, 0.5, 0.25) * smoothstep(0.12, 0.0, abs(r - 0.42)) * 0.35;
+	c *= 1.0 - 0.75 * smoothstep(0.8, 1.0, r);
+	float fente = abs(p.x) / (1.15 * ouvert * sqrt(max(1.0 - pow(p.y / 3.7, 2.0), 0.0)) + 0.001);
+	c *= smoothstep(0.85, 1.25, fente);
+	ALBEDO = c * force;
+}
+"""
+const FAISCEAU := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
+uniform vec3 couleur = vec3(1.0, 0.2, 0.1);
+uniform float force = 1.0;
+void fragment() {
+	float bord = pow(abs(dot(NORMAL, VIEW)), 2.2);
+	float loin = pow(1.0 - UV.y * 2.0 * step(UV.y, 0.5), 1.0);
+	ALBEDO = couleur * force * bord * pow(clamp(1.0 - UV.y / 0.5, 0.0, 1.0), 1.6);
+}
+"""
+
+
+## Métal clair : dans la nuit, un vrai métal ne renvoie que du noir
+static func _metal(c: Color, metal := 0.45, rugueux := 0.42) -> StandardMaterial3D:
+	var s := StandardMaterial3D.new()
+	s.albedo_color = c
+	s.metallic = metal
+	s.roughness = rugueux
+	s.albedo_texture = Matieres.tex("rouille", "albedo") if ResourceLoader.exists("res://assets/cite/textures/rouille_albedo.jpg") else null
+	return s
+
+
+## Un projecteur qui balaie la nuit
+func _faisceau(p: Vector3, c: Color, long: float, large: float, vit: float, incl: float) -> void:
+	var n := Node3D.new()
+	n.position = p
+	add_child(n)
+	var m := _tube(0.8, long, large, 40)
+	m.cap_top = false
+	m.cap_bottom = false
+	var sm := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = FAISCEAU
+	sm.shader = sh
+	sm.set_shader_parameter("couleur", Vector3(c.r, c.g, c.b))
+	var mi := _piece(m, sm, Transform3D(Basis.IDENTITY, Vector3(0, long * 0.5, 0)), n)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_faisceaux.append([n, vit, incl, sm])
+
+
+func _vapeur(p: Vector3, d: Vector3, taille: float) -> void:
+	var g := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = d
+	pm.spread = 14.0
+	pm.initial_velocity_min = 5.0
+	pm.initial_velocity_max = 10.0
+	pm.gravity = Vector3(1.2, 1.6, 0.4)
+	pm.damping_min = 1.0
+	pm.damping_max = 2.0
+	pm.scale_min = 0.7
+	pm.scale_max = 1.6
+	pm.scale_curve = Vfx._courbe(0.25, 1.0)
+	pm.color_ramp = Vfx._rampe(Color(0.5, 0.42, 0.46), Color(0.25, 0.2, 0.3), 0.32)
+	g.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(taille, taille)
+	q.material = Vfx.mat_particule(false)
+	g.draw_pass_1 = q
+	g.amount = 40
+	g.lifetime = 5.0
+	g.preprocess = 5.0
+	g.position = p
+	g.visibility_aabb = AABB(Vector3(-60, -60, -60), Vector3(120, 120, 120))
+	add_child(g)
+	_vapeurs.append(g)
 
 
 func _piece(m: Mesh, mat: Material, t: Transform3D, parent: Node3D = null) -> MeshInstance3D:
@@ -82,10 +175,10 @@ func _roue(p: Vector3, r: float, vit: float, mat: Material) -> Node3D:
 
 
 func _ready() -> void:
-	var fonte := Matieres.mat("fonte")
-	var laiton := Matieres.mat("laiton")
+	var fonte := _metal(Color(0.3, 0.3, 0.36), 0.5, 0.45)
+	var laiton := _metal(Color(0.78, 0.5, 0.2), 0.55, 0.36)
 	var noir := Matieres.mat("blindage_n")
-	var rouille := Matieres.mat("rouille")
+	var rouille := _metal(Color(0.4, 0.2, 0.12), 0.35, 0.6)
 	var debout := Basis(Vector3.RIGHT, PI / 2)
 	# le corps, le cadran en creux, deux lunettes
 	_piece(_tube(R * 1.05, 16.0, -1.0, 96), noir, Transform3D(debout, Vector3(0, 0, -9)))
@@ -103,6 +196,23 @@ func _ready() -> void:
 		var a := i * TAU / 60.0
 		var g := i % 5 == 0
 		_piece(_boite(1.5 if g else 0.5, 6.5 if g else 2.2, 0.6), blanc, Transform3D(Basis(Vector3.BACK, -a), Vector3(sin(a), cos(a), 0) * R * (0.86 if g else 0.9)))
+	# les heures, en chiffres romains
+	var romains := ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
+	for i in 12:
+		var a := i * TAU / 12.0
+		var tm := TextMesh.new()
+		tm.font = ThemeOnirique.gras()
+		tm.text = romains[i]
+		tm.font_size = 64
+		tm.pixel_size = 0.095
+		tm.depth = 0.5
+		_piece(tm, blanc, Transform3D(Basis(Vector3.BACK, -a), Vector3(sin(a), cos(a), 0) * R * 0.655))
+	# un filet rouge tout autour du cadran
+	_piece(_tore(R * 0.955, R * 0.966), _lueur(Color(1.0, 0.08, 0.03), 3.0), Transform3D(debout, Vector3(0, 0, 1.2)))
+	# rivets et câbles
+	for i in 48:
+		var a := i * TAU / 48.0
+		_piece(_tube(0.9, 1.4, 0.6, 10), fonte, Transform3D(debout, Vector3(sin(a), cos(a), 0) * R * 1.04 + Vector3(0, 0, 3.6)))
 	# derrière le cadran ajouré : les engrenages, et ceux qui débordent
 	for d in [[Vector3(-17, 14, 0.4), 11.0, 0.35], [Vector3(6, 21, 0.4), 8.0, -0.5], [Vector3(19, -8, 0.4), 13.0, -0.3], [Vector3(-13, -19, 0.4), 10.0, 0.42]]:
 		_roue(d[0], d[1], d[2], laiton)
@@ -121,11 +231,11 @@ func _ready() -> void:
 	var boule := SphereMesh.new()
 	boule.radius = 4.6
 	boule.height = 9.2
-	_piece(boule, rouge, Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1, 0.6)), Vector3(0, 0, 5.6)))
-	var pup := SphereMesh.new()
-	pup.radius = 1.7
-	pup.height = 3.4
-	_piece(pup, fond, Transform3D(Basis.IDENTITY.scaled(Vector3(0.6, 1.6, 0.6)), Vector3(0, 0, 7.9)))
+	_iris = ShaderMaterial.new()
+	var si := Shader.new()
+	si.code = IRIS
+	_iris.shader = si
+	_piece(boule, _iris, Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1, 0.6)), Vector3(0, 0, 5.6)))
 	# timbales et marteau
 	for c in [-1.0, 1.0]:
 		var n := Node3D.new()
@@ -159,7 +269,23 @@ func _ready() -> void:
 		add_child(p)
 		p.look_at_from_position(Vector3(x * 78, -50 + 60 * x, 74), Vector3(0, 4, 0))
 		_froids.append(p)
+	for x in [[Vector3(-25, R * 1.5, -8), 0.31, 0.5], [Vector3(25, R * 1.5, -8), -0.27, -0.55], [Vector3(-46, 18, -6), 0.23, 1.0], [Vector3(46, 18, -6), -0.21, -1.05]]:
+		_faisceau(x[0], Color(1.0, 0.2, 0.09), 330.0, 20.0, x[1], x[2])
+	for x in [[Vector3(-R * 1.15, -16, 0), Vector3(-1, 0.7, 0.3)], [Vector3(R * 1.15, -20, 0), Vector3(1, 0.6, 0.3)], [Vector3(-22, -R * 1.1, 2), Vector3(-0.2, -0.4, 1)], [Vector3(24, -R * 1.12, 2), Vector3(0.3, -0.3, 1)]]:
+		_vapeur(x[0], x[1], 9.0)
+	# rampe de projecteurs chauds au pied du cadran : le laiton luit
+	for x in [-30.0, 0.0, 30.0]:
+		var p := SpotLight3D.new()
+		p.light_color = Color(1.0, 0.55, 0.28)
+		p.light_energy = 34.0
+		p.spot_range = 150.0
+		p.spot_angle = 40.0
+		p.light_volumetric_fog_energy = 0.2
+		add_child(p)
+		p.look_at_from_position(Vector3(x * 1.3, -R * 1.35, 34), Vector3(x * 0.6, 14, -2))
+		_froids.append(p)
 	_oeil = OmniLight3D.new()
+	_oeil.light_volumetric_fog_energy = 0.15
 	_oeil.light_color = Color(1.0, 0.16, 0.08)
 	_oeil.omni_range = 130.0
 	_oeil.light_energy = 15.0
@@ -179,6 +305,13 @@ func _process(dt: float) -> void:
 		_timbales[i].position.x = (i * 2 - 1) * 25.0 + sin(_t * 75.0 + i) * 0.5 * marteau
 	for l in _lueurs:
 		(l[0] as StandardMaterial3D).emission_energy_multiplier = float(l[1]) * vie
-	for p in _froids:
-		p.light_energy = 26.0 * vie
+	for i in _froids.size():
+		_froids[i].light_energy = (26.0 if i < 2 else 34.0) * vie
+	for f in _faisceaux:
+		(f[0] as Node3D).rotation = Vector3(0.28 * sin(_t * float(f[1]) * 1.7 + float(f[2]) * 3.0) - 0.15, 0, float(f[2]) * 0.7 + 0.35 * sin(_t * float(f[1]) * 2.0))
+		(f[3] as ShaderMaterial).set_shader_parameter("force", 0.75 * vie)
+	_iris.set_shader_parameter("force", (3.4 + 0.5 * sin(_t * 3.0)) * vie)
+	for g in _vapeurs:
+		g.emitting = vie > 0.5
+		g.transparency = 1.0 - vie
 	_oeil.light_energy = (15.0 + 4.0 * sin(_t * 3.0)) * vie

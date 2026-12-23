@@ -28,7 +28,7 @@ func joue():
 	v("le film est vraiment à l'écran (%s dans %s)" % [i._film.size, i._cadre.size], i._cadre.size.x > 100 and i._film.size.x >= i._cadre.size.x - 0.5 and i._film.size.y >= i._cadre.size.y - 0.5)
 	v("minutage continu", ok)
 	v("la voix dure autant que les images (%.1f / %.1f)" % [i._voix.stream.get_length(), avant], absf(i._voix.stream.get_length() - avant) < 0.5 and absf(i._ambiance.stream.get_length() - avant) < 0.5)
-	v("le film dure autant (%.1f) et tourne" % i._film.get_stream_length(), absf(i._film.get_stream_length() - avant) < 0.5 and i._film.is_playing() and i._film.get_video_texture().get_size() == Vector2(1280, 576))
+	v("le film dure autant (%.1f) et tourne" % i._film.get_stream_length(), absf(i._film.get_stream_length() - avant) < 0.5 and i._film.is_playing() and i._film.get_video_texture().get_size() == Vector2(1920, 864))
 	v("aucun secret dit (ni Monsieur Lune, ni le dormeur)", not "lune" in texte and not "ton corps" in texte and not " lit " in texte)
 	v("voix sur sa piste", i._voix.bus == "Voix" and i._voix.playing and AudioServer.get_bus_index("Voix") > 0)
 	i.horloge_libre = true; var debords = 0; var lu = {}

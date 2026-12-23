@@ -59,6 +59,10 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
   commandes, jeu, confort. Chaque ligne a son explication ; la carte « Ta machine » dit ce que l'ordinateur accepte.
 - **Commandes** (`scripts/touches.gd`) : toutes les touches se redéfinissent (deux actions en conflit échangent) ; manette
   prise en charge. Le reste du code demande `Touches.appui(evenement, "saut")` ou `Touches.tenu("saut")`, jamais une touche.
+- **Manette** (`scripts/manette.gd`, chargé au démarrage) : détecte ce que le joueur tient, cache la souris, ajoute A et B à la validation
+  et au retour des menus. Tout écran se parcourt au stick ou à la croix ; la Forge et la fiche ont un curseur (`_viser`, `_survoler`).
+  `Touches.nom()` affiche le bouton de la manette branchée (Xbox, PlayStation, Nintendo) dès qu'on la prend en main. Chaque action a sa touche et son
+  bouton, modifiables séparément. Contrôle : `lance.py pad` (manette simulée).
 - **Mise à l'échelle** (`scripts/materiel.gd`) : FSR 1.0, FSR 2.2 et MetalFX sont ceux de Godot 4.8. **FSR 4.1 n'est pas
   actif** : la détection de carte est faite (Radeon RX 6000 à 9000, Ryzen AI, Windows, pilote 26.10.1), mais il manque un module natif
   (GDExtension C++ chargeant les bibliothèques signées d'AMD) qui se déclarerait par le singleton `ModuleFSR4`. Tant
@@ -95,10 +99,13 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 ### Introduction (`scripts/intro.gd`, `scripts/envers/reveil.gd`, `tools/intro/`)
 - Presque deux minutes, quinze phrases, une voix anglaise très grave, sous-titres français. Elle passe **avant la première partie** (option `intro_vue`), se revoit depuis l'accueil, et se passe en tenant une touche.
 - **Film** : `film.tscn` tourne chaque prise **dans le jeu** (vrai monde, vraie ville du dessous, vrais boss, vrais sorts) avec un éclairage de cinéma sombre, sans contours. Une fonction `plan_…` par prise ; `decoupage.json` donne les prises de chaque phrase et leur part du temps. Il faut un écran, même virtuel :
-  `xvfb-run godot --path . --resolution 1280x576 --fixed-fps 24 tools/intro/film.tscn -- --dos=IMAGES --plans=ville_a,ville_b --pas=1` (sans carte graphique : `AC=7 QUALITE=2`, deux fois plus rapide, même image)
+  `SURECH=1.5 godot --path . --resolution 1920x864 --fixed-fps 24 tools/intro/film.tscn -- --dos=IMAGES --plans=ville_a,ville_b --pas=1`
+  (`SURECH` : image calculée plus grande puis réduite. Trois lancements en parallèle, chacun avec ses prises, vont plus vite. Sans carte graphique : `AC=7 QUALITE=2`.)
   (`--pas=24` : une image par seconde, pour un essai rapide).
 - **Montage** : `monter.py IMAGES assets/intro/film.ogv` (`DEBUT=22 FIN=60` pour un essai) coupe selon `decoupage.json` et `plans.json`, ajoute fondus, bords sombres et grain. Theora, le seul format que Godot lit.
-- **Le Réveil** (`Reveil`) : la machine qui a tué le sommeil, cent mètres d'engrenages, construite par le code. Elle n'existe que dans le film pour l'instant.
+- **Ambiances** : `rouge` (boss), `bleue` (la chute), `crepuscule` (le monde), `nuees` (couleur des nuages en volume), `rais` (rais de lumière). `_bon_cote` cherche le côté d'où filmer un boss sans colline devant.
+  Pendant le tournage, `monde.gd` ne tourne pas : `_decor` amène herbe et arbres détaillés autour de la caméra.
+- **Le Réveil** (`Reveil`) : la machine qui a tué le sommeil, cent mètres d'engrenages, construite par le code : œil fendu, chiffres romains, projecteurs qui balaient la ville, vapeur. Elle n'existe que dans le film pour l'instant.
 - **Voix** : `voix.py`, modèle libre Qwen3-TTS (Apache 2.0). Le timbre est inventé à partir d'une description écrite, il n'imite personne. Texte dans `narration.json`. Volume à part dans les paramètres.
 - **Son** : `mixer.py` choisit les prises, descend et traite la voix, et fabrique toute l'ambiance (aucun échantillon). Il écrit aussi `plans.json`, qui cale le film sur la voix : changer la voix oblige à remonter le film. Une musique posée sous `assets/musique/intro.ogg` se joue par-dessus.
 - Polices Cinzel et Cormorant Garamond (licence OFL, dans `assets/fonts/`).
@@ -255,7 +262,7 @@ Une vraie ville réaliste, de nuit, bâtie sur une pente : on y circule libremen
 - **La pesanteur** : le héros porte son repère, `Heros.grav` (colonne y = son « haut »). Elle ne tourne que pendant le trajet.
   Quand on ajoute du code au héros ou au skate : `grav * v` pour passer au monde, `grav.transposed() * v` pour en revenir.
 - **La ville** (`cite.gd`) : posée 1500 m sous le monde du dessus, dans la même scène, construite à la première descente
-  (environ 3 s) puis gardée. 7 avenues qui plongent, 20 rues à plat, 6 × 19 îlots en terrasse, 227 m de dénivelé, 1110 lampes.
+  puis gardée. `Envers.avancer(ms)` la bâtit par morceaux derrière l'écran noir, sans figer le jeu. 7 avenues qui plongent, 20 rues à plat, 6 × 19 îlots en terrasse, 227 m de dénivelé, 1110 lampes.
   `Cite.sol(x, z)` donne la chaussée, `Cite.sol_net(x, z)` le trottoir ou la terrasse.
   `Cite.QUARTIERS` : centre néon, vieux quartier, jardins noyés, ateliers, **les Bas-Fonds**, quartier gelé, belvédère
   (ambiance, brume, météo).
@@ -265,12 +272,13 @@ Une vraie ville réaliste, de nuit, bâtie sur une pente : on y circule libremen
   dit où la ville est pauvre : les Bas-Fonds et les deux lisières. Tirages à part (`sale`) : on peut salir sans déplacer la ville.
 - **Matières** (`matieres.gd`) : les modèles nomment leurs matières, `Matieres.habiller` les remplace (photo, vitre avec pièce
   derrière, façade de nuit, néon, écran). `cite_pluie` (paramètre global de shader) mouille le sol : 1 en bas, 0 en haut.
-- **La Vrille** (`route_skate.gd`, géométrie dans `piste.gd`) : route de skate suspendue de 1,3 km, de l'esplanade de l'ascenseur aux
-  Bas-Fonds. Tout le tracé tient dans `RouteSkate.TRACE` (longueur, virage, pente, creux, vrille) ; les pentes sont mises à
-  l'échelle pour tomber à la hauteur de la rue `RANG`. Tant que `en_route` est vrai, la route impose `heros.haut_vise` (on roule tête
-  en bas), rattrape les chutes et tient le chrono. Quatre défis (`DEFIS`), une étoile chacun, gardés dans la sauvegarde (`etoiles`,
-  `route`) ; ils ne comptent pas encore dans la complétion. Elle se construit avant la circulation, dont les voies passent au-dessus.
-  Contrôle : `lance.py rt` (un pilote automatique fait toute la descente).
+- **Circuits de skate** (`route_skate.gd`, géométrie dans `piste.gd`) : routes suspendues, chacune décrite dans `RouteSkate.CIRCUITS` (tracé, sauts,
+  élans, barres, jetons, défis, adversaires). **La Vrille** : descente de 1,3 km, de l'esplanade de l'ascenseur aux Bas-Fonds. **Le Tour du Vide** :
+  circuit fermé en trois tours, à l'autre bout de la première rue. Tant que `en_route` est vrai, la route impose `heros.haut_vise` (on roule tête en
+  bas), rattrape les chutes et tient le chrono. La planche suit la surface calculée de la piste, pas les triangles : c'est ce qui l'empêche de décoller.
+- **Courses** : passer le portique lance le chrono, seul ; « agir » au départ lance une course contre trois adversaires (`rival.gd`), qui avancent le
+  long de la piste au temps donné par `rivaux`. Un défi réussi donne une étoile, gardée dans la sauvegarde ; elles ne comptent pas encore dans la complétion.
+  Contrôles : `lance.py rt` (un pilote automatique fait les deux circuits) et `sk1`.
 - **Circulation** (`circulation.gd`) : bus, taxis, voitures, camions et motos volants. On peut se poser sur le toit des bus lents.
 - **Descente** : franchir le départ lance un chrono jusqu'au belvédère (`descente_10`), 213 éclats cachés (`eclats_cite_2`).
 - **Robots** (`robots/robot.gd`, corps dans `automate.gd` : pattes à deux os, pieds plantés au sol, éclatement en débris) :
@@ -488,4 +496,9 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 - Les matières de feu ignorent le brouillard : avec l'alpha prémultiplié, il dessinait tout le carré de chaque flamme.
 
 ## Introduction
-- Film à refaire avec des clips générés : un prompt par plan dans `PROMPTS_INTRO.md`, minutés sur la voix actuelle.
+- Film tourné dans le jeu, voir plus haut. Les clips générés (`PROMPTS_INTRO.md`, `tools/intro/encre/`) sont abandonnés.
+
+## Fluidité
+- L'herbe (`herbe.gd`) est calculée sur un autre cœur puis plantée par paquets ; `attendre()` pour l'avoir tout de suite (film, essais).
+- Les monstres apparaissent un par un (`menaces.gd`, `_file`). Un pantin ou un animal caché s'endort ; de loin, il ne bouge qu'un pas sur trois.
+- Mesurer en 1080p, « Haut », synchro coupée. Ne jamais juger la fluidité sur une fenêtre lancée avec `--write-movie` : elle tourne au ralenti.

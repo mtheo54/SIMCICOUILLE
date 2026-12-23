@@ -238,7 +238,7 @@ static func eclair(parent: Node, a: Vector3, b: Vector3, couleur: Color, epaisse
 		var t := float(i) / n
 		var p := a.lerp(b, t)
 		if i > 0 and i < n:
-			p += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.6
+			p += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * maxf(0.6, a.distance_to(b) * 0.022)
 		pts.append(p)
 	var mat := mat_lumiere(Color(couleur.r * 3.0, couleur.g * 3.0, couleur.b * 3.0))
 	for i in n:

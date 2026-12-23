@@ -53,12 +53,17 @@ func scenario():
 			semes = maxi(semes, b._lueurs.size()); c.pv = c.pv_max; der = c.pv; noir = maxf(noir, e.face.noir); fl = maxi(fl, b._flaques.size()); mains = maxi(mains, r.get_children().filter(func(x): return x is MainLune).size())
 			ang += 0.012; h.global_position = Danger.au_sol(o + Vector3(sin(ang) * 15.0, 0, cos(ang) * 17.0)) + Vector3.UP * 0.2; h.velocity = Vector3.ZERO
 			if t > 26.0 and not b.fureur: b.subir(b.pv_max * 0.55 / b._fragilite(), Vector3.ZERO, b.milieu())
+		if not acts.has("larmes"):               # tirage au sort : il ne les a pas choisies, on les lui demande
+			b._commencer("larmes", b.DUREE.larmes)
+			for k in 50: await att(0.1); fl = maxi(fl, b._flaques.size()); c.pv = c.pv_max
 		print("  actions ", acts, " dégâts par attaque ", sub, " flaques ", fl, " mains ", mains, " ; 74 s simulées en ", Time.get_ticks_msec() - t0, " ms")
 		v("attaques variées", acts.size() >= 7); v("il touche", sub.size() >= 3); v("rage", b.fureur and e.face.rage > 0.9); v("nuit noire", noir > 0.9); v("flaques", fl > 2); v("mains", mains >= 2); v("les dents touchent le sol", mord < 4.0); print("  bouche à ", mord, " m de la proie"); v("face_boss", h.face_boss)
 		v("il sème des souvenirs", semes > 2); b.action = ""; b._attente = 99.0; await att(0.3)
 		var t9 = m.tournee; for x in b._lueurs: x[0].queue_free()
 		b._lueurs.clear(); t9.souvenirs = 0; v("peau dure", absf(b._fragilite() - 0.55) < 0.01); v("lanterne vide", not t9.veilleuse()); b._semer(3); await att(2.2)
-		for x in b._lueurs.duplicate(): h.global_position = x[0].global_position - Vector3.UP; await att(0.1)
+		for x in b._lueurs.duplicate():
+			if is_instance_valid(x[0]): h.global_position = x[0].global_position - Vector3.UP   # le précédent a pu ramasser aussi celui-ci
+			await att(0.1)
 		v("ramassés", t9.souvenirs == 3); print("  souvenirs ", t9.souvenirs); h.global_position = Danger.au_sol(o + Vector3(0, 0.3, 14)); await att(0.2); v("lanterne levée", t9.veilleuse()); await att(2.0); v("il s'assoupit", b.berce > 4.0 and b._fragilite() > 1.5 and e.lune.ferme > 0.35 and t9.souvenirs == 0)
 		b.action = ""; b.subir(b.pv * 5.0, Vector3.ZERO, b.milieu()); await att(0.3); v("rien ne le tue", is_instance_valid(b) and not b.mort and b.pv >= 0.99 and b.pv < 2.0); v("la lanterne est pleine", t9.souvenirs == 3)
 		b.subir(9999.0, Vector3.ZERO, b.milieu()); v("toujours là", not b.mort)
