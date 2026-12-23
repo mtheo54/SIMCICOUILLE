@@ -1,0 +1,17 @@
+{
+ "ville":    [["ville_a", 0.5], ["ville_b", 0.5]],
+ "reveil":   [["reveil_a", 0.4], ["reveil_b", 0.32], ["reveil_c", 0.28]],
+ "insomnie": [["insomnie_a", 0.55], ["insomnie_b", 0.45]],
+ "chute":    [["chute_a", 0.5], ["chute_b", 0.5]],
+ "monde":    [["monde_a", 0.27], ["monde_b", 0.27], ["monde_c", 0.24], ["monde_d", 0.22]],
+ "faim":     [["faim_a", 0.55], ["faim_b", 0.45]],
+ "monstres": [["monstres_a", 0.34], ["monstres_b", 0.33], ["monstres_c", 0.33]],
+ "grosh":    [["grosh_a", 1.0]],
+ "hydre":    [["hydre_a", 1.0]],
+ "ryu":      [["ryu_a", 0.42], ["ryu_b", 0.58]],
+ "veille":   [["veille_a", 0.4], ["veille_b", 0.33], ["veille_c", 0.27]],
+ "endormi":  [["endormi_a", 1.0]],
+ "ames":     [["ames_a", 0.55], ["ames_b", 0.45]],
+ "appel":    [["appel_a", 0.27], ["appel_b", 0.27], ["appel_c", 0.46]],
+ "nuit":     [["nuit_a", 1.0]]
+}

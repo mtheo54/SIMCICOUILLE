@@ -11,7 +11,8 @@ PRISE = {}                                             # id → numéro de prise
 PLANS = [("ville", 3.4, 1.6), ("reveil", 1.3, 1.9), ("insomnie", 1.2, 1.5), ("chute", 1.2, 1.4), ("monde", 1.3, 1.5), ("faim", 1.5, 1.8),
          ("monstres", 1.0, 1.2), ("grosh", 0.55, 0.8), ("hydre", 0.55, 0.8), ("ryu", 0.6, 1.7), ("veille", 1.2, 1.5), ("endormi", 1.6, 2.4),
          ("ames", 1.1, 1.2), ("appel", 1.0, 1.5), ("nuit", 1.6, 6.5)]
-LENT = 0.94                                            # débit : un peu plus lent que la prise, sans changer la hauteur
+LENT = 0.92                                            # débit : un peu plus lent que la prise
+GRAVE = 71.0                                           # hauteur visée (Hz) : chaque prise descend vers elle, coffre compris, comme une voix plus vaste
 rng = np.random.default_rng(11)
 
 def filtre(x, genre, f, o=2): return sosfilt(butter(o, f, genre, fs=SR, output="sos"), x, axis=0)
@@ -26,10 +27,19 @@ def poser(piste, x, t, g=1.0, pan=0.0):
     if n > 0: piste[i:i + n] += x[:n] * g
 
 # ---------------------------------------------------------------- la voix
+def hauteur(x, sr):
+    n = int(sr * .05); fs = []
+    for i in range(0, len(x) - n, n // 2):
+        y = x[i:i + n] * np.hanning(n)
+        if np.sqrt((y * y).mean()) < .01: continue
+        a = np.correlate(y, y, "full")[n - 1:]; lo, hi = int(sr / 300), int(sr / 45); j = lo + a[lo:hi].argmax()
+        if a[j] > .35 * a[0]: fs.append(sr / j)
+    return np.median(fs)
 def phrase(nom):
     f = os.path.join(PRISES, "%s_%d.wav" % (nom, PRISE.get(nom, 1))); x, sr = sf.read(f); x = x if x.ndim == 1 else x.mean(1)
     e = np.convolve(np.abs(x), np.ones(int(sr * .02)) / int(sr * .02), "same"); k = np.where(e > 0.012)[0]; x = x[max(k[0] - int(sr * .03), 0):k[-1] + int(sr * .12)]
-    p = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-af", "atempo=%.3f,aresample=%d" % (LENT, SR), "-f", "f32le", "-"], input=x.astype(np.float32).tobytes(), stdout=subprocess.PIPE, check=True)
+    k = float(np.clip(GRAVE / hauteur(x, sr), 0.80, 0.96))
+    p = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-af", "asetrate=%d,atempo=%.4f,aresample=%d" % (round(sr * k), LENT / k, SR), "-f", "f32le", "-"], input=x.astype(np.float32).tobytes(), stdout=subprocess.PIPE, check=True)
     x = np.frombuffer(p.stdout, np.float32).astype(np.float64)
     x = filtre(x, "high", 45); x = x + 0.75 * filtre(x, "band", [62, 150]) + 0.28 * filtre(x, "band", [2300, 5200])   # poitrine, puis netteté
     x /= np.sqrt((x[np.abs(x) > 0.01] ** 2).mean()) / 0.13
@@ -79,6 +89,13 @@ def grogne(d, f, rauque=.8):
 e = np.zeros_like(a)
 for i, p in enumerate(plans):                          # un coup sourd à chaque tableau
     if p["id"] not in ("monde", "endormi", "nuit", "ames"): poser(e, coup(), p["debut"], {"ville": .5, "insomnie": .5, "chute": .6}.get(p["id"], .95))
+# les coupes du film, à l'intérieur d'une phrase, et les chocs qu'on y voit (decoupage.json, film.gd)
+DEBUT = {}
+for p in plans:
+    t = p["debut"]
+    for j, (nom, part) in enumerate(json.load(open(os.path.join(ICI, "decoupage.json"), encoding="utf8"))[p["id"]]): DEBUT[nom] = t; t += (p["fin"] - p["debut"]) * part
+for nom, g in (("reveil_b", .4), ("reveil_c", .6), ("insomnie_b", .3), ("chute_b", .3), ("faim_b", .6), ("monstres_b", .75), ("monstres_c", .75), ("ryu_b", .8), ("veille_b", .7), ("veille_c", .5), ("ames_b", .35), ("appel_a", .5), ("appel_b", .6), ("appel_c", .6)): poser(e, coup(70, 30, 1.8, 1.4), DEBUT[nom], g)
+for nom, d, g in (("grosh_a", 2.12, 1.0), ("appel_a", .95, .5), ("appel_b", 1.0, .6)): poser(e, coup(110, 26, 3.2, 2.4), DEBUT[nom] + d, g)
 k = 0; t = 0.8
 while t < P["insomnie"]["debut"]: poser(e, tic(1900 if k % 2 else 1500), t, .16 if t < P["reveil"]["debut"] else .34, .35 if k % 2 else -.35); k += 1; t += .75    # l'horloge
 poser(e, cloche(98), P["reveil"]["voix"] + (P["reveil"]["fin_voix"] - P["reveil"]["voix"]) * .42, .50); poser(e, cloche(73.4), P["reveil"]["fin_voix"] + .1, .42)

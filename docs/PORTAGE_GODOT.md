@@ -77,11 +77,15 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 - Un pourcentage calculé sur la partie enregistrée : quêtes 20, boss du dessus 22, boss du dessous 8, parchemins 10, sorts 14, maîtrise 6, héros 8, ville d'en bas 12. Tuile **Progression** dans le menu pause, ligne **Progression** à l'accueil, et « Niveau · % » à côté de Continuer.
 - Les boss pas encore battus s'affichent « ? ? ? ». Le secret n'est **ni compté, ni annoncé** : on atteint 100 % sans lui. Quand on l'a commencé, une ligne SECRET apparaît et ajoute jusqu'à 10 points (110 %).
 
-### Introduction (`scripts/intro.gd`, `shaders/intro.gdshader`, `tools/intro/`)
-- Deux minutes, quinze tableaux, une voix grave. Elle passe **avant la première partie** (option `intro_vue`), se revoit depuis l'accueil, et se passe en tenant une touche.
-- **Tableaux** : `tableaux.py` monte les scènes avec les modèles du jeu (Blender, Cycles, couleur + profondeur), `peindre.py` les transforme en peinture (brume, coups de pinceau, étalonnage) et sort une carte de relief. Le shader s'en sert pour donner de la profondeur au mouvement ; brume, braises et passage à l'encre par-dessus.
+### Introduction (`scripts/intro.gd`, `scripts/envers/reveil.gd`, `tools/intro/`)
+- Presque deux minutes, quinze phrases, une voix anglaise très grave, sous-titres français. Elle passe **avant la première partie** (option `intro_vue`), se revoit depuis l'accueil, et se passe en tenant une touche.
+- **Film** : `film.tscn` tourne chaque prise **dans le jeu** (vrai monde, vraie ville du dessous, vrais boss, vrais sorts) avec un éclairage de cinéma sombre, sans contours. Une fonction `plan_…` par prise ; `decoupage.json` donne les prises de chaque phrase et leur part du temps. Il faut un écran, même virtuel :
+  `xvfb-run godot --path . --resolution 1280x576 --fixed-fps 24 tools/intro/film.tscn -- --dos=IMAGES --plans=ville_a,ville_b --pas=1`
+  (`--pas=24` : une image par seconde, pour un essai rapide).
+- **Montage** : `monter.py IMAGES assets/intro/film.ogv` coupe selon `decoupage.json` et `plans.json`, ajoute fondus, bords sombres et grain. Theora, le seul format que Godot lit.
+- **Le Réveil** (`Reveil`) : la machine qui a tué le sommeil, cent mètres d'engrenages, construite par le code. Elle n'existe que dans le film pour l'instant.
 - **Voix** : `voix.py`, modèle libre Qwen3-TTS (Apache 2.0). Le timbre est inventé à partir d'une description écrite, il n'imite personne. Texte dans `narration.json`. Volume à part dans les paramètres.
-- **Son** : `mixer.py` choisit les prises, traite la voix et fabrique toute l'ambiance (aucun échantillon). Il écrit aussi `plans.json`, qui cale les images sur la voix. Une musique posée sous `assets/musique/intro.ogg` se joue par-dessus.
+- **Son** : `mixer.py` choisit les prises, descend et traite la voix, et fabrique toute l'ambiance (aucun échantillon). Il écrit aussi `plans.json`, qui cale le film sur la voix : changer la voix oblige à remonter le film. Une musique posée sous `assets/musique/intro.ogg` se joue par-dessus.
 - Polices Cinzel et Cormorant Garamond (licence OFL, dans `assets/fonts/`).
 - L'introduction ne révèle ni le boss secret, ni qui s'est endormi.
 
