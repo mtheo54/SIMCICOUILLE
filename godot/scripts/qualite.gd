@@ -14,6 +14,7 @@ const VALEURS := {
 	"herbe_rayon": [1, 2, 3, 4],              # tuiles d'herbe de 24 m autour du joueur
 	"herbe_densite": [0.35, 0.6, 1.0, 1.3],
 	"portee_arbres": [380.0, 600.0, 900.0, 1300.0],
+	"arbres_complets": [0.0, 28.0, 45.0, 70.0],  # rayon où les arbres ont toutes leurs feuilles (m)
 	"lod_arbres": [60.0, 100.0, 160.0, 260.0],   # au-delà : arbres simplifiés, sans contour
 	"portee_sous_bois": [0.45, 0.7, 1.0, 1.4],   # multiplie les portées de base
 	"contour": [35.0, 70.0, 140.0, 400.0],       # distance du contour noir
@@ -52,7 +53,7 @@ const GROUPES := [
 	["vie", "Vie sauvage et monstres", "Nombre d'animaux, d'oiseaux et de monstres autour de toi.", 2],
 ]
 const GROUPE_DE := {
-	"herbe_rayon": "herbe", "herbe_densite": "herbe", "portee_arbres": "vegetation", "lod_arbres": "vegetation", "portee_sous_bois": "vegetation",
+	"herbe_rayon": "herbe", "herbe_densite": "herbe", "portee_arbres": "vegetation", "lod_arbres": "vegetation", "arbres_complets": "vegetation", "portee_sous_bois": "vegetation",
 	"lod_terrain": "terrain", "lod_maillages": "terrain", "lointain": "terrain", "details_sol": "sol", "sol_rayon": "sol", "sol_maille": "sol",
 	"ombres": "ombres", "ombres_taille": "ombres", "ssao": "occlusion", "contour": "contour", "halo": "halo", "flou_lointain": "flou", "nuages": "nuages",
 	"brouillard": "brouillard", "animaux": "vie", "monstres": "vie", "nuees": "vie",

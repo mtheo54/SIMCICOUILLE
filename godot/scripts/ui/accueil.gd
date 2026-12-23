@@ -71,12 +71,14 @@ func _ready() -> void:
 # ---------------------------------------------------------------------------------------------- décor
 
 func _objet(nom: String, pos: Vector3, e: float, rot := 0.0) -> Node3D:
-	var o: Node3D = (load("res://assets/monde/%s.glb" % nom) as PackedScene).instantiate()
+	var feuillu := Arbres.existe(nom)
+	var o: Node3D = Arbres.seul(nom) if feuillu else (load("res://assets/monde/%s.glb" % nom) as PackedScene).instantiate()
 	add_child(o)
 	o.position = pos
 	o.scale = Vector3.ONE * e
 	o.rotation.y = rot
-	Toon.appliquer(o, 0.012, false)
+	if not feuillu:
+		Toon.appliquer(o, 0.012, false)
 	return o
 
 

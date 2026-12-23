@@ -77,6 +77,7 @@ var _pitch := -0.3
 var _t := 0.0
 var _batis: Array = []                 # [position Vector2, rayon] des bâtiments déjà posés
 var herbe: Herbe
+var arbres: Arbres
 var _env: Environment
 var _we: WorldEnvironment
 var envers: Envers                     # le monde à l'envers, sous la ville
@@ -438,6 +439,8 @@ func appliquer_qualite() -> void:
 				mmi.visibility_range_end = minf(base * sb, ra) if base < 1000.0 else ra
 	if herbe:
 		herbe.regler(Qualite.v("herbe_rayon"), Qualite.v("herbe_densite"))
+	if arbres:
+		arbres.regler(Qualite.v("arbres_complets"))
 	if cam:
 		cam.fov = Qualite.o.champ_vision
 
@@ -511,6 +514,23 @@ func _scene(nom: String) -> PackedScene:
 
 ## Pose un objet du kit (en dessin animé), base au sol ; rend le nœud
 func poser(nom: String, pos: Vector3, rot_y := 0.0, echelle := 1.0, collision := true) -> Node3D:
+	if Arbres.existe(nom):
+		var arbre := Arbres.seul(nom)
+		_decor.add_child(arbre)
+		arbre.position = pos
+		arbre.rotation.y = rot_y
+		arbre.scale = Vector3.ONE * echelle
+		if collision and SOLIDES.has(nom):
+			var tronc := StaticBody3D.new()
+			var fut := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = float(SOLIDES[nom])
+			cyl.height = 5.0
+			fut.shape = cyl
+			fut.position.y = 2.5
+			tronc.add_child(fut)
+			arbre.add_child(tronc)
+		return arbre
 	var n: Node3D = _scene(nom).instantiate()
 	_decor.add_child(n)
 	n.position = pos
@@ -897,6 +917,8 @@ func _vegetation() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen.graine + 5
 	var clairieres := _batis.filter(func(b): return b.size() > 2)
+	arbres = Arbres.new()
+	_decor.add_child(arbres)
 	var lots := {}            # "région:objet" -> [Array[Transform3D], Array[Color]]
 	var N := GenMonde.N
 	var demi := GenMonde.TAILLE * 0.5
@@ -963,13 +985,21 @@ func _vegetation() -> void:
 		var donnees: Array = lots[cle]
 		var ts: Array = donnees[0]
 		var cs: Array = donnees[1]
-		var a_lod := ResourceLoader.exists("res://assets/monde/%s_lod.glb" % nom)
+		var feuillu := Arbres.existe(nom)
+		if feuillu:
+			Arbres.ajuster(nom, ts)
+			arbres.ajouter(nom, ts, cs)
+			contour = false
+		var a_lod := feuillu or ResourceLoader.exists("res://assets/monde/%s_lod.glb" % nom)
 		var roles := ["pres", "loin"] if a_lod else ["seul"]
 		for role in roles:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = true
-			mm.mesh = _mesh_toon(nom + "_lod", false) if role == "loin" else _mesh_toon(nom, contour)
+			if feuillu:
+				mm.mesh = Arbres.maillage(nom, role)
+			else:
+				mm.mesh = _mesh_toon(nom + "_lod", false) if role == "loin" else _mesh_toon(nom, contour)
 			mm.instance_count = ts.size()
 			for i in ts.size():
 				mm.set_instance_transform(i, ts[i])
@@ -980,7 +1010,7 @@ func _vegetation() -> void:
 			mmi.visibility_range_end_margin = 10.0
 			mmi.visibility_range_begin_margin = 10.0
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			if not contour:
+			if (not contour and not feuillu) or (feuillu and role == "loin"):
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_decor.add_child(mmi)
 			_vegetaux.append([mmi, PORTEE.get(nom, 1000.0), role])
@@ -1456,6 +1486,7 @@ func _process(dt: float) -> void:
 	if heros and not libre:
 		if not en_bas:
 			herbe.suivre(heros.global_position)
+			arbres.suivre(heros.global_position)
 			_suivre_sol(heros.global_position)
 			_faune(dt)
 			if not envers.occupe:
@@ -1482,6 +1513,7 @@ func _process(dt: float) -> void:
 		return
 	if herbe:
 		herbe.suivre(cam.position)
+		arbres.suivre(cam.position)
 		_suivre_sol(cam.position)
 	if gen:
 		_faune(dt)
@@ -1500,6 +1532,7 @@ func _process(dt: float) -> void:
 
 func _photo(dossier: String, nom: String, attente := 0.6) -> void:
 	herbe.suivre(heros.global_position if not libre else cam.global_position, true)
+	arbres.suivre(heros.global_position if not libre else cam.global_position)
 	_faune(0.0, true)
 	for i in 3:
 		await get_tree().process_frame
@@ -1725,6 +1758,7 @@ func _captures_heros(dossier: String) -> void:
 	# on se place : la caméra regarde vers −Z (yaw 0) ; le héros court vers l'avant
 	_poser_heros(p, 0.0, "aventurier")
 	herbe.suivre(heros.global_position, true)
+	arbres.suivre(heros.global_position)
 	await _attendre(1.5)
 	await _photo(dossier, "h01_repos", 0.2)
 	heros.force_entree = Vector2(0, 1)
@@ -1917,6 +1951,7 @@ func _banc_pas(dt: float) -> void:
 	var c: Vector3 = (pts[i][1] as Vector3).lerp(pts[i + 1][1], f)
 	_placer_camera(p, c)
 	herbe.suivre(cam.global_position)
+	arbres.suivre(cam.global_position)
 	_suivre_sol(cam.global_position)
 	_faune(dt)
 	hud.text = "BANC D'ESSAI · qualité %s · %d / %d s · %d img/s" % [Qualite.nom_niveau(), int(_banc), int(BANC_DUREE), Engine.get_frames_per_second()]
@@ -1974,6 +2009,7 @@ func _captures_jeu(dossier: String) -> void:
 	_poser_heros(p, atan2(-porte.x, -porte.y), "aventurier")
 	heros.pitch_cam = -0.35
 	herbe.suivre(heros.global_position, true)
+	arbres.suivre(heros.global_position)
 	_suivre_sol(heros.global_position)
 	await _attendre(1.0)
 	await _photo_vite(dossier, "j1_rue")
@@ -1982,8 +2018,10 @@ func _captures_jeu(dossier: String) -> void:
 	for i in 80:
 		var r := p.lerp(q, i / 79.0)
 		herbe.suivre(Vector3(r.x, 0, r.y))
+		arbres.suivre(Vector3(r.x, 0, r.y))
 	for i in 80:
 		herbe.suivre(Vector3(q.x, 0, q.y))
+		arbres.suivre(Vector3(q.x, 0, q.y))
 	var c := Vector2i(int(floor(q.x / Herbe.TUILE)), int(floor(q.y / Herbe.TUILE)))
 	var pire := 0
 	for dj in [-1, 0, 1]:

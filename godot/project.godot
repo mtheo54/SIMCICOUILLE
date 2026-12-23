@@ -30,6 +30,14 @@ enabled=PackedStringArray("res://addons/terrain_3d/plugin.cfg")
 
 [shader_globals]
 
+arbres_centre={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+arbres_rayon={
+"type": "float",
+"value": 0.0
+}
 cite_pluie={
 "type": "float",
 "value": 0.0

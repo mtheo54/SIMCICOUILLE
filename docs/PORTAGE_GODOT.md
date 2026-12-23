@@ -427,3 +427,17 @@ Captures automatiques : `godot --path godot --fixed-fps 30 res://scenes/arene.ts
 Captures (rendu logiciel, sans carte graphique) : [`docs/captures/godot/2d5/`](captures/godot/2d5/) pour la vue 2.5D et la Forge, [`docs/captures/godot/distorsion/`](captures/godot/distorsion/) pour les distorsions (à gauche sans, à droite avec), [`docs/captures/godot/`](captures/godot/) pour la première version.
 
 À faire ensuite : enchantement des armes avec une rune, sons d'impact, ennemis qui lancent eux aussi des sorts.
+
+## Arbres feuillus
+
+Générés avec Cosmo Tree Gen (CosmonautFrog, licence MIT, `addons/cosmo_tree_gen`), à partir de nos propres espèces :
+`tools/arbres/especes.gd` (quatorze espèces : formes, couleurs), `tools/arbres/cuire.gd` (fabrique les maillages, moins de deux
+secondes), `aiguilles.py` et `bouquets.py` (images dessinées pour le sapin et pour les arbres simplifiés).
+
+- Trois maillages par espèce dans `assets/monde/arbres` : complet (3 600 triangles au plus, 7 300 pour le chêne géant), `_moyen` (~420),
+  `_loin` (~60, sans ombre). Les cartes agrandies des versions simplifiées restent dans la silhouette de l'arbre complet.
+- `scripts/monde/arbres.gd` : le modèle complet n'est posé qu'autour du héros (réglage `arbres_complets`, 0 à 70 m) ; les lots
+  simplifiés de `monde.gd` s'effacent dans ce cercle (`shaders/arbres.gdshaderinc`, paramètres globaux `arbres_centre` et `arbres_rayon`).
+- `shaders/feuillage.gdshader` et `shaders/ecorce.gdshader` : deux aplats de lumière, teinte par arbre, vent.
+
+Après une modification des espèces : `godot --headless --path . -s tools/arbres/cuire.gd`.
