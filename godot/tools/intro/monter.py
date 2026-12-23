@@ -11,7 +11,7 @@ FONDU = 9                                              # images
 rng = np.random.default_rng(3)
 y, x = np.mgrid[0:H, 0:L]; r = np.hypot((x - L / 2) / (L / 2), (y - H / 2) / (H / 2)); BORDS = (1 - 0.42 * np.clip((r - 0.55) / 0.85, 0, 1) ** 1.6)[..., None].astype(np.float32)
 GRAINS = [cv2.GaussianBlur(rng.normal(0, 1, (H, L)).astype(np.float32), (0, 0), 0.8)[..., None] * 3.2 for _ in range(7)]
-GAIN = {"monde_a": 1.75, "monstres_b": 1.35}          # prises trop sombres une fois montées
+GAIN = {"monde_a": 1.75, "monstres_b": 1.35, "ryu_a": 0.78, "ryu_b": 0.78}          # prises trop sombres ou trop claires une fois montées
 manque = set()
 
 def image(nom, i):
