@@ -77,6 +77,11 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 - Un pourcentage calculé sur la partie enregistrée : quêtes 20, boss du dessus 22, boss du dessous 8, parchemins 10, sorts 14, maîtrise 6, héros 8, ville d'en bas 12. Tuile **Progression** dans le menu pause, ligne **Progression** à l'accueil, et « Niveau · % » à côté de Continuer.
 - Les boss pas encore battus s'affichent « ? ? ? ». Le secret n'est **ni compté, ni annoncé** : on atteint 100 % sans lui. Quand on l'a commencé, une ligne SECRET apparaît et ajoute jusqu'à 10 points (110 %).
 
+### Nuages en volume (`scripts/monde/nuages.gd`, `addons/SunshineClouds2`)
+- Extension Sunshine Clouds 2 (Bonkahe, licence MIT), fichiers utiles en jeu seulement. Le nœud `Nuages` la règle, la branche sur le soleil et le vent, et la coupe dans le monde d'en bas.
+- Réglage à part dans les graphismes (« Nuages en volume ») : bas = ciel dégagé, puis de plus en plus fin.
+- `use_environment_fog` doit rester à 1 : le calcul d'atmosphère de l'extension noircit l'image sous Godot 4.8.
+
 ### Feu (`scripts/arene/flammes.gd`, `shaders/flamme.gdshader`)
 - `Flammes.brasier(parent, taille, couleur)` : langues rongées par un bruit qui monte, cœur presque blanc, fumée, braises, lueur qui tremble. Une seule couleur suffit, le reste s'en déduit : on peut donc avoir un feu vert, bleu, rouge ou violet.
 - Tout le feu passe par là : boules de feu et leur traînée, explosions, tapis, mur, tornade, soleil, braseros (`Vfx.feu_continu`, `Vfx.gerbe`, `Magie._flammes`). Les barils de la ville ont leur version légère, `shaders/cite/feu.gdshader`.

@@ -32,6 +32,7 @@ const VALEURS := {
 	"lointain": [900.0, 1400.0, 2200.0, 3000.0], # distance de vue de la caméra
 	"halo": [0, 1, 1, 1],                        # halos autour des lumières vives
 	"ssao": [0, 0, 1, 1],                        # ombre dans les recoins (occlusion ambiante à l'écran)
+	"nuages": [0, 1, 2, 3],                      # nuages en volume (voir scripts/monde/nuages.gd) ; 0 = ciel dégagé
 	"flou_lointain": [0.0, 0.0, 0.02, 0.03],     # léger flou des lointains (profondeur de champ)
 }
 
@@ -43,6 +44,7 @@ const GROUPES := [
 	["sol", "Relief du sol", "Vrai relief des pavés, dalles et mottes autour du héros.", 2],
 	["ombres", "Ombres", "Portée et netteté des ombres du soleil.", 3],
 	["occlusion", "Ombres de contact", "Assombrit les recoins et le pied des objets.", 2],
+	["nuages", "Nuages en volume", "De vrais nuages dans le ciel du monde du haut, de plus en plus fins.", 3],
 	["contour", "Contour dessiné", "Distance jusqu'où les formes sont cernées de noir.", 1],
 	["halo", "Halos de lumière", "Les sorts et les lumières vives débordent un peu.", 1],
 	["flou", "Flou des lointains", "Léger flou sur le paysage très éloigné.", 1],
@@ -52,7 +54,7 @@ const GROUPES := [
 const GROUPE_DE := {
 	"herbe_rayon": "herbe", "herbe_densite": "herbe", "portee_arbres": "vegetation", "lod_arbres": "vegetation", "portee_sous_bois": "vegetation",
 	"lod_terrain": "terrain", "lod_maillages": "terrain", "lointain": "terrain", "details_sol": "sol", "sol_rayon": "sol", "sol_maille": "sol",
-	"ombres": "ombres", "ombres_taille": "ombres", "ssao": "occlusion", "contour": "contour", "halo": "halo", "flou_lointain": "flou",
+	"ombres": "ombres", "ombres_taille": "ombres", "ssao": "occlusion", "contour": "contour", "halo": "halo", "flou_lointain": "flou", "nuages": "nuages",
 	"brouillard": "brouillard", "animaux": "vie", "monstres": "vie", "nuees": "vie",
 }
 const ANTICRENELAGE := ["Selon le niveau", "Aucun", "FXAA", "SMAA", "MSAA 2×", "MSAA 4×", "MSAA 8×", "TAA"]

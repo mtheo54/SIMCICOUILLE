@@ -85,6 +85,7 @@ var menu: MenuJeu
 var _banc := -1.0                      # banc d'essai : temps écoulé (−1 : pas en cours)
 var _banc_ips: Array[float] = []
 var _soleil: DirectionalLight3D
+var nuages: Nuages
 var heros: Heros
 var combat: Combat
 var magie: Magie
@@ -413,6 +414,8 @@ func _portees_terrain() -> void:
 ## Applique la qualité choisie à tout le monde (sans le regénérer)
 func appliquer_qualite() -> void:
 	Qualite.appliquer(get_viewport(), envers.env if en_bas else _env, _soleil, cam)
+	nuages.regler(Qualite.v("nuages"))
+	nuages.montrer(not en_bas)
 	if en_bas:
 		envers.regler()
 	_portees_terrain()
@@ -742,6 +745,7 @@ var _poste: Ascenseur
 ## Passe d'un monde à l'autre : on cache et on endort ce qui ne sert plus
 func basculer_dessous(oui: bool) -> void:
 	en_bas = oui
+	nuages.montrer(not oui)
 	heros.dessous = oui
 	_decor.visible = not oui
 	herbe.visible = not oui
@@ -1298,6 +1302,9 @@ func _environnement() -> void:
 	soleil.shadow_enabled = true
 	soleil.directional_shadow_max_distance = 260.0
 	add_child(soleil)
+	nuages = Nuages.new()
+	add_child(nuages)
+	nuages.preparer(we, soleil)
 
 
 func _interface() -> void:
