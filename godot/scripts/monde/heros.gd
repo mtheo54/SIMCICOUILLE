@@ -138,7 +138,6 @@ var _geste_charge := 0.0
 var _regard_t := 0.0
 var _cap_vise := 0.0
 var _leve := 0.0
-var _pas_s := 0.0
 var _coup := -2                            # −2 aucun, −1 tir, 0 à 2 combo
 var _coup_t := 0.0
 var _coup_duree := 0.4
@@ -1054,6 +1053,70 @@ func _anim_en(n: String) -> void:
 func _p(os: String, r: Vector3) -> void:
 	if _etat.has(os):
 		_etat[os].c = r
+		_pris[os] = true
+
+
+# Mouvements capturés sur de vrais acteurs (mouvements.gd) : ils portent les déplacements ; les gestes, les coups et les figures,
+# posés à la main par _p, prennent le dessus os par os.
+static var _mouv: Mouvements
+var _pris := {}                             # os posés à la main cette image
+var _poids := {}                            # os -> part du mouvement capturé (0 à 1)
+var _capture := {}                          # pose capturée affichée
+var _depart := {}                           # pose d'où part le fondu
+var _fondu := 1.0
+var _mouv_etat := ""
+var _mouv_t := 0.0
+var _foulee := 0.0                          # avancement de la foulée (0 à 1), commun à la marche et à la course
+var _poids_bassin := 0.0
+
+
+## Pose capturée pour cet état ({} : tout est fait à la main)
+func _pose_capturee(etat: String, vit: float, dt: float) -> Dictionary:
+	if _mouv == null:
+		_mouv = load("res://assets/heros/mouvements.res")
+	if skate.sur or grappin.etat == "tire":
+		return {}
+	if nage:
+		return Mouvements.meler(_mouv.pose("Swim_Idle", _t), _mouv.pose("Swim_Fwd", _t * 1.15), smoothstep(0.5, 3.0, vit))
+	match etat:
+		"repos":
+			return _mouv.pose("Idle", _t)
+		"course":
+			var avant := _foulee
+			_foulee = fposmod(_foulee + dt * clampf(0.55 + vit * 0.14, 0.7, 2.1), 1.0)
+			if vit > 1.5 and (int(avant * 2.0 + 0.8) != int(_foulee * 2.0 + 0.8)):
+				_bruit("pas")                  # un pied se pose à chaque demi-foulée
+			var marche := _mouv.pose("Walk", _foulee * float(_mouv.durees["Walk"]))
+			var trot := _mouv.pose("Jog_Fwd", _foulee * float(_mouv.durees["Jog_Fwd"]))
+			var pointe := _mouv.pose("Sprint", _foulee * float(_mouv.durees["Sprint"]))
+			return Mouvements.meler(Mouvements.meler(marche, trot, smoothstep(2.0, 4.5, vit)), pointe, smoothstep(6.0, 10.0, vit))
+		"monte", "saut":
+			return _mouv.pose("Jump_Start", 0.22 + minf(_mouv_t, 0.25), false)
+		"chute":
+			return _mouv.pose("Jump", _mouv_t)
+		"atterrissage":
+			return Mouvements.meler(_mouv.pose("Idle", _t), _mouv.pose("Jump_Land", 0.1 + _mouv_t * 0.6, false), clampf(_atterri, 0.0, 1.0))
+	return {}
+
+
+## Avance le mouvement capturé, avec un fondu à chaque changement d'état
+func _capturer(etat: String, vit: float, dt: float) -> void:
+	var cle := "nage" if nage else ("monte" if etat == "saut" else etat)
+	if cle != _mouv_etat:
+		_mouv_etat = cle
+		_mouv_t = 0.0
+		_depart = _capture
+		_fondu = 0.0 if not _capture.is_empty() else 1.0
+	_mouv_t += dt
+	_fondu = minf(_fondu + dt / 0.16, 1.0)
+	var p := _pose_capturee(etat, vit, dt)
+	var actif := not p.is_empty()
+	if actif:
+		_capture = Mouvements.meler(_depart, p, smoothstep(0.0, 1.0, _fondu)) if _fondu < 1.0 else p
+	for n in _etat:
+		var voulu := 1.0 if actif and p.has(n) and not _pris.has(n) else 0.0
+		_poids[n] = move_toward(float(_poids.get(n, 0.0)), voulu, dt * 9.0)
+	_poids_bassin = move_toward(_poids_bassin, 1.0 if actif and _bassin_cible == 0.0 else 0.0, dt * 9.0)
 
 
 ## Tourne le poignet pour que l'arme (épée, bâton) garde l'inclinaison voulue, quelle que soit la pose du bras :
@@ -1128,9 +1191,6 @@ func _animer(dt: float, souhait: Vector3) -> void:
 		"course":
 			# course de dessin animé : buste presque droit, coudes pliés à 90°, les bras vont plus loin devant
 			# que derrière (jamais tendus en arrière), genoux hauts au retour de la jambe, tête stable
-			if signf(s) != signf(_pas_s) and vit > 3.0:
-				_bruit("pas")          # un pied se pose à chaque demi-foulée
-			_pas_s = s
 			var av_g := s if s > 0.0 else s * 0.5
 			var av_d := -s if -s > 0.0 else -s * 0.5
 			_p("cuisse_g", Vector3(-(s if s > 0.0 else s * 0.6) * k, 0, 0))
@@ -1286,14 +1346,17 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("avbras_d", Vector3(-0.7, 0, 0))
 			_p("tete", Vector3(0.3, sin(_t * 3.0) * 0.2, 0))
 			_p("echarpe", Vector3(1.4 + f * 4.0, 0, 0))
-	if nage:
-		_poser_nage(vit)
+	# ce qui précède ne sert plus que de secours aux états sans mouvement capturé ; ce qui suit a la priorité
+	_pris.clear()
+	if etat in ["repos", "course", "monte", "saut", "chute", "atterrissage"]:
+		_bassin_cible = 0.0
 	if grappin.etat == "tire" and not skate.sur:
 		_poser_grappin()
 	if skate.sur:
 		skate.poser(dt)
 	_poser_coup(dt)
 	_poser_geste(dt)
+	_capturer(etat, vit, dt)
 	# inclinaison du corps dans les virages et l'accélération
 	var lat := 0.0
 	if souhait.length() > 0.1 and au_sol:
@@ -1322,13 +1385,16 @@ func _animer(dt: float, souhait: Vector3) -> void:
 		st.r += st.v * dt
 		var g: Basis = _rest_g[n]
 		var q := Basis.from_euler(st.r)
+		var w: float = _poids.get(n, 0.0)
+		if w > 0.0 and _capture.has(n):
+			q = Basis(q.get_rotation_quaternion().slerp(_capture[n], smoothstep(0.0, 1.0, w)))
 		var loc: Basis = _rest_l[n] * (g.inverse() * q * g)
 		squelette.set_bone_pose_rotation(_idx[n], loc.get_rotation_quaternion())
 	# bassin (monte, descend) et écrasement-étirement de tout le corps
 	var kb := 300.0
 	_bassin_vy += ((_bassin_cible - _bassin_y) * kb - _bassin_vy * 2.0 * sqrt(kb) * 0.5) * dt
 	_bassin_y += _bassin_vy * dt
-	squelette.set_bone_pose_position(_idx["hanches"], _rest_pos["hanches"] + Vector3(0, _bassin_y, 0))
+	squelette.set_bone_pose_position(_idx["hanches"], _rest_pos["hanches"] + Vector3(0, _bassin_y, 0) + (_capture.get("bassin", Vector3.ZERO) as Vector3) * _poids_bassin)
 	var ks := 220.0
 	_vs += (-_s * ks - _vs * 2.0 * sqrt(ks) * 0.3) * dt
 	_s = clampf(_s + _vs * dt, -0.4, 0.45)
@@ -1347,19 +1413,6 @@ func _poser_grappin() -> void:
 	_p("cuisse_d", Vector3(-0.5, 0, 0))
 	_p("jambe_d", Vector3(1.3, 0, 0))
 	_p("echarpe", Vector3(-1.5, 0, 0))
-
-
-func _poser_nage(vit: float) -> void:
-	var b := sin(_t * 5.0)
-	var av := clampf(vit / 5.0, 0.0, 1.0)
-	_p("torse", Vector3(0.25 + 0.75 * av, b * 0.2, 0))
-	_p("tete", Vector3(-0.3 - 0.4 * av, 0, 0))
-	for c in [["g", 1.0], ["d", -1.0]]:
-		var f: float = b * c[1]
-		_p("bras_" + c[0], Vector3(lerpf(-0.5, -1.6 + f * 1.2, av), 0, c[1] * (0.9 - 0.5 * av)))
-		_p("avbras_" + c[0], Vector3(-0.4, 0, 0))
-		_p("cuisse_" + c[0], Vector3(0.5 * av + sin(_t * 9.0) * 0.35 * c[1], 0, 0))
-		_p("jambe_" + c[0], Vector3(0.4 + sin(_t * 9.0 + 1.0) * 0.3 * c[1], 0, 0))
 
 
 ## Coups d'arme : revers, coup droit, puis grand coup de haut en bas (poings pour l'athlète, tir pour le scientifique)

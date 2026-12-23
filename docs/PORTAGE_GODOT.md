@@ -2,6 +2,11 @@
 
 L'Arène (`index.html`, `js/`) sert de maquette jouable. Ce document dit comment reprendre chaque système dans le jeu Godot (`godot/`, Godot 4.8, moteur physique **Jolt**), pour un rendu et une physique bien plus réalistes.
 
+## Choix du moteur
+
+On reste sur Godot. Si le jeu devient limité (qualité d'image, gameplay ou physique), il passera sur Unreal en reprenant ses principes :
+garder donc les règles et les nombres (sorts, boss, quêtes, espèces, réglages) dans des tableaux lisibles, séparés de l'affichage.
+
 ## Réglages Jolt à activer
 - Projet → Physique → 3D → **Moteur physique : Jolt Physics** (déjà le cas dans `godot/project.godot`).
 - Pas de simulation : **120 Hz** pour les objets rapides (projectiles, débris), `physics/common/max_physics_steps_per_frame = 8`.
@@ -452,3 +457,14 @@ est généré, on garde donc sa texture de touffe (CC0, FabinhoSC), son image de
   L'herbe est grise et teintée selon le biome, les fleurs gardent leurs couleurs et poussent par parterres (`FLEURS`, `_bouquet`).
 - Rafales lues dans l'image de vent, qui glisse sur le monde.
 - `presser()` couche l'herbe sous le héros, derrière lui (elle se relève en deux secondes) et sous les monstres et animaux proches.
+
+## Mouvements capturés
+
+Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation Library, Quaternius, CC0, déjà présents dans
+`assets/chars/male.gltf`). `tools/mouvements/cuire.gd` les transpose sur le squelette à quinze os des héros et écrit
+`assets/heros/mouvements.res` (43 mouvements, 0,4 Mo) : `godot --headless --path . -s tools/mouvements/cuire.gd`.
+
+- `scripts/monde/mouvements.gd` (`Mouvements`) : pose à un instant donné, mélange de deux poses.
+- `heros.gd`, `_pose_capturee` : repos, marche → trot → course selon la vitesse (même foulée), saut, chute, atterrissage, nage.
+- Les gestes de sorts, coups, skate, grappin et figures restent posés à la main par `_p` et prennent le dessus **os par os** : on peut
+  lancer un sort sans casser la foulée. Un nouvel état s'ajoute dans `_pose_capturee`.

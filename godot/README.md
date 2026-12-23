@@ -134,6 +134,10 @@ Les données : `data/server.json` (rôles et membres du serveur, pour l'instant 
 
 - **Bâtiments** : 153 modèles CC0 (mint.gg), convertis depuis la version web par `tools/convert_mint.mjs`.
 - **Personnages** : Quaternius (CC0), convertis avec leurs 43 animations par `tools/convert_chars.mjs`.
+  Ces mouvements animent aussi les héros du monde (`tools/mouvements/cuire.gd`).
+- **Arbres** : générés avec Cosmo Tree Gen de CosmonautFrog (MIT, `addons/cosmo_tree_gen/LICENSE.md`).
+- **Herbe** : texture de touffe de FabinhoSC (CC0) et image de vent de SimpleGrassTextured, IcterusGames (MIT, `assets/monde/herbe/LICENCE.txt`).
+- **Nuages** : Sunshine Clouds 2 de Bonkahe (MIT, `addons/SunshineClouds2/LICENCE.txt`).
 - **Textures** : ambientCG (CC0), préparées par `tools/prep_textures.py` et `tools/prep_textures2.py`
   (12 sols du terrain avec hauteur pour le relief, 3 asphaltes, pavés, briques, béton, 6 tissus).
 - **Ville du dessous** : modèles et robots faits maison sous Blender (`tools/cite/`), matériaux photo ambientCG (CC0) préparés par
