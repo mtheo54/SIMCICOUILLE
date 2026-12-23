@@ -36,9 +36,12 @@ Voix anglaise grave et sous-titres français restent tels quels ; minutage dans 
 | ryu | clip du créateur | montée : `clips/plan_ryu.mp4` |
 | hydre | fait | faite : `clips/plan_hydre.mp4`, sert de modèle |
 | monstres (yeti), grosh | faits | à faire |
-| ville, reveil, insomnie, chute, monde + royaume, faim, veille + marais, endormi, ames, appel, nuit | générés par `dessin.py`, à faire valider | à faire après validation |
+| ville, reveil, insomnie, chute, monde, royaume | faits, à faire valider | à faire après validation |
+| faim, veille, marais, endormi, ames, appel, nuit | pas dessinés (descriptions prêtes dans `plans.py`) | à faire |
 
-`reveil` est à refaire : immeubles trop anciens et trop clairs autour de l'horloge, il faut des tours futuristes sombres.
+**En pause à la demande du créateur : ne pas relancer les dessins sans son accord.**
+
+`reveil` est à refaire : immeubles trop anciens et trop clairs autour de l'horloge, il faut des tours futuristes sombres. `insomnie` aussi : tous les yeux doivent être blancs. Descriptions corrigées : `reveil2` et `insomnie2`.
 Ensuite : assembler les plans sur la voix, encoder en `film.ogv` (Theora, sans son), le jeu ajoute lui-même noms, titre et sous-titres (`godot/scripts/intro.gd`), puis relancer les contrôles `it`.
 
 ## Ensuite, dans cet ordre (proposé, à confirmer)
