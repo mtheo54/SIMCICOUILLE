@@ -265,6 +265,12 @@ Une vraie ville réaliste, de nuit, bâtie sur une pente : on y circule libremen
   dit où la ville est pauvre : les Bas-Fonds et les deux lisières. Tirages à part (`sale`) : on peut salir sans déplacer la ville.
 - **Matières** (`matieres.gd`) : les modèles nomment leurs matières, `Matieres.habiller` les remplace (photo, vitre avec pièce
   derrière, façade de nuit, néon, écran). `cite_pluie` (paramètre global de shader) mouille le sol : 1 en bas, 0 en haut.
+- **La Vrille** (`route_skate.gd`, géométrie dans `piste.gd`) : route de skate suspendue de 1,3 km, de l'esplanade de l'ascenseur aux
+  Bas-Fonds. Tout le tracé tient dans `RouteSkate.TRACE` (longueur, virage, pente, creux, vrille) ; les pentes sont mises à
+  l'échelle pour tomber à la hauteur de la rue `RANG`. Tant que `en_route` est vrai, la route impose `heros.haut_vise` (on roule tête
+  en bas), rattrape les chutes et tient le chrono. Quatre défis (`DEFIS`), une étoile chacun, gardés dans la sauvegarde (`etoiles`,
+  `route`) ; ils ne comptent pas encore dans la complétion. Elle se construit avant la circulation, dont les voies passent au-dessus.
+  Contrôle : `lance.py rt` (un pilote automatique fait toute la descente).
 - **Circulation** (`circulation.gd`) : bus, taxis, voitures, camions et motos volants. On peut se poser sur le toit des bus lents.
 - **Descente** : franchir le départ lance un chrono jusqu'au belvédère (`descente_10`), 213 éclats cachés (`eclats_cite_2`).
 - **Robots** (`robots/robot.gd`, corps dans `automate.gd` : pattes à deux os, pieds plantés au sol, éclatement en débris) :

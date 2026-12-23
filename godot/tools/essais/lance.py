@@ -11,11 +11,11 @@ ICI = os.path.dirname(os.path.abspath(__file__)); JEU = os.path.dirname(os.path.
 T = {
     "ca": ("ca", {}, 8, False), "cr": ("cr", {}, 15, False), "ct2": ("ct2", {}, 10, False), "sk1": ("sk1", {}, 17, False),
     "cb_colosse": ("cb", {"BOSS": "colosse"}, 11, False), "cb_dragon": ("cb", {"BOSS": "dragon"}, 11, False),
-    "q2": ("q2", {}, 28, False), "b2": ("b2", {}, 24, False), "b3": ("b3", {"ESP": "ryu,ver"}, 16, False),
+    "q2": ("q2", {}, 29, False), "b2": ("b2", {}, 24, False), "b3": ("b3", {"ESP": "ryu,ver"}, 16, False),
     "lu_secret": ("lu", {"PART": "secret"}, 19, False), "lu_combat": ("lu", {"PART": "combat"}, 32, False),
     "to_a": ("to", {"PART": "a"}, 31, False), "to_b": ("to", {"PART": "b"}, 21, False), "pg": ("pg", {"PART": "calcul"}, 20, False),
     "it_joue": ("it", {"PART": "joue"}, 11, False), "it_accueil": ("it", {"PART": "accueil"}, 10, False), "it_passe": ("it", {"PART": "passe"}, 2, True),
-    "voies": ("voies", {}, 4, False), "vm": ("vm", {}, 1, False),
+    "rt": ("rt", {}, 14, False), "voies": ("voies", {}, 4, False), "vm": ("vm", {}, 1, False),
 }
 
 def godot():
@@ -25,7 +25,7 @@ def godot():
 
 def lancer(scene, var, options, dossier, limite):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
-        env = {**os.environ, **var, "XDG_DATA_HOME": d, "APPDATA": d}
+        env = {**os.environ, **var, "ONIRIQUE_ESSAI": "1", "XDG_DATA_HOME": d, "APPDATA": d}
         if sys.platform == "darwin": env["HOME"] = d
         c = [godot(), "--path", JEU, *options, "res://tools/essais/%s.tscn" % scene, "--", "--dos=" + dossier]
         try: r = subprocess.run(c, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=limite)

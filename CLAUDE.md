@@ -15,6 +15,8 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 - Monde du dessus : médiéval, généré, dessin animé low poly. Monde du dessous : ville futuriste réaliste, sombre, en pente, en bleu et violet, atteinte par un ascenseur d'immeuble ordinaire. Pas de petites planètes.
 - Boss massifs. Le feu de couleur n'existe que pour l'élément feu ; la boule de feu grossit et change de couleur en chargeant.
 - Un boss est secret (voir `docs/HISTOIRE.md`) : ne jamais le montrer dans l'intro, les menus ou le pourcentage de complétion.
+- Mini-jeux à étoiles dans la ville du dessous : chaque défi réussi donne une étoile. Le premier est la route de skate « La Vrille » ; skatepark et courses entre amis sont demandés, à faire.
+- Le jeu démarre en plein écran 1920 × 1080.
 - La musique est faite par le créateur (`godot/assets/musique/`).
 - On reste sur Godot ; Unreal seulement si le jeu devient limité.
 
@@ -42,6 +44,7 @@ Voix anglaise grave et sous-titres français restent tels quels ; minutage dans 
 **Tout continue sur l'ordinateur du créateur, intro comprise : la session en ligne est à l'arrêt et ne modifie plus rien.** Les dessins sont en pause : lui demander avant de les reprendre.
 
 `reveil` est à refaire : immeubles trop anciens et trop clairs autour de l'horloge, il faut des tours futuristes sombres. `insomnie` aussi : tous les yeux doivent être blancs. Descriptions corrigées : `reveil2` et `insomnie2`.
+Modèles : ne rien télécharger sur le disque système. La variable `ONIRIQUE_MODELES` donne leur dossier (voir `LISEZMOI.md`).
 Ensuite : assembler les plans sur la voix, encoder en `film.ogv` (Theora, sans son), le jeu ajoute lui-même noms, titre et sous-titres (`godot/scripts/intro.gd`), puis relancer les contrôles `it`.
 
 ## Ensuite, dans cet ordre (proposé, à confirmer)

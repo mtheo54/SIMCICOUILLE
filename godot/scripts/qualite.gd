@@ -69,7 +69,7 @@ const IPS := [0, 30, 45, 60, 75, 90, 120, 144, 165, 240]
 ## Toutes les autres options, avec leur valeur de départ
 const DEFAUTS := {
 	"anticrenelage": 0, "methode": "auto", "taille_rendu": 1, "nettete": 0.5, "champ_vision": 72.0, "fov_vitesse": true,
-	"fenetre": 0, "resolution": 2, "ecran": 0, "synchro": 1, "ips_max": 0, "luminosite": 1.0, "contraste": 1.0, "saturation": 1.0,
+	"fenetre": 1, "resolution": 3, "ecran": 0, "synchro": 1, "ips_max": 0, "luminosite": 1.0, "contraste": 1.0, "saturation": 1.0,
 	"volume": 0.8, "musique": 0.8, "effets": 1.0, "interface": 0.8, "voix": 1.0, "intro_vue": false, "muet_fond": true,
 	"sensibilite": 1.0, "sens_manette": 1.0, "inverser_y": false, "vibrations": true,
 	"secousses": 1.0, "arret_image": true, "chiffres": true, "apercu": true, "epaule": 0, "distance_cam": 4.6, "afficher_ips": true, "boussole": true,
@@ -138,7 +138,7 @@ static func fenetre() -> void:
 	son(true)
 	Distorsion.reglage = o.distorsion
 	Engine.max_fps = IPS[clampi(o.ips_max, 0, IPS.size() - 1)]
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or OS.has_environment("ONIRIQUE_ESSAI"):     # les bancs d'essai choisissent leur taille
 		return
 	var mode: int = [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][o.fenetre]
 	var actuel := DisplayServer.window_get_mode()

@@ -19,6 +19,9 @@ var monde: Monde
 var heros: Heros
 var cite: Cite
 var circulation: Circulation
+var route: RouteSkate                    # la route de skate suspendue et ses étoiles
+var etoiles_gardees: Array = []          # lues dans la sauvegarde, avant que la ville existe
+var record_route := 0.0
 var lune: Lune                           # Monsieur Lune, au ciel ou chez lui
 var face: FaceCachee                     # son arène
 var chez_lune := false                   # le héros est sur la face cachée
@@ -185,6 +188,12 @@ func construire() -> void:
 	cite = Cite.new()
 	add_child(cite)
 	cite.construire()
+	route = RouteSkate.new()                 # avant la circulation : ses voies passent au-dessus
+	add_child(route)
+	for id in etoiles_gardees:
+		route.etoiles[id] = true
+	route.record = record_route
+	route.construire(self)
 	circulation = Circulation.new()
 	add_child(circulation)
 	circulation.construire(cite.rng)
@@ -200,7 +209,7 @@ func construire() -> void:
 	rondes = Rondes.new()
 	add_child(rondes)
 	rondes.installer(self)
-	for r in cite.rails:
+	for r in cite.rails + route.rails:
 		rails.append([(r[0] as Vector3) + position, (r[1] as Vector3) + position])
 	print("ville du dessous construite en %d ms (%d m de dénivelé, %d lampes)" % [Time.get_ticks_msec() - t0, int(-y), cite.lampes.size()])
 
@@ -255,6 +264,8 @@ func total_eclats() -> int:
 
 
 func _remettre() -> void:
+	if route:
+		route.oublier()
 	phase = "pret"
 	chrono = 0.0
 	nouveau = false
@@ -290,6 +301,12 @@ func _physics_process(dt: float) -> void:
 		return
 	var p := to_local(heros.global_position)
 	profondeur = maxf(-p.y, 0.0)
+	if route.vivre(dt, p):
+		_ambiance(p.z)
+		_quartier(p)
+		_invites()
+		_suivre_skate(dt)
+		return
 	# dernier endroit sûr, pour repartir après une chute dans le vide
 	_sur_t -= dt
 	if heros.au_sol and _sur_t <= 0.0 and heros.get_floor_normal().y > 0.8 and p.y > Cite.sol(p.x, p.z) - 3.0 and absf(p.x) < 205.0:
@@ -393,7 +410,8 @@ func _invites() -> void:
 			t = "%s : %s" % [Touches.nom("agir"), "REMONTER AU VILLAGE" if a.vers == "village" else "RETOURNER EN HAUT DE LA VILLE"]
 	if _a_la_lunette():
 		t = "%s : REGARDER LA LUNE" % Touches.nom("agir")
-	monde.interface.invite = t
+	var tr := route.invite(to_local(heros.global_position))
+	monde.interface.invite = tr if tr != "" else t
 
 
 ## En skate, sans toucher la souris, la caméra se replace doucement derrière la planche et regarde la pente
@@ -570,7 +588,7 @@ func entrer_face() -> void:
 	face.noir = 0.0
 	face.rage = 0.0
 	face.eveil = 0.0
-	for n in [cite, circulation, cab_depart, cab_retour, cab_village]:
+	for n in [cite, circulation, route, cab_depart, cab_retour, cab_village]:
 		n.visible = false
 	for k in _chutes:
 		_chutes[k].emitting = false
@@ -608,7 +626,7 @@ func _quitter_face() -> void:
 	face.visible = false
 	rondes.vider()
 	lune.pilote = null
-	for n in [cite, circulation, cab_depart, cab_retour, cab_village]:
+	for n in [cite, circulation, route, cab_depart, cab_retour, cab_village]:
 		n.visible = true
 	_voir_chutes(true)
 	RenderingServer.global_shader_parameter_set("cite_pluie", 1.0)
@@ -647,6 +665,9 @@ func agir() -> bool:
 		return false
 	if _a_la_lunette():
 		regarder()
+		return true
+	if visible and construit and route.peut_refaire():
+		route.recommencer()
 		return true
 	for a in [gare, cab_depart, cab_village, cab_retour]:
 		if a and a.is_visible_in_tree() and a.pret():
@@ -747,6 +768,8 @@ func _clair_de_ville() -> void:
 
 
 func sortir() -> void:
+	if route:
+		route.oublier()
 	if chez_lune:
 		_quitter_face()
 	visible = false
