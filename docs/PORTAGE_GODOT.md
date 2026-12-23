@@ -441,3 +441,14 @@ secondes), `aiguilles.py` et `bouquets.py` (images dessinées pour le sapin et p
 - `shaders/feuillage.gdshader` et `shaders/ecorce.gdshader` : deux aplats de lumière, teinte par arbre, vent.
 
 Après une modification des espèces : `godot --headless --path . -s tools/arbres/cuire.gd`.
+
+## Herbe et fleurs
+
+`scripts/monde/herbe.gd` pose par tuiles des touffes de trois cartes croisées (`shaders/herbe_touffes.gdshader`). D'après
+SimpleGrassTextured (IcterusGames, licence MIT) : l'outil d'origine sert à peindre l'herbe à la main dans l'éditeur ; ici le monde
+est généré, on garde donc sa texture de touffe (CC0, FabinhoSC), son image de vent et l'idée de l'herbe interactive.
+
+- `assets/monde/herbe/touffes.png` : quatre cases (touffe, touffe basse, fleurs, épis), fabriquée par `tools/arbres/touffes.py`.
+  L'herbe est grise et teintée selon le biome, les fleurs gardent leurs couleurs et poussent par parterres (`FLEURS`, `_bouquet`).
+- Rafales lues dans l'image de vent, qui glisse sur le monde.
+- `presser()` couche l'herbe sous le héros, derrière lui (elle se relève en deux secondes) et sous les monstres et animaux proches.

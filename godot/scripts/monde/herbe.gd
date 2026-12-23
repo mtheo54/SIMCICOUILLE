@@ -1,6 +1,6 @@
 class_name Herbe
 extends Node3D
-## Herbe DENSE autour du joueur : de vrais brins (touffes de 3 brins) de tailles et de couleurs différentes,
+## Herbe DENSE autour du joueur : touffes texturées (herbes, fleurs, épis) de tailles et de couleurs différentes,
 ## posés par tuiles de 24 m qui se chargent autour de la caméra et se déchargent derrière elle (au plus
 ## deux tuiles par image, pour ne jamais saccader). Chaque tuile est toujours la même au même endroit.
 ## Couleurs et hauteurs selon le biome ; blé doré dans les champs ; rien sur l'eau, la roche, les routes, la neige.
@@ -8,13 +8,16 @@ extends Node3D
 const TUILE := 24.0
 var rayon := 4                    # tuiles autour de la caméra (9 × 9 en ultra)
 var densite := 1.0
-const DENSITE := [6.0, 2.6, 1.1]  # touffes de 5 brins par m² : tuiles proches, moyennes, lointaines
+const DENSITE := [5.4, 2.8, 1.3]  # touffes par m² : tuiles proches, moyennes, lointaines
 
 var gen: GenMonde
 var _niveaux := {}                # Vector2i -> niveau de détail de la tuile (0 proche, 2 loin)
 var _tuiles := {}                 # Vector2i -> MultiMeshInstance3D
 var _attente: Array[Vector2i] = []
-var _mesh: ArrayMesh
+var _mesh: ArrayMesh              # trois cartes croisées, pliables
+var _mesh_loin: ArrayMesh         # deux cartes simples
+var _trace: Array[Vector4] = []   # herbe encore couchée derrière le héros : position, force
+var _dernier := Vector3(1e9, 0, 0)
 var _mat: ShaderMaterial
 # détails du sol en vrai relief (près du joueur) : pavés, dalles, cailloux
 var _pave: ArrayMesh
@@ -32,6 +35,15 @@ const STYLE := {
 	GenMonde.B.MONTAGNE: [[Color(0.4, 0.6, 0.28), Color(0.5, 0.65, 0.3), Color(0.58, 0.62, 0.35)], 0.2, 0.55, 0.95],
 	GenMonde.B.ENCHANTEE: [[Color(0.55, 0.45, 0.85), Color(0.35, 0.75, 0.75), Color(0.85, 0.5, 0.8), Color(0.45, 0.6, 0.9)], 0.25, 0.8, 1.0],
 }
+
+
+## part de touffes fleuries, par biome
+const FLEURS := {GenMonde.B.PRAIRIE: 0.3, GenMonde.B.FORET: 0.12, GenMonde.B.MONTAGNE: 0.22, GenMonde.B.ENCHANTEE: 0.4, GenMonde.B.MARAIS: 0.06}
+
+
+## Les fleurs poussent par parterres : 0 entre deux, 1 au milieu
+static func _bouquet(x: float, z: float) -> float:
+	return smoothstep(0.1, 0.9, sin(x * 0.13 + sin(z * 0.07) * 2.0) * sin(z * 0.11 + sin(x * 0.05) * 2.0) + 0.25)
 
 
 func regler(r: int, d: float) -> void:
@@ -52,9 +64,12 @@ func preparer(g: GenMonde) -> void:
 	_tuiles.clear()
 	_attente.clear()
 	if _mesh == null:
-		_mesh = _touffe()
+		_mesh = _touffe(3, 2)
+		_mesh_loin = _touffe(2, 1)
 		_mat = ShaderMaterial.new()
-		_mat.shader = load("res://shaders/herbe_brins.gdshader")
+		_mat.shader = load("res://shaders/herbe_touffes.gdshader")
+		_mat.set_shader_parameter("touffes", load("res://assets/monde/herbe/touffes.png"))
+		_mat.set_shader_parameter("vent", load("res://assets/monde/herbe/vent.png"))
 		_pave = _bloc([[0.0, 0.15, 0.12], [0.055, 0.15, 0.12], [0.1, 0.105, 0.08]])
 		_dalle = _bloc([[0.0, 0.675, 0.425], [0.05, 0.675, 0.425], [0.075, 0.645, 0.4]])
 		_caillou = _bloc([[0.0, 0.075, 0.065], [0.035, 0.1, 0.085], [0.07, 0.085, 0.07], [0.095, 0.045, 0.04]], 0.25)
@@ -103,27 +118,44 @@ func _bloc(anneaux: Array, torsion := 0.0) -> ArrayMesh:
 	return st.commit()
 
 
-## Une touffe de 3 brins effilés (hauteur 1, mise à l'échelle par instance)
-func _touffe() -> ArrayMesh:
+## Une touffe : des cartes croisées de hauteur 1, coupées en étages pour se plier sous le vent
+func _touffe(cartes: int, etages: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
-	for b in 5:
-		var a := b * TAU / 5.0 + rng.randf_range(-0.4, 0.4)
-		var o := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.03, 0.1)
-		var cote := Vector3(-sin(a), 0, cos(a)) * 0.06
-		var pench := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.1, 0.25)
-		var h := rng.randf_range(0.75, 1.0)
-		var p0 := o - cote
-		var p1 := o + cote
-		var p2 := o + pench * 0.5 - cote * 0.6 + Vector3.UP * h * 0.55
-		var p3 := o + pench * 0.5 + cote * 0.6 + Vector3.UP * h * 0.55
-		var p4 := o + pench + Vector3.UP * h
-		for v in [p0, p1, p2, p1, p3, p2, p2, p3, p4]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
+	for c in cartes:
+		var a := c * PI / cartes + 0.2
+		var u := Vector3(cos(a), 0, sin(a)) * 0.5
+		var o := Vector3(-sin(a), 0, cos(a)) * (0.08 if c % 2 == 0 else -0.08)
+		for e in etages:
+			var y0 := float(e) / etages
+			var y1 := float(e + 1) / etages
+			for p in [[-1, y0], [1, y0], [1, y1], [-1, y0], [1, y1], [-1, y1]]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(0.5 + 0.5 * p[0], 1.0 - p[1]))
+				st.add_vertex(o + u * float(p[0]) + Vector3.UP * float(p[1]))
 	return st.commit()
+
+
+## L'herbe se couche sous les pas : le héros, sa trace qui se relève en deux secondes, les monstres les plus proches
+func presser(heros: Vector3, autres: Array, dt: float) -> void:
+	for i in range(_trace.size() - 1, -1, -1):
+		_trace[i].w -= dt * 0.5
+		if _trace[i].w <= 0.0:
+			_trace.remove_at(i)
+	if _dernier.distance_to(heros) > 0.8:
+		_dernier = heros
+		_trace.append(Vector4(heros.x, heros.y, heros.z, 0.95))
+		if _trace.size() > 6:
+			_trace.pop_front()
+	var l: Array[Vector4] = [Vector4(heros.x, heros.y, heros.z, 1.0)]
+	l.append_array(_trace)
+	for p: Vector3 in autres:
+		if l.size() < 12:
+			l.append(Vector4(p.x, p.y, p.z, 1.0))
+	_mat.set_shader_parameter("nb_presses", l.size())
+	while l.size() < 12:
+		l.append(Vector4.ZERO)
+	_mat.set_shader_parameter("presses", l)
 
 
 func suivre(pos: Vector3, tout_de_suite := false) -> void:
@@ -192,11 +224,13 @@ func _construire(t: Vector2i, niveau: int) -> MultiMeshInstance3D:
 			continue
 		var col: Color
 		var haut: float
+		var case := 0
 		if m == 4:
 			# champ : blé doré haut, ou pousses vertes
 			var dore: bool = (gen.couleur[k] as Color).r > 0.8
 			col = Color(0.95, 0.78, 0.3) if dore else Color(0.5, 0.78, 0.25)
 			haut = rng.randf_range(0.7, 1.15) if dore else rng.randf_range(0.25, 0.45)
+			case = 3 if dore else 1
 		else:
 			if gen.pente(x, z) > 0.8:
 				continue
@@ -206,16 +240,24 @@ func _construire(t: Vector2i, niveau: int) -> MultiMeshInstance3D:
 			# quelques grandes herbes au milieu des petites
 			if rng.randf() < 0.08:
 				haut *= 1.7
+			var t2 := rng.randf()
+			case = 1 if t2 < 0.4 else 0
+			if t2 > 1.0 - float(FLEURS.get(b, 0.0)) * _bouquet(x, z):
+				case = 2
+			elif t2 > 0.9 and b != GenMonde.B.TOUNDRA:
+				case = 3
 		col = Color.from_hsv(fposmod(col.h + rng.randf_range(-0.025, 0.025), 1.0), clampf(col.s * rng.randf_range(0.85, 1.15), 0.0, 1.0),
 			clampf(col.v * rng.randf_range(0.8, 1.15), 0.0, 1.0))
 		var l := haut * rng.randf_range(0.8, 1.2)
-		var bs := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(l * 0.9, haut, l * 0.9))
+		var bs := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(minf(l * 1.35, 1.3), minf(haut * 1.3, 1.5), minf(l * 1.35, 1.3)))
 		ts.append(Transform3D(bs, Vector3(x, hh + 0.03, z)))
-		cs.append(col.srgb_to_linear())
+		col = col.srgb_to_linear()
+		col.a = case * 0.25
+		cs.append(col)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = _mesh
+	mm.mesh = _mesh if niveau < 2 else _mesh_loin
 	mm.instance_count = ts.size()
 	for i in ts.size():
 		mm.set_instance_transform(i, ts[i])

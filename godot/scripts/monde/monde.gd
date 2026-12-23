@@ -1473,6 +1473,16 @@ func basculer_libre() -> void:
 		heros.actif = true
 
 
+## Ce qui couche l'herbe autour du héros, en plus de lui : monstres et animaux à moins de 25 m
+func _pietineurs() -> Array:
+	var l: Array = []
+	for g in ["monstres", "animaux"]:
+		for n: Node3D in get_tree().get_nodes_in_group(g):
+			if l.size() < 5 and n.global_position.distance_squared_to(heros.global_position) < 625.0:
+				l.append(n.global_position)
+	return l
+
+
 func _process(dt: float) -> void:
 	_t += dt
 	for il in _iles:
@@ -1487,6 +1497,7 @@ func _process(dt: float) -> void:
 		if not en_bas:
 			herbe.suivre(heros.global_position)
 			arbres.suivre(heros.global_position)
+			herbe.presser(heros.global_position, _pietineurs(), dt)
 			_suivre_sol(heros.global_position)
 			_faune(dt)
 			if not envers.occupe:
