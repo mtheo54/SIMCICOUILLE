@@ -30,6 +30,7 @@ const REBOND := 0.55
 const DASH_SAUT := 0.8
 const DASH_DIST := 7.0
 const DASH_DUREE := 0.18
+const ROULADE := 0.5                       # la roulade finit après l'élan, sans retenir le héros
 const DASH_CHARGES := 3
 const DASH_RECHARGE := 0.9
 const CARBURANT := 1.3                    # secondes de réacteur (scientifique)
@@ -141,6 +142,14 @@ var _leve := 0.0
 var _coup := -2                            # −2 aucun, −1 tir, 0 à 2 combo
 var _coup_t := 0.0
 var _coup_duree := 0.4
+var _coup_capture := false                 # le coup joué par un mouvement capturé (sinon posé à la main : skate, grappin, nage…)
+var _coup_poids := 0.0
+var _garde := 0.0                          # reste en garde après un coup donné ou reçu
+var _touche_t := 9.0                       # depuis le dernier coup reçu
+var _touche_nom := "Hit_Chest"
+var _touche_force := 0.0
+var _allant := 0.0                         # 0 sur place, 1 en marche : les jambes suivent le coup ou la course
+var _tapis_t := 0.0                        # au tapis : reste à terre avant de réapparaître
 
 signal impact_sol(pos: Vector3, force: float)
 
@@ -348,6 +357,11 @@ func _physics_process(dt: float) -> void:
 func _vivre(dt: float) -> void:
 	_t += dt
 	_anim_t += dt
+	if _tapis_t > 0.0:
+		_tapis_t -= dt
+		if _tapis_t <= 0.0:
+			fige = false
+			reapparaitre()
 	vue_libre = maxf(vue_libre - dt, 0.0)
 	_tourner_gravite(dt)
 	if fige:
@@ -434,7 +448,7 @@ func _vivre(dt: float) -> void:
 			_dash_air -= 1
 		glisse = false
 		_cap = atan2(d.x, d.z)
-		_anim_en("dash")
+		_anim_en("dash" if _dash_en_l_air else "roulade")
 		impact(0.25)
 		_secousse = maxf(_secousse, 0.15)
 		Vfx.gerbe(get_parent(), global_position + grav.y * 0.9, "magie", 18, 0.7, Color(0.55, 0.9, 1.0))
@@ -934,6 +948,7 @@ func coup(i: int, duree: float) -> void:
 	_coup = i
 	_coup_t = 0.0
 	_coup_duree = duree
+	_garde = 4.0
 	if i >= 0:
 		# petit pas en avant dans le coup, et arc de lumière
 		if au_sol:
@@ -946,9 +961,9 @@ func coup(i: int, duree: float) -> void:
 func _arc(i: int) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for k in 15:
-		var u := k / 14.0
-		var ang := lerpf(-1.25, 1.25, u)
+	for k in 31:
+		var u := k / 30.0
+		var ang := lerpf(-1.25, 1.25, u) if i < 2 else lerpf(-0.4, TAU - 0.4, u)      # le troisième coup fait un tour complet
 		for ry in [1.05 + 0.35 * sin(u * PI), 1.95]:
 			st.set_color(Color(1, 1, 1, sin(u * PI) * (1.0 if ry > 1.5 else 0.0)))
 			st.add_vertex(Vector3(sin(ang) * ry, 0, cos(ang) * ry))
@@ -960,7 +975,7 @@ func _arc(i: int) -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 	m.position.y = 1.0
-	m.rotation = Vector3(0, _cap_vise, [0.35, -0.35, PI * 0.5][i])
+	m.rotation = Vector3(0, _cap_vise, [0.35, -0.35, 0.12][i])
 	m.scale = Vector3.ONE * 0.7
 	var tw := m.create_tween().set_parallel()
 	tw.tween_property(m, "scale", Vector3.ONE * 1.25, 0.2)
@@ -990,6 +1005,29 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> void:
 	velocity += grav.transposed() * impulsion * 0.8 * k
 	impact(-0.2)
 	secouer(0.25)
+	touche(degats)
+
+
+## Le corps encaisse : la tête part en arrière, ou le buste se plie
+func touche(degats: float) -> void:
+	if degats < 0.5:
+		return
+	_touche_t = 0.0
+	_touche_nom = "Hit_Head" if randf() < 0.4 else "Hit_Chest"
+	_touche_force = clampf(0.55 + degats / 60.0, 0.55, 1.0)
+	_garde = 4.0
+
+
+## Vaincu : il s'écroule là où il est, puis reprend au refuge
+func tomber() -> void:
+	if not au_sol or skate.sur or nage or fige or not is_inside_tree():
+		reapparaitre()
+		return
+	_tapis_t = 1.7
+	fige = true
+	velocity = Vector3.ZERO
+	_coup = -2
+	_anim_en("tapis")
 
 
 func soigner(v: float) -> void:
@@ -1016,7 +1054,7 @@ func intouchable() -> bool:
 
 
 func actif_combat() -> bool:
-	return visible and not nage
+	return visible and not nage and _tapis_t <= 0.0
 
 
 func secouer(f: float) -> void:
@@ -1025,6 +1063,9 @@ func secouer(f: float) -> void:
 
 
 func reapparaitre() -> void:
+	if _tapis_t > 0.0:
+		_tapis_t = 0.0
+		fige = false
 	if skate and skate.sur:
 		skate.descendre()
 	velocity = Vector3.ZERO
@@ -1097,7 +1138,18 @@ func _pose_capturee(etat: String, vit: float, dt: float) -> Dictionary:
 		return Mouvements.meler(_mouv.pose("Swim_Idle", _t), _mouv.pose("Swim_Fwd", _t * 1.15), smoothstep(0.5, 3.0, vit))
 	match etat:
 		"repos":
-			return _mouv.pose("Idle", _t)
+			var calme := _mouv.pose("Idle", _t)
+			if _garde <= 0.0 or not GARDES.has(classe):
+				return calme
+			var g: Array = GARDES[classe]
+			return Mouvements.meler(calme, _mouv.pose(g[0], _t if g[1] else 9.0, g[1]), smoothstep(0.0, 0.7, _garde))
+		"roulade":
+			var r := _mouv.pose("Roll", lerpf(0.1, 1.12, clampf(_anim_t / ROULADE, 0.0, 1.0)), false)
+			r.bassin = Vector3(0, r.bassin.y, 0)
+			return r
+		"tapis":
+			var m := _mouv.pose("Death01", _anim_t * 1.5, false)
+			return m
 		"course":
 			var avant := _foulee
 			_foulee = fposmod(_foulee + dt * clampf(0.55 + vit * 0.14, 0.7, 2.1), 1.0)
@@ -1116,6 +1168,55 @@ func _pose_capturee(etat: String, vit: float, dt: float) -> Dictionary:
 	return {}
 
 
+## Position de garde : [mouvement, en boucle]
+const GARDES := {"aventurier": ["Sword_Idle", true], "athlete": ["Punch_Enter", false]}
+## Coups capturés : [mouvement, [part du coup, instant du mouvement]…] ; le coup porte à 40 % de sa durée (combat.gd)
+const COUPS_ARME := [["Sword_Attack", [0.0, 0.2], [0.18, 0.34], [0.42, 0.56], [0.7, 0.72], [1.0, 0.86]],
+	["Sword_Attack", [0.0, 0.74], [0.16, 0.6], [0.42, 0.33], [0.7, 0.24], [1.0, 0.16]],
+	["Sword_Attack", [0.0, 0.18], [0.28, 0.36], [0.45, 0.58], [0.75, 0.74], [1.0, 0.95]]]
+const COUPS_POINGS := [["Punch_Jab", [0.0, 0.08], [0.4, 0.26], [0.7, 0.4], [1.0, 0.55]],
+	["Punch_Cross", [0.0, 0.12], [0.4, 0.36], [0.7, 0.5], [1.0, 0.72]],
+	["Punch_Cross", [0.0, 0.02], [0.25, 0.14], [0.45, 0.4], [0.75, 0.52], [1.0, 0.75]]]
+
+
+## Ajoute par-dessus la pose de base un mouvement capturé : « haut » pour le buste et les bras, « bas » pour le bassin et les jambes
+static func _couche(a: Dictionary, q: Dictionary, haut: float, bas: float) -> Dictionary:
+	var r := a.duplicate()
+	r.bassin = (a.bassin as Vector3).lerp(q.bassin, bas)
+	var h := (a.hanches as Quaternion).slerp(q.hanches, bas)
+	r.hanches = h
+	# le buste garde son orientation dans l'espace, même quand le bassin suit la course
+	r.torse = (a.torse as Quaternion).slerp((h.inverse() * (q.hanches as Quaternion) * (q.torse as Quaternion)).normalized(), haut)
+	for o in ["tete", "bras_g", "avbras_g", "main_g", "bras_d", "avbras_d", "main_d"]:
+		r[o] = (a[o] as Quaternion).slerp(q[o], haut)
+	for o in ["cuisse_g", "jambe_g", "pied_g", "cuisse_d", "jambe_d", "pied_d"]:
+		r[o] = (a[o] as Quaternion).slerp(q[o], bas)
+	return r
+
+
+## Le coup en cours et le coup reçu, posés sur le déplacement
+func _coups_captures(p: Dictionary, dt: float) -> Dictionary:
+	var vise := 1.0 if _coup_capture and _coup >= 0 else 0.0
+	_coup_poids = move_toward(_coup_poids, vise, dt / (0.05 if vise > 0.0 else 0.18))
+	var bas := (1.0 - _allant) if au_sol else 0.35
+	if _coup_poids > 0.0 and _coup_pose_i >= 0:
+		var l: Array = (COUPS_POINGS if classe == "athlete" else COUPS_ARME)[_coup_pose_i]
+		var u := clampf(_coup_t / _coup_duree, 0.0, 1.0)
+		var t: float = l[-1][1]
+		for i in range(1, l.size() - 1):
+			if u <= l[i + 1][0]:
+				t = lerpf(l[i][1], l[i + 1][1], (u - l[i][0]) / (l[i + 1][0] - l[i][0]))
+				break
+		var k := smoothstep(0.0, 1.0, _coup_poids)
+		p = _couche(p, _mouv.pose(l[0], t, false), k, k * bas)
+	_touche_t += dt
+	var duree: float = _mouv.durees[_touche_nom]
+	if _touche_t < duree + 0.12:
+		var f := smoothstep(0.0, 0.05, _touche_t) * (1.0 - smoothstep(duree * 0.6, duree + 0.12, _touche_t)) * _touche_force * (1.0 - _coup_poids * 0.7)
+		p = _couche(p, _mouv.pose(_touche_nom, _touche_t, false), f, f * bas)
+	return p
+
+
 ## Avance le mouvement capturé, avec un fondu à chaque changement d'état
 func _capturer(etat: String, vit: float, dt: float) -> void:
 	var cle := "nage" if nage else ("monte" if etat == "saut" else etat)
@@ -1125,9 +1226,13 @@ func _capturer(etat: String, vit: float, dt: float) -> void:
 		_depart = _capture
 		_fondu = 0.0 if not _capture.is_empty() else 1.0
 	_mouv_t += dt
-	_fondu = minf(_fondu + dt / 0.16, 1.0)
+	_fondu = minf(_fondu + dt / (0.07 if cle in ["roulade", "tapis"] else 0.16), 1.0)
 	var p := _pose_capturee(etat, vit, dt)
 	var actif := not p.is_empty()
+	if actif and not nage and etat not in ["roulade", "tapis"]:
+		p = _coups_captures(p, dt)
+	else:
+		_coup_poids = 0.0
 	if actif:
 		_capture = Mouvements.meler(_depart, p, smoothstep(0.0, 1.0, _fondu)) if _fondu < 1.0 else p
 	for n in _etat:
@@ -1161,6 +1266,12 @@ func _animer(dt: float, souhait: Vector3) -> void:
 	match _anim:
 		"dash":
 			if _dash_t <= 0.0:
+				_anim = ""
+		"roulade":
+			if _anim_t > ROULADE or not au_sol and _anim_t > 0.25:
+				_anim = ""
+		"tapis":
+			if _anim_t > 1.8 or _tapis_t <= 0.0 and actif:
 				_anim = ""
 		"ecrasement":
 			if not pique:
@@ -1365,13 +1476,15 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			_p("echarpe", Vector3(1.4 + f * 4.0, 0, 0))
 	# ce qui précède ne sert plus que de secours aux états sans mouvement capturé ; ce qui suit a la priorité
 	_pris.clear()
-	if etat in ["repos", "course", "monte", "saut", "chute", "atterrissage"]:
+	if etat in CAPTURES:
 		_bassin_cible = 0.0
 	if grappin.etat == "tire" and not skate.sur:
 		_poser_grappin()
 	if skate.sur:
 		skate.poser(dt)
-	_poser_coup(dt)
+	_garde = maxf(_garde - dt, 0.0)
+	_allant = move_toward(_allant, 1.0 if souhait.length() > 0.1 or vit > 6.0 else 0.0, dt * 7.0)
+	_poser_coup(dt, etat)
 	_poser_geste(dt)
 	_capturer(etat, vit, dt)
 	# inclinaison du corps dans les virages et l'accélération
@@ -1433,12 +1546,23 @@ func _poser_grappin() -> void:
 
 
 ## Coups d'arme : revers, coup droit, puis grand coup de haut en bas (poings pour l'athlète, tir pour le scientifique)
-func _poser_coup(dt: float) -> void:
+const CAPTURES := ["repos", "course", "monte", "saut", "chute", "atterrissage", "roulade", "tapis"]
+var _coup_pose_i := -1
+
+
+func _poser_coup(dt: float, etat: String) -> void:
+	_coup_capture = _coup >= 0 and etat in CAPTURES and not skate.sur and grappin.etat != "tire" and not nage
+	# le dernier coup de l'enchaînement se donne en tournant sur soi-même
+	var tour := smoothstep(0.02, 0.42, _coup_t / _coup_duree) if _coup == 2 and _coup_capture else 0.0
+	salto.rotation.y = tour * TAU if tour < 1.0 else 0.0
 	if _coup == -2:
 		return
 	_coup_t += dt
 	if _coup_t > _coup_duree + 0.12:
 		_coup = -2
+		return
+	if _coup_capture:
+		_coup_pose_i = _coup
 		return
 	var u := clampf(_coup_t / _coup_duree, 0.0, 1.0)
 	var e := smoothstep(0.18, 0.55, u)           # armer, puis frapper sec

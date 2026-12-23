@@ -663,8 +663,8 @@ func _tomber() -> void:
 	pv = pv_max
 	mana = mana_max
 	surcharge = 0.0
-	_invuln = 3.0
-	heros.reapparaitre()
+	_invuln = 4.7
+	heros.tomber()
 	arene.message("Tu t'es effondré." if heros.dessous else "Tu t'es effondré. Retour sur la place de la ville.", Color(1, 0.55, 0.45))
 	sauver()
 

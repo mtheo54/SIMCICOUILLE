@@ -491,7 +491,12 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 
 - `scripts/monde/mouvements.gd` (`Mouvements`) : pose à un instant donné, mélange de deux poses.
 - `heros.gd`, `_pose_capturee` : repos, marche → trot → course selon la vitesse (même foulée), saut, chute, atterrissage, nage.
-- Les gestes de sorts, coups, skate, grappin et figures restent posés à la main par `_p` et prennent le dessus **os par os** : on peut
+- **Combat** : les coups d'arme sont capturés aussi. `COUPS_ARME` et `COUPS_POINGS` donnent, pour chaque coup de l'enchaînement, le mouvement et les
+  instants à suivre (le coup porte à 40 % de sa durée, comme les dégâts de `combat.gd`) ; le troisième se donne en tournant sur soi-même.
+  `_couche` pose le buste et les bras par-dessus la course : les jambes ne s'arrêtent pas. `touche()` fait encaisser le corps, `GARDES` le tient en garde
+  quatre secondes après un coup, l'élan au sol est une roulade, `tomber()` couche le héros vaincu avant le retour au refuge.
+  Contrôles et film : `lance.py coups` ; `mouv.tscn` avec `SEQ=Sword_Attack,Roll` montre dix instants d'un mouvement.
+- Les gestes de sorts, le skate, le grappin et les figures restent posés à la main par `_p` et prennent le dessus **os par os** : on peut
   lancer un sort sans casser la foulée. Un nouvel état s'ajoute dans `_pose_capturee`.
 
 ## Circulation de la ville du dessous
