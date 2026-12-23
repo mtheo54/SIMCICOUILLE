@@ -56,6 +56,7 @@ var _soleil: DirectionalLight3D
 func _ready() -> void:
 	Qualite.charger()
 	Qualite.fenetre()
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # ce qui bouge à chaque image n'en a pas besoin ; le héros le remet
 	Musique.jouer(get_tree(), "accueil")
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

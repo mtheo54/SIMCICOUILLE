@@ -1069,7 +1069,7 @@ func _bords() -> void:
 		for r in RANGS + 1:
 			var z0 := -r * PAS
 			var y := niv[r]
-			if (r != RANG_LUNE or c > 0.0) and (r != RouteSkate.RANG or c < 0.0):            # l'entrée de l'observatoire et l'arrivée de la route de skate restent ouvertes
+			if (r != RANG_LUNE or c > 0.0) and not [r, c] in RouteSkate.OUVERTURES:            # l'entrée de l'observatoire et les accès aux circuits de skate restent ouverts
 				for k in 4:
 					pose(r, "garde", Vector3(x, y + BORD, z0 - 2.0 - k * 4.0), PI * 0.5)
 				rails.append([Vector3(x, y + BORD + 1.06, z0), Vector3(x, y + BORD + 1.06, z0 - RUE)])
@@ -1111,6 +1111,9 @@ var fond: Array[AABB] = []               # emprise des tours du fond
 
 func _horizon() -> void:
 	var tailles := [Vector3(34, 330, 30), Vector3(26, 420, 26), Vector3(48, 270, 24), Vector3(22, 360, 40), Vector3(40, 520, 34), Vector3(30, 300, 30)]
+	var pistes := []
+	for id in RouteSkate.CIRCUITS:
+		pistes.append(RouteSkate.tracer(id))
 	for k in 6:
 		var m := _bloc(tailles[k], "fac_" + ["a", "b", "c", "d", "e", "f"][k], k)
 		var ts := []
@@ -1130,8 +1133,8 @@ func _horizon() -> void:
 				p.x = signf(p.x) * [35.5, 103.5, 168.0][clampi(int(absf(p.x) / 69.5), 0, 2)]
 			var base := clampf(p.z * 0.18, -230.0, 0.0)
 			p.y = base - (tailles[k] as Vector3).y * rng.randf_range(0.35, 0.8)
-			# la route de skate et sa spirale passent là
-			if p.x > 0.0 and p.x < 362.0 and absf(p.z + 640.0) < 90.0:
+			# les circuits de skate passent là
+			if pistes.any(func(q: Piste) -> bool: return q.gene(p, 38.0)):
 				continue
 			# rien entre la lunette de l'observatoire et la lune
 			if p.z < LUNE.z and absf(p.x - LUNE.x - 15.0 - (LUNE.z + 20.0 - p.z) * Lune.DIR.x / -Lune.DIR.z) < 95.0:

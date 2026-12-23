@@ -19,9 +19,10 @@ var monde: Monde
 var heros: Heros
 var cite: Cite
 var circulation: Circulation
-var route: RouteSkate                    # la route de skate suspendue et ses étoiles
+var route: RouteSkate                    # le circuit de skate où l'on roule, sinon le plus proche
+var circuits: Array[RouteSkate] = []
+var records_skate := {}
 var etoiles_gardees: Array = []          # lues dans la sauvegarde, avant que la ville existe
-var record_route := 0.0
 var lune: Lune                           # Monsieur Lune, au ciel ou chez lui
 var face: FaceCachee                     # son arène
 var chez_lune := false                   # le héros est sur la face cachée
@@ -188,12 +189,17 @@ func construire() -> void:
 	cite = Cite.new()
 	add_child(cite)
 	cite.construire()
-	route = RouteSkate.new()                 # avant la circulation : ses voies passent au-dessus
-	add_child(route)
+	var etoiles := {}
 	for id in etoiles_gardees:
-		route.etoiles[id] = true
-	route.record = record_route
-	route.construire(self)
+		etoiles[id] = true
+	for id in RouteSkate.CIRCUITS:           # avant la circulation : ses voies passent au-dessus
+		route = RouteSkate.new()
+		add_child(route)
+		route.etoiles = etoiles                 # communes à tous les circuits
+		route.records = records_skate
+		route.construire(self, id)
+		circuits.append(route)
+	route = circuits[0]
 	circulation = Circulation.new()
 	add_child(circulation)
 	circulation.construire(cite.rng)
@@ -209,7 +215,10 @@ func construire() -> void:
 	rondes = Rondes.new()
 	add_child(rondes)
 	rondes.installer(self)
-	for r in cite.rails + route.rails:
+	var barres := cite.rails.duplicate()
+	for r in circuits:
+		barres.append_array(r.rails)
+	for r in barres:
 		rails.append([(r[0] as Vector3) + position, (r[1] as Vector3) + position])
 	print("ville du dessous construite en %d ms (%d m de dénivelé, %d lampes)" % [Time.get_ticks_msec() - t0, int(-y), cite.lampes.size()])
 
@@ -264,8 +273,8 @@ func total_eclats() -> int:
 
 
 func _remettre() -> void:
-	if route:
-		route.oublier()
+	for r in circuits:
+		r.oublier()
 	phase = "pret"
 	chrono = 0.0
 	nouveau = false
@@ -301,7 +310,7 @@ func _physics_process(dt: float) -> void:
 		return
 	var p := to_local(heros.global_position)
 	profondeur = maxf(-p.y, 0.0)
-	if route.vivre(dt, p):
+	if _rouler(dt, p):
 		_ambiance(p.z)
 		_quartier(p)
 		_invites()
@@ -326,6 +335,20 @@ func _physics_process(dt: float) -> void:
 	_ramasser(p)
 	_invites()
 	_suivre_skate(dt)
+
+
+## Vrai si le héros est sur un circuit de skate
+func _rouler(dt: float, p: Vector3) -> bool:
+	if not route.en_route:
+		for r in circuits:
+			if r.en_route or r.piste.pos[0].distance_squared_to(p) < route.piste.pos[0].distance_squared_to(p):
+				route = r
+	var dessus := route.vivre(dt, p)
+	for r in circuits:
+		if r != route and not dessus and r.vivre(dt, p):
+			route = r
+			dessus = true
+	return dessus
 
 
 ## Changement de quartier : son nom s'affiche ; la pluie, la neige ou les braises restent autour du héros
@@ -588,7 +611,7 @@ func entrer_face() -> void:
 	face.noir = 0.0
 	face.rage = 0.0
 	face.eveil = 0.0
-	for n in [cite, circulation, route, cab_depart, cab_retour, cab_village]:
+	for n in [cite, circulation, cab_depart, cab_retour, cab_village] + circuits:
 		n.visible = false
 	for k in _chutes:
 		_chutes[k].emitting = false
@@ -626,7 +649,7 @@ func _quitter_face() -> void:
 	face.visible = false
 	rondes.vider()
 	lune.pilote = null
-	for n in [cite, circulation, route, cab_depart, cab_retour, cab_village]:
+	for n in [cite, circulation, cab_depart, cab_retour, cab_village] + circuits:
 		n.visible = true
 	_voir_chutes(true)
 	RenderingServer.global_shader_parameter_set("cite_pluie", 1.0)
@@ -666,8 +689,7 @@ func agir() -> bool:
 	if _a_la_lunette():
 		regarder()
 		return true
-	if visible and construit and route.peut_refaire():
-		route.recommencer()
+	if visible and construit and not chez_lune and route.agir(to_local(heros.global_position)):
 		return true
 	for a in [gare, cab_depart, cab_village, cab_retour]:
 		if a and a.is_visible_in_tree() and a.pret():
@@ -768,8 +790,8 @@ func _clair_de_ville() -> void:
 
 
 func sortir() -> void:
-	if route:
-		route.oublier()
+	for r in circuits:
+		r.oublier()
 	if chez_lune:
 		_quitter_face()
 	visible = false

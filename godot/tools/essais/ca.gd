@@ -50,7 +50,7 @@ func scenario():
 	v("chrono terminé", e.phase == "fini" and e.record > 5.0)
 	if h.skate.sur: h.skate.descendre()
 	# chute dans le vide
-	h.velocity = Vector3.ZERO; h.global_position = Vector3(260, Envers.FOND - 40, -300); await att(4.0)
+	h.velocity = Vector3.ZERO; h.global_position = Vector3(-260, Envers.FOND - 60, -500); await att(4.0)
 	v("relevé après une chute", absf(h.global_position.x) < 208 and h.global_position.y > Envers.FOND - 280)
 	# autobus : on se pose dessus et il nous emmène
 	var b = e.circulation.bus[2][0]

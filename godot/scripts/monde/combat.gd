@@ -82,7 +82,7 @@ const VITE := 13.5                      # au-delà (glissade, élan, skate), le 
 var envers: Envers
 var record_descente := 0.0
 var etoiles: Array = []                  # défis réussis dans les mini-jeux
-var record_route := 0.0
+var records_skate := {}                  # circuit → meilleur temps
 var eclats_cite: Array = []
 
 
@@ -148,7 +148,7 @@ func etat_partie() -> Dictionary:
 		g.append(l)
 	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
 		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_10": envers.record if envers else record_descente, "eclats_cite_2": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {},
-		"etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "route": envers.route.record if envers and envers.route else record_route}
+		"etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits": envers.records_skate if envers and envers.route else records_skate}
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -171,7 +171,9 @@ func _charger_partie(d: Dictionary) -> void:
 	record_descente = float(d.get("descente_10", 0.0))
 	eclats_cite = d.get("eclats_cite_2", [])
 	etoiles = d.get("etoiles", [])
-	record_route = float(d.get("route", 0.0))
+	records_skate = d.get("circuits", {})
+	if float(d.get("route", 0.0)) > 0.0 and not records_skate.has("vrille"):
+		records_skate["vrille"] = float(d.route)     # anciennes sauvegardes
 	for id in d.get("boss", {}):
 		boss_vaincus[id] = int(d.boss[id])
 

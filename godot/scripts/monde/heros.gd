@@ -156,6 +156,7 @@ func preparer(g: GenMonde, camera: Camera3D) -> void:
 	cam = camera
 	collision_layer = 2
 	collision_mask = 1
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	floor_max_angle = deg_to_rad(50.0)
 	floor_snap_length = 0.4
 	var cs := CollisionShape3D.new()
@@ -328,7 +329,23 @@ func _tenu_c() -> bool:
 
 # ---------------------------------------------------------------------------------------------- physique
 
+## Après un déplacement instantané : l'image ne glisse pas de l'ancien endroit au nouveau
+func sans_lissage() -> void:
+	reset_physics_interpolation()
+	_lisse_pos = global_position
+
+
+var _lisse_pos := Vector3.ZERO
+
+
 func _physics_process(dt: float) -> void:
+	_vivre(dt)
+	if global_position.distance_to(_lisse_pos) > 2.5 + velocity.length() * dt * 2.0:
+		sans_lissage()
+	_lisse_pos = global_position
+
+
+func _vivre(dt: float) -> void:
 	_t += dt
 	_anim_t += dt
 	vue_libre = maxf(vue_libre - dt, 0.0)

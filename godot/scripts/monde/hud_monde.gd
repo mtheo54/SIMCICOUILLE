@@ -693,28 +693,43 @@ func _etoile(p: Vector2, r: float, c: Color) -> void:
 	draw_colored_polygon(pts, c)
 
 
-## La route de skate : chrono, jetons, points de figures ; au départ et à l'arrivée, les quatre défis et leurs étoiles
+## Circuit de skate : décompte, chrono, tour et place ; au départ et à l'arrivée, les défis et leurs étoiles
 func _route(vp: Vector2, r: RouteSkate) -> void:
+	if r.phase == "decompte" and r.decompte < RouteSkate.DUREE_DECOMPTE - 0.2:
+		var f := fposmod(r.decompte, 1.0)
+		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.4), -0.05, Vector2.ONE * (1.0 + pow(f, 3.0) * 0.8))
+		Decoupe.etiquette(self, Vector2.ZERO, str(ceili(r.decompte)), 150, NOIR, BLANC, 0.5, 158, _pas, BLEU_SK)
+		_droit()
 	if r.phase == "course" and r.en_route:
 		draw_set_transform(Vector2(vp.x * 0.5, 80), -0.03)
-		Decoupe.etiquette(self, Vector2.ZERO, Envers.temps(r.chrono), 50, NOIR, BLANC, 0.5, 145, _pas, BLEU_SK if r.chrono <= RouteSkate.TEMPS else VIOLET_SK)
-		Decoupe.etiquette(self, Vector2(0, 36), "JETONS %d/%d      FIGURES %d" % [r.jetons, RouteSkate.JETONS.size(), r.score], 20, BLANC, NOIR, 0.5, 147, 0)
+		Decoupe.etiquette(self, Vector2.ZERO, Envers.temps(r.chrono), 50, NOIR, BLANC, 0.5, 145, _pas, BLEU_SK)
+		var l := "FIGURES %d" % r.score
+		if r.liste_jetons.size():
+			l = "JETONS %d/%d      %s" % [r.jetons, r.liste_jetons.size(), l]
+		if r.tours > 1:
+			l = "TOUR %d/%d      %s      %s" % [r.tour, r.tours, Envers.temps(r.tour_t), l]
+		Decoupe.etiquette(self, Vector2(0, 36), l, 20, BLANC, NOIR, 0.5, 147, 0)
 		_droit()
-	var pres := r.phase != "course" and heros.global_position.distance_to(r.to_global(RouteSkate.DEPART)) < 16.0
-	if r.bilan_t <= 0.0 and not pres:
+		if r.duel and r.place > 0:
+			draw_set_transform(Vector2(80, vp.y * 0.24), -0.05)
+			var w := Decoupe.etiquette(self, Vector2.ZERO, "%d" % r.place, 104, NOIR, OR if r.place == 1 else BLANC, 0.0, 159, _pas, BLEU_SK)
+			Decoupe.etiquette(self, Vector2(w + 12, 0), "%s / %d" % ["ER" if r.place == 1 else "E", r.rivaux.size() + 1], 30, BLANC, NOIR, 0.0, 160, 0)
+			_droit()
+	if r.bilan_t <= 0.0 and not r.au_depart(monde.envers.to_local(heros.global_position)):
 		return
 	draw_set_transform(Vector2(66, vp.y * 0.26), -0.02)
-	Decoupe.etiquette(self, Vector2.ZERO, "LA VRILLE   %d/%d" % [r.etoiles.size(), RouteSkate.DEFIS.size()], 34, NOIR, BLANC, 0.0, 151, _pas, BLEU_SK)
-	for i in RouteSkate.DEFIS.size():
-		var d: Array = RouteSkate.DEFIS[i]
+	var faits := r.defis.filter(func(d: Array) -> bool: return r.etoiles.has(d[0])).size()
+	Decoupe.etiquette(self, Vector2.ZERO, "%s   %d/%d" % [r.nom, faits, r.defis.size()], 34, NOIR, BLANC, 0.0, 151, _pas, BLEU_SK)
+	for i in r.defis.size():
+		var d: Array = r.defis[i]
 		var y := 48.0 + i * 38.0
 		var neuve: bool = d[0] in r.gagnees and r.bilan_t > 0.0
 		Decoupe.etiquette(self, Vector2(34, y), d[1], 22, NOIR if neuve else BLANC, OR if neuve else NOIR, 0.0, 152 + i, 0)
 		var bat := 1.0 + (0.18 * sin(_t * 9.0) if neuve else 0.0)
 		_etoile(Vector2(12, y - 8), 19.0 * bat, NOIR)
 		_etoile(Vector2(12, y - 8), 14.0 * bat, OR if r.etoiles.has(d[0]) else Color(0.4, 0.4, 0.46))
-	if r.record > 0.0:
-		Decoupe.etiquette(self, Vector2(34, 48.0 + 4 * 38.0), "RECORD %s" % Envers.temps(r.record), 20, BLANC, VIOLET_SK, 0.0, 157, 0)
+	if r.records.has(r.id):
+		Decoupe.etiquette(self, Vector2(34, 48.0 + r.defis.size() * 38.0), "%s %s" % ["MEILLEUR TOUR" if r.tours > 1 else "RECORD", Envers.temps(r.records[r.id])], 20, BLANC, VIOLET_SK, 0.0, 157, 0)
 	_droit()
 
 

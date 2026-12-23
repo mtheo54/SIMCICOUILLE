@@ -32,6 +32,7 @@ var vit := 0.0                           # le long de la planche
 var cap := 0.0
 var etat := "sol"                        # sol, air, barre, chute
 var vrille := 0.0                        # rotation du corps depuis le décollage
+var route: RouteSkate                    # la route de skate sous la planche : elle en suit exactement la surface
 var colle := false                       # sur une route sans crêtes à sauter : il reste collé, même tête en bas
 var switch := false                      # il roule de l'autre pied
 
@@ -307,7 +308,24 @@ func _en_l_air(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, app
 		_chercher_barre(brut)
 
 
+## Sur une route de skate : posé exactement sur sa surface, sans crête ni accroc ; au bord d'un vide, l'envol est calculé
+func _suivre_route() -> bool:
+	var q := route.sous_la_planche(h.global_position, vit)
+	if q.is_empty():
+		return false
+	h.global_position = q[0]
+	var inv := h.grav.transposed()
+	_n = _n.lerp(inv * (q[1] as Vector3), 0.5).normalized()
+	if q[2] != Vector3.ZERO:
+		h.velocity = inv * (q[2] as Vector3)
+		vit = Vector2(h.velocity.x, h.velocity.z).length()
+		_decoller()
+	return true
+
+
 func _apres_glisse(avant: Vector3) -> void:
+	if colle and etat == "sol" and route and _suivre_route():
+		return
 	var sol := h.is_on_floor()
 	if sol:
 		_n = _n.lerp(h.n_sol(), 0.6).normalized() if etat == "sol" else h.n_sol()

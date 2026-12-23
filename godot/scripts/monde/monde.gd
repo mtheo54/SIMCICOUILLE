@@ -122,6 +122,7 @@ var _rng_faune := RandomNumberGenerator.new()
 func _ready() -> void:
 	Qualite.charger()
 	Qualite.fenetre()
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # ce qui bouge à chaque image n'en a pas besoin ; le héros le remet
 	var graine := Partie.graine if Partie.graine >= 0 else randi() % 100000
 	var dossier := ""
 	for a in OS.get_cmdline_user_args():
@@ -216,7 +217,7 @@ func construire(graine: int) -> void:
 		envers.preparer(self)
 		envers.record = combat.record_descente
 		envers.etoiles_gardees = combat.etoiles
-		envers.record_route = combat.record_route
+		envers.records_skate = combat.records_skate
 		for i in combat.eclats_cite:
 			envers.pris[int(i)] = true
 		combat.envers = envers
