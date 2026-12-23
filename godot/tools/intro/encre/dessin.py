@@ -8,7 +8,7 @@ from plans import PLANS,STYLE
 noms=sys.argv[1].split(','); g=int(sys.argv[2]) if len(sys.argv)>2 else 1; W=int(sys.argv[3]) if len(sys.argv)>3 else 1280; H=int(sys.argv[4]) if len(sys.argv)>4 else 704
 t=time.time()
 p=Flux2KleinPipeline.from_pretrained(R+'/klein',transformer=None,torch_dtype=torch.bfloat16,low_cpu_mem_usage=True)
-emb={n:p.encode_prompt(PLANS[n]['image']+' '+STYLE)[0] for n in noms}
+emb={n:p.encode_prompt(PLANS[n]['image']+' '+PLANS[n].get('style',STYLE))[0] for n in noms}
 print('texte',round(time.time()-t),flush=True); p.text_encoder=None; del p; gc.collect()
 from diffusers import Flux2Transformer2DModel
 tr=Flux2Transformer2DModel.from_pretrained(R+'/klein/transformer',torch_dtype=torch.bfloat16,low_cpu_mem_usage=True)
