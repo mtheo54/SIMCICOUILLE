@@ -37,7 +37,8 @@ Voix anglaise grave et sous-titres français restent tels quels ; minutage dans 
 |---|---|---|
 | ryu | clip du créateur | montée : `clips/plan_ryu.mp4` |
 | hydre | fait | faite : `clips/plan_hydre.mp4`, sert de modèle |
-| monstres (yeti), grosh | faits | à faire |
+| monstres (yeti) | fait | à faire |
+| grosh | fait | essai fait sur la carte graphique (`prompts/grosh.txt`, graine 2), à faire valider |
 | ville, reveil, insomnie, chute, monde, royaume | faits, à faire valider | à faire après validation |
 | faim, veille, marais, endormi, ames, appel, nuit | pas dessinés (descriptions prêtes dans `plans.py`) | à faire |
 

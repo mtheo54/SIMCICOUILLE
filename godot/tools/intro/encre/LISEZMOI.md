@@ -5,10 +5,18 @@ Tout se lance depuis ce dossier. Modèles libres (Apache 2.0), environ 34 Go, ja
 ## Installer
 ```
 python -m venv v            puis l'activer
-pip install torch           (version CUDA sur pytorch.org si carte Nvidia)
+pip install torch           (version CUDA sur pytorch.org si carte Nvidia ; carte AMD : voir plus bas)
 pip install -r requis.txt
 python installe.py
 ```
+
+Les modèles et les clips se rangent à côté des scripts, ou dans le dossier donné par la variable `ONIRIQUE_MODELES` (un autre disque).
+
+Carte AMD sous Windows (testé sur une RX 9060 XT, Python 3.11), à la place de `pip install torch` :
+```
+pip install --index-url https://stable.repo.amd.com/rocm/whl-next/ "torch[device-gfx1200]==2.14.0+rocm10.2.0" "torchvision[device-gfx1200]==0.29.0+rocm10.2.0"
+```
+`gfx1200` est la puce de cette carte ; pour une autre, voir la page d'installation de PyTorch chez AMD.
 
 ## Fabriquer un plan
 1. `python dessin.py yeti,grosh 1 1024 576` : dessine l'image de départ à partir des planches (`src/`) et des descriptions (`plans.py`). Le chiffre 1 est la graine : en changer donne un autre dessin.
@@ -19,6 +27,7 @@ python installe.py
 
 ## Temps
 - Sans carte graphique (4 coeurs, 16 Go) : 2 min 30 par dessin, 11 min pour 49 images animées. Testé.
+- Carte AMD RX 9060 XT, 16 Go : environ 4 min pour 49 images en 832x480, jeu ouvert en même temps. Testé.
 - Avec une carte Nvidia : prise en charge écrite, **pas encore testée**. Plus de 13 Go de mémoire vidéo : modèle entier sur la carte ; moins : chargé bloc par bloc. On peut alors monter à 1280x704 et 121 images.
 
 ## Dossiers
