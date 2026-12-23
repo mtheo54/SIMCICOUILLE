@@ -147,6 +147,8 @@ func _ready() -> void:
 func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	if mort or (_tas > DUREE_TAS - 0.35 and degats < pv_max):
 		return
+	if Reseau.coup(self, degats, impulsion, point):
+		return
 	if not alerte and eveil > 0.0 and degats < pv:
 		_crier()
 	alerte = true
@@ -184,16 +186,26 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		Bruits.jouer(self, "os", global_position, 0.8)
 		return
 	if pv <= 0.0:
-		mort = true
-		_arreter_numero()
-		vaincu.emit(self)
-		pantin.eclater(get_parent(), _recul)
-		Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.5, "etincelles", 14, 0.6)
-		if horde and horde.has_method("gemme"):
-			horde.gemme(global_position, _xp)
-		if espece == "slime" and not petit and horde and horde.has_method("diviser"):
-			horde.diviser(self)
-		queue_free()
+		succomber()
+
+
+func succomber() -> void:
+	mort = true
+	_arreter_numero()
+	vaincu.emit(self)
+	pantin.eclater(get_parent(), _recul)
+	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.5, "etincelles", 14, 0.6)
+	if horde and horde.has_method("gemme"):
+		horde.gemme(global_position, _xp)
+	if espece == "slime" and not petit and horde and horde.has_method("diviser") and Reseau.dirige(self):
+		horde.diviser(self)
+	queue_free()
+
+
+func clignoter() -> void:
+	if pantin:
+		pantin.flash()
+	_coup = 0.35
 
 
 func _rayon() -> float:
@@ -214,8 +226,9 @@ func _gardien(dt: float, dist: float) -> void:
 				Distorsion.choc(magie, c, 8.0, 0.35)
 				if magie.arene:
 					magie.arene.secousse(0.6, c)
-			if joueur.global_position.distance_to(c) < 9.0 and joueur.global_position.y - c.y < 0.9:
-				joueur.subir(_degats * 1.1, (joueur.global_position - c).normalized() * 9.0 + Vector3.UP * 6.0)
+			var j := victime()
+			if j.global_position.distance_to(c) < 9.0 and j.global_position.y - c.y < 0.9:
+				j.subir(_degats * 1.1, (j.global_position - c).normalized() * 9.0 + Vector3.UP * 6.0)
 	elif _onde_t <= 0.0 and dist < 9.0:
 		var fureur := pv < pv_max * 0.5
 		_onde_t = 3.2 if fureur else 5.0
@@ -247,6 +260,8 @@ func _crier() -> void:
 
 
 func commencer_numero() -> void:
+	if Reseau.retenir(self, "commencer_numero"):
+		return
 	_en_numero = true
 	_a_touche = false
 	_vol_plane = false
@@ -284,14 +299,15 @@ func _exit_tree() -> void:
 ## Coup d'un numéro : une fois par passage, si le héros est à portée de « centre »
 func _heurter(k: float, rayon: float, force := 5.0, centre := Vector3.INF) -> bool:
 	var c := centre if centre != Vector3.INF else global_position + Vector3.UP * (1.0 if espece in VOLANTS else 0.5)
-	if _a_touche or joueur == null or not joueur.has_method("subir"):
+	var j := victime()
+	if _a_touche or j == null or not j.has_method("subir"):
 		return false
-	var e := joueur.global_position + Vector3.UP * 0.8 - c
+	var e := j.global_position + Vector3.UP * 0.8 - c
 	if absf(e.y) > 1.5 or Vector2(e.x, e.z).length() > rayon * (0.65 if petit else 1.0):
 		return false
 	_a_touche = true
 	e.y = 0.0
-	joueur.subir(_degats * k, e.normalized() * force + Vector3.UP * force * 0.5)
+	j.subir(_degats * k, e.normalized() * force + Vector3.UP * force * 0.5)
 	return true
 
 
@@ -323,7 +339,7 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 			if passe.call(0.5):
 				var n := Spores.new()
 				n.degats = _degats * 0.35
-				n.joueur = joueur
+				n.joueur = victime()
 				get_parent().add_child(n)
 				n.global_position = global_position + Vector3.UP * 0.5
 				Bruits.jouer(self, "spores", global_position)
@@ -478,12 +494,13 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 				(_bras.get_child(0) as Node3D).scale = Vector3(1, maxf(L, 0.05), 1)
 				(_bras.get_child(0) as Node3D).position.z = -L * 0.5
 				(_bras.get_child(1) as Node3D).position.z = -L
-				if joueur and not _a_touche and u < 0.6:
-					var e := joueur.global_position - global_position
+				var j := victime()
+				if j and not _a_touche and u < 0.6:
+					var e := j.global_position - global_position
 					var l := Vector2(e.x, e.z).dot(Vector2(_dir.x, _dir.z))
-					if l > 0.0 and l < L + 1.0 and absf(Vector2(e.x, e.z).cross(Vector2(_dir.x, _dir.z))) < 0.85 and absf(e.y) < 1.6 and joueur.has_method("subir"):
+					if l > 0.0 and l < L + 1.0 and absf(Vector2(e.x, e.z).cross(Vector2(_dir.x, _dir.z))) < 0.85 and absf(e.y) < 1.6 and j.has_method("subir"):
 						_a_touche = true
-						joueur.subir(_degats, -_dir * clampf(l * 2.2, 5.0, 16.0) + Vector3.UP * 4.0)      # il te tire à lui
+						j.subir(_degats, -_dir * clampf(l * 2.2, 5.0, 16.0) + Vector3.UP * 4.0)      # il te tire à lui
 				if u >= 0.8:
 					_bras.queue_free()
 					_bras = null
@@ -738,7 +755,7 @@ func _physics_process(dt: float) -> void:
 			# …puis frappe (étirement vers l'avant)
 			_frappe = 1.0
 			pantin.impact(0.45)
-			if dist < 1.6 + _rayon() and ecart_y < 2.2 + _rayon() and joueur and joueur.has_method("subir"):
+			if dist < 1.6 + _rayon() and ecart_y < 2.2 + _rayon() and joueur and joueur == victime() and joueur.has_method("subir"):
 				joueur.subir(_degats, vers * 3.0)
 	if monde and v != Vector3.ZERO and not espece in VOLANTS:
 		# il s'arrête au bord de l'eau

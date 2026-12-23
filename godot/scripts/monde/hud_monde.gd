@@ -168,6 +168,7 @@ func _draw() -> void:
 		return
 	_monstres(vp)
 	_viseur(vp * 0.5)
+	_amis()
 	_etat_heros(vp)
 	_sorts(vp)
 	if monde.en_bas:
@@ -180,6 +181,21 @@ func _draw() -> void:
 	_quete(vp)
 	_tournee(vp)
 	_skate(vp)
+
+
+## En ligne : le nom et la vie des autres joueurs, en haut à gauche
+func _amis() -> void:
+	var y := 44.0
+	for id in Reseau.compagnons:
+		var c: Compagnon = Reseau.compagnons[id]
+		_repere(Vector2(34, y), -0.03)
+		var l := Decoupe.etiquette(self, Vector2.ZERO, "%s  %d" % [c.nom.to_upper().left(16), c.niv], 22, NOIR, c.couleur, 0.0, 60 + int(id % 7), 0, NOIR)
+		if c.ou != Reseau.ma_zone:
+			Decoupe.etiquette(self, Vector2(l + 8, 0), ["EN HAUT", "EN BAS", "AILLEURS"][c.ou], 18, BLANC, NOIR, 0.0, 61, 0)
+		draw_colored_polygon(Decoupe.biais(Vector2(2, 9), 190, 9, 4), Color(NOIR, 0.8))
+		draw_colored_polygon(Decoupe.biais(Vector2(2, 9), maxf(190.0 * clampf(c.pv, 0.0, 1.0), 1.0), 9, 4), _vie)
+		y += 54.0
+	_droit()
 
 
 # ---------------------------------------------------------------- héros
@@ -471,6 +487,14 @@ func _boussole(vp: Vector2) -> void:
 			var ea := angle_difference(0.0, atan2(g.x - h.x, h.z - g.z) + heros.yaw_cam)
 			if absf(ea) < 1.15:
 				Decoupe.etiquette(self, c + Vector2(ea / 1.15 * demi, 48), "ASCENSEUR", 18, NOIR, BLEU_SK, 0.5, 80, 0)
+	# les autres joueurs
+	for ami in Reseau.compagnons.values():
+		if ami.visible:
+			var am: Vector3 = ami.global_position
+			var aa := angle_difference(0.0, atan2(am.x - h.x, h.z - am.z) + heros.yaw_cam)
+			if absf(aa) < 1.15:
+				draw_circle(c + Vector2(aa / 1.15 * demi, -3), 9, NOIR)
+				draw_circle(c + Vector2(aa / 1.15 * demi, -3), 6, ami.couleur)
 	# un repaire de boss tout proche
 	for id in monde.repaires.lieux:
 		var r: Vector3 = monde.repaires.lieux[id]
@@ -820,6 +844,12 @@ func _carte(vp: Vector2) -> void:
 		var pv: Vector2 = sur.call(v)
 		draw_circle(pv, 9.0 + absf(sin(_t * 3.0)) * 5.0, NOIR)
 		draw_circle(pv, 6.0 + absf(sin(_t * 3.0)) * 5.0, OR if q.suivi < 0 else Quetes.COULEURS[q.suivi])
+	for ami in Reseau.compagnons.values():
+		if ami.visible:
+			var pa: Vector2 = sur.call(ami.global_position)
+			draw_circle(pa, 11, NOIR)
+			draw_circle(pa, 7, ami.couleur)
+			Decoupe.etiquette(self, pa + Vector2(0, 32), ami.nom.to_upper().left(16), 17, NOIR, ami.couleur, 0.5, 86, 0)
 	var h: Vector2 = sur.call(heros.global_position)
 	var av := Vector2(-sin(heros.yaw_cam), -cos(heros.yaw_cam))
 	var dr := Vector2(-av.y, av.x)

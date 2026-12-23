@@ -5,3 +5,7 @@
 # Sons du pack Cymatics : licence non redistribuable, copiés par tools/import_cymatics.py
 assets/audio/cymatics/
 __pycache__/
+
+# Module Steam : contient un fichier de Valve non redistribuable, installé par tools/import_steam.py
+addons/godotsteam/
+steam_appid.txt

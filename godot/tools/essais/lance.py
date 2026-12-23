@@ -15,7 +15,9 @@ T = {
     "lu_secret": ("lu", {"PART": "secret"}, 19, False), "lu_combat": ("lu", {"PART": "combat"}, 32, False),
     "to_a": ("to", {"PART": "a"}, 31, False), "to_b": ("to", {"PART": "b"}, 21, False), "pg": ("pg", {"PART": "calcul"}, 20, False),
     "it_joue": ("it", {"PART": "joue"}, 11, False), "it_accueil": ("it", {"PART": "accueil"}, 10, False), "it_passe": ("it", {"PART": "passe"}, 2, True),
-    "rt_vrille": ("rt", {"PART": "vrille"}, 14, False), "rt_tour": ("rt", {"PART": "tour"}, 10, False), "pad": ("pad", {}, 18, False), "voies": ("voies", {}, 4, False), "vm": ("vm", {}, 1, False),
+    "rt_vrille": ("rt", {"PART": "vrille"}, 14, False), "rt_tour": ("rt", {"PART": "tour"}, 10, False), "pad": ("pad", {}, 18, False), "voies": ("voies", {}, 4, False), "vm": ("vm", {}, 1, False), "comp": ("comp", {}, 1, False),
+    # deux jeux ouverts en même temps, en temps réel
+    "ligne_combat": ("ligne", {"PART": "combat", "ROLE": "hote", "SORT": "Tempête"}, 41, True), "ligne_monde": ("ligne", {"PART": "monde", "ROLE": "hote"}, 33, True), "ligne_serpents": ("ligne", {"PART": "serpents", "ROLE": "hote"}, 31, True),
 }
 
 def godot():

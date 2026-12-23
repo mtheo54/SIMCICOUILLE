@@ -9,6 +9,9 @@ static var classe := "aventurier"                       # tenue du héros
 static var duo: Array = ["combattant", "magicien"]      # double classe
 static var graine := -1                                 # −1 : au hasard
 static var reprise := {}                                # sauvegarde à recharger (vide : nouvelle partie)
+static var en_visite := false                           # dans le monde d'un autre : seul notre héros s'enregistre
+## ce qui appartient au héros, et le suit de monde en monde ; le reste (graine, quêtes, tournée) appartient au monde
+const HEROS := ["duo", "niveaux", "xp", "grilles", "maitrise", "parchemins", "memoire", "tues", "choix", "boss", "skate", "etoiles", "circuits", "descente_10", "eclats_cite_2"]
 
 
 ## Tenue portée par une première classe
@@ -33,13 +36,36 @@ static func lire() -> Dictionary:
 
 
 static func ecrire(d: Dictionary) -> void:
+	if en_visite:
+		# nos progrès rejoignent notre propre partie, dont le monde ne bouge pas
+		var a_nous := lire()
+		if a_nous.is_empty():
+			a_nous = {"graine": randi() % 100000, "quetes": {}}
+		for k in HEROS:
+			if d.has(k):
+				a_nous[k] = d[k]
+		d = a_nous
 	var f := FileAccess.open(FICHIER, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
 
 
 static func continuer() -> void:
+	en_visite = false
 	reprise = lire()
 	duo = (reprise.duo as Array).duplicate()
 	classe = tenue(duo[0])
 	graine = int(reprise.graine)
+
+
+## Entrer dans le monde d'un autre : on y vient avec notre héros, ses niveaux et ses sorts ; les quêtes sont celles de ce monde
+static func visiter(g: int, quetes: Dictionary) -> void:
+	if existe() and not lire().is_empty():
+		continuer()
+		var t: Dictionary = reprise.get("tournee", {})
+		reprise["tournee"] = {"n": t.get("n", 0), "phase": "porte", "commence": t.get("commence", false), "lampes": []}
+		reprise["quetes"] = quetes
+	else:
+		reprise = {}
+	en_visite = true
+	graine = g

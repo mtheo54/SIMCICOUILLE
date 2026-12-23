@@ -91,7 +91,9 @@ func texte() -> String:
 
 func _process(dt: float) -> void:
 	_t += dt
-	var d := Vector2(heros.global_position.x - global_position.x, heros.global_position.z - global_position.z).length()
+	var dirige := Reseau.dirige_zone(0)
+	var h := Reseau.plus_pres(global_position, 0, heros) as Heros
+	var d := Vector2(h.global_position.x - global_position.x, h.global_position.z - global_position.z).length()
 	match etat:
 		"dort":
 			if not revele:
@@ -102,14 +104,11 @@ func _process(dt: float) -> void:
 					ecran.message("Un sceau ferme ce lieu. Les avis de la place du marché en parlent.", _lum.light_color)
 				return
 			_lum.light_energy = 2.0 + sin(_t * 2.0) * 0.8
-			if d < 2.6 and heros.au_sol:
-				etat = "epreuve"
-				vague = 0
-				_pause = 1.2
-				ecran.message("Le sanctuaire s'éveille", _lum.light_color)
-				ecran.secousse(0.4)
-				combat.magie.cercle_runes(global_position + Vector3.UP * 0.7, 6.0, _lum.light_color, 2.0, 0.0)
+			if dirige and d < 2.6 and h.au_sol:
+				_eveiller()
 		"epreuve":
+			if not dirige:
+				return
 			_vivants = _vivants.filter(func(m): return is_instance_valid(m) and not m.mort)
 			if d > RAYON * 1.7:
 				_echouer()
@@ -125,9 +124,37 @@ func _process(dt: float) -> void:
 				_prendre()
 
 
+func _eveiller() -> void:
+	etat = "epreuve"
+	vague = 0
+	_pause = 1.2
+	ecran.message("Le sanctuaire s'éveille", _lum.light_color)
+	ecran.secousse(0.4)
+	combat.magie.cercle_runes(global_position + Vector3.UP * 0.7, 6.0, _lum.light_color, 2.0, 0.0)
+	Reseau.sanctuaire(self)
+
+
+## En ligne : ce qui se passe ici, décidé chez un autre joueur. Un parchemin déjà pris le reste.
+func reprendre(e: String, v: int) -> void:
+	if etat == "fini":
+		return
+	vague = v
+	if e == "epreuve" and etat == "dort":
+		_eveiller()
+		vague = v
+	elif e == "parchemin" and etat != "parchemin":
+		_gagner()
+	elif e == "dort" and etat == "epreuve":
+		_echouer()
+	elif e == "fini" and etat == "dort":
+		etat = "fini"
+		_lum.light_energy = 0.4
+
+
 func _vague_suivante() -> void:
 	vague += 1
 	_pause = 1.6
+	Reseau.sanctuaire(self)
 	if vague > 4:
 		return
 	var niv := menaces.niveau(global_position) + 1
@@ -158,10 +185,12 @@ func _echouer() -> void:
 	gardien = null
 	etat = "dort"
 	ecran.message("Tu as quitté l'épreuve", Color(1, 0.7, 0.5))
+	Reseau.sanctuaire(self)
 
 
 func _gagner() -> void:
 	etat = "parchemin"
+	Reseau.sanctuaire(self)
 	gardien = null
 	for m in _vivants:
 		if is_instance_valid(m) and not m.mort:

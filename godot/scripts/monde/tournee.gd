@@ -114,6 +114,8 @@ func finie() -> bool:
 
 
 func a_la_porte() -> bool:
+	if Reseau.invite():
+		return false                        # la porte bleue ne s'ouvre que pour celui dont c'est le monde
 	return not monde.en_bas and monde.porte_bleue != null and heros.global_position.distance_to(seuil()) < 3.4
 
 
@@ -423,7 +425,7 @@ func _fouiller() -> void:
 
 ## Où aller (INF : nulle part)
 func cible() -> Vector3:
-	if not commence or _occupe:
+	if not commence or _occupe or Reseau.invite():
 		return Vector3.INF
 	if monde.en_bas:
 		if n == 4 and phase == "fait":

@@ -34,7 +34,7 @@ static func zone(parent: Node, p: Vector3, rayon: float, delai: float, degats: f
 	z.rayon = rayon
 	z.delai = delai
 	z.degats = degats
-	z.joueur = joueur
+	z.joueur = Reseau.victime(joueur)      # à plusieurs, chacun juge pour son héros
 	z.fin = fin
 	z.auteur = fin.get_object() if fin.is_valid() else null
 	z.haut = haut
@@ -50,7 +50,8 @@ static func tir(parent: Node, p: Vector3, v: Vector3, degats: float, joueur: Nod
 	var t := Tir.new()
 	t.v = v
 	t.degats = degats
-	t.joueur = joueur
+	t.joueur = Reseau.victime(joueur)
+	t.but = joueur
 	t.couleur = couleur
 	for k in o:
 		t.set(k, o[k])
@@ -200,6 +201,7 @@ class Tir extends Node3D:
 	var taille := 0.22
 	var vie := 5.0
 	var guide := 0.0
+	var but: Node3D                        # celui qu'il suit (à plusieurs, pas forcément notre héros)
 	var force := 4.0
 	var modele: Node3D                     # sinon une bille lumineuse
 	var tourne := 9.0
@@ -245,8 +247,8 @@ class Tir extends Node3D:
 		vie -= dt
 		var ici := is_instance_valid(joueur)
 		var c := joueur.global_position + Vector3.UP * 0.9 if ici else Vector3.INF
-		if guide > 0.0 and ici:
-			var d := (c - global_position).normalized()
+		if guide > 0.0 and is_instance_valid(but):
+			var d := (but.global_position + Vector3.UP * 0.9 - global_position).normalized()
 			var u := v.normalized()
 			if u.dot(d) > -0.2:
 				v = u.slerp(d, minf(guide * dt / maxf(u.angle_to(d), 0.01), 1.0)) * v.length()

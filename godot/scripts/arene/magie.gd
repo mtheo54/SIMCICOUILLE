@@ -175,7 +175,7 @@ func _element(e: String, pos: Vector3, R: float, f: float, deg: float, ami: bool
 				var vise := c.milieu()
 				Vfx.eclair(self, depuis, vise, col, 0.07, 0.3)
 				Vfx.eclair(self, depuis, vise, Color(0.9, 0.97, 1.0), 0.025, 0.2)
-				c.subir(deg * 0.8, (vise - depuis).normalized() * f * 0.5 + Vector3.UP * 2.0, vise)
+				sorts.toucher(c, deg * 0.8, (vise - depuis).normalized() * f * 0.5 + Vector3.UP * 2.0, vise)
 				tot += deg * 0.8
 				depuis = vise
 			return tot + sorts.souffle(pos, R * 0.6, f * 0.4, deg * 0.3, false, 0.5, ami)
@@ -339,7 +339,7 @@ func maree(r: Dictionary, k: float) -> void:
 				if x is Cible and x != lanceur and not deja.has(x.get_instance_id()):
 					deja[x.get_instance_id()] = true
 					var ci := x as Cible
-					ci.subir(20.0 * p, ((ci.global_position - c).slide(Vector3.UP).normalized() + Vector3.UP * 0.4) * 9.0 * sqrt(p), ci.point_proche(c))
+					sorts.toucher(ci, 20.0 * p, ((ci.global_position - c).slide(Vector3.UP).normalized() + Vector3.UP * 0.4) * 9.0 * sqrt(p), ci.point_proche(c))
 					if is_instance_valid(ci) and not ci.mort:
 						ci.endormir(0.7))
 
@@ -495,7 +495,7 @@ func _rayon(depart: Vector3, d: Vector3, r: Dictionary, k: float, largeur: float
 			for c in le_long(depart, fin, w + 0.7):
 				var pousse := (d + Vector3.UP * 0.35).normalized() * (4.0 + 2.0 * sqrt(p))
 				if c is Cible:
-					(c as Cible).subir(16.0 * p / ticks * (1.5 if ticks > 1 else 1.0), pousse, c.global_position)
+					sorts.toucher(c, 16.0 * p / ticks * (1.5 if ticks > 1 else 1.0), pousse, c.global_position)
 				elif c is RigidBody3D:
 					(c as RigidBody3D).apply_central_impulse(pousse * (c as RigidBody3D).mass))
 	get_tree().create_timer(0.05).timeout.connect(func(): impact(fin, r, k, largeur < 0.3))
@@ -721,7 +721,7 @@ func mur(point: Vector3, dir: Vector3, r: Dictionary, k: float) -> void:
 		t.tween_callback(corps.queue_free)
 		for c in sorts.dans_sphere(pos + Vector3.UP, 1.0):
 			if c is Cible:
-				(c as Cible).subir(8.0 * p, Vector3.UP * 7.0, pos)
+				sorts.toucher(c, 8.0 * p, Vector3.UP * 7.0, pos)
 			elif c is RigidBody3D:
 				(c as RigidBody3D).apply_central_impulse(Vector3.UP * 7.0 * (c as RigidBody3D).mass)
 	Vfx.gerbe(self, centre, "glace" if e == "glace" else "poussiere", 50, L * 0.3, col)
@@ -1022,7 +1022,7 @@ func singularite(point: Vector3, r: Dictionary, k: float) -> void:
 			faisceau(l[0], l[1], 0.16, col, 0.5, 4.0)
 			for cible in le_long(l[0], l[1], 0.9):
 				if cible is Cible:
-					(cible as Cible).subir(10.0 * p, Vector3.UP * 4.0 + (cible.global_position - c).normalized() * 3.0, cible.global_position)
+					sorts.toucher(cible, 10.0 * p, Vector3.UP * 4.0 + (cible.global_position - c).normalized() * 3.0, cible.global_position)
 				elif cible is RigidBody3D:
 					(cible as RigidBody3D).apply_central_impulse(((cible as Node3D).global_position - c).normalized() * 6.0 * (cible as RigidBody3D).mass)
 		Distorsion.onde(c, R * 3.5, 0.9, 0.5)
@@ -1156,12 +1156,12 @@ class Tornade extends Node3D:
 			elif c is Cible:
 				var ci := c as Cible
 				if not ci.ragdoll.actif:
-					ci.subir(3.0 * p, Vector3.UP * 6.0 + tang * 4.0, cp)
+					magie.sorts.toucher(ci, 3.0 * p, Vector3.UP * 6.0 + tang * 4.0, cp)
 				else:
 					ci.ragdoll.pousser(dv * dt * 0.9)
 					ci._t_ragdoll = maxf(ci._t_ragdoll, 1.5)
 					if tick:
-						ci.subir(2.5 * p, Vector3.ZERO, cp)
+						magie.sorts.toucher(ci, 2.5 * p, Vector3.ZERO, cp)
 		if vie <= 0.0:
 			set_physics_process(false)
 			var t := create_tween()
@@ -1386,7 +1386,7 @@ func cercle_lames(point: Vector3, r: Dictionary, k: float) -> void:
 			var tang := Vector3(cos(a), 0, -sin(a))
 			for c in sorts.dans_sphere(point + Vector3.UP, R):
 				if c is Cible:
-					(c as Cible).subir(11.0 * p, tang * 5.0 + Vector3.UP * 2.5, c.global_position)
+					sorts.toucher(c, 11.0 * p, tang * 5.0 + Vector3.UP * 2.5, c.global_position)
 				elif c is RigidBody3D:
 					var rb := c as RigidBody3D
 					if rb.has_method("casser"):
@@ -1458,7 +1458,7 @@ func _brulure(n: Node, centre: Vector3, duree: float, R: float, pas: float, p: f
 				if absf(loc.x) > taille_boite.x or absf(loc.z) > taille_boite.z:
 					continue
 			if c is Cible:
-				(c as Cible).subir(4.0 * p, Vector3.UP * 1.5, c.global_position)
+				sorts.toucher(c, 4.0 * p, Vector3.UP * 1.5, c.global_position)
 				Vfx.gerbe(self, (c as Node3D).global_position + Vector3.UP, "feu", 6, 0.5)
 			elif c is RigidBody3D:
 				(c as RigidBody3D).apply_central_impulse(Vector3.UP * 0.6 * (c as RigidBody3D).mass))
@@ -1490,7 +1490,7 @@ func jugement(point: Vector3, r: Dictionary, k: float) -> void:
 			get_tree().create_timer(i * 0.2).timeout.connect(func():
 				for c in sorts.dans_sphere(point + Vector3.UP, R):
 					if c is Cible:
-						(c as Cible).subir(6.0 * p, Vector3.UP * 3.5, c.global_position)
+						sorts.toucher(c, 6.0 * p, Vector3.UP * 3.5, c.global_position)
 					elif c is RigidBody3D:
 						(c as RigidBody3D).apply_central_impulse(Vector3.UP * 3.0 * (c as RigidBody3D).mass)
 				Vfx.gerbe(self, point + Vector3.UP * randf_range(0.0, 6.0), "magie", 12, R * 0.4, col))
@@ -1517,7 +1517,7 @@ func pics_givre(point: Vector3, r: Dictionary, k: float) -> void:
 			get_tree().create_timer(d / R * 0.25).timeout.connect(func(): _pic(pos, randf_range(1.4, 3.4) * sqrt(float(r.zone)), randf_range(0.25, 0.5), 3.5 * float(r.duree), penche))
 		for c in sorts.dans_sphere(point + Vector3.UP, R):
 			if c is Cible:
-				(c as Cible).subir(16.0 * p, Vector3.UP * 7.0, c.global_position)
+				sorts.toucher(c, 16.0 * p, Vector3.UP * 7.0, c.global_position)
 				(c as Cible).geler(2.5)
 			elif c is RigidBody3D:
 				(c as RigidBody3D).apply_central_impulse(Vector3.UP * 6.0 * (c as RigidBody3D).mass)

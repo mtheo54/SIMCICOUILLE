@@ -50,6 +50,9 @@ var _noir: ColorRect
 var _charge: Label
 var _env: Environment
 var _progres: EcranProgres
+var _ligne: EcranReseau
+var _puis_ligne := false                 # on choisit son héros avant d'aller en ligne
+var _entrer: ItemMenu
 var _soleil: DirectionalLight3D
 
 
@@ -274,16 +277,17 @@ func _interface() -> void:
 		item.add_child(fiche)
 		fiche.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 		fiche.position = Vector2(330, 22)
-		v.add_child(ItemMenu.new("NOUVELLE PARTIE", _aller.bind("heros"), 44))
-		v.add_child(ItemMenu.new("PROGRESSION", _progression.bind(d), 44))
+		v.add_child(ItemMenu.new("NOUVELLE PARTIE", _aller.bind("heros"), 39))
+		v.add_child(ItemMenu.new("PROGRESSION", _progression.bind(d), 39))
 	else:
 		v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 58))
-	v.add_child(ItemMenu.new("PARAMÈTRES", _aller.bind("options"), 44))
+	v.add_child(ItemMenu.new("JOUER EN LIGNE", _en_ligne, 39))
+	v.add_child(ItemMenu.new("PARAMÈTRES", _aller.bind("options"), 39))
 	if not Intro.a_voir():
-		v.add_child(ItemMenu.new("REVOIR L'INTRODUCTION", _revoir, 44))
-	v.add_child(ItemMenu.new("ARÈNE DE COMBAT", _partir.bind("res://scenes/arene.tscn"), 44))
-	v.add_child(ItemMenu.new("ANCIENNE VILLE", _partir.bind("res://scenes/main.tscn"), 44))
-	v.add_child(ItemMenu.new("QUITTER", func(): get_tree().quit(), 44))
+		v.add_child(ItemMenu.new("REVOIR L'INTRODUCTION", _revoir, 39))
+	v.add_child(ItemMenu.new("ARÈNE DE COMBAT", _partir.bind("res://scenes/arene.tscn"), 39))
+	v.add_child(ItemMenu.new("ANCIENNE VILLE", _partir.bind("res://scenes/main.tscn"), 39))
+	v.add_child(ItemMenu.new("QUITTER", func(): get_tree().quit(), 39))
 	_ecrans["principal"] = v
 	# --- choix du héros
 	var h := VBoxContainer.new()
@@ -335,7 +339,12 @@ func _interface() -> void:
 	ligne.add_child(_graine)
 	h.add_child(ligne)
 	h.add_child(_espace(12))
-	h.add_child(ItemMenu.new("ENTRER DANS LE MONDE", _jouer, 50))
+	_entrer = ItemMenu.new("ENTRER DANS LE MONDE", func():
+		if _puis_ligne:
+			_aller("ligne")
+		else:
+			_jouer(), 50)
+	h.add_child(_entrer)
 	h.add_child(ItemMenu.new("RETOUR", _aller.bind("principal"), 38))
 	_ecrans["heros"] = h
 	# repères des quatre héros, en bas à droite
@@ -360,6 +369,12 @@ func _interface() -> void:
 	_progres.visible = false
 	r.add_child(_progres)
 	_progres.retour.connect(_aller.bind("principal"))
+	# --- en ligne
+	_ligne = EcranReseau.new()
+	r.add_child(_ligne)
+	_ligne.retour.connect(_aller.bind("principal"))
+	_ligne.heberger.connect(_heberger)
+	_ecrans["ligne"] = _ligne
 	# fondu et chargement
 	_noir = ColorRect.new()
 	_noir.color = ThemeOnirique.NUIT
@@ -379,7 +394,11 @@ func _aller(nom: String) -> void:
 		var e: Control = _ecrans[n]
 		e.visible = n == nom
 	_points.visible = nom == "heros"
-	_voile.visible = nom == "options"
+	_voile.visible = nom in ["options", "ligne"]
+	if nom == "principal":
+		_puis_ligne = false
+	_entrer.libelle = "JOUER EN LIGNE AVEC CE HÉROS" if _puis_ligne else "ENTRER DANS LE MONDE"
+	_entrer.queue_redraw()
 	for h in _heros:
 		h.visible = nom != "heros"
 	_progres.visible = false
@@ -404,6 +423,11 @@ func _aller(nom: String) -> void:
 			tw.kill()
 			create_tween().tween_property(e, "modulate:a", 1.0, 0.25)
 			(e as EcranReglages).ouvrir()
+		"ligne":
+			e.position.x = 0.0
+			tw.kill()
+			create_tween().tween_property(e, "modulate:a", 1.0, 0.25)
+			_ligne.ouvrir(false)
 
 
 func _choisir(i: int) -> void:
@@ -447,8 +471,24 @@ func _continuer() -> void:
 	_partir("res://scenes/monde.tscn", "Retour dans ton monde…")
 
 
+## Pas encore de partie : on choisit d'abord son héros
+func _en_ligne() -> void:
+	_puis_ligne = Partie.lire().is_empty()
+	_aller("heros" if _puis_ligne else "ligne")
+
+
+## Ouvre son propre monde aux autres, dès qu'il est construit
+func _heberger(mode: String) -> void:
+	Reseau.heberger_bientot(mode)
+	if Partie.lire().is_empty():
+		_jouer()
+	else:
+		_continuer()
+
+
 func _jouer() -> void:
 	Partie.reprise = {}
+	Partie.en_visite = false
 	var g := _graine.text.strip_edges()
 	Partie.graine = int(g) if g.is_valid_int() else (hash(g) % 100000 if g != "" else -1)
 	if Intro.a_voir():
@@ -488,6 +528,8 @@ func _partir(scene: String, texte := "Chargement…") -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if _ecran == "ligne":
+		return                              # cet écran se ferme lui-même
 	if (e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B)) and _ecran != "principal":
 		ThemeOnirique.son(self, 480.0)
 		_aller("principal")

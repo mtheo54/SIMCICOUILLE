@@ -207,7 +207,7 @@ func _degager_vue() -> void:
 	if cam == null or joueur == null or etat == "agonie":
 		return
 	var a := cam.global_position
-	var b := joueur.global_position + Vector3.UP * 1.2
+	var b := victime().global_position + Vector3.UP * 1.2
 	for i in _anneaux.size():
 		var p := _anneaux[i].global_position
 		var r := _profil[i] * float(_fo[0])
@@ -327,7 +327,8 @@ static func _base(av: Vector3, roulis: float) -> Basis:
 func _frotter(k: float, force: float, jusqua := 99) -> void:
 	if _a_touche:
 		return
-	var h := joueur.global_position + Vector3.UP * 0.9
+	var j := victime()
+	var h := j.global_position + Vector3.UP * 0.9
 	for i in mini(_corps.size(), jusqua):
 		var b := _corps[i]
 		var r: float = ((b.get_child(0) as CollisionShape3D).shape as SphereShape3D).radius
@@ -336,7 +337,7 @@ func _frotter(k: float, force: float, jusqua := 99) -> void:
 			_a_touche = true
 			var d := h - b.global_position
 			d.y = 0.0
-			joueur.subir(_degats * k, d.normalized() * force + Vector3.UP * force * 0.5)
+			j.subir(_degats * k, d.normalized() * force + Vector3.UP * force * 0.5)
 			return
 
 
@@ -380,6 +381,8 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 
 
 func _nouvelle(a: String) -> void:
+	if Reseau.retenir(self, "_nouvelle", [a]):
+		return
 	if _faisceau:
 		_faisceau.visible = false
 	_commencer(a, 99.0)
@@ -389,6 +392,8 @@ func _nouvelle(a: String) -> void:
 
 
 func _attaquer(l: Array) -> void:
+	if not Reseau.dirige(self):
+		return                                # il attend le choix du directeur
 	if _suite >= (4 if fureur else 3):
 		_suite = 0
 		_nouvelle("repos")
@@ -553,11 +558,11 @@ func _souffle_noir(dt: float, h: Vector3) -> void:
 	if _tir_t <= 0.0:
 		_tir_t = 0.2
 		_trembler(0.12, _balai)
-		var c := joueur.global_position + Vector3.UP * 0.9
+		var c := victime().global_position + Vector3.UP * 0.9
 		var u := Geometry3D.get_closest_point_to_segment(c, bouche, _balai)
 		var large := lerpf(0.8, 2.6, clampf(bouche.distance_to(u) / maxf(bouche.distance_to(_balai), 0.1), 0.0, 1.0))
 		if u.distance_to(c) < large:
-			joueur.subir(_degats * 0.32, (c - _balai).slide(Vector3.UP).normalized() * 3.0 + Vector3.UP * 2.0)
+			victime().subir(_degats * 0.32, (c - _balai).slide(Vector3.UP).normalized() * 3.0 + Vector3.UP * 2.0)
 	if fmod(_at, 0.3) < dt * 1.2:
 		Flammes.trainee(get_parent(), _balai, 1.5 * _z, FEU)
 		_zone(_balai, 2.4, 0.3, 0.55)
@@ -636,9 +641,9 @@ func _rayon_plasma(dt: float, h: Vector3) -> void:
 		_tir_t = 0.22
 		Vfx.gerbe(get_parent(), _balai + Vector3.UP * 0.2, "etincelles", 22, 1.8)
 		Vfx.flash(get_parent(), _balai + Vector3.UP * 1.5, fiche.couleur, 5.0, 14.0, 0.25)
-		var c := joueur.global_position + Vector3.UP * 0.9
+		var c := victime().global_position + Vector3.UP * 0.9
 		if Geometry3D.get_closest_point_to_segment(c, bouche, _balai).distance_to(c) < 1.9:
-			joueur.subir(_degats * 0.35, (c - _balai).slide(Vector3.UP).normalized() * 3.0 + Vector3.UP * 2.0)
+			victime().subir(_degats * 0.35, (c - _balai).slide(Vector3.UP).normalized() * 3.0 + Vector3.UP * 2.0)
 		_zone(_balai, 1.3, 0.4, 0.45, func(q: Vector3): Vfx.gerbe(get_parent(), q, "feu", 10, 1.4))
 	if _at > (5.0 if fureur else 4.3):
 		_faisceau.visible = false
@@ -798,10 +803,11 @@ func _ver(dt: float) -> void:
 			_cap = Vector3.UP
 			_gueule = 1.0 if _at < 3.35 else 0.0
 			if _at < 3.2:
-				var d := _but - h
+				var j := victime()
+				var d := _but - j.global_position
 				d.y = 0.0
-				if d.length() < 13.0 * _z and d.length() > 0.6 and joueur.has_method("attirer"):
-					joueur.attirer(d.normalized() * lerpf(15.0, 6.0, d.length() / (13.0 * _z)) * dt * _l)
+				if d.length() < 13.0 * _z and d.length() > 0.6 and j.has_method("attirer"):
+					j.attirer(d.normalized() * lerpf(15.0, 6.0, d.length() / (13.0 * _z)) * dt * _l)
 				if fmod(_at, 0.3) < dt * 1.2:
 					Vfx.onde(get_parent(), _but + Vector3.UP * 0.2, sable, (13.0 - fmod(_at, 1.2) * 8.0) * _z, 0.4)
 					Vfx.gerbe(get_parent(), Danger.au_sol(_but + Vector3(cos(_t * 3.0), 0, sin(_t * 3.0)) * 6.0 * _z), "poussiere", 14, 1.4 * _z)

@@ -229,6 +229,11 @@ func construire(graine: int) -> void:
 	_poste.preparer(heros, "envers", true)
 	print("monde construit en %d ms" % (Time.get_ticks_msec() - t0))
 	_carte()
+	Reseau.monde_pret(self)
+
+
+func _exit_tree() -> void:
+	Reseau.monde_ferme(self)
 
 
 ## Tout ce qui sert au combat : magie, effets d'écran, monstres, interface, Forge et fiche
@@ -778,6 +783,7 @@ func basculer_dessous(oui: bool) -> void:
 	_we.environment = envers.env if oui else _env
 	interface.carte_ouverte = false
 	appliquer_qualite()
+	Reseau.zone(1 if oui else 0)
 
 
 ## Barres de chaque module, dans son repère
@@ -1410,12 +1416,14 @@ func _input(e: InputEvent) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if Reseau.en_menu:
+		return                              # en ligne, le jeu continue derrière un écran ouvert
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_yaw -= e.relative.x * 0.0025
 		_pitch = clampf(_pitch - e.relative.y * 0.0025, -1.5, 1.5)
 	elif e is InputEventMouseButton and e.pressed and not (menu and menu.visible):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R and libre:
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R and libre and not Reseau.actif:
 		construire(randi() % 100000)
 	elif envers and envers.occupe:
 		return

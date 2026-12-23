@@ -18,6 +18,14 @@ const LISTE := [
 
 var arene: Node3D            # la scène de l'arène (impact frames, secousse caméra)
 var lanceur: Node3D          # le joueur (exclu des explosions de ses propres sorts proches)
+var fantome := false         # sorts d'un autre joueur, rejoués pour l'image : ses dégâts sont comptés chez lui
+
+
+## Tout ce qu'un sort blesse passe par ici
+func toucher(c: Cible, degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
+	if not fantome:
+		c.subir(degats, impulsion, point)
+
 
 
 static func mult(niv: int) -> float:
@@ -78,7 +86,7 @@ func souffle(pos: Vector3, rayon: float, force: float, degats: float, gros := fa
 		var dirn := (d.normalized() + Vector3.UP * leve).normalized() if force >= 0.0 else (-d.normalized() + Vector3.UP * leve).normalized()
 		var f := absf(force)
 		if c is Cible:
-			(c as Cible).subir(degats * chute, dirn * f * chute, pos)
+			toucher(c, degats * chute, dirn * f * chute, pos)
 			touches += 1
 			total += degats * chute
 		elif c is RigidBody3D:
@@ -156,6 +164,7 @@ func dans_sphere(pos: Vector3, rayon: float) -> Array:
 ## g(d) = g_bord · exp((R − d) / λ), avec λ choisi pour atteindre g_max au centre.
 ## Tire objets, ragdolls, personnages (et le joueur, sauf si c'est son sort).
 class Puits extends Node3D:
+	var fantome := false
 	var sorts: Sorts
 	var rayon := 6.0
 	var g_bord := 2.0
@@ -202,15 +211,16 @@ class Puits extends Node3D:
 				else:
 					# traction continue (même loi) : au bord on s'échappe en courant, près du cœur on n'y arrive plus
 					ci.attirer(dir * a * dt * 1.6)
-					if a > 14.0:
+					if a > 14.0 and not fantome:
 						ci.subir(0.0, dir * minf(a * 0.3, 9.0) + Vector3.UP * 2.0, p)
-			elif o.has_method("attirer"):
+			elif o.has_method("attirer") and not fantome:
 				# joueurs : vitesse de traction ≈ 0,13 × g (0,4 m/s au bord, 8 m/s au cœur ; course = 6,4 m/s)
 				o.attirer(dir * a * dt * 1.6)
 
 
 func puits(centre: Vector3, rayon_: float, g_bord: float, g_max: float, duree: float, suivi: Node3D = null, epargne := true) -> Puits:
 	var p := Puits.new()
+	p.fantome = fantome
 	p.sorts = self
 	p.rayon = rayon_
 	p.g_bord = g_bord
@@ -308,7 +318,7 @@ func _eclair(origine: Vector3, point: Vector3, collider: Object, niv: int, k: fl
 		Vfx.flash(self, vise, col, 8.0, 12.0, 0.3)
 		var dirn := (vise - depuis).normalized()
 		var plat := Vector3(dirn.x, 0, dirn.z).normalized()
-		cible.subir(16.0 * k, (plat * 3.5 + Vector3.UP * 2.5) * (0.8 + 0.05 * niv), vise)
+		toucher(cible, 16.0 * k, (plat * 3.5 + Vector3.UP * 2.5) * (0.8 + 0.05 * niv), vise)
 		depuis = vise
 		cible = _plus_proche(vise, 9.0, deja)
 	if arene and niv >= 6:
@@ -397,7 +407,7 @@ func _pilier(point: Vector3, niv: int, k: float) -> void:
 	for c in dans_sphere(point + Vector3.UP * 0.8, larg * 0.9 + 0.6):
 		var dirn := Vector3.UP + ((c as Node3D).global_position - point) * Vector3(0.15, 0, 0.15)
 		if c is Cible:
-			(c as Cible).subir(10.0 * k, dirn * (7.0 + 1.1 * niv), point)
+			toucher(c, 10.0 * k, dirn * (7.0 + 1.1 * niv), point)
 		elif c is RigidBody3D:
 			(c as RigidBody3D).apply_central_impulse(dirn * (7.0 + 1.1 * niv) * (c as RigidBody3D).mass)
 	var tw := corps.create_tween()
@@ -532,10 +542,10 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 				dist = maxf(d.length(), 0.5)
 				# l'attraction vient du puits ; ici seulement les dégâts
 				if dist < 2.5:
-					ci.subir(4.0 * k, d / dist * 1.6, pres)
+					toucher(ci, 4.0 * k, d / dist * 1.6, pres)
 				elif int(roundf(temps.t * 5.0)) % 3 == 0:
 					# plus loin, la marée gravitationnelle les ronge, de plus en plus fort près du centre
-					ci.subir(lerpf(9.0, 3.0, clampf(dist / portee, 0.0, 1.0)) * k, Vector3.ZERO, pres)
+					toucher(ci, lerpf(9.0, 3.0, clampf(dist / portee, 0.0, 1.0)) * k, Vector3.ZERO, pres)
 			elif c == lanceur and dist < 2.5 and lanceur.has_method("subir"):
 				lanceur.subir(2.5 * k, Vector3.ZERO, true)
 			)

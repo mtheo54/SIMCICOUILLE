@@ -37,14 +37,14 @@ func ouvrir(p := -1, neuve := false) -> void:
 	visible = true
 	_t = 0.0
 	_tourne = 0.0
-	get_tree().paused = true
+	Reseau.pause(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ThemeOnirique.son(self, 320.0, 0.12)
 
 
 func fermer() -> void:
 	visible = false
-	get_tree().paused = false
+	Reseau.pause(false)
 	Input.mouse_mode = _avant
 	if _neuve:
 		_neuve = false

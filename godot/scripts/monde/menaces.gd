@@ -38,7 +38,7 @@ func preparer(g: GenMonde, h: Heros, c: Combat, m: Magie) -> void:
 ## Niveau des monstres : la distance à la ville, tempérée par le niveau du héros
 func niveau(p: Vector3) -> int:
 	var loin := maxf(Vector2(p.x, p.z).length() - GenMonde.R_VILLE, 0.0) / 110.0
-	return clampi(int(1.0 + loin + combat.niveau_heros() * 0.35), 1, 20)
+	return clampi(int(1.0 + loin + Reseau.niveau(0, combat.niveau_heros()) * 0.35), 1, 20)
 
 
 func apparaitre(esp: String, p: Vector3, niv: int, eveil := 20.0) -> Monstre:
@@ -57,6 +57,7 @@ func apparaitre(esp: String, p: Vector3, niv: int, eveil := 20.0) -> Monstre:
 	var fin := m.pantin.scale
 	m.pantin.scale = fin * 0.05
 	m.create_tween().tween_property(m.pantin, "scale", fin, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Reseau.naitre(m)
 	return m
 
 
@@ -76,28 +77,30 @@ func diviser(m: Monstre) -> void:
 
 func _physics_process(dt: float) -> void:
 	_maj_gemmes(dt)
+	if not Reseau.dirige_zone(0):
+		return                             # un autre joueur décide de ce qui apparaît ici
 	if not _file.is_empty() and Engine.get_physics_frames() % 4 == 0:
 		apparaitre.callv(_file.pop_front())
 	_t -= dt
 	if _t > 0.0 or not actif:
 		return
 	_t = 0.7
-	var o := heros.global_position
+	var o := Reseau.un_heros(0, heros).global_position
 	var n := 0
 	for m in get_tree().get_nodes_in_group("monstres"):
 		if m.has_meta("sanctuaire"):
 			continue
-		var d := (m as Node3D).global_position.distance_to(o)
+		var d := Reseau.proche((m as Node3D).global_position, 0, heros)
 		if d > 130.0 or (m as Node3D).global_position.y < -40.0:
 			m.queue_free()
-		else:
+		elif (m as Node3D).global_position.distance_to(o) < 130.0:
 			n += 1
 	if n >= int(Qualite.v("monstres")):
 		return
 	for essai in 8:
 		var a := randf() * TAU
 		var p := o + Vector3(cos(a), 0, sin(a)) * randf_range(38.0, 95.0)
-		if Vector2(p.x, p.z).length() < GenMonde.R_VILLE + 45.0 or absf(p.x) > 660.0 or absf(p.z) > 660.0:
+		if Vector2(p.x, p.z).length() < GenMonde.R_VILLE + 45.0 or absf(p.x) > 660.0 or absf(p.z) > 660.0 or Reseau.proche(p, 0, heros) < 36.0:
 			continue
 		if gen.hauteur(p.x, p.z) < GenMonde.NIVEAU_EAU + 0.6 or gen.pente(p.x, p.z) > 0.7:
 			continue

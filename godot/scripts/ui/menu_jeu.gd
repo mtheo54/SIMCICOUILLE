@@ -27,6 +27,7 @@ var _toile: Control
 var _tuiles: Array[Tuile] = []
 var _reglages: EcranReglages
 var _progres: EcranProgres
+var _ligne: EcranReseau
 var _fait := 0                           # pourcentage de complétion, recalculé à chaque ouverture
 var _photo: SubViewport
 var _pose: Node3D
@@ -63,10 +64,11 @@ func _ready() -> void:
 		["PARAMÈTRES", "reglages", Color(0.2, 0.45, 1.0), "Graphismes, écran, son, touches, jeu et confort", _voir_reglages, 578, 408, 296, 222],
 		["QUÊTES", "quetes", Color(0.93, 0.66, 0.05), "Tes quêtes en cours et les avis de la place du marché", _ouvrir_journal, 888, 408, 296, 222],
 		["NOUVEAU MONDE", "monde", Color(0.0, 0.68, 0.75), "Partir dans un autre monde généré, avec tes sorts et tes niveaux", _nouveau_monde, 1198, 408, 296, 222],
-		["BANC D'ESSAI", "banc", Color(0.42, 0.5, 0.62), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 296, 160],
-		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 888, 646, 296, 160],
-		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 1198, 646, 296, 160],
+		["BANC D'ESSAI", "banc", Color(0.42, 0.5, 0.62), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 214, 160],
+		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 806, 646, 214, 160],
+		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 1034, 646, 214, 160],
 		["PROGRESSION", "acces", Color(0.98, 0.7, 0.1), "Ce que tu as déjà accompli, et ce qu'il te reste à faire", _voir_progres, 46, 646, 518, 160],
+		["EN LIGNE", "amis", Color(0.1, 0.62, 0.95), "Jouer à plusieurs : ouvrir ton monde à tes amis, ou rejoindre le leur", _voir_ligne, 1262, 646, 232, 160],
 	]:
 		var t := Tuile.new(d[0], d[1], d[2], d[3], d[4])
 		t.position = Vector2(d[5] + (BAS - d[6] - d[8]) * PENTE, d[6])
@@ -86,6 +88,9 @@ func _ready() -> void:
 	_progres = EcranProgres.new()
 	_progres.retour.connect(_voir_progres)
 	racine.add_child(_progres)
+	_ligne = EcranReseau.new()
+	_ligne.retour.connect(_voir_ligne)
+	racine.add_child(_ligne)
 	visible = false
 
 
@@ -147,6 +152,16 @@ func _voir_progres() -> void:
 		_tuiles[10].grab_focus()
 
 
+func _voir_ligne() -> void:
+	var on := not _ligne.visible
+	_toile.visible = not on
+	if on:
+		_ligne.ouvrir(true)
+	else:
+		_ligne.visible = false
+		_tuiles[11].grab_focus()
+
+
 func _process(dt: float) -> void:
 	if not visible:
 		return
@@ -202,10 +217,11 @@ func ouvrir() -> void:
 	_k = 0.0
 	_reglages.visible = false
 	_progres.visible = false
+	_ligne.visible = false
 	_toile.visible = true
 	_photographier()
 	_photo.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	get_tree().paused = true
+	Reseau.pause(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_tuiles[0].grab_focus()
 
@@ -213,7 +229,7 @@ func ouvrir() -> void:
 func fermer() -> void:
 	visible = false
 	_photo.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	get_tree().paused = false
+	Reseau.pause(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -226,7 +242,7 @@ func _input(e: InputEvent) -> void:
 			return                     # Échap ferme d'abord la Forge ou la fiche
 		if _reglages._choisie and is_instance_valid(_reglages._choisie) and _reglages._choisie._ecoute:
 			return                     # Échap annule d'abord la touche qu'on redéfinit
-		if _progres.visible:
+		if _progres.visible or _ligne.visible:
 			return                     # la page Progression se ferme elle-même
 		if not visible:
 			if monde and monde.interface and monde.interface.carte_ouverte:
@@ -278,7 +294,9 @@ func _accueil() -> void:
 
 func _nouveau_monde() -> void:
 	fermer()
-	if monde:
+	if monde and Reseau.actif:
+		monde.ecran.message("Quitte d'abord la partie en ligne", Color(1, 0.7, 0.5))
+	elif monde:
 		monde.construire(randi() % 100000)
 
 

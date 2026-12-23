@@ -97,6 +97,11 @@ func point_proche(p: Vector3) -> Vector3:
 
 func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	super(degats, impulsion, point)
+	_repousser()
+
+
+## Blessée, elle fait pousser une tête de plus
+func _repousser() -> void:
 	if mort or etat != "combat":
 		return
 	var n := 3 + int(pv < pv_max * 0.67) + int(pv < pv_max * 0.34)
@@ -147,6 +152,7 @@ func _sommeil(dt: float) -> void:
 
 
 func _vivre(dt: float, e: Vector3, plat: float) -> void:
+	_repousser()
 	var reel := dt
 	dt /= _l
 	_cri = maxf(_cri - dt, 0.0)
@@ -163,17 +169,20 @@ func _vivre(dt: float, e: Vector3, plat: float) -> void:
 		# une tête libre passe à l'attaque ; enragée, de temps en temps, toutes soufflent ensemble
 		var libres := _cous.filter(func(c): return c.etat == "" and c.pousse > 0.95)
 		if fureur and libres.size() == _cous.size() and randf() < 0.35:
-			for c in libres:
-				_ordre(c, "souffle")
+			for i in _cous.size():
+				_ordonner(i, "souffle")
 			_tour_t = 4.2
 		elif not libres.is_empty():
 			var c: Dictionary = libres[randi() % libres.size()]
-			_ordre(c, "mord" if plat < 11.0 * _g and randf() < 0.75 else "crache")
+			_ordonner(range(_cous.size()).filter(func(i): return is_same(_cous[i], c))[0], "mord" if plat < 11.0 * _g and randf() < 0.75 else "crache")
 			_tour_t = randf_range(0.7, 1.2) * (0.7 if fureur else 1.0)
 	_animer(dt, joueur.global_position)
 
 
-func _ordre(c: Dictionary, a: String) -> void:
+func _ordonner(i: int, a: String) -> void:
+	if i < 0 or i >= _cous.size() or Reseau.retenir(self, "_ordonner", [i, a]):
+		return
+	var c: Dictionary = _cous[i]
 	c.etat = a
 	c.t = 0.0
 	c.touche = false

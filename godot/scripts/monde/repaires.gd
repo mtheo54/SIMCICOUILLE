@@ -104,10 +104,11 @@ func _process(dt: float) -> void:
 	if _t > 0.0 or monde == null or monde.heros == null or not (monde.menaces.actif or not vivants.is_empty()):
 		return
 	_t = 0.5
-	var h: Vector3 = monde.heros.global_position
 	monde.heros.face_boss = vivants.values().any(func(x): return is_instance_valid(x) and x.etat == "combat")
+	if not Reseau.dirige_zone(0):
+		return
 	for id in lieux:
-		var d: float = (lieux[id] as Vector3).distance_to(h)
+		var d := Reseau.proche(lieux[id], 0, monde.heros)
 		var b = vivants.get(id)
 		if b != null and not is_instance_valid(b):
 			vivants.erase(id)
@@ -132,6 +133,7 @@ func appeler(id: String) -> Boss:
 	monde.menaces.add_child(b)
 	b.global_position = b.maison
 	b.preparer(id, niv, monde.heros)
+	Reseau.naitre(b)
 	b.vaincu.connect(monde.combat.ennemi_vaincu)
 	b.vaincu.connect(_battu.bind(id))
 	b.reveille.connect(func(x: Boss):
@@ -151,6 +153,9 @@ func _battu(_c: Cible, id: String) -> void:
 func recompenser(id: String) -> void:
 	var f := Boss.fiche_de(id)
 	var c: Combat = monde.combat
+	var ou: Vector3 = lieux.get(id, monde.envers.rondes.repaires.get(id, monde.heros.global_position) if monde.envers.rondes else monde.heros.global_position)
+	if Reseau.actif and monde.heros.global_position.distance_to(ou) > 180.0:
+		return                              # d'autres l'ont battu, loin d'ici
 	var premier := c.boss_vaincus.is_empty()
 	c.boss_vaincus[id] = int(c.boss_vaincus.get(id, 0)) + 1
 	c.pv = c.pv_max

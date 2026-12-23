@@ -516,7 +516,7 @@ func compter() -> void:
 
 
 func _a_la_lunette() -> bool:
-	return visible and construit and not chez_lune and to_local(heros.global_position).distance_to(Cite.LUNE + OEILLETON) < 4.2
+	return visible and construit and not chez_lune and not Reseau.invite() and to_local(heros.global_position).distance_to(Cite.LUNE + OEILLETON) < 4.2
 
 
 ## Les disques du cadran, dans le dallage de l'observatoire
@@ -637,6 +637,7 @@ func entrer_face() -> void:
 		face = FaceCachee.new()
 		add_child(face)
 		face.construire(monde._soleil)
+	Reseau.zone(-1)                        # on y va toujours seul
 	rondes.vider()
 	chez_lune = true
 	Danger.face = true
@@ -689,6 +690,7 @@ func _quitter_face() -> void:
 	_clair_de_ville()
 	monde.appliquer_qualite()
 	_sur = Cite.LUNE + OEILLETON
+	Reseau.zone(1)
 
 
 ## Il dort. Le silence, puis la ville.

@@ -86,7 +86,7 @@ func ouvrir(tableau := false) -> void:
 	au_tableau = tableau
 	visible = true
 	_t = 0.0
-	get_tree().paused = true
+	Reseau.pause(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var q := monde.quetes as Quetes
 	choix = maxi(q.suivi, 0)
@@ -99,7 +99,7 @@ func ouvrir(tableau := false) -> void:
 
 func fermer() -> void:
 	visible = false
-	get_tree().paused = false
+	Reseau.pause(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

@@ -27,14 +27,14 @@ func ouvrir() -> void:
 	_curseur = Vector2.ZERO
 	Manette.oublier()
 	visible = true
-	get_tree().paused = true
+	Reseau.pause(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	queue_redraw()
 
 
 func fermer() -> void:
 	visible = false
-	get_tree().paused = false
+	Reseau.pause(false)
 	joueur.regler_vue(joueur.iso)
 
 

@@ -105,12 +105,14 @@ func impact(pos: Vector3, force := 1) -> void:
 
 
 func hitstop(d: float) -> void:
-	if Qualite.o.arret_image:
+	if Qualite.o.arret_image and not Reseau.actif:       # à plusieurs, le temps est le même pour tous
 		_stop = maxf(_stop, d)
 
 
 ## Le temps traîne un moment
 func ralentir(d: float) -> void:
+	if Reseau.actif:
+		return
 	_lent = maxf(_lent, d)
 	Engine.time_scale = 0.35
 

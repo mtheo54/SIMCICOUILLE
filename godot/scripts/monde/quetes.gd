@@ -52,6 +52,9 @@ void fragment(){ float b = pow(abs(dot(NORMAL, VIEW)), 1.6); ALBEDO = c * (0.85 
 	return m
 
 
+var _signale := ""                      # l'invité : dernière arrivée annoncée à l'hôte
+
+
 func charger(d: Dictionary) -> void:
 	_etat = {}
 	for q in LISTE:
@@ -135,10 +138,23 @@ func pres_du_tableau() -> bool:
 func accepter(i: int) -> void:
 	if acceptee(i) or not permise(i):
 		return
+	suivi = i
+	if Reseau.quete("accepter", [i]):
+		return                              # les quêtes sont celles du monde de l'hôte
+	accepter_pour(i)
+	suivre(i)
+	Reseau.quetes_changent()
+
+
+## La quête commence, pour tous ceux qui sont dans ce monde
+func accepter_pour(i: int) -> void:
+	if i < 0 or i >= LISTE.size() or acceptee(i):
+		return
 	_etat[LISTE[i].id] = {"etape": 0, "compte": 0}
 	monde.ecran.message("Nouvelle quête : %s" % LISTE[i].titre, COULEURS[i])
 	Bruits.jouer(monde.heros, "gemme", monde.heros.global_position, 0.7)
-	suivre(i)
+	if suivi < 0:
+		suivre(i)
 
 
 func suivre(i: int) -> void:
@@ -150,6 +166,8 @@ func suivre(i: int) -> void:
 
 ## Un événement du jeu (monstre vaincu, sort lancé…) fait avancer toutes les quêtes acceptées qui l'attendent
 func compter(genre: String, sujet: String) -> void:
+	if Reseau.quete("compter", [genre, sujet]):
+		return
 	for i in LISTE.size():
 		if not acceptee(i) or finie(i):
 			continue
@@ -163,9 +181,17 @@ func _avancer(i: int) -> void:
 	var s: Dictionary = _etat[q.id]
 	s.compte += 1
 	if s.compte < int(q.etapes[s.etape][2]):
+		Reseau.quetes_changent()
 		return
 	s.etape += 1
 	s.compte = 0
+	Reseau.quetes_changent()
+	_etape_franchie(i)
+
+
+func _etape_franchie(i: int) -> void:
+	var q: Dictionary = LISTE[i]
+	var s: Dictionary = _etat[q.id]
 	_t_vise = 0.0
 	monde.combat.gagner_xp(float(q.xp) / q.etapes.size())
 	Bruits.jouer(monde.heros, "niveau", monde.heros.global_position)
@@ -181,6 +207,45 @@ func _avancer(i: int) -> void:
 		suivi = i
 		_poser_eclats()
 	monde.combat.sauver()
+
+
+## L'invité : l'hôte annonce où en sont ses quêtes
+func recevoir(d: Dictionary) -> void:
+	var avant := _etat.duplicate(true)
+	var mien := suivi
+	charger({"etat": d.get("etat", {}), "pris": d.get("pris", {}), "suivi": mien})
+	for i in LISTE.size():
+		var id: String = LISTE[i].id
+		if achevee(i):
+			_etat[id] = {"etape": LISTE[i].etapes.size(), "compte": 0}
+		elif acceptee(i) and not avant.has(id):
+			monde.ecran.message("Nouvelle quête : %s" % LISTE[i].titre, COULEURS[i])
+			if suivi < 0:
+				suivi = i
+		if acceptee(i) and avant.has(id) and etape(i) > int(avant[id].etape):
+			_etape_franchie(i)
+	_t_vise = 0.0
+	_poser_eclats()
+
+
+## Un éclat ramassé par n'importe qui
+func ramasser(i: int, cle: String, k: int) -> void:
+	if i < 0 or i >= LISTE.size() or not acceptee(i) or finie(i) or _cle(i) != cle:
+		return
+	if not _pris.has(cle):
+		_pris[cle] = []
+	if _pris[cle].has(k):
+		return
+	_pris[cle].append(k)
+	_avancer(i)
+	if suivi == i:
+		_poser_eclats()
+
+
+## Quelqu'un est arrivé là où la quête l'envoyait
+func atteindre(i: int, cle: String) -> void:
+	if i >= 0 and i < LISTE.size() and acceptee(i) and not finie(i) and _cle(i) == cle:
+		_avancer(i)
 
 
 func parchemin_pris(sort: String) -> void:
@@ -338,15 +403,12 @@ func _process(dt: float) -> void:
 		g.rotation.y = _t * 1.8
 		g.position.y = sin(_t * 2.2 + e[2]) * 0.18
 		if n.global_position.distance_to(o) < 2.3:
-			var cle := _cle(suivi)
-			if not _pris.has(cle):
-				_pris[cle] = []
-			_pris[cle].append(e[2])
 			Vfx.gerbe(self, n.global_position, "magie", 40, 0.8, COULEURS[suivi])
 			Bruits.jouer(monde.heros, "gemme", n.global_position, 0.8)
 			_eclats.erase(e)
 			n.queue_free()
-			_avancer(suivi)
+			if not Reseau.quete("ramasser", [suivi, _cle(suivi), e[2]]):
+				ramasser(suivi, _cle(suivi), e[2])
 			break
 	for i in LISTE.size():
 		if acceptee(i) and not finie(i):
@@ -354,4 +416,8 @@ func _process(dt: float) -> void:
 			if et[0] == "aller":
 				var la: bool = o.distance_to(_sommet) < 9.0 if typeof(et[1]) == TYPE_STRING else (monde.gen.biome_en(o.x, o.z) == int(et[1]) and Vector2(o.x, o.z).length() > 150.0)
 				if la or (typeof(et[1]) != TYPE_STRING and not _coins.has(int(et[1]))):
-					_avancer(i)
+					if not Reseau.invite():
+						_avancer(i)
+					elif _signale != _cle(i):
+						_signale = _cle(i)
+						Reseau.quete("atteindre", [i, _signale])

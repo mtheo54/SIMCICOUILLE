@@ -72,6 +72,16 @@ func _ready() -> void:
 	_depart = global_position
 
 
+## Celui que ses coups peuvent toucher ici : à plusieurs, chacun juge les coups reçus par son propre héros (voir Reseau)
+func victime() -> Node3D:
+	return Reseau.victime(joueur)
+
+
+## Le bref éclat blanc d'un coup reçu
+func clignoter() -> void:
+	pass
+
+
 func au_sol() -> bool:
 	return ragdoll.actif
 

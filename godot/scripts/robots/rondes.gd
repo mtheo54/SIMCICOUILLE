@@ -33,6 +33,7 @@ func installer(e: Envers) -> void:
 
 
 func vider() -> void:
+	Reseau.partir()                        # s'il reste quelqu'un ici, il garde ses robots
 	for n in get_children():
 		n.queue_free()
 	_gemmes.clear()
@@ -42,7 +43,7 @@ func vider() -> void:
 
 
 func niveau(p: Vector3) -> int:
-	return clampi(int(3.0 + clampf(-p.z / Cite.PAS, 0.0, 17.0) * 0.55 + combat.niveau_heros() * 0.5), 3, 26)
+	return clampi(int(3.0 + clampf(-p.z / Cite.PAS, 0.0, 17.0) * 0.55 + Reseau.niveau(1, combat.niveau_heros()) * 0.5), 3, 26)
 
 
 func apparaitre(esp: String, p: Vector3, niv: int, eveil := 24.0) -> Monstre:
@@ -55,6 +56,7 @@ func apparaitre(esp: String, p: Vector3, niv: int, eveil := 24.0) -> Monstre:
 	r.maison = p
 	r.preparer(esp, niv, heros)
 	r.vaincu.connect(combat.ennemi_vaincu)
+	Reseau.naitre(r)
 	return r
 
 
@@ -70,9 +72,9 @@ func _physics_process(dt: float) -> void:
 	if _t > 0.0 or envers.occupe:
 		return
 	_t = 0.6
-	var o := heros.global_position
-	_boss(o)
-	if not actif:
+	var o := Reseau.un_heros(1, heros).global_position
+	_boss()
+	if not actif or not Reseau.dirige_zone(1):
 		return
 	var n := 0
 	for i in _tenus.keys():
@@ -83,10 +85,10 @@ func _physics_process(dt: float) -> void:
 			continue
 		_tenus[i] = l
 		for r in l:
-			var d: float = r.global_position.distance_to(o)
+			var d := Reseau.proche(r.global_position, 1, heros)
 			if d > 175.0 or r.global_position.y < Danger.sol(r.global_position.x, r.global_position.z) - 30.0:
 				r.queue_free()
-			else:
+			elif r.global_position.distance_to(o) < 175.0:
 				n += 1
 	if n >= int(int(Qualite.v("monstres")) * 0.65) or heros.face_boss:
 		return
@@ -99,7 +101,7 @@ func _physics_process(dt: float) -> void:
 			continue
 		var p := envers.to_global(places[i][0])
 		var d := p.distance_to(o)
-		if d < dm and d > 34.0 and absf(p.y - o.y) < 60.0 and p.distance_to(envers.cab_depart.global_position) > 45.0 and p.distance_to(repaires.colosse) > 45.0:
+		if d < dm and Reseau.proche(p, 1, heros) > 34.0 and absf(p.y - o.y) < 60.0 and p.distance_to(envers.cab_depart.global_position) > 45.0 and p.distance_to(repaires.colosse) > 45.0:
 			var cam := get_viewport().get_camera_3d()
 			if d < 60.0 and cam and cam.is_position_in_frustum(p):
 				continue
@@ -121,6 +123,7 @@ func _poster(i: int, c: Vector3, r: float) -> void:
 			if t.is_empty() or absf(t.position.y - c.y) > 1.2:
 				continue                       # au-dessus d'un étal, d'un toit… : ailleurs
 			l.append(apparaitre(nom, (t.position as Vector3) + Vector3.UP * (3.4 if nom == "guetteur" else 0.15), niveau(p)))
+			l[-1].set_meta("lieu", i)          # un autre joueur peut prendre la suite
 			break
 	if l.is_empty():
 		_vides[i] = 30.0
@@ -134,10 +137,12 @@ func present(id: String) -> bool:
 	return not _vides.has(id)
 
 
-func _boss(o: Vector3) -> void:
+func _boss() -> void:
 	heros.face_boss = boss.values().any(func(x): return is_instance_valid(x) and x.etat == "combat")
+	if not Reseau.dirige_zone(1):
+		return
 	for id in repaires:
-		var d: float = (repaires[id] as Vector3).distance_to(o)
+		var d := Reseau.proche(repaires[id], 1, heros)
 		var b = boss.get(id)
 		if b != null and not is_instance_valid(b):
 			boss.erase(id)
@@ -159,6 +164,7 @@ func appeler(id: String) -> Boss:
 	add_child(b)
 	b.global_position = b.maison
 	b.preparer(id, int(f.niveau) + int(combat.boss_vaincus.get(id, 0)) * 3, heros)
+	Reseau.naitre(b)
 	b.vaincu.connect(combat.ennemi_vaincu)
 	b.vaincu.connect(func(_c: Cible) -> void:
 		_vides[id] = RETOUR_BOSS

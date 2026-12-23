@@ -138,6 +138,8 @@ func point_proche(p: Vector3) -> Vector3:
 func subir(degats: float, _impulsion: Vector3, point := Vector3.INF) -> void:
 	if mort or degats <= 0.0:
 		return
+	if Reseau.coup(self, degats, _impulsion, point):
+		return
 	if etat == "dort":
 		_reveil()
 	degats *= _fragilite()
@@ -156,22 +158,37 @@ func subir(degats: float, _impulsion: Vector3, point := Vector3.INF) -> void:
 		_t_chiffre = 0.3
 	_clignoter()
 	if pv <= 0.0:
-		mort = true
-		etat = "agonie"
-		_fin_t = 0.0
-		action = ""
-		_lacher_orbes()
-		vaincu.emit(self)
-		_cri_boss(0.8)
+		succomber()
 	elif not fureur and pv < pv_max * 0.5:
-		fureur = true
-		_attente = 1.6
-		_cri = 1.4
-		action = ""
-		_lacher_orbes()
-		enrage.emit(self)
-		_cri_boss(1.25)
-		Vfx.onde(get_parent(), global_position + Vector3.UP * 0.5, fiche.couleur, 16.0 * _z, 0.6)
+		enrager()
+
+
+func succomber() -> void:
+	mort = true
+	etat = "agonie"
+	_fin_t = 0.0
+	action = ""
+	_lacher_orbes()
+	vaincu.emit(self)
+	_cri_boss(0.8)
+
+
+func enrager() -> void:
+	if fureur:
+		return
+	Reseau.retenir(self, "enrager")         # les autres doivent le savoir avant l'attaque qui suit
+	fureur = true
+	_attente = 1.6
+	_cri = 1.4
+	action = ""
+	_lacher_orbes()
+	enrage.emit(self)
+	_cri_boss(1.25)
+	Vfx.onde(get_parent(), global_position + Vector3.UP * 0.5, fiche.couleur, 16.0 * _z, 0.6)
+
+
+func clignoter() -> void:
+	_clignoter()
 
 
 func _fragilite() -> float:
@@ -259,10 +276,10 @@ func _physics_process(dt: float) -> void:
 	if etat == "dort":
 		_sommeil(dt)
 		var de_chez_lui := joueur.global_position - maison
-		if Vector2(de_chez_lui.x, de_chez_lui.z).length() < VUE and absf(de_chez_lui.y) < 30.0:
+		if Vector2(de_chez_lui.x, de_chez_lui.z).length() < VUE and absf(de_chez_lui.y) < 30.0 and Reseau.dirige(self):
 			_reveil()
 		return
-	if joueur.global_position.distance_to(maison) > LAISSE:
+	if joueur.global_position.distance_to(maison) > LAISSE and Reseau.dirige(self):
 		_dormir()
 		return
 	_cri = maxf(_cri - dt / _l, 0.0)
@@ -284,6 +301,8 @@ func _choisir(l: Array) -> String:
 
 
 func _commencer(a: String, d := 0.0) -> void:
+	if not self is BossChaine and Reseau.retenir(self, "_commencer", [a, d]):
+		return
 	action = a
 	_derniere = a
 	_at = 0.0
@@ -391,14 +410,15 @@ func _piques(p: Vector3, r: float, c: Color, n: int, haut: float, duree := 0.7) 
 
 ## Un coup balayé : à cette taille il ratisse aussi en hauteur
 func _heurter(k: float, rayon: float, force := 5.0, _centre := Vector3.INF) -> bool:
-	if _a_touche or joueur == null:
+	var j := victime()
+	if _a_touche or j == null:
 		return false
-	var e := joueur.global_position - global_position
+	var e := j.global_position - global_position
 	if absf(e.y) > 1.2 * _g or Vector2(e.x, e.z).length() > rayon:
 		return false
 	_a_touche = true
 	e.y = 0.0
-	joueur.subir(_degats * k, e.normalized() * force + Vector3.UP * force * 0.5)
+	j.subir(_degats * k, e.normalized() * force + Vector3.UP * force * 0.5)
 	return true
 
 
@@ -469,7 +489,7 @@ func _roi_gobelin(vers: Vector3, plat: float) -> Vector3:
 				for m in get_tree().get_nodes_in_group("monstres"):
 					if m.has_meta("sbire") and not m.mort:
 						deja += 1
-				for i in clampi((5 if fureur else 3), 0, 6 - deja):
+				for i in clampi((5 if fureur else 3), 0, 6 - deja) if Reseau.dirige(self) else 0:
 					var a := i * TAU / 5.0
 					var g: Monstre = horde.apparaitre("gobelin", global_position + Vector3(cos(a), 0, sin(a)) * (_rayon() + 4.5), maxi(niveau - 2, 1), 0.0) if horde and horde.has_method("apparaitre") else null
 					if g:

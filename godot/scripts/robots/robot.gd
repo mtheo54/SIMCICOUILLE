@@ -122,7 +122,7 @@ func milieu() -> Vector3:
 
 
 func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
-	if mort:
+	if mort or Reseau.coup(self, degats, impulsion, point):
 		return
 	if not alerte and degats < pv:
 		_crier()
@@ -147,9 +147,18 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		Vfx.gerbe(get_parent(), milieu(), "etincelles", 8 + int(minf(degats * 0.3, 20.0)), 0.6)
 		Bruits.jouer(self, "metal", milieu(), randf_range(0.9, 1.2))
 	if pv <= 0.0:
-		mort = true
-		vaincu.emit(self)
-		_detruire()
+		succomber()
+
+
+func succomber() -> void:
+	mort = true
+	vaincu.emit(self)
+	_detruire()
+
+
+func clignoter() -> void:
+	corps.flash()
+	_coup = 0.3
 
 
 func _detruire() -> void:
@@ -203,6 +212,8 @@ func _finir(attente: float) -> void:
 
 
 func _agir(a: String) -> void:
+	if Reseau.retenir(self, "_agir", [a]):
+		return
 	action = a
 	_at = 0.0
 	_suite = 0
@@ -470,8 +481,9 @@ func _eclat(p: Vector3) -> void:
 	Vfx.boule(get_parent(), p, PLASMA, 1.8, 0.3)
 	Vfx.gerbe(get_parent(), p, "magie", 24, 1.0, PLASMA)
 	Bruits.jouer(self, "impact", p, 1.3, -2.0)
-	if joueur and joueur.global_position.distance_to(p) < 2.2 and joueur.has_method("subir"):
-		joueur.subir(_degats * 0.5, (joueur.global_position - p).normalized() * 5.0 + Vector3.UP * 4.0)
+	var j := victime()
+	if j and j.global_position.distance_to(p) < 2.2 and j.has_method("subir"):
+		j.subir(_degats * 0.5, (j.global_position - p).normalized() * 5.0 + Vector3.UP * 4.0)
 
 
 ## Elle avance en crabe, plante ses pattes avant, et décharge son condensateur en arcs électriques

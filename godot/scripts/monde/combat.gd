@@ -400,6 +400,7 @@ func lancer() -> void:
 		Vfx.onde(sorts, heros.global_position + Vector3.UP * 0.9, Color(1.0, 0.85, 0.5), 1.8, 0.25)
 	incante = incante_total
 	heros.incanter(geste(r), int(r.niveau))
+	Reseau.acte("incanter", [geste(r), int(r.niveau), r.couleur, incante_total])
 	if int(r.niveau) >= 4:
 		Bruits.jouer(heros, "incante", heros.global_position, 1.1 / maxf(incante_total, 0.6))
 	_boule.visible = true
@@ -444,6 +445,7 @@ func _declencher() -> void:
 	var dir: Vector3 = (v.point - depart).normalized()
 	Bruits.jouer(heros, "tir", depart, 1.35 - 0.08 * int(base.niveau), 0.5 * int(base.niveau))
 	magie.lancer(r, depart + dir * 0.5, v.point, v.collider)
+	Reseau.acte("sort", [r, depart + dir * 0.5, v.point])
 	_eteindre()
 	heros.secouer(0.12 + 0.05 * int(base.niveau))
 	_dernier = String(base.nom)
@@ -504,6 +506,8 @@ func _annonce(nom: String, n: int, palier := "") -> void:
 
 ## Les dégâts infligés juste après un sort ou un coup font progresser ce sort ou cette arme
 func credit_degats(d: float) -> void:
+	if Reseau.sans_credit:
+		return                              # un coup porté par un autre joueur
 	if d > 0.0 and arene.hud:
 		arene.hud.touche()
 	if _dernier_t > 0.0 and _dernier != "" and d > 0.0:
@@ -515,7 +519,7 @@ func credit_degats(d: float) -> void:
 
 func ennemi_vaincu(c: Cible) -> void:
 	tues += 1
-	if quetes and c is Monstre and not (c as Monstre).petit:
+	if quetes and c is Monstre and not (c as Monstre).petit and Reseau.dirige(c):
 		quetes.compter("tuer", (c as Monstre).espece)
 	if syn("corps+savoir"):
 		soigner(pv_max * 0.08)
@@ -560,10 +564,12 @@ func frapper() -> void:
 	if heros.classe == "scientifique":
 		heros.coup(-1, duree)
 		heros.tirer(v.point, deg)
+		Reseau.acte("tirer", [v.point])
 		return
 	_combo = (_combo + 1) % 3 if _combo_t > 0.0 else 0
 	_combo_t = duree + 0.55
 	heros.coup(_combo, duree)
+	Reseau.acte("coup", [_combo, duree, v.point])
 	Bruits.jouer(heros, "lame", heros.global_position + Vector3.UP, 0.75 if _combo == 2 else 1.0)
 	var fort := _combo == 2
 	get_tree().create_timer(duree * 0.4).timeout.connect(_toucher.bind(deg * (1.7 if fort else 1.0), float(ar[2]) * (1.4 if n >= 7 else 1.0), fort, n))
