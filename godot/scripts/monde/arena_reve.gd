@@ -5,13 +5,9 @@ extends Arene
 ## ont leur propre arène, bâtie sur celle-ci (ArenaCiel, ArenaTour).
 
 ## sol : couleur du dessus, de la roche ; liseré ; lum : [angle, couleur, force, ambiance, force ambiance, brume] ; ciel : uniformes
-const CHUTE := 0.5                       # part de la vie perdue en tombant de l'arène
 const PIERRE := Color(0.55, 0.53, 0.5)
 
-var sol_: Morceaux
-var reve: EffetReve
 var num := 0
-var chutes := 0
 var tableaux: Array = []                 # un dictionnaire par tableau, voir tableau()
 var _ciel: ShaderMaterial
 var _so_: DirectionalLight3D
@@ -253,20 +249,6 @@ func _repecher(h: Vector3) -> void:
 	chutes += 1
 	var m := sol_.proche(h)
 	_ramener((m.n.global_position if m else centre() + Vector3.UP * 2.0) + Vector3.UP * 1.2)
-
-
-func _ramener(p: Vector3) -> void:
-	heros.global_position = p
-	heros.velocity = Vector3.ZERO
-	heros.arreter_tout()
-	heros.sans_lissage()
-	heros.pivot_cam.global_position = p + Vector3.UP * 1.55
-	if etat == "combat" and not monde.combat.invincible:
-		monde.combat.pv = maxf(monde.combat.pv - monde.combat.pv_max * CHUTE, 1.0)
-		monde.combat._sans_coup = 1.0
-	monde.combat._invuln = 1.4
-	reve.coup({"inverse": 0.7, "tranches": 0.6}, 0.35)
-	Bruits.jouer(heros, "sonnette", p, 0.6, 0.0)
 
 
 func _creer_boss() -> Boss:

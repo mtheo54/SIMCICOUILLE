@@ -9,7 +9,8 @@ extends Boss
 ##   morsure     il recule, ouvre la bouche et mord le cratère : coincé, il est vulnérable
 ##   maree       il attire tout vers lui ; des vagues parcourent le sol, il faut sauter
 ##   croissants  des lames en croissant partent et reviennent
-##   nuit        (enragé) tout s'éteint, on ne voit plus que ses yeux ; puis plus rien ; puis il est derrière
+##   pose        il descend, pose son menton au bord du cratère et ferme à moitié les yeux : c'est là qu'on le frappe
+## Un combat de patience : entre deux poses il a la peau dure, et le frapper ne fait que l'énerver (il se posera plus tard).
 ## On ne peut pas le tuer : il a la peau dure tant qu'il veille, et il ne meurt pas. Ce qu'il laisse tomber entre deux attaques (_semer)
 ## remplit la lanterne (Tournee) ; levée, elle l'assoupit (bercer) et il redevient fragile. Au bout, il faut l'endormir.
 ## À mi-vie il se fend et les yeux du sol s'ouvrent eux aussi.
@@ -18,7 +19,9 @@ const R := 37.0                          # rayon du croissant : plus de 70 m d'u
 const PLACE := 38.0                      # rayon du cratère où l'on se bat
 const BOUCHE := Vector3(-0.6, -0.02, 0.3)  # le milieu des dents, repère du modèle
 const LEVER := 7.0                       # durée de son entrée
-const DUREE := {"regard": 5.6, "vu": 5.2, "larmes": 5.0, "mains": 5.4, "morsure": 7.0, "maree": 6.4, "croissants": 5.0, "nuit": 9.0}
+const DUREE := {"regard": 5.6, "vu": 5.2, "larmes": 5.0, "mains": 5.4, "morsure": 7.0, "maree": 6.4, "croissants": 5.0, "pose": 9.5}
+const PART_POSE := 0.13                  # ce qu'on peut lui enlever, au plus, pendant une pose
+const CALME := ["« … Tu vois, il suffisait d'attendre. »", "« … Il est quelle heure ? Non. Ne me le dis pas. »", "« … Assieds-toi. On ne court pas, ici. »", "« … Mon frère, lui, ne s'assoit jamais. »", "« … C'est haut, chez toi ? On voit loin ? »"]
 
 const BERCE := 7.5                       # secondes d'assoupissement
 const PAROLES := ["« … Tom est bien rentré ? »", "« … les réverbères … ils sont tous allumés ? »", "« … la lettre … elle l'a lue ? »", "« … Baptiste dort ? »", "« … et moi, qui me raccompagne ? »"]
@@ -48,7 +51,9 @@ var _coince := false
 var _projo: SpotLight3D                  # son regard entier : l'ombre des dents protège
 var _flaques: Array = []                 # [nœud, vie, place, rayon]
 var _brule_t := 0.0
-var _embusque := false                   # il mord par derrière
+var _poses := 0
+var _pose_pv := 0.0                      # sa vie au début de la pose
+var _chut_t := 0.0
 var _yeux_t := 5.0
 var _peau := 0.24
 var _axe := Vector3.ZERO                 # pendant la morsure, il ne tourne plus la tête
@@ -162,13 +167,24 @@ func _fragilite() -> float:
 		return 0.0                           # on ne le touche pas tant qu'il descend
 	if berce > 0.0:
 		return 2.6 if _coince else 1.7
-	return 1.6 if _coince else 0.55
+	return 1.6 if _coince else 0.12
+
+
+## Il ne se presse pas
+func _allure() -> float:
+	return 0.9 if fureur else 0.75
 
 
 ## Rien ne le tue
 func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	if etat == "combat" and not mort:
 		var f := _fragilite()
+		var seuil := _pose_pv - pv_max * PART_POSE
+		if (_coince or berce > 0.0) and not _bout and seuil > 1.0 and degats * f >= pv - seuil:
+			degats = maxf(pv - seuil, 0.0) / maxf(f, 0.01)      # il en a assez : il se relève
+			berce = minf(berce, 0.6)
+			if action == "pose":
+				_at = maxf(_at, _ad - 0.7)
 		if f > 0.0 and degats * f >= pv - 1.0:
 			degats = maxf(pv - 1.0, 0.0) / f
 			if not _bout:
@@ -178,6 +194,11 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 				horde.envers.monde.tournee.souvenirs = 2
 				horde.envers.monde.tournee.ramasser()
 	super(degats, impulsion, point)
+	if etat == "combat" and not mort and not _bout and not _coince and berce <= 0.0 and action == "":
+		_attente = minf(_attente + 0.2, 3.5)
+		if _chut_t <= 0.0:
+			_chut_t = 14.0
+			magie.arene.message("« Pas encore. » Attends qu'il se pose.", Color(0.8, 0.87, 1.0))
 
 
 ## La lanterne levée : il se tait, il penche la tête, il demande des nouvelles. Faux : trop tôt.
@@ -186,7 +207,7 @@ func bercer() -> bool:
 		return false
 	action = ""
 	_nettoyer()
-	_embusque = false
+	_pose_pv = pv
 	for l in _lueurs:
 		(l[0] as Node3D).queue_free()
 	_lueurs.clear()
@@ -306,6 +327,7 @@ func _reveil() -> void:
 	lune.eveil = 0.0
 	lune.gueule = 0.0
 	_suite = 0
+	_poses = 0
 	berce = 0.0
 	_bout = false
 	_marques.clear()
@@ -325,7 +347,6 @@ func _nettoyer() -> void:
 	_coince = false
 	_lampe.light_energy = 0.0
 	_projo.visible = false
-	_embusque = false
 	_axe = Vector3.ZERO
 	for f in _flaques:
 		(f[0] as Node3D).queue_free()
@@ -347,7 +368,6 @@ func _lacher_orbes() -> void:
 		_faisceau.visible = false
 		_coince = false
 		_projo.visible = false
-		_embusque = false
 		_axe = Vector3.ZERO
 
 
@@ -356,6 +376,7 @@ func _lacher_orbes() -> void:
 func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 	var h := joueur.global_position + Vector3.UP
 	_flash_t = maxf(_flash_t - dt, 0.0)
+	_chut_t -= dt
 	lune.regard = h
 	lune.reglage("eclat", 0.24)
 	lune.peau(_peau)
@@ -381,7 +402,6 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 	var penche := 0.05
 	var roule := sin(_t * 0.5) * 0.05
 	var gueule := 0.1
-	var noir := false
 	lune.ferme = move_toward(lune.ferme, 0.0, dt * 4.0)
 	lune.eveil = move_toward(lune.eveil, 1.0, dt)
 	if action != "regard":
@@ -396,7 +416,7 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 		if _attente <= 0.0:
 			_choisir_coup()
 	else:
-		_at += dt / _l * (1.2 if fureur else 1.0)
+		_at += dt / _l * _allure()
 		match action:
 			"regard":
 				_regard(dt, h)
@@ -413,16 +433,26 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 				_mains(h)
 				penche = 0.12
 				gueule = 0.3
-			"nuit":
-				noir = true
-				_nuit(h)
+			"pose":
+				var u := smoothstep(0.0, 1.6, _at) * (1.0 - smoothstep(_ad - 0.9, _ad, _at))
+				but += Vector3.DOWN * 21.0 * u + (maison - but).slide(Vector3.UP).normalized() * 20.0 * u
+				penche = 0.05 + 0.33 * u
+				roule = 0.2 * u + sin(_t * 0.8) * 0.03
+				gueule = 0.12 + 0.5 * maxf(sin((_at - 1.8) * 1.6), 0.0) * float(_at < 3.8)      # il bâille
+				lune.ferme = (0.8 + 0.08 * sin(_t * 1.3)) * u       # ses paupières tombent
+				_coince = u > 0.6
+				if _passe(0.2):
+					Bruits.jouer(self, "sirene", _pos, 0.3, 2.0)
+				if _passe(1.3):
+					magie.arene.message(CALME[(_poses - 1) % CALME.size()], Color(0.8, 0.87, 1.0))
+					Vfx.gerbe(get_parent(), maison + (_pos - maison).slide(Vector3.UP).limit_length(PLACE - 4.0) + Vector3.UP, "poussiere", 50, 4.0)
+					_trembler(0.5, maison)
 			"morsure":
 				var m := _morsure(dt, h)
 				but = m[0]
 				vif = m[1]
 				penche = m[2]
 				gueule = m[3]
-				noir = _embusque and _at < 2.7
 			"maree":
 				_maree(dt)
 				gueule = 0.7
@@ -432,12 +462,14 @@ func _vivre(dt: float, _e: Vector3, _plat: float) -> void:
 				roule += sin(_at * 9.0) * 0.12
 				gueule = 0.25
 		if action != "" and _at >= _ad:
+			var action0 := action
 			action = ""
+			var pose := action0 in ["pose", "morsure"]
 			_coince = false
-			_embusque = false
-			_semer(2 if fureur or _bout else 1)
-			_attente = randf_range(0.7, 1.3) * (0.55 if fureur else 1.0)
-	face.noir = move_toward(face.noir, 1.0 if noir else 0.0, dt * (1.6 if noir else 5.0))
+			if pose or _bout:
+				_semer(2 if fureur or _bout else 1)
+			_attente = randf_range(1.8, 3.0) * (0.75 if fureur else 1.0)
+	face.noir = move_toward(face.noir, 0.0, dt * 5.0)
 	_peau = lerpf(0.24, 0.012, face.noir)
 	var k := 1.0 - exp(-dt * vif)
 	_pos = _pos.lerp(but + Vector3(0, sin(_t * 0.8) * 1.2, 0), k)
@@ -511,25 +543,21 @@ func _se_lever(dt: float) -> void:
 		Vfx.onde(get_parent(), maison + Vector3.UP * 0.8, Color(0.6, 0.7, 1.0), PLACE, 0.9)
 
 
+## Deux ou trois gestes lents, puis il vient se poser : c'est ce moment-là qu'il faut attendre
 func _choisir_coup() -> void:
 	_suite += 1
-	if _suite % 4 == 0:
-		# toutes les quatre attaques, l'occasion de frapper ; enragé, il éteint tout avant
-		_commencer("nuit" if fureur and _suite % 8 == 0 else "morsure", DUREE.morsure)
-		if action == "nuit":
-			_ad = DUREE.nuit
-		return
-	if _suite == 2:
-		_commencer("mains", DUREE.mains)
-		return
-	if _suite == 6:
-		_commencer("vu", DUREE.vu)
+	if _suite >= (4 if fureur else 3):
+		_suite = 0
+		_poses += 1
+		_pose_pv = pv
+		var a := "morsure" if _poses % 3 == 0 else "pose"
+		_commencer(a, DUREE[a])
 		return
 	var l := DUREE.keys()
 	l.erase("morsure")
-	l.erase("nuit")
-	var a := _choisir(l)
-	_commencer(a, DUREE[a])
+	l.erase("pose")
+	var g := _choisir(l)
+	_commencer(g, DUREE[g])
 
 
 func _dans(p: Vector3) -> Vector3:
@@ -553,7 +581,7 @@ func _regard(dt: float, h: Vector3) -> void:
 		return
 	if _passe(1.35) or _passe(3.0):
 		Bruits.jouer(self, "laser", bouche, 0.28, 10.0)
-	_balai = Danger.au_sol(_balai.move_toward(h, dt * (12.0 if fureur else 9.2)))
+	_balai = Danger.au_sol(_balai.move_toward(h, dt * (8.5 if fureur else 7.0)))
 	lune.regard = _balai
 	var d := _balai - bouche
 	_faisceau.visible = _at < 4.9
@@ -572,9 +600,9 @@ func _regard(dt: float, h: Vector3) -> void:
 
 
 func _larmes() -> void:
-	var n := 14 if fureur else 10
+	var n := 10 if fureur else 7
 	for k in n:
-		if _passe(0.4 + k * 0.3):
+		if _passe(0.4 + k * 0.42):
 			var h := joueur.global_position
 			var p := _dans(h + joueur.velocity.slide(Vector3.UP) * 0.8 if k % 3 == 0 else h + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 15.0)
 			var o := (lune.pieces["orbite"] as Node3D).global_position
@@ -588,8 +616,8 @@ func _larmes() -> void:
 			m.mesh = s
 			m.material_override = _encre()
 			m.scale = Vector3.ONE * gros
-			Danger.tir(get_parent(), o, Danger.cloche(o, p, 1.6, 22.0), 0.0, joueur, Color(0.22, 0.0, 0.012), {"gravite": 22.0, "vie": 1.65, "rayon": -9.0, "modele": m, "tourne": 0.0, "taille": gros * 0.5})
-			_zone(p, 1.7 * gros, 1.6, 0.8, func(q: Vector3): _flaque(q, 2.5 * gros))
+			Danger.tir(get_parent(), o, Danger.cloche(o, p, 2.1, 22.0), 0.0, joueur, Color(0.22, 0.0, 0.012), {"gravite": 22.0, "vie": 2.15, "rayon": -9.0, "modele": m, "tourne": 0.0, "taille": gros * 0.5})
+			_zone(p, 1.7 * gros, 2.1, 0.8, func(q: Vector3): _flaque(q, 2.5 * gros))
 			Bruits.jouer(self, "bloup", o, 0.4, 8.0)
 
 
@@ -689,8 +717,8 @@ func a_vue(p: Vector3) -> bool:
 
 ## Ses mains sortent du sol
 func _mains(h: Vector3) -> void:
-	for k in (5 if fureur else 3):
-		if _passe(0.2 + k * (0.62 if fureur else 0.95)):
+	for k in (4 if fureur else 2):
+		if _passe(0.2 + k * (0.85 if fureur else 1.5)):
 			var but := _dans(h + joueur.velocity.slide(Vector3.UP) * 0.7)
 			var d := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
 			# elle ne sort pas du bord du cratère
@@ -698,7 +726,7 @@ func _mains(h: Vector3) -> void:
 				d = -d
 			var m := MainLune.new()
 			get_parent().add_child(m)
-			var t := m.lancer(but, d, 1.15 if fureur else 1.0, func() -> void: _claque(but))
+			var t := m.lancer(but, d, 0.9 if fureur else 0.72, func() -> void: _claque(but))
 			Danger.zone(get_parent(), but, 5.6, t, _degats, joueur, Callable(), 3.0)
 
 
@@ -710,40 +738,16 @@ func _claque(p: Vector3) -> void:
 		Vfx.gerbe(get_parent(), p + Vector3(randf_range(-4, 4), 0.4, randf_range(-4, 4)), "poussiere", 26, 2.6)
 
 
-## Tout s'éteint. On voit ses yeux, puis ils se ferment un à un. Il chuchote. Il est derrière.
-func _nuit(h: Vector3) -> void:
-	if _passe(0.0):
-		Bruits.jouer(self, "sirene", h, 0.35, 4.0)
-	lune.eveil = 1.0 - smoothstep(0.9, 2.2, _at) if _at < 3.6 else smoothstep(3.6, 3.9, _at)
-	lune.ferme = smoothstep(2.0, 2.3, _at) if _at < 3.6 else 0.0
-	if _passe(2.6):
-		var cam := get_viewport().get_camera_3d()
-		var d := (h - cam.global_position).slide(Vector3.UP).normalized() if cam else Vector3.FORWARD
-		_angle = atan2(d.z, -d.x)             # de l'autre côté de la caméra
-		_pos = _poste()
-	for t in [2.4, 2.9, 3.3]:
-		if _passe(t):
-			var cam := get_viewport().get_camera_3d()
-			var d := (cam.global_position - h) if cam else Vector3.BACK
-			Bruits.jouer(self, "murmure", h + d.normalized() * 4.0, 0.4 + 0.1 * (t - 2.4), 9.0)
-	if _at >= 4.1:
-		_embusque = true
-		_mord = _dans(h)
-		_commencer("morsure", DUREE.morsure)
-		_at = 1.2
-		_cri_boss(1.3)
-
-
 ## Enragé, le sol aussi le regarde : les yeux les plus proches crachent
 func _yeux_du_sol(dt: float) -> void:
 	_yeux_t -= dt
-	if _yeux_t > 0.0 or action in ["nuit", "vu"] or _embusque:
+	if _yeux_t > 0.0 or action in ["vu", "pose", "morsure"]:
 		return
-	_yeux_t = 4.2
+	_yeux_t = 7.0
 	var l := face.yeux_proches(joueur.global_position, 7)
 	l.shuffle()
 	for p in l.slice(0, 4):
-		_zone(p, 1.25, 1.2, 0.55, func(q: Vector3) -> void:
+		_zone(p, 1.25, 1.7, 0.55, func(q: Vector3) -> void:
 			Vfx.gerbe(get_parent(), q + Vector3.UP * 0.5, "feu", 34, 2.4)
 			Vfx.flash(get_parent(), q + Vector3.UP * 1.5, Color(1.0, 0.15, 0.1), 5.0, 12.0, 0.4)
 			Bruits.jouer(self, "souffle_feu", q, 1.4, 2.0), 5.0)
@@ -762,11 +766,11 @@ func _morsure(_dt: float, h: Vector3) -> Array:
 	if _at < 1.5:
 		if _passe(0.0):
 			_cri_boss(1.2)
-			_angle = _angle if _embusque else atan2(-(h.z - maison.z), h.x - maison.x) + PI if (h - maison).slide(Vector3.UP).length() > 4.0 else _angle
+			_angle = atan2(-(h.z - maison.z), h.x - maison.x) + PI if (h - maison).slide(Vector3.UP).length() > 4.0 else _angle
 		_mord = _dans(h)
 		return [ici, 2.2, -0.2, smoothstep(0.2, 1.2, _at)]
 	if _passe(1.5):
-		_zone(_mord, 7.6, 1.25, 1.7, _croque, 7.0)
+		_zone(_mord, 7.6, 1.25 / _allure(), 1.7, _croque, 7.0)
 		Bruits.jouer(self, "charge", _pos, 0.5, 10.0)
 	if _passe(1.95):
 		_axe = (_mord - _pos).slide(Vector3.UP).normalized() + Vector3.DOWN * 0.35
@@ -805,11 +809,11 @@ func _maree(dt: float) -> void:
 	if _at > 0.6 and _at < 5.6:
 		var v := (_pos - joueur.global_position).slide(Vector3.UP)
 		var bord := (joueur.global_position - maison).slide(Vector3.UP).length()
-		joueur.velocity += v.normalized() * dt * (12.0 if bord < PLACE - 5.0 else 3.0)
+		joueur.velocity += v.normalized() * dt * (7.0 if bord < PLACE - 5.0 else 2.0)
 		if fmod(_at, 0.16) < dt:
 			Vfx.gerbe(get_parent(), _dans(joueur.global_position + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9))) + Vector3.UP * 0.3, "magie", 5, 1.2, Color(0.5, 0.7, 1.0))
-	for k in (5 if fureur else 4):
-		if _passe(1.2 + k * 1.0):
+	for k in (4 if fureur else 3):
+		if _passe(1.2 + k * 1.3):
 			_vague()
 
 
@@ -831,7 +835,7 @@ func _vague() -> void:
 
 func _vaguer(dt: float) -> void:
 	for v in _vagues.duplicate():
-		v[1] += dt * (17.0 if fureur else 13.5)
+		v[1] += dt * (12.5 if fureur else 10.0)
 		var m: MeshInstance3D = v[0]
 		m.scale = Vector3(v[1], 11.0, v[1])
 		var e := joueur.global_position - maison
@@ -845,9 +849,9 @@ func _vaguer(dt: float) -> void:
 
 
 func _croissants() -> void:
-	var n := 6 if fureur else 4
+	var n := 4 if fureur else 3
 	for k in n:
-		if _passe(0.5 + k * 0.55):
+		if _passe(0.5 + k * 0.85):
 			var m := MeshInstance3D.new()
 			m.mesh = (lune.pieces["lame"] as MeshInstance3D).mesh
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -863,7 +867,7 @@ func _croissants() -> void:
 ## Aller en courbe, retour de l'autre côté ; elles passent à hauteur de taille
 func _lancer(dt: float) -> void:
 	for l in _lames.duplicate():
-		l[1] += dt / (2.9 if fureur else 3.4)
+		l[1] += dt / (3.8 if fureur else 4.6)
 		var m: MeshInstance3D = l[0]
 		var u: float = l[1]
 		if u >= 1.0:

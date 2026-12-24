@@ -20,6 +20,11 @@ var _elan_d := []                        # [départ, arrivée, durée, hauteur, 
 var _cote_t := 0.0
 var _cote_s := 1.0
 var _depuis := 0                         # actions depuis le dernier repos
+var haut_vide := 14.0                    # jusqu'où il monte pour suivre le héros au-dessus du vide
+var _seau := 0.0                         # dégâts récents, qui s'écoulent (voir debit)
+var _brut := 0.0
+var _y := 0.0
+var _y_su := false
 var _absent := false                     # disparu un instant : on ne peut pas le toucher
 
 
@@ -105,6 +110,38 @@ func briser() -> void:
 	if magie:
 		magie.arene.hitstop(0.14)
 		magie.arene.message("GARDE BRISÉE", Color(1.0, 0.82, 0.35))
+
+
+## Ce qu'on peut lui enlever, au mieux, par seconde (0 : aucune limite). C'est ce qui donne sa durée au combat, quelle que soit la
+## force du héros : les dégâts remplissent un seau qui s'écoule à cette allure ; une bombe n'en prend que la moitié.
+func debit() -> float:
+	return 0.0
+
+
+const SEAU := 6.0                        # secondes de dégâts qu'on peut lui mettre d'un coup
+
+func _encaisser(d: float, large := 1.0) -> float:
+	var passe := minf(d, maxf(debit() * SEAU * large - _seau, 0.0) * 0.5)
+	_seau += passe
+	return passe
+
+
+## Quelle part du coup en cours (_brut) passe vraiment
+func _part_qui_passe(large := 1.0) -> float:
+	var tout := _brut * force * faiblesse()
+	return _encaisser(tout, large) / maxf(tout, 0.001)
+
+
+const GRAND := [0.55, 0.88, 0.97, 1.08]  # part de la vie qu'enlève un grand coup, selon la difficulté : à peine debout, ou mort
+const PETIT := [0.18, 0.3, 0.4, 0.5]
+
+## Les dégâts de base qu'il faut pour qu'un coup de force k soit à la hauteur d'un boss final
+func _cruaute(k: float) -> float:
+	var c := joueur.get("combat") as Combat if joueur else null
+	if c == null:
+		return _degats
+	var part: float = (GRAND if k >= 1.1 else PETIT)[clampi(int(Qualite.o.difficulte), 0, 3)]
+	return maxf(_degats, (c.pv_max * part + c.bouclier_pv) / k / (0.85 if c.a("batisseur") else 1.0))
 
 
 func _fragilite() -> float:
@@ -217,6 +254,7 @@ func _sommeil(_dt: float) -> void:
 
 
 func _deplacer(dt: float) -> void:
+	_seau = maxf(_seau - debit() * dt, 0.0)
 	var c := Arene.courant() * dt
 	var p := global_position + c
 	if not _elan_d.is_empty():
@@ -245,9 +283,17 @@ func _deplacer(dt: float) -> void:
 		corps.vivre(dt, (velocity / _g).limit_length(12.0), _cap, _haut < 0.05)
 
 
-## La hauteur où il se tient en p
-func _appui(p: Vector3, _dt: float) -> float:
-	return Danger.sol(p.x, p.z)
+## Il marche sur ce qui est là ; au-dessus du vide, il marche quand même
+func _appui(p: Vector3, dt: float) -> float:
+	var s := Danger.sol(p.x, p.z)
+	var but := s
+	if s < maison.y - 40.0:
+		but = clampf(joueur.global_position.y if joueur else maison.y, maison.y - 6.0, maison.y + haut_vide)
+	if not _y_su or dt > 5.0:
+		_y = but
+		_y_su = true
+	_y = lerpf(_y, but, 1.0 - exp(-dt * 7.0))
+	return _y
 
 
 ## Bondit jusqu'à b en « duree » secondes

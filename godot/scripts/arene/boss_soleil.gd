@@ -8,7 +8,7 @@ extends BossDuel
 ##   un grand coup laisse à peine debout ; en Cauchemar, il tue
 ##   ses propres coups le blessent : esquive au dernier moment, ou promène ses soleils noirs jusqu'à lui (« contrejour », « traque »)
 ## Rien d'injuste : tout est annoncé, tout se pare. Le décor (ArenaSoleil) change à chaque tableau.
-## La durée tient au « seau » : les dégâts y passent au compte-gouttes, quelle que soit la force du héros (_encaisser).
+## La durée tient au « seau » : les dégâts y passent au compte-gouttes, quelle que soit la force du héros (BossDuel.debit).
 
 const PHASES := [
 	{"nom": "aube", "sous": 1.0, "tempo": 1.18},
@@ -27,7 +27,6 @@ const ACTES := [
 ]
 const OR := Color(1.0, 0.8, 0.3)
 const DUREE := 1800.0                    # secondes : le temps qu'il faut, au mieux, pour vider sa vie
-const SEAU := 6.0                        # secondes de dégâts qu'on peut lui mettre d'un coup
 const SOIN := 0.0016                     # part de sa vie qu'il reprend à chaque coup porté
 const RETOUR := 0.0016                   # part de sa vie que lui coûte un de ses coups, esquivé au dernier moment
 
@@ -35,13 +34,10 @@ var heure := 0                           # la phase, 0 à 4
 var acte := 0                            # le tableau, 0 à 14
 var _face: ShaderMaterial
 var _lumiere: OmniLight3D
-var _seau := 0.0                         # dégâts récents, qui s'écoulent
 var _perche := 0.0
 var _perche_but := 0.0
 var _passage_t := 0.0                    # le décor change : il ne craint rien un instant
 var _petits: Array[Node3D] = []
-var _y := 0.0
-var _y_su := false
 # ce qu'il fait de tes coups
 var _garde_t := 0.0
 var _esquive_ := 0.0
@@ -167,21 +163,14 @@ func barres() -> Array:
 
 # ---------------------------------------------------------------- encaisser
 
-## Ce qui passe vraiment : le seau se remplit, et se vide de pv_max / DUREE par seconde. Une bombe n'en prend que la moitié.
-func _encaisser(d: float) -> float:
-	var plein := pv_max / DUREE * SEAU * (2.5 if _ouvert_t > 0.0 else 1.0)
-	var passe := minf(d, maxf(plein - _seau, 0.0) * 0.5)
-	_seau += passe
-	return passe
+func debit() -> float:
+	return pv_max / DUREE
 
-
-var _brut := 0.0
 
 func _fragilite() -> float:
 	if _passage_t > 0.0 or _absent or _contre_t > 0.0 or _brut <= 0.0:
 		return 0.0
-	var tout := _brut * force * faiblesse()
-	return _encaisser(tout) / maxf(tout, 0.001)
+	return _part_qui_passe(2.5 if _ouvert_t > 0.0 else 1.0)
 
 
 func enrager() -> void:
@@ -482,15 +471,11 @@ func esquivee(h: Node3D, p: Vector3) -> void:
 ## Un grand coup laisse à peine debout ; en Cauchemar, il tue. Le reste fait très mal aussi.
 func frapper(k: float, d: Vector3) -> void:
 	var avant := _degats
-	var c := _combat()
 	if joueur is Heros and (joueur as Heros).intouchable():      # il est passé au travers, sur l'élan
 		_dash_vu = 0.0
 		esquivee(joueur, joueur.global_position)
 		return
-	if c:
-		var dif := clampi(int(Qualite.o.difficulte), 0, 3)
-		var part: float = [0.55, 0.88, 0.97, 1.08][dif] if k >= 1.1 else [0.18, 0.3, 0.4, 0.5][dif]
-		_degats = maxf(_degats, (c.pv_max * part + c.bouclier_pv) / k / (0.85 if c.a("batisseur") else 1.0))
+	_degats = _cruaute(k)
 	super(k, d)
 	_degats = avant
 
@@ -544,23 +529,10 @@ func _distance() -> float:
 	return 2.5 * _g
 
 
-## Il marche sur ce qui est là ; au-dessus du vide, il marche quand même
-func _appui(p: Vector3, dt: float) -> float:
-	var s := Danger.sol(p.x, p.z)
-	var but := s
-	if s < maison.y - 40.0:
-		but = clampf(joueur.global_position.y if joueur else maison.y, maison.y - 6.0, maison.y + (34.0 if acte in [3, 4, 5, 9] else 14.0))
-	if not _y_su or dt > 5.0:
-		_y = but
-		_y_su = true
-	_y = lerpf(_y, but, 1.0 - exp(-dt * 7.0))
-	return _y
-
-
 func _deplacer(dt: float) -> void:
 	_surveiller(dt)
 	_passage_t = maxf(_passage_t - dt, 0.0)
-	_seau = maxf(_seau - pv_max / DUREE * dt, 0.0)
+	haut_vide = 34.0 if acte in [3, 4, 5, 9] else 14.0
 	_perche = lerpf(_perche, _perche_but, 1.0 - exp(-dt * 5.0))
 	super(dt)
 	global_position.y += _perche

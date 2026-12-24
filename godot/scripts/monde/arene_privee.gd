@@ -5,6 +5,8 @@ extends Node3D
 ## le combat ne commence qu'en franchissant le cercle. À l'entrée, on peut aussi renoncer.
 ## Chaque arène (sous-classe) bâtit son décor, donne son sol, sa lumière et son boss.
 
+const CHUTE := 0.5                       # part de la vie perdue en tombant de l'arène
+
 static var dedans: Arene = null          # l'arène où se trouve le héros
 static var actives := true               # faux : les boss du monde se battent sur place (à plusieurs, et dans certains bancs d'essai)
 static var _seuils := {}                 # boss -> [dernier passage (ms), on y est déjà allé]
@@ -17,6 +19,9 @@ var id := ""
 var rayon := 24.0                        # on ne sort pas de ce cercle
 var essais := 0
 var etat := "attente"                    # attente (à l'entrée), combat, gagne
+var sol_: Morceaux                       # son sol, quand il est en morceaux
+var reve: EffetReve
+var chutes := 0
 var _retour := Vector3.ZERO
 var _yaw := 0.0
 var _etait_bas := false
@@ -266,6 +271,22 @@ func _gagne() -> void:
 func _repecher(h: Vector3) -> void:
 	heros.global_position = Vector3(h.x, sol(h.x, h.z) + 0.4, h.z)
 	heros.velocity = Vector3.ZERO
+
+
+## Remis debout en p, contre la moitié de sa vie (sans jamais tuer)
+func _ramener(p: Vector3) -> void:
+	heros.global_position = p
+	heros.velocity = Vector3.ZERO
+	heros.arreter_tout()
+	heros.sans_lissage()
+	heros.pivot_cam.global_position = p + Vector3.UP * 1.55
+	if etat == "combat" and not monde.combat.invincible:
+		monde.combat.pv = maxf(monde.combat.pv - monde.combat.pv_max * CHUTE, 1.0)
+		monde.combat._sans_coup = 1.0
+	monde.combat._invuln = 1.6
+	if reve:
+		reve.coup({"inverse": 0.7, "tranches": 0.6}, 0.35)
+	Bruits.jouer(heros, "sonnette", p, 0.6, 0.0)
 
 
 ## Hauteur de référence du sol, pour peindre les alertes quand il est en morceaux

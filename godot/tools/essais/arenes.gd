@@ -330,7 +330,7 @@ func soleil_b():
 	v("à l'ombre, on ne brûle pas", c._sans_coup > 3.0); await att(1.5)
 	calme(b); b._riposte_r = 99.0; b._ouvert_t = 0.0; b._garde_t = 1.0; var p0 = b.pv; b.subir(100.0, Vector3.ZERO, b.milieu()); v("il pare", b.pv == p0 and b.pares > 0); b._garde_t = 0.0
 	b._esquive_ = 1.0; b.subir(100.0, Vector3.ZERO, b.milieu()); v("il esquive", b.pv == p0); b._esquive_ = 0.0
-	b._renvoi_r = 0.0; b._avaler(Color.RED); b.subir(100.0, Vector3.ZERO, b.milieu()); await att(1.4); var t = b.get_tree().get_nodes_in_group("menace").filter(func(x): return x is Danger.Tir and x.has_meta("echanges")); if OS.has_environment("BAVARD"): print("  avalé : pv %s, %d tirs, n %d, %s, contre %.1f absent %s" % [b.pv == p0, t.size(), b._avale_n, b.action, b._contre_t, b._absent])
+	b.global_position = a.centre() - (h.global_position - a.centre()).slide(Vector3.UP).normalized() * 6.0; b._renvoi_r = 0.0; b._avaler(Color.RED); b.subir(100.0, Vector3.ZERO, b.milieu()); await att(1.4); var t = b.get_tree().get_nodes_in_group("menace").filter(func(x): return x is Danger.Tir and x.has_meta("echanges")); if OS.has_environment("BAVARD"): print("  avalé : pv %s, %d tirs, n %d, %s, contre %.1f absent %s" % [b.pv == p0, t.size(), b._avale_n, b.action, b._contre_t, b._absent])
 	v("un sort avalé revient", b.pv == p0 and t.size() == 1 and t[0].degats > b._degats)
 	h.global_position = a.centre() + Vector3(0, 0.1, 12); b.global_position = a.centre(); b._attente = 99.0; var nn = c.parades_nettes
 	if t.size(): t[0].global_position = h.global_position + Vector3(0, 0.9, -5); t[0].v = Vector3(0, 0, 15); await att(0.12); c._invuln = 0.0; c.parer()

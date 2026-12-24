@@ -34,10 +34,7 @@ const R1 := 17.0
 const R2 := 27.0
 const MEUBLES := ["lit", "table", "livre", "livre_2", "porte", "porte_2", "reveil"]
 
-var sol_: Morceaux
-var reve: EffetReve
 var num := 0                             # le tableau en cours
-var chutes := 0
 var _ciel: ShaderMaterial
 var _jour := 0.0
 var _but := 0.0
@@ -853,19 +850,9 @@ func _refuge(h: Vector3) -> Vector3:
 
 
 func _ramener(p: Vector3) -> void:
-	heros.global_position = p
-	heros.velocity = Vector3.ZERO
-	heros.arreter_tout()
-	heros.sans_lissage()
-	heros.pivot_cam.global_position = p + Vector3.UP * 1.55
-	if etat == "combat" and not monde.combat.invincible:
-		monde.combat.pv = maxf(monde.combat.pv - monde.combat.pv_max * ArenaReve.CHUTE, 1.0)
-		monde.combat._sans_coup = 1.0
-		if is_instance_valid(boss):
-			(boss as BossSoleil)._pv_vu = monde.combat.pv
-	monde.combat._invuln = 1.6
-	reve.coup({"inverse": 0.7, "tranches": 0.6}, 0.35)
-	Bruits.jouer(heros, "sonnette", p, 0.6, 0.0)
+	super(p)
+	if is_instance_valid(boss):              # ce n'est pas lui qui t'a blessé : ça ne le soigne pas
+		(boss as BossSoleil)._pv_vu = monde.combat.pv
 
 
 ## Le grappin est prêté par le combat : les toits et la Tour en ont besoin

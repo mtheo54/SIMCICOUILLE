@@ -671,6 +671,7 @@ func entrer_face() -> void:
 	Reseau.zone(-1)                        # on y va toujours seul
 	rondes.vider()
 	chez_lune = true
+	monde.interface.invite = ""
 	Danger.face = true
 	face.visible = true
 	face.noir = 0.0

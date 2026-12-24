@@ -33,10 +33,10 @@ const FICHES_BAS := {
 	"dragon": {"geant": 3.2, "lourd": 1.35, "nom": "Tetsuryū", "titre": "Le dragon d'acier", "niveau": 20, "pv": 2700.0, "vitesse": 16.0, "degats": 27.0, "taille": [1.4, 3.0], "xp": 3600.0,
 		"couleur": Color(0.5, 0.35, 1.0), "attaques": {}},
 	# le boss secret : chez lui, quand on porte sa lanterne (Tournee, Envers.regarder)
-	"lune": {"geant": 3.2, "lourd": 1.0, "nom": "Monsieur Lune", "titre": "Il ne dormait pas", "niveau": 25, "pv": 3000.0, "vitesse": 12.0, "degats": 26.0, "taille": [2.0, 6.0], "xp": 6000.0,
+	"lune": {"geant": 3.2, "lourd": 1.0, "nom": "Monsieur Lune", "titre": "Il ne dormait pas", "niveau": 25, "pv": 3000.0, "vitesse": 12.0, "degats": 19.0, "taille": [2.0, 6.0], "xp": 6000.0,
 		"couleur": Color(0.82, 0.86, 0.98), "attaques": {}},
 	# la fin de l'histoire (Trame), dans une arène à part (ArenaReveil)
-	"reveil": {"geant": 1.9, "lourd": 1.0, "nom": "Le Réveil", "titre": "Celui qui sonne depuis cent ans", "niveau": 22, "pv": 2500.0, "vitesse": 5.0, "degats": 25.0, "taille": [1.6, 3.4], "xp": 5000.0,
+	"reveil": {"geant": 1.9, "lourd": 1.0, "nom": "Le Réveil", "titre": "Celui qui sonne depuis cent ans", "niveau": 22, "pv": 8000.0, "vitesse": 8.0, "degats": 25.0, "taille": [1.6, 3.4], "xp": 5000.0,
 		"couleur": Color(1.0, 0.42, 0.16), "attaques": {}},
 	# le deuxième secret (Cadran), dans son arène (ArenaSoleil)
 	"soleil": {"geant": 2.5, "lourd": 1.0, "nom": "Monsieur Soleil", "titre": "Il ne s'est jamais couché", "niveau": 32, "pv": 60000.0, "vitesse": 11.0, "degats": 27.0, "taille": [1.1, 5.0], "xp": 12000.0,
