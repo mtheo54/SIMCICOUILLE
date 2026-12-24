@@ -30,7 +30,7 @@ func scenario():
 	for id in ids:
 		var i = 0; c.duo = [id, "magicien" if id != "magicien" else "artiste"]; c.niveaux_spe = [6, 6]; c.calculer_stats(true); t.jauges.clear(); c.bouclier_pv = 0.0
 		place(); h.yaw_cam = PI; h._cap = 0.0; var l = await bande(); place(); h.yaw_cam = PI; await att(0.4); total = 0.0; c.pv = c.pv_max * (0.5 if id == "medecin" else 1.0); var pv0 = c.pv
-		c._invuln = 99.0 if id != "medecin" else 0.0
+		c._invuln = 99.0                                 # immobile au milieu d'une bande, il finirait par tomber
 		c.vise_force = l[1].global_position + Vector3.UP * 0.5
 		var parti = t.lancer(i); await get_tree().physics_frame
 		var etat = {"force": t.force, "conc": t.concentre, "cache": t.cache, "bouclier": c.bouclier_pv, "primes": l.filter(func(x): return x.prime).size()}
@@ -50,7 +50,7 @@ func scenario():
 			"policier": bien = bien and sonnes >= 2
 			"entrepreneur": bien = bien and etat.primes == 3
 			"artiste": bien = bien and leurres >= 2 and total > 0.0 and l.all(func(x): return x.joueur == h)
-			"medecin": bien = bien and soin > 0.0
+			"medecin": bien = bien and soin > c.pv_max * 0.2
 			_: bien = bien and total > 0.0
 		v("%s : %s (%d dégâts en 11 s ; sonnés %d, leurrés %d, encore en chasse %d, soin %d)" % [id, Talents.LISTE[id][0], total, sonnes, leurres, chasse, soin], bien)
 	print("  dégâts : ", bilan)

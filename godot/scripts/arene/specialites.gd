@@ -13,7 +13,7 @@ const NIVEAU_MAX := 20
 
 ## pv / mana : gain par niveau ; vitesse : multiplicateur de course ; affinites : éléments des runes
 const LISTE := {
-	"magicien": {"nom": "Magicien", "pv": 3.0, "mana": 12.0, "couleur": Color(0.62, 0.42, 1.0), "affinites": ["feu", "glace", "terre", "vent", "lumiere", "vide", "arcane", "lune"], "passif": "+50 % de mana, tous les sorts 30 % plus puissants"},
+	"magicien": {"nom": "Magicien", "pv": 3.0, "mana": 12.0, "couleur": Color(0.62, 0.42, 1.0), "affinites": ["feu", "glace", "terre", "vent", "lumiere", "vide", "arcane", "lune"], "passif": "+50 % de mana, sorts 30 % plus puissants (×2 pour les plus petits)"},
 	"scientifique": {"nom": "Scientifique", "pv": 4.0, "mana": 9.0, "couleur": Color(0.3, 0.85, 1.0), "affinites": ["foudre", "sang"], "passif": "surcharge −25 %, sorts à deux éléments +15 %"},
 	"ingenieur": {"nom": "Ingénieur", "pv": 5.0, "mana": 5.0, "couleur": Color(1.0, 0.62, 0.2), "affinites": ["foudre"], "passif": "incantations 25 % plus courtes"},
 	"batisseur": {"nom": "Bâtisseur", "pv": 7.0, "mana": 3.0, "couleur": Color(0.82, 0.62, 0.38), "affinites": ["terre"], "passif": "dégâts reçus −15 %, murs et boucliers 40 % plus longs"},

@@ -9,13 +9,13 @@ extends Node3D
 const PALIERS := {5: "recharge 25 % plus courte", 10: "moitié plus fort", 15: "deux charges"}
 ## nom, ce qu'il fait (une phrase), secondes de recharge
 const LISTE := {
-	"magicien": ["Concentration", "Tes trois prochains sorts partent d'un geste, sans mana, et frappent deux fois plus fort.", 22.0],
+	"magicien": ["Concentration", "Une onde repousse les ennemis, puis tes trois prochains sorts sont instantanés, sans mana, et deux fois plus forts.", 18.0],
 	"scientifique": ["Bobine", "Pendant 7 s, des arcs électriques sautent de toi vers tout ce qui approche.", 20.0],
 	"ingenieur": ["Tourelle", "Pose une tourelle qui tire toute seule sur les ennemis pendant 16 s.", 20.0],
 	"batisseur": ["Rempart", "Un mur sort de terre, soulève les ennemis et arrête les tirs ; tu gagnes une armure.", 16.0],
 	"combattant": ["Cri de guerre", "Les ennemis proches chancellent ; pendant 8 s tu frappes 35 % plus fort et tu encaisses 30 % de moins.", 20.0],
 	"pilote": ["Bombardement", "Un drone largue une ligne de six bombes devant toi.", 18.0],
-	"medecin": ["Dôme de soin", "Pendant 8 s, une zone te soigne, te protège à moitié et ralentit les ennemis qui y entrent.", 24.0],
+	"medecin": ["Dôme de soin", "Pendant 8 s, une zone te soigne, te protège à moitié et ralentit les ennemis qui y entrent.", 20.0],
 	"hors_la_loi": ["Fumigène", "Tu disparais 5 s : les ennemis te perdent, et ton prochain coup fait le triple.", 18.0],
 	"policier": ["Grenade éblouissante", "Sonne tout le monde 3 s dans un grand rayon ; les ennemis touchés prennent 30 % de dégâts en plus.", 18.0],
 	"entrepreneur": ["Contrat", "Met à prix les trois ennemis les plus forts : 50 % de dégâts en plus sur eux, et le triple d'expérience.", 18.0],
@@ -210,6 +210,12 @@ func _devant(d: float, cote := 0.0) -> Vector3:
 func _magicien(p: float) -> bool:
 	concentre = 3
 	concentre_t = 10.0
+	# l'onde lui fait la place de lancer : il est le plus fragile une fois encerclé
+	var o := heros.global_position
+	Vfx.onde(sorts, o + Vector3.UP * 0.5, Color(0.62, 0.42, 1.0), 7.0, 0.4)
+	for c in _ennemis(o, 6.5):
+		_sonner(c, 1.4)
+		sorts.toucher(c, 30.0 * p, _plat((c as Node3D).global_position - o) * 10.0 + Vector3.UP * 3.0)
 	magie.eclats_visuels(heros.global_position + Vector3.UP, Color(0.72, 0.5, 1.0), 14, 2.5)
 	magie.cercle_runes(heros.global_position, 3.0, Color(0.62, 0.42, 1.0), 2.0)
 	Bruits.jouer(heros, "incante", heros.global_position, 1.8)
@@ -346,12 +352,12 @@ func _tic_dome(dt: float) -> void:
 		return
 	_dome_t = 0.5
 	if heros.global_position.distance_to(_dome_c) < 5.8:
-		combat.soigner(combat.pv_max * (0.022 if niveau("medecin") < 10 else 0.033))
+		combat.soigner(combat.pv_max * (0.028 if niveau("medecin") < 10 else 0.04))
 	for c in _ennemis(_dome_c + Vector3.UP, 5.5):
 		(c as Cible).affaiblir(1.25, 1.0)
 		if not c is Boss:
 			(c as Cible)._gel = maxf((c as Cible)._gel, 0.14)      # il patauge
-		sorts.toucher(c, 2.4 * _dome_p, Vector3.ZERO)
+		sorts.toucher(c, 4.0 * _dome_p, Vector3.ZERO)
 	Vfx.gerbe(sorts, _dome_c + Vector3.UP * 0.5, "magie", 14, 2.6, Color(0.5, 1.0, 0.6))
 
 

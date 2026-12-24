@@ -551,6 +551,8 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 - Rochers, souches, troncs couchés et cristaux ont l'enveloppe exacte de leur modèle (`EXACTS`) ; les arbres, une capsule de la taille du tronc (`SOLIDES`).
 - Bancs : `murs` (ce qu'on voit contre ce qui bloque, par rayons), `bute` (le héros marche contre chaque genre d'objet), `balade` (vues à hauteur d'homme, au hasard ou aux points donnés par `LIEUX`).
 
+**Réglages de fin de nuit (24/12/2026)** : le magicien est la classe des sorts à distance. Ses petits sorts sont doublés au rang 1 et l'avantage redescend à ×1,3 au rang 5 (`combat.gd`) ; sa Concentration repousse aussi les ennemis proches. Le dôme du médecin soigne davantage et revient plus vite. `tools/essais/duel.gd` compare les classes : à relancer en mêlée, avec `TIR=1`, puis avec `GRANDS=1 TIR=1`, car le classement change du tout au tout selon les sorts. Une gelée de mission qui se divise ajoute ses moitiés à la troupe (`missions.gd`, `renfort`).
+
 ## Mode développeur
 Accueil, « MODE DÉVELOPPEUR » : le monde de la partie en cours (ou un nouveau), avec accès à tout. `Partie.dev` est vrai ; `Partie.ecrire` ne fait alors rien,
 la sauvegarde ne change pas d'un octet. Le jeu en ligne n'y est pas proposé. Démarrage direct : `godot --path godot -- --dev`.

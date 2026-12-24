@@ -473,7 +473,8 @@ func _declencher() -> void:
 		r.puissance = float(r.puissance) * 1.5
 	r.puissance = float(r.puissance) * talents.consommer() * (1.0 - lassitude(String(base.nom)))
 	if a("magicien"):
-		r.puissance = float(r.puissance) * 1.3
+		# ses petits sorts sont les plus renforcés : ×2 au rang 1, puis de moins en moins, ×1,3 dès le rang 5
+		r.puissance = float(r.puissance) * maxf(2.0 - 0.175 * (int(base.niveau) - 1), 1.3)
 	if a("scientifique") and (base.elements as Array).size() >= 2:
 		r.puissance = float(r.puissance) * 1.15
 	if a("artiste") and _varie != "" and _varie != String(base.nom):

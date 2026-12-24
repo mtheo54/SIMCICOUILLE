@@ -22,7 +22,7 @@ Chaque niveau de chaque spécialité ajoute de la vie (PV) et de la mana :
 
 | Spécialité | PV par niveau | Mana par niveau | Bonus |
 |---|---|---|---|
-| Magicien | +3 | +12 | +50 % de mana, sorts 30 % plus puissants |
+| Magicien | +3 | +12 | +50 % de mana, sorts 30 % plus puissants (×2 au rang 1, ×1,3 dès le rang 5) |
 | Scientifique | +4 | +9 | |
 | Ingénieur | +5 | +5 | |
 | Bâtisseur | +7 | +3 | |
