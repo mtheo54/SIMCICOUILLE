@@ -17,6 +17,8 @@ static var face := false                 # vrai chez Monsieur Lune
 
 
 static func sol(x: float, z: float) -> float:
+	if Arene.dedans:
+		return Arene.dedans.sol(x, z)
 	if face:
 		return FaceCachee.sol(x, z)
 	if ville:

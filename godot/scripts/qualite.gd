@@ -72,7 +72,7 @@ const DEFAUTS := {
 	"fenetre": 1, "resolution": 3, "ecran": 0, "synchro": 1, "ips_max": 0, "luminosite": 1.0, "contraste": 1.0, "saturation": 1.0,
 	"volume": 0.8, "musique": 0.8, "effets": 1.0, "interface": 0.8, "voix": 1.0, "intro_vue": false, "muet_fond": true,
 	"sensibilite": 1.0, "sens_manette": 1.0, "inverser_y": false, "vibrations": true,
-	"secousses": 1.0, "arret_image": true, "chiffres": true, "apercu": true, "epaule": 0, "distance_cam": 4.6, "afficher_ips": true, "boussole": true,
+	"secousses": 1.0, "arret_image": true, "chiffres": true, "apercu": true, "epaule": 0, "distance_cam": 4.6, "afficher_ips": true, "boussole": true, "fil_or": true,
 	"difficulte": 1,
 	"taille_hud": 1.0, "flashs": true, "distorsion": 1.0, "fremissement": true, "couleurs": 0,
 }

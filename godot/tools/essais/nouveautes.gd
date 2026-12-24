@@ -11,6 +11,7 @@ func _vers(q: Vector3, plonge := -0.15) -> void:
 func scenario() -> void:
 	d = m.dialogue
 	g = m.habitants
+	m.trame.n = Trame.CHAPITRES.size()
 	mi = m.missions
 	await att(0.6)
 	c.niveaux_spe = [8, 8]

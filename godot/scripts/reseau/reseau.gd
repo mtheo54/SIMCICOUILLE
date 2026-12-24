@@ -343,7 +343,7 @@ func partir() -> void:
 func _zone_actuelle() -> int:
 	if monde == null:
 		return 0
-	return (-1 if monde.envers.chez_lune else 1) if monde.en_bas else 0
+	return (-1 if monde.envers.chez_lune or Arene.dedans else 1) if monde.en_bas else 0
 
 
 ## Le héros change de monde (Monde.basculer_dessous) ou part seul sur la face cachée (−1)

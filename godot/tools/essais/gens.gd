@@ -68,6 +68,7 @@ func prendre(id: String) -> void:
 
 
 func scenario() -> void:
+	m.trame.n = Trame.CHAPITRES.size()         # l'histoire principale a son propre banc (trame)
 	d = m.dialogue
 	g = m.habitants
 	mi = m.missions

@@ -35,6 +35,9 @@ const FICHES_BAS := {
 	# le boss secret : chez lui, quand on porte sa lanterne (Tournee, Envers.regarder)
 	"lune": {"geant": 3.2, "lourd": 1.0, "nom": "Monsieur Lune", "titre": "Il ne dormait pas", "niveau": 25, "pv": 3000.0, "vitesse": 12.0, "degats": 26.0, "taille": [2.0, 6.0], "xp": 6000.0,
 		"couleur": Color(0.82, 0.86, 0.98), "attaques": {}},
+	# la fin de l'histoire (Trame), dans une arène à part (ArenaReveil)
+	"reveil": {"geant": 1.9, "lourd": 1.0, "nom": "Le Réveil", "titre": "Celui qui sonne depuis cent ans", "niveau": 22, "pv": 2500.0, "vitesse": 5.0, "degats": 25.0, "taille": [1.6, 3.4], "xp": 5000.0,
+		"couleur": Color(1.0, 0.42, 0.16), "attaques": {}},
 }
 const COUCHE_CAMERA := 1 << 14            # la caméra bute contre le corps des géants au lieu d'y entrer
 const VUE := 62.0                        # distance à laquelle il se réveille
@@ -70,6 +73,8 @@ static func creer(esp: String) -> Boss:
 			return BossColosse.new()
 		"lune":
 			return BossLune.new()
+		"reveil":
+			return BossReveil.new()
 		"ryu", "ver", "dragon":
 			return BossChaine.new()
 		"hydre":

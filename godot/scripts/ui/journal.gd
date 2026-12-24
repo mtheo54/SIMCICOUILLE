@@ -1,6 +1,7 @@
 class_name Journal
 extends Control
 ## Le journal de quêtes (J), aussi ouvert par le tableau de la place du marché, où l'on accepte les quêtes.
+## Première page : l'histoire principale (Trame), chapitre par chapitre. Puis les quêtes secondaires et les missions.
 ## Cinq avis à gauche (et le carnet de Monsieur Lune), l'avis choisi à droite : histoire, étapes, récompense.
 
 const NOIR := Decoupe.NOIR
@@ -13,7 +14,8 @@ var _t := 0.0
 var _avis: Array[Button] = []
 var _bouton: Button
 var _carnet: Button
-var page := 0                            # 0 : les cinq quêtes ; 1 : missions et renommée
+const PAGES := [2, 0, 1]
+var page := 0                            # 2 : l'histoire ; 0 : les cinq quêtes secondaires ; 1 : missions et renommée
 
 
 func _ready() -> void:
@@ -85,7 +87,7 @@ func _vide() -> Button:
 
 func ouvrir(tableau := false) -> void:
 	au_tableau = tableau
-	_tourner(0 if tableau or monde.missions.active == null or (monde.quetes as Quetes).suivi >= 0 else 1)
+	_tourner(0 if tableau else 2)
 	visible = true
 	_t = 0.0
 	Reseau.pause(true)
@@ -96,7 +98,8 @@ func ouvrir(tableau := false) -> void:
 		for i in range(Quetes.LISTE.size() - 1, -1, -1):
 			if not q.acceptee(i) and q.permise(i):
 				choix = i
-	_avis[choix].grab_focus()
+	if page == 0:
+		_avis[choix].grab_focus()
 
 
 func _tourner(p: int) -> void:
@@ -141,12 +144,13 @@ func _input(e: InputEvent) -> void:
 	if not visible or _t < 0.1:
 		return
 	var tourne: bool = (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_LEFT, KEY_RIGHT, KEY_TAB, KEY_A, KEY_D]) or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT])
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Rect2(1000, 6, 580, 62).has_point(e.position):
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Rect2(760, 6, 830, 62).has_point(e.position):
 		tourne = true
 	if tourne and not au_tableau:
 		ThemeOnirique.son(self, 640.0)
 		_t = 0.11
-		_tourner(1 - page)
+		var recule: bool = (e is InputEventKey and e.physical_keycode in [KEY_LEFT, KEY_A]) or (e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_LEFT])
+		_tourner(PAGES[posmod(PAGES.find(page) + (-1 if recule else 1), 3)])
 		get_viewport().set_input_as_handled()
 		return
 	var ferme: bool = Touches.appui(e, "journal") or (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B)
@@ -154,7 +158,7 @@ func _input(e: InputEvent) -> void:
 		fermer()
 		get_viewport().set_input_as_handled()
 	elif Touches.appui(e, "agir"):
-		if page == 1:
+		if page != 0:
 			pass
 		elif _carnet.has_focus():
 			_ouvrir_carnet()
@@ -223,9 +227,56 @@ func _onglets(vp: Vector2) -> void:
 	if au_tableau:
 		return
 	var x := vp.x - 60.0
-	for k in [1, 0]:
+	for k in [1, 0, 2]:
 		var on: bool = page == k
-		x -= Decoupe.etiquette(self, Vector2(x, 52), ["QUÊTES", "MISSIONS ET RENOMMÉE"][k], 27 if on else 23, NOIR if on else Color(BLANC, 0.75), BLANC if on else NOIR, 1.0, 21 + k, _pas() if on else 0, Missions.OR if on else Color.TRANSPARENT) + 22.0
+		x -= Decoupe.etiquette(self, Vector2(x, 52), ["QUÊTES SECONDAIRES", "MISSIONS ET RENOMMÉE", "HISTOIRE"][k], 27 if on else 23, NOIR if on else Color(BLANC, 0.75), BLANC if on else NOIR, 1.0, 21 + k, _pas() if on else 0, Missions.OR if on else Color.TRANSPARENT) + 20.0
+
+
+## L'histoire : le fil et ses nœuds à gauche, le chapitre en cours à droite
+func _page_histoire(vp: Vector2) -> void:
+	var t: Trame = monde.trame
+	var gras := ThemeOnirique.gras()
+	var c := Trame.OR
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(0.04, 0.03, 0.1, 0.8))
+	draw_colored_polygon(PackedVector2Array([Vector2(640, -10), Vector2(1010, -10), Vector2(780, vp.y + 10), Vector2(410, vp.y + 10)]), Color(c, 0.4))
+	draw_set_transform(Vector2(50, 130), -0.045)
+	Decoupe.etiquette(self, Vector2.ZERO, "LE FIL D'OR", 64, NOIR, BLANC, 0.0, 7, _pas(), c)
+	draw_set_transform(Vector2.ZERO)
+	var pas := minf((vp.y - 240.0) / Trame.CHAPITRES.size(), 43.0)
+	var noeuds := PackedVector2Array()
+	for i in Trame.CHAPITRES.size():
+		noeuds.append(Vector2(86 + sin(i * 1.9) * 14.0, 190.0 + i * pas))
+	draw_polyline(noeuds, Color(NOIR, 0.9), 9.0, true)
+	draw_polyline(noeuds, Color(c, 0.22), 4.0, true)
+	if t.n > 0:
+		draw_polyline(noeuds.slice(0, mini(t.n + 1, noeuds.size())), c, 5.0, true)
+	for i in Trame.CHAPITRES.size():
+		var p := noeuds[i]
+		var fait := i < t.n
+		var ici := i == t.n
+		draw_circle(p, 15.0 if ici else 10.0, NOIR)
+		draw_circle(p, (11.0 + sin(_t * 4.0) * 1.5) if ici else 6.5, c if fait or ici else Color(0.4, 0.38, 0.45))
+		var titre := String(Trame.CHAPITRES[i].titre) if i <= t.n else "? ? ?"
+		if ici:
+			Decoupe.etiquette(self, p + Vector2(34, 9), titre.to_upper(), 27, NOIR, BLANC, 0.0, 400 + i, _pas(), c)
+		else:
+			draw_string(gras, p + Vector2(30, 8), titre, HORIZONTAL_ALIGNMENT_LEFT, 440, 22, Color(BLANC, 0.85 if fait else 0.35))
+	var x := 690.0
+	var l := 850.0
+	Decoupe.piece(self, Decoupe.froisser(PackedVector2Array([Vector2(x + 14, 92), Vector2(x + l + 10, 80), Vector2(x + l - 6, 840), Vector2(x - 8, 828)]), 88, 6.0), BLANC, NOIR, 5.0, c, Vector2(16, 16))
+	var ch: Dictionary = Trame.CHAPITRES[mini(t.n, Trame.CHAPITRES.size() - 1)]
+	Decoupe.etiquette(self, Vector2(x + 46, 142), "ACTE %d   %s" % [ch.acte, Trame.ACTES[ch.acte]], 22, BLANC, NOIR, 0.0, 420)
+	draw_string(gras, Vector2(x + 48, 212), String(ch.titre).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, l - 90, 56, NOIR)
+	draw_multiline_string(ThemeOnirique.normal(), Vector2(x + 48, 262), ch.texte, HORIZONTAL_ALIGNMENT_LEFT, l - 100, 28, 6, Color(NOIR, 0.85))
+	if not t.finie() and ch.but != "":
+		draw_string(gras, Vector2(x + 48, 470), "MAINTENANT", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(NOIR, 0.55))
+		draw_multiline_string(gras, Vector2(x + 48, 508), t.consigne(), HORIZONTAL_ALIGNMENT_LEFT, l - 100, 32, 2, NOIR)
+		var niv := t.niveau_conseille()
+		if niv > 0:
+			Decoupe.etiquette(self, Vector2(x + 46, 600), "NIVEAU CONSEILLÉ %d     TON NIVEAU %d" % [niv, monde.combat.niveau_heros()], 24, NOIR, c if monde.combat.niveau_heros() >= niv - 2 else Color(1.0, 0.55, 0.45), 0.0, 421)
+	draw_multiline_string(ThemeOnirique.normal(), Vector2(x + 48, 700), "Va où tu veux, dans l'ordre que tu veux : le pays ne se ferme jamais. Le fil d'or, lui, mène toujours à la suite de l'histoire, jusqu'à sa fin.", HORIZONTAL_ALIGNMENT_LEFT, l - 110, 22, 4, Color(NOIR, 0.6))
+	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 26), "%s OU %s : FERMER     %s : QUÊTES SECONDAIRES" % [Touches.nom("journal"), Touches.retour(), "LB / RB" if Touches.manette else "TAB"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
+	_onglets(vp)
 
 
 func _page_missions(vp: Vector2) -> void:
@@ -296,7 +347,7 @@ func _page_missions(vp: Vector2) -> void:
 		k += 1
 	if m.contrat > 0:
 		Decoupe.etiquette(self, Vector2(x + l - 60, 822), "CONTRATS DE BERTHE : %d" % m.contrat, 20, BLANC, NOIR, 1.0, 99)
-	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 26), "%s OU %s : FERMER     %s : QUÊTES" % [Touches.nom("journal"), Touches.retour(), "LB / RB" if Touches.manette else "TAB"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
+	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 26), "%s OU %s : FERMER     %s : HISTOIRE" % [Touches.nom("journal"), Touches.retour(), "LB / RB" if Touches.manette else "TAB"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
 	_onglets(vp)
 
 
@@ -304,6 +355,9 @@ func _draw() -> void:
 	var vp := get_viewport_rect().size
 	if page == 1:
 		_page_missions(vp)
+		return
+	if page == 2:
+		_page_histoire(vp)
 		return
 	var q := monde.quetes as Quetes
 	var d: Dictionary = Quetes.LISTE[choix]

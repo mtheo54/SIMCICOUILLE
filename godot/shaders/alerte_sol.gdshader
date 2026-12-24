@@ -10,6 +10,7 @@ uniform float vif = 0.0;          // 1 : c'est le moment de parer
 uniform float taille = 3.0;       // rayon du cercle, ou longueur du couloir
 uniform float large = 1.0;        // demi-largeur du couloir
 uniform bool couloir = false;
+uniform float trou = 0.0;         // part du rayon laissée libre au milieu (une couronne)
 uniform vec3 centre;
 uniform vec2 sens = vec2(0.0, 1.0);
 uniform vec2 pente = vec2(0.0);   // pente du sol autour du centre
@@ -30,11 +31,12 @@ void fragment() {
 	} else {
 		r = length(d) / taille;
 		t = atan(d.y, d.x) / 6.2832;
-		if (r > 1.0) discard;
+		if (r > 1.0 || r < trou) discard;
 	}
 	m = 0.03 / taille;
 	float limite = smoothstep(1.0 - 0.09 / taille - m, 1.0 - 0.09 / taille, r);
 	if (couloir) limite = max(limite, smoothstep(large - 0.12, large - 0.08, t));
+	if (trou > 0.0) limite = max(limite, 1.0 - smoothstep(trou + 0.09 / taille, trou + 0.09 / taille + m, r));
 	float ep = mix(0.12, 0.5, k) / taille;
 	float front = smoothstep(k - ep - m, k - ep, r) * (1.0 - smoothstep(k, k + m, r));
 	float plein = step(r, k) * mix(0.12, 0.34, k);

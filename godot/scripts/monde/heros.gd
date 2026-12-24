@@ -2101,6 +2101,7 @@ func _genoux(k: float) -> void:
 
 
 var face_boss := false
+var recul_boss := 6.0                      # de combien la caméra recule face à un boss (moins s'il est à taille d'homme)
 var _champ_boss := 0.0
 
 
@@ -2177,7 +2178,7 @@ func _camera(dt: float) -> void:
 	pivot_cam.global_basis = _grav_cam * Basis.from_euler(Vector3(pitch_cam, yaw_cam, 0))
 	# en combat, la caméra passe à l'épaule (le viseur est dégagé) et recule pendant les grands sorts
 	var recul := 0.28 * _geste_rang * _geste_u if _geste != "" and not _geste_lache else 0.0
-	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + 6.0 * _champ_boss + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * (0.02 if dessous else 0.08), 1.0 - exp(-dt * 3.0))
+	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + recul_boss * _champ_boss + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * (0.02 if dessous else 0.08), 1.0 - exp(-dt * 3.0))
 	cam.fov = lerpf(cam.fov, float(Qualite.o.champ_vision) + 6.0 * _champ_boss + (clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6 if Qualite.o.fov_vitesse else 0.0), 1.0 - exp(-dt * 5.0))
 	_degager(dt)
 	_secousse = maxf(_secousse - dt * 1.5, 0.0)

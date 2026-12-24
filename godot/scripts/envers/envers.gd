@@ -491,6 +491,8 @@ func _invites() -> void:
 			t = "%s : %s" % [Touches.nom("agir"), "REMONTER AU VILLAGE" if a.vers == "village" else "RETOURNER EN HAUT DE LA VILLE"]
 	if _a_la_lunette():
 		t = "%s : REGARDER LA LUNE" % Touches.nom("agir")
+	if t == "":
+		t = monde.trame.invite()
 	var tr := route.invite(to_local(heros.global_position))
 	if tr == "" and t == "":
 		t = monde.habitants.invite()

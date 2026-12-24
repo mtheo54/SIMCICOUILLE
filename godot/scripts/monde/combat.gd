@@ -62,6 +62,7 @@ var _boule: MeshInstance3D             # l'astre qui grossit dans la main
 var _boule_l: OmniLight3D
 var _boule_f: Flammes.Boule            # la même en flammes, pour les sorts de feu
 var _lentille := {}
+var trame: Trame
 var quetes: Quetes
 var missions: Missions
 var boss_vaincus := {}                  # boss déjà battus -> nombre de fois (le premier donne le grappin)
@@ -173,7 +174,7 @@ func etat_partie() -> Dictionary:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
 	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme,
-		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {},
+		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {}, "trame": trame.etat() if trame else {},
 		"etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
 
@@ -1019,7 +1020,7 @@ func _tomber() -> void:
 	surcharge = 0.0
 	_invuln = 4.7
 	heros.tomber()
-	arene.message("Tu t'es effondré." if heros.dessous else "Tu t'es effondré. Retour sur la place de la ville.", Color(1, 0.55, 0.45))
+	arene.message("Encore." if Arene.dedans else "Tu t'es effondré." if heros.dessous else "Tu t'es effondré. Retour sur la place de la ville.", Color(1, 0.55, 0.45))
 	sauver()
 
 

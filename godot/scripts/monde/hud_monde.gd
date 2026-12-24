@@ -183,6 +183,7 @@ func _draw() -> void:
 			_boussole(vp)
 		_lieu(vp)
 	_epreuve(vp)
+	_trame(vp)
 	_quete(vp)
 	_tournee(vp)
 	_mission(vp)
@@ -562,6 +563,12 @@ func _barre_boss(vp: Vector2, b: Boss) -> void:
 	Decoupe.etiquette(self, Vector2(w + 6, -6), "NIV %d" % b.niveau, 24, NOIR, c, 1.0, 59, 0)
 	if b is BossLune and (b as BossLune).berce > 0.0:
 		Decoupe.etiquette(self, Vector2(w * 0.5, 62), "IL S'ASSOUPIT : FRAPPE !", 26, NOIR, OR, 0.5, 58, _pas)
+	if b is BossDuel:                        # sa garde : une pastille s'éteint à chaque parade nette
+		for i in BossDuel.GARDE:
+			var o := Vector2(w - 14 - i * 26, 60)
+			var plein := i >= (b as BossDuel).garde
+			draw_colored_polygon(PackedVector2Array([o + Vector2(0, -11), o + Vector2(11, 0), o + Vector2(0, 11), o + Vector2(-11, 0)]), NOIR)
+			draw_colored_polygon(PackedVector2Array([o + Vector2(0, -7), o + Vector2(7, 0), o + Vector2(0, 7), o + Vector2(-7, 0)]), OR if plein else Color(1, 1, 1, 0.15))
 	if b.action == "repos":
 		Decoupe.etiquette(self, Vector2(w * 0.5, 62), "ÉPUISÉ : FRAPPE !", 26, NOIR, OR, 0.5, 58, _pas)
 	_droit()
@@ -622,6 +629,7 @@ func _boussole(vp: Vector2) -> void:
 			var eb := angle_difference(0.0, atan2(r.x - h.x, h.z - r.z) + heros.yaw_cam)
 			if absf(eb) < 1.15:
 				_crane(c + Vector2(eb / 1.15 * demi, -3), 9.0, Boss.FICHES[id].couleur)
+	_boussole_trame(c, demi, h)
 	# où mène la quête suivie : une flèche au bord si c'est derrière soi
 	var v: Vector3 = monde.quetes.cible()
 	if v != Vector3.INF:
@@ -684,7 +692,7 @@ func _quete(vp: Vector2) -> void:
 		if _annonce_2 != "":
 			Decoupe.etiquette(self, Vector2(30, 52), _annonce_2, 34, BLANC, NOIR, 0.5, 92, _pas)
 		_droit()
-	if q.pres_du_tableau():
+	if q.pres_du_tableau() and not Arene.dedans:
 		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.64), -0.02)
 		Decoupe.etiquette(self, Vector2.ZERO, "%s : LIRE LES AVIS" % Touches.nom("agir"), 32, NOIR, BLANC, 0.5, 93, _pas, OR)
 		_droit()
@@ -697,7 +705,7 @@ func _quete(vp: Vector2) -> void:
 		return
 	var c: Color = Quetes.COULEURS[i]
 	var d: Dictionary = Quetes.LISTE[i]
-	draw_set_transform(Vector2(30, 62), -0.03)
+	draw_set_transform(Vector2(30, 62 + _sous_trame()), -0.03)
 	Decoupe.etiquette(self, Vector2.ZERO, String(d.titre).to_upper(), 31, NOIR, BLANC, 0.0, 95 + i, _pas, c)
 	var t := "Le sceau est brisé : trouve le sanctuaire"
 	var n := 0
@@ -709,6 +717,82 @@ func _quete(vp: Vector2) -> void:
 	if n > 1:
 		Decoupe.etiquette(self, Vector2(6 + l + 4, 36), "%d/%d" % [q.compte(i), n], 21, NOIR, c, 0.0, 99 + i, 0)
 	_droit()
+
+
+## Le nœud du fil d'or : le signe de l'histoire principale, partout le même
+func _noeud(p: Vector2, r: float, c: Color) -> void:
+	draw_arc(p + Vector2(-r * 0.42, 0), r * 0.52, 0, TAU, 20, c, r * 0.3, true)
+	draw_arc(p + Vector2(r * 0.42, 0), r * 0.52, 0, TAU, 20, c, r * 0.3, true)
+
+
+func _sous_trame() -> float:
+	return 0.0 if monde.trame.ligne().is_empty() or Arene.dedans else 86.0
+
+
+## L'histoire : chapitre en cours, consigne, niveau conseillé ; et le but à l'écran
+func _trame(vp: Vector2) -> void:
+	var t: Trame = monde.trame
+	var l := t.ligne()
+	if l.is_empty() or Arene.dedans or (monde.en_bas and (monde.envers.chez_lune or monde.envers.occupe)):
+		return
+	draw_set_transform(Vector2(30, 62), -0.03)
+	draw_colored_polygon(Decoupe.froisser(Decoupe.biais(Vector2(0, -27), 44, 36, 7), 330, 2.0), NOIR)
+	_noeud(Vector2(24, -9), 12.0, Trame.OR)
+	Decoupe.etiquette(self, Vector2(56, 0), String(l[0]).to_upper(), 31, NOIR, Trame.OR, 0.0, 331, _pas, BLANC)
+	var w := Decoupe.etiquette(self, Vector2(6, 36), l[1], 21, BLANC, Color(NOIR, 0.9), 0.0, 332, 0)
+	var n := t.niveau_conseille()
+	if n > 0:
+		Decoupe.etiquette(self, Vector2(10 + w, 36), "NIV %d" % n, 21, NOIR, Trame.OR if monde.combat.niveau_heros() >= n - 2 else Color(1.0, 0.5, 0.4), 0.0, 333, 0)
+	_droit()
+	var v := t.cible()
+	var cam := get_viewport().get_camera_3d()
+	if v == Vector3.INF or cam == null or heros.face_boss:
+		return
+	var d := v.distance_to(heros.global_position)
+	var haut := v + Vector3.UP * 3.4
+	if d < 9.0 or cam.is_position_behind(haut):
+		return                                 # derrière soi : c'est le fil et la boussole qui le disent
+	var p := (cam.unproject_position(haut) / _ech).clamp(Vector2(70, 130), vp - Vector2(70, 220))
+	_losange(p, 20, NOIR)
+	_losange(p, 15.5, Trame.OR)
+	_noeud(p, 8.0, NOIR)
+	Decoupe.etiquette(self, p + Vector2(0, 44), "%d M" % roundi(d), 19, NOIR, Trame.OR, 0.5, 334, 0)
+
+
+func _boussole_trame(c: Vector2, demi: float, h: Vector3) -> void:
+	var v: Vector3 = monde.trame.cible()
+	if v == Vector3.INF:
+		return
+	var a := angle_difference(0.0, atan2(v.x - h.x, h.z - v.z) + heros.yaw_cam)
+	var p := c + Vector2(clampf(a / 1.15, -1.0, 1.0) * demi, -3)
+	if absf(a) > 1.15:
+		var s := signf(a)
+		p.x += s * 22.0
+		draw_colored_polygon(PackedVector2Array([p + Vector2(s * 19, 0), p + Vector2(-s * 10, -17), p + Vector2(-s * 10, 17)]), NOIR)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(s * 14, 0), p + Vector2(-s * 7, -12), p + Vector2(-s * 7, 12)]), Trame.OR)
+	else:
+		_losange(p, 17, NOIR)
+		_losange(p, 13, Trame.OR)
+		_noeud(p, 6.5, NOIR)
+
+
+func _but_trame(sur: Callable, bas: bool) -> void:
+	var v: Vector3 = monde.trame.cible()
+	if v == Vector3.INF:
+		return
+	var p: Vector2 = sur.call(monde.envers.to_local(v) if bas else v)
+	# le chemin que suit le fil, puis son nœud
+	var l: PackedVector3Array = monde.trame.fil.chemin
+	var pts := PackedVector2Array()
+	for i in range(monde.trame.fil._ici, l.size(), 5):
+		pts.append(sur.call(monde.envers.to_local(l[i]) if bas else l[i]))
+	if pts.size() > 1:
+		draw_polyline(pts, NOIR, 6.0, true)
+		draw_polyline(pts, Trame.OR, 3.0, true)
+	var b := sin(_t * 4.0) * 2.0
+	_losange(p, 18.0 + b, NOIR)
+	_losange(p, 14.0 + b, Trame.OR)
+	_noeud(p, 7.5, NOIR)
 
 
 ## Les habitants : leur nom de près, et de plus loin un signe s'ils ont quelque chose à dire
@@ -738,10 +822,12 @@ func _habitants(vp: Vector2) -> void:
 		if s != "":
 			var q := p + Vector2(0, (-46.0 if d < 13.0 else -14.0) + sin(_t * 3.0) * 3.0)
 			var k := clampf(1.25 - d / 90.0, 0.55, 1.0)
-			var fond: Color = {"!": OR, "?": Color(0.55, 1.0, 0.65), "R": Color(0.75, 0.65, 1.0)}[s]
+			var fond: Color = {"!": OR, "?": Color(0.55, 1.0, 0.65), "R": Color(0.75, 0.65, 1.0), "F": Trame.OR}[s]
 			_losange(q, 21.0 * k, NOIR)
 			_losange(q, 16.5 * k, fond)
-			if s == "R":
+			if s == "F":
+				_noeud(q, 11.0 * k, NOIR)
+			elif s == "R":
 				draw_circle(q + Vector2(-1, 0) * k, 7.5 * k, NOIR)
 				draw_circle(q + Vector2(2.5, -2) * k, 6.0 * k, fond)
 			else:
@@ -752,9 +838,9 @@ func _habitants(vp: Vector2) -> void:
 func _mission(vp: Vector2) -> void:
 	var m: Missions = monde.missions
 	var l := m.ligne()
-	if l.is_empty() or (monde.en_bas and monde.envers.chez_lune):
+	if l.is_empty() or (monde.en_bas and monde.envers.chez_lune) or Arene.dedans:
 		return
-	var y := 62.0
+	var y := 62.0 + _sous_trame()
 	if not monde.en_bas and monde.quetes.suivi >= 0 and monde.quetes.acceptee(monde.quetes.suivi):
 		y += 86.0
 	if not monde.tournee.ligne().is_empty():
@@ -796,17 +882,17 @@ func _tournee(vp: Vector2) -> void:
 	var t: Tournee = monde.tournee
 	var c := Tournee.BLEU
 	var l := t.ligne()
-	if not l.is_empty():
+	if not l.is_empty() and not Arene.dedans:
 		var q: Quetes = monde.quetes
 		var bas: bool = not monde.en_bas and q.suivi >= 0 and q.acceptee(q.suivi)
-		draw_set_transform(Vector2(30, 148 if bas else 62), -0.03)
+		draw_set_transform(Vector2(30, (148 if bas else 62) + _sous_trame()), -0.03)
 		Decoupe.etiquette(self, Vector2.ZERO, String(l[0]).to_upper(), 31, BLANC, Color(0.1, 0.15, 0.42), 0.0, 101, _pas, c)
 		var w := Decoupe.etiquette(self, Vector2(6, 36), l[1], 21, BLANC, Color(NOIR, 0.9), 0.0, 102, 0)
 		if l[2] != "":
 			Decoupe.etiquette(self, Vector2(10 + w, 36), l[2], 21, NOIR, c, 0.0, 103, 0)
 		if l[3] >= 0.0:
 			var urgent: bool = t.n == 2 and float(l[3]) < 0.25 and fmod(_t * 4.0, 1.0) < 0.5
-			draw_set_transform(Vector2(36, 208 if bas else 122), -0.03)
+			draw_set_transform(Vector2(36, (208 if bas else 122) + _sous_trame()), -0.03)
 			_jauge(300, 14, l[3], BLANC if urgent else Tournee.OR, 104)
 		_droit()
 	if combat.dons.has("veilleuse"):
@@ -814,7 +900,7 @@ func _tournee(vp: Vector2) -> void:
 	if combat.dons.has("reste") and combat.reste_t <= 0.0:
 		draw_circle(Vector2(560, vp.y - 128), 6.0, NOIR)
 		draw_circle(Vector2(560, vp.y - 128), 4.0, c)
-	if monde.en_bas and not monde.envers.chez_lune:
+	if monde.en_bas and not monde.envers.chez_lune and not Arene.dedans:
 		var v := t.cible()
 		var cam := get_viewport().get_camera_3d()
 		if v != Vector3.INF and cam and not cam.is_position_behind(v):
@@ -870,7 +956,7 @@ func _trajet(vp: Vector2) -> void:
 ## Le monde à l'envers : la pente dessinée sur la droite avec ses quartiers, éclats ramassés, chrono de descente, vitesse
 func _envers(vp: Vector2) -> void:
 	var e: Envers = monde.envers
-	if not e.construit or e.occupe or e.chez_lune:
+	if not e.construit or e.occupe or e.chez_lune or Arene.dedans:
 		return
 	_radar(vp, e)
 	Decoupe.etiquette(self, Vector2(vp.x - 40, vp.y * 0.2 + 226), Plan.LIEUX[e.quartier][1], 19, NOIR, BLANC, 1.0, 150, 0)
@@ -970,6 +1056,7 @@ func _carte_dessous(vp: Vector2) -> void:
 	for i in e.circuits.size():
 		var c: RouteSkate = e.circuits[i]
 		Decoupe.etiquette(self, sur.call(c.piste.pos[0]) + Vector2(24 if i == 0 else -24, 34), c.nom, 14, NOIR, OR, 0.0 if i == 0 else 1.0, 220, 0)
+	_but_trame(sur, true)
 	for h: Habitant in monde.habitants.gens.values():
 		if h.bas and (e.visites.has(int(h.fiche.zone)) or int(h.fiche.zone) == 0):
 			var pg: Vector2 = sur.call(e.to_local(h.global_position))
@@ -1158,6 +1245,7 @@ func _carte(vp: Vector2) -> void:
 		var pv: Vector2 = sur.call(v)
 		draw_circle(pv, 9.0 + absf(sin(_t * 3.0)) * 5.0, NOIR)
 		draw_circle(pv, 6.0 + absf(sin(_t * 3.0)) * 5.0, OR if q.suivi < 0 else Quetes.COULEURS[q.suivi])
+	_but_trame(sur, false)
 	for ami in Reseau.compagnons.values():
 		if ami.visible:
 			var pa: Vector2 = sur.call(ami.global_position)

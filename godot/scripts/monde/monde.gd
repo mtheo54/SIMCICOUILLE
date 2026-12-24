@@ -111,6 +111,7 @@ var habitants: Habitants
 var missions: Missions
 var tournee: Tournee                    # les services de nuit de Monsieur Lune
 var carnet: Carnet
+var trame: Trame                        # l'histoire principale et son fil d'or
 var porte_bleue: Node3D
 var reverberes: Array[Node3D] = []
 var lieux_nuit := {}                   # tom, rosalie, baptiste (et leur façade)
@@ -238,6 +239,7 @@ func construire(graine: int) -> void:
 	elif en_bas:
 		envers.sortir()
 	tournee.preparer()
+	trame.preparer()
 	envers.gare = _poste
 	_poste.preparer(heros, "envers", true)
 	print("monde construit en %d ms" % (Time.get_ticks_msec() - t0))
@@ -316,6 +318,9 @@ func _combat() -> void:
 	add_child(tournee)
 	tournee.carnet = carnet
 	tournee.preparer_partie(self, Partie.reprise.get("tournee", {}))
+	trame = Trame.new()
+	add_child(trame)
+	trame.preparer_partie(self, Partie.reprise.get("trame", {}))
 	Partie.reprise = {}
 
 
@@ -1519,6 +1524,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		construire(randi() % 100000)
 	elif envers and envers.occupe:
 		return
+	elif Arene.dedans and Touches.appui(e, "agir"):
+		Arene.dedans.agir()
+	elif Arene.dedans and (Touches.appui(e, "carte") or Touches.appui(e, "libre")):
+		return
 	elif Touches.appui(e, "libre"):
 		basculer_libre()
 	elif Touches.appui(e, "carte"):
@@ -1534,6 +1543,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		journal.ouvrir(quetes.pres_du_tableau())
 	elif not libre and combat.parade and e is InputEventJoypadButton and Touches.appui(e, "agir"):
 		combat.talents.lancer(1)             # garde tenue : le bouton d'action devient le second talent
+	elif not libre and Touches.appui(e, "agir") and trame.agir():
+		pass
 	elif not libre and Touches.appui(e, "agir") and envers.agir():
 		pass
 	elif not libre and Touches.appui(e, "agir") and tournee.agir():
