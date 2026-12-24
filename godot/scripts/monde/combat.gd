@@ -670,7 +670,7 @@ func parer() -> void:
 	_interrompre()
 	parade = true
 	_parade_t = 0.0
-	_parade_fenetre = PARADE_NETTE if _parade_repos <= 0.0 else 0.08
+	_parade_fenetre = PARADE_NETTE if _parade_repos <= 0.0 else 0.12
 	_parade_repos = PARADE_REPOS
 	_faire_face()
 	Bruits.jouer(heros, "lame", heros.global_position + Vector3.UP, 1.5, -6.0)
@@ -739,6 +739,9 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 	if not propre and (_invuln > 0.0 or heros.intouchable()):
 		if degats > 0.0 and heros.intouchable():
 			_nuit_blanche()
+		if parade and degats > 0.0 and _parade_t <= _parade_fenetre:
+			_parade_t = 0.0                  # le reste d'une rafale : la fenêtre se prolonge tant qu'il tient sa garde
+			_parade_repos = 0.0
 		return false
 	if parade and not propre and degats > 0.0:
 		if _parade_t <= _parade_fenetre:

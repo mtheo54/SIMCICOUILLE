@@ -38,9 +38,10 @@ func essai(esp):
 			else: vu = t if vu < 0 or calme > 0.7 else vu; calme = 0.0
 			if mode == 1:
 				if not c.parade and not l.is_empty() and l[0][2] < 0.2: c.parer(); lache = t + 0.35
-				elif c.parade and t > lache: c.parade = false
+				elif c.parade and t > lache and (l.is_empty() or l[0][2] > 0.45): c.parade = false
 			if c.pv < pv - 0.01:
 				if mode == 0: coups.append(snappedf(t - vu, 0.01) if vu >= 0 else -1.0)
+				elif c.parade: pass                          # arrêté aux deux tiers par la garde
 				else: recus += 1; if OS.has_environment("MANQUES"): print("    reçu : garde levée ", c.parade, " depuis ", snappedf(c._parade_t, 0.01), " fenêtre ", c._parade_fenetre, " alertes ", l.map(func(x): return snappedf(x[2], 0.01)), " numéro ", g.get("_en_numero"), " u ", snappedf(g._nt / maxf(g._nd, 0.01), 0.01) if g is Monstre else 0, " perdu ", snappedf(pv - c.pv, 0.1))
 			c.pv = c.pv_max; pv = c.pv; c.reste_t = 99.0
 			if mode == 1 and g.get("_etourdi") > 1.0: sonne = 1

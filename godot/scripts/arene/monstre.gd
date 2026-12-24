@@ -303,6 +303,8 @@ func commencer_numero() -> void:
 		var l: Array = ALERTES[espece]
 		var t := maxf(float(l[0]) * _nd, ELAN_MIN)
 		var o := {"tient": func() -> bool: return _en_numero, "rayon": float(l[1]) * (0.65 if petit else 1.0), "reste": 0.12}
+		if espece == "cactus":
+			o["onde"] = 9.5
 		if l.size() > 2:
 			o.merge({"longueur": l[2], "large": l[3], "avance": _vitesse * float(l[4]), "reste": 0.6, "sens": func() -> Vector3: return _dir}, true)
 		Alerte.prevenir(self, t, o)
@@ -572,7 +574,7 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 			if passe.call(0.55) or passe.call(0.82):
 				var dec := 0.0 if avant < 0.6 else PI / 10.0
 				if avant < 0.6:
-					Alerte.prevenir(self, 0.27 * _nd, {"rayon": 2.2, "tient": func() -> bool: return _en_numero, "reste": 0.12})
+					Alerte.prevenir(self, 0.27 * _nd, {"rayon": 2.2, "onde": 9.5, "tient": func() -> bool: return _en_numero, "reste": 0.12})
 				Bruits.jouer(self, "lame", global_position, 1.4)
 				pantin.impact(0.4)
 				for i in 10:
@@ -586,7 +588,7 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 				(pantin.pieces["tete"] as Node3D).visible = false
 				tt.transform = Transform3D.IDENTITY
 				var but := joueur.global_position if joueur else p0 + _dir * 6.0
-				var duree := clampf(p0.distance_to(but) / 11.0, 0.45, 1.3)
+				var duree := clampf(p0.distance_to(but) / 11.0, 0.65, 1.3)
 				Danger.tir(get_parent(), p0, Danger.cloche(p0, but + Vector3.UP * 0.4, duree), _degats * 1.2, joueur, Color(0.75, 0.92, 1.0),
 					{"modele": tt, "gravite": 18.0, "rayon": 0.9, "taille": 0.25, "force": 7.0, "fin": func(q: Vector3): Vfx.gerbe(get_parent(), q, "glace", 26, 0.9, Color(0.8, 0.95, 1.0))})
 				Bruits.jouer(self, "lame", global_position, 0.8)
