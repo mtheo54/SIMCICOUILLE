@@ -13,6 +13,7 @@ var _t := 0.0
 var _avis: Array[Button] = []
 var _bouton: Button
 var _carnet: Button
+var page := 0                            # 0 : les cinq quêtes ; 1 : missions et renommée
 
 
 func _ready() -> void:
@@ -84,6 +85,7 @@ func _vide() -> Button:
 
 func ouvrir(tableau := false) -> void:
 	au_tableau = tableau
+	_tourner(0 if tableau or monde.missions.active == null or (monde.quetes as Quetes).suivi >= 0 else 1)
 	visible = true
 	_t = 0.0
 	Reseau.pause(true)
@@ -95,6 +97,14 @@ func ouvrir(tableau := false) -> void:
 			if not q.acceptee(i) and q.permise(i):
 				choix = i
 	_avis[choix].grab_focus()
+
+
+func _tourner(p: int) -> void:
+	page = p
+	for b in _avis + ([_carnet, _bouton] as Array[Button]):
+		b.visible = p == 0
+	if p == 0 and visible:
+		_avis[choix].grab_focus()
 
 
 func fermer() -> void:
@@ -111,7 +121,7 @@ func _action() -> Array:
 	if not q.acceptee(choix):
 		if not q.permise(choix):
 			return ["NIVEAU %d REQUIS" % Quetes.LISTE[choix].niveau, false]
-		return ["ACCEPTER", true] if au_tableau else ["À PRENDRE AU TABLEAU", false]
+		return ["ACCEPTER", true] if au_tableau else ["AU TABLEAU, OU CHEZ %s" % String(Paroles.GENS.values().filter(func(g): return g.get("quete", -1) == choix)[0].nom).to_upper(), false]
 	return ["SUIVIE", false] if q.suivi == choix else ["SUIVRE", true]
 
 
@@ -130,12 +140,23 @@ func _agir() -> void:
 func _input(e: InputEvent) -> void:
 	if not visible or _t < 0.1:
 		return
+	var tourne: bool = (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_LEFT, KEY_RIGHT, KEY_TAB, KEY_A, KEY_D]) or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT])
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Rect2(1000, 6, 580, 62).has_point(e.position):
+		tourne = true
+	if tourne and not au_tableau:
+		ThemeOnirique.son(self, 640.0)
+		_t = 0.11
+		_tourner(1 - page)
+		get_viewport().set_input_as_handled()
+		return
 	var ferme: bool = Touches.appui(e, "journal") or (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B)
 	if ferme:
 		fermer()
 		get_viewport().set_input_as_handled()
 	elif Touches.appui(e, "agir"):
-		if _carnet.has_focus():
+		if page == 1:
+			pass
+		elif _carnet.has_focus():
 			_ouvrir_carnet()
 		else:
 			_agir()
@@ -197,8 +218,93 @@ func _dessiner_bouton() -> void:
 	_bouton.draw_string(ThemeOnirique.gras(), Vector2(0, 45), ("%s   (%s)" % [a[0], Touches.nom("agir")]) if a[1] else a[0], HORIZONTAL_ALIGNMENT_CENTER, 484, 34, NOIR if on else Color(BLANC, 1.0 if a[1] else 0.8))
 
 
+## Les deux onglets, en haut à droite
+func _onglets(vp: Vector2) -> void:
+	if au_tableau:
+		return
+	var x := vp.x - 60.0
+	for k in [1, 0]:
+		var on: bool = page == k
+		x -= Decoupe.etiquette(self, Vector2(x, 52), ["QUÊTES", "MISSIONS ET RENOMMÉE"][k], 27 if on else 23, NOIR if on else Color(BLANC, 0.75), BLANC if on else NOIR, 1.0, 21 + k, _pas() if on else 0, Missions.OR if on else Color.TRANSPARENT) + 22.0
+
+
+func _page_missions(vp: Vector2) -> void:
+	var m: Missions = monde.missions
+	var gras := ThemeOnirique.gras()
+	var c := Missions.OR
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(0.04, 0.03, 0.1, 0.8))
+	draw_colored_polygon(PackedVector2Array([Vector2(640, -10), Vector2(1010, -10), Vector2(780, vp.y + 10), Vector2(410, vp.y + 10)]), Color(c, 0.4))
+	draw_set_transform(Vector2(50, 130), -0.045)
+	Decoupe.etiquette(self, Vector2.ZERO, "RENOMMÉE", 64, NOIR, BLANC, 0.0, 7, _pas(), c)
+	draw_set_transform(Vector2.ZERO)
+	# à gauche : les rangs et ce qu'ils donnent
+	var r := m.rang()
+	for i in Missions.RANGS.size():
+		var g: Array = Missions.RANGS[i]
+		var y := 176.0 + i * 80.0
+		var on := i == r
+		var a := 1.0 - pow(1.0 - clampf(_t * 4.0 - i * 0.1, 0.0, 1.0), 3.0)
+		var p := Vector2(56 + (18 if on else 0) - (1.0 - a) * 700.0, y)
+		Decoupe.piece(self, Decoupe.froisser(Decoupe.biais(p, 500, 70, 12), 60 + i, 3.0, _pas() if on else 0), BLANC if on else Color(NOIR, 0.92 if i < r else 0.7), NOIR if on else Color(c, 0.8 if i < r else 0.25), 3.0, c if on else Color.TRANSPARENT, Vector2(10, 9))
+		var encre := NOIR if on else Color(BLANC, 1.0 if i < r else 0.45)
+		draw_string(gras, p + Vector2(84, 32), String(g[1]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 390, 26, encre)
+		draw_string(ThemeOnirique.normal(), p + Vector2(84, 57), String(g[2]) if g[2] != "" else "Personne ne connaît encore ton nom", HORIZONTAL_ALIGNMENT_LEFT, 390, 20, Color(encre, encre.a * 0.8))
+		draw_string(gras, p + Vector2(12, 46), str(g[0]), HORIZONTAL_ALIGNMENT_CENTER, 62, 32, c if not on else NOIR)
+	var x := 690.0
+	var l := 850.0
+	Decoupe.piece(self, Decoupe.froisser(PackedVector2Array([Vector2(x + 14, 92), Vector2(x + l + 10, 80), Vector2(x + l - 6, 840), Vector2(x - 8, 828)]), 88, 6.0), BLANC, NOIR, 5.0, c, Vector2(16, 16))
+	# la mission en cours
+	var li := m.ligne()
+	if li.is_empty():
+		draw_string(gras, Vector2(x + 48, 158), "PAS DE MISSION EN COURS", HORIZONTAL_ALIGNMENT_LEFT, l - 90, 44, NOIR)
+		draw_multiline_string(ThemeOnirique.normal(), Vector2(x + 48, 200), "Un losange doré flotte au-dessus de ceux qui ont quelque chose à demander.", HORIZONTAL_ALIGNMENT_LEFT, l - 100, 24, 3, Color(NOIR, 0.75))
+	else:
+		draw_string(gras, Vector2(x + 48, 158), String(li[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, l - 90, 46, NOIR)
+		Decoupe.etiquette(self, Vector2(x + 46, 200), "POUR %s" % String(Paroles.GENS[m.active.qui].nom).to_upper(), 22, BLANC, NOIR, 0.0, 45)
+		draw_multiline_string(ThemeOnirique.normal(), Vector2(x + 48, 240), "%s%s" % [li[1], "   (%d sur %d)" % [li[2], li[3]] if int(li[3]) > 1 else ""], HORIZONTAL_ALIGNMENT_LEFT, l - 100, 26, 2, Color(NOIR, 0.85))
+	# les gens : missions faites, rêves rendus
+	draw_string(gras, Vector2(x + 48, 318), "CEUX QUI COMPTENT SUR TOI", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(NOIR, 0.6))
+	var k := 0
+	for id in Paroles.GENS:
+		var f: Dictionary = Paroles.GENS[id]
+		var n := 0
+		var fait := 0
+		for q in Paroles.MISSIONS:
+			if q.qui == id:
+				n += 1
+				fait += int(m.faites.has(q.id))
+		if n == 0:
+			continue
+		var p := Vector2(x + 48 + (k % 3) * 256.0, 340.0 + (k / 3) * 60.0)
+		draw_colored_polygon(Decoupe.froisser(Decoupe.biais(p, 240, 50, 8), 70 + k, 2.0), Color(f.couleur, 0.3 if fait < n else 0.75))
+		draw_string(gras, p + Vector2(18, 24), String(f.nom).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 160, 21, NOIR)
+		draw_string(ThemeOnirique.normal(), p + Vector2(16, 43), String(f.metier), HORIZONTAL_ALIGNMENT_LEFT, 170, 16, Color(NOIR, 0.65))
+		draw_string(gras, p + Vector2(160, 34), "%d/%d" % [fait, n], HORIZONTAL_ALIGNMENT_RIGHT, 66, 26, NOIR)
+		k += 1
+	var y2 := 340.0 + ceilf(k / 3.0) * 60.0 + 34.0
+	draw_string(gras, Vector2(x + 48, y2), "RÊVES RENDUS EN BAS   %d / %d     (vie +%d %%)" % [m.reves.size(), Paroles.REVES.size(), 3 * m.reves.size()], HORIZONTAL_ALIGNMENT_LEFT, l - 100, 26, Color(NOIR, 0.6))
+	k = 0
+	for id in Paroles.GENS:
+		var f: Dictionary = Paroles.GENS[id]
+		if not f.has("reve"):
+			continue
+		var rendu: bool = m.reves.has(f.reve)
+		var battu: bool = monde.combat.boss_vaincus.has(f.reve)
+		var p := Vector2(x + 48 + (k % 3) * 256.0, y2 + 16.0 + (k / 3) * 50.0)
+		draw_colored_polygon(Decoupe.froisser(Decoupe.biais(p, 240, 42, 8), 90 + k, 2.0), Color(f.couleur, 0.75) if rendu else Color(NOIR, 0.2 if battu else 0.1))
+		draw_string(gras, p + Vector2(18, 28), (Paroles.REVES[f.reve].titre as String).to_upper() if battu else "???", HORIZONTAL_ALIGNMENT_LEFT, 214, 17, Color(NOIR, 1.0 if battu else 0.5))
+		k += 1
+	if m.contrat > 0:
+		Decoupe.etiquette(self, Vector2(x + l - 60, 822), "CONTRATS DE BERTHE : %d" % m.contrat, 20, BLANC, NOIR, 1.0, 99)
+	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 26), "%s OU %s : FERMER     %s : QUÊTES" % [Touches.nom("journal"), Touches.retour(), "LB / RB" if Touches.manette else "TAB"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
+	_onglets(vp)
+
+
 func _draw() -> void:
 	var vp := get_viewport_rect().size
+	if page == 1:
+		_page_missions(vp)
+		return
 	var q := monde.quetes as Quetes
 	var d: Dictionary = Quetes.LISTE[choix]
 	var c: Color = Quetes.COULEURS[choix]
@@ -238,4 +344,5 @@ func _draw() -> void:
 	draw_string(gras, Vector2(x + 48, ry - 26), "RÉCOMPENSE", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(NOIR, 0.6))
 	draw_string(gras, Vector2(x + 48, ry + 8), "Un sanctuaire", HORIZONTAL_ALIGNMENT_LEFT, 280, 28, NOIR)
 	draw_string(gras, Vector2(x + 48, ry + 40), (String(d.sort) if q.finie(choix) else "et son parchemin secret"), HORIZONTAL_ALIGNMENT_LEFT, 270, 24, Color(NOIR, 0.75))
-	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 26), "%s OU %s : FERMER" % [Touches.nom("journal"), Touches.retour()], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
+	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 26), "%s OU %s : FERMER%s" % [Touches.nom("journal"), Touches.retour(), "" if au_tableau else "     %s : MISSIONS" % ("LB / RB" if Touches.manette else "TAB")], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
+	_onglets(vp)

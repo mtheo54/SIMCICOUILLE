@@ -16,6 +16,7 @@ const SORTES := {
 
 var m: Monstre
 var sorte := "colosse"
+var propre := ""                         # nom à lui (missions)
 var couleur := Color.WHITE
 var blindage := 0.0                      # « de fer » : à casser avant de toucher sa vie ; une parade nette en arrache la moitié
 var blindage_max := 1.0
@@ -206,4 +207,6 @@ func mourir() -> void:
 
 
 static func nom(cible: Monstre) -> String:
+	if cible.elite and cible.elite.propre != "":
+		return cible.elite.propre
 	return "%s %s" % [Monstre.NOMS[cible.espece], SORTES[cible.elite.sorte][0]] if cible.elite else String(Monstre.NOMS[cible.espece])

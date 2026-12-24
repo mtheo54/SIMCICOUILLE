@@ -39,7 +39,7 @@ const NUMEROS := {
 	"loup": [1.05, 2.6, 2.6, 6.5],              # bond
 	"scorpion": [2.3, 6.0, 2.5, 12.0],          # sous le sable
 	"squelette": [1.5, 5.0, 2.5, 9.5],          # bras boomerang
-	"epouvantail": [1.7, 4.5, 0.0, 5.0],        # tourniquet à faux
+	"epouvantail": [1.7, 4.5, 0.0, 3.4],        # tourniquet à faux
 	"sanglier": [2.2, 4.5, 3.0, 14.0],          # charge en ligne droite
 	"souche": [2.1, 5.0, 0.0, 13.0],            # racines sous tes pieds
 	"crapaud": [1.4, 4.0, 2.2, 9.0],            # langue qui t'attrape
@@ -56,7 +56,7 @@ const CRIS := {"gobelin": ["rire", 1.0], "champignon": ["bloup", 1.5], "oeil_vol
 const ARME := 0.7           # secondes d'élan avant un coup ordinaire : le temps de voir venir et de parer
 ## Alertes au sol des numéros qui frappent de près : espèce -> [moment du numéro où le coup part (0 à 1), rayon, ou 0 et : longueur, demi-largeur, vitesse × la sienne]
 ## (les autres lancent des projectiles ou des zones, qui s'annoncent tout seuls)
-const ALERTES := {"gobelin": [0.24, 1.8], "cactus": [0.55, 2.2], "champignon": [0.5, 2.9], "epouvantail": [0.24, 2.4], "loup": [0.28, 0.0, 7.0, 1.2, 1.9], "sanglier": [0.34, 0.0, 13.0, 1.4, 3.0],
+const ALERTES := {"gobelin": [0.24, 1.8], "cactus": [0.55, 2.2], "champignon": [0.5, 2.9], "epouvantail": [0.24, 3.5], "loup": [0.28, 0.0, 7.0, 1.2, 1.9], "sanglier": [0.34, 0.0, 13.0, 1.4, 3.0],
 	"oeil_volant": [0.33, 0.0, 9.0, 1.0, 2.3], "corbeau": [0.35, 0.0, 10.0, 1.0, 2.4], "cristallin": [0.2, 0.0, 12.0, 1.4, 4.0], "squelette": [0.3, 0.0, 9.0, 1.0, 3.0], "crapaud": [0.36, 0.0, 9.0, 0.9, 6.0]}
 const ELAN_MIN := 0.7       # un numéro laisse au moins ce temps avant son premier coup
 const DUREE_TAS := 2.4       # squelette : temps en tas d'os avant de se relever
@@ -439,7 +439,7 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 			if u > 0.14 and u < 0.45:
 				v = vers * _vitesse * (1.7 if dist > 0.7 else 0.0)
 			if passe.call(0.48):
-				Alerte.prevenir(self, 0.85, {"rayon": 2.7 * (0.65 if petit else 1.0), "tient": func() -> bool: return _en_numero, "reste": 0.1})
+				Alerte.prevenir(self, 0.85, {"rayon": 2.7 * (0.65 if petit else 1.0), "approche": _vitesse * 0.8, "tient": func() -> bool: return _en_numero, "reste": 0.1})
 				velocity.y = 8.6
 				global_position.y += 0.1
 				_vol_plane = true

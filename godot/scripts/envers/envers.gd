@@ -493,6 +493,8 @@ func _invites() -> void:
 		t = "%s : REGARDER LA LUNE" % Touches.nom("agir")
 	var tr := route.invite(to_local(heros.global_position))
 	if tr == "" and t == "":
+		t = monde.habitants.invite()
+	if tr == "" and t == "":
 		t = Reseau.course.invite()           # un ami lance une course
 	monde.interface.invite = tr if tr != "" else t
 

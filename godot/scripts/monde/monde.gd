@@ -103,6 +103,9 @@ var quetes: Quetes
 var repaires: Repaires
 var rails: Array = []                  # [a, b] : barres à glisser en skate
 var journal: Journal
+var dialogue: Dialogue
+var habitants: Habitants
+var missions: Missions
 var tournee: Tournee                    # les services de nuit de Monsieur Lune
 var carnet: Carnet
 var porte_bleue: Node3D
@@ -216,6 +219,8 @@ func construire(graine: int) -> void:
 	repaires.decorer()
 	heros.skate.rails = rails
 	quetes.preparer(self)
+	missions.preparer(self)
+	habitants.preparer(self)
 	if envers == null:
 		envers = Envers.new()
 		add_child(envers)
@@ -266,6 +271,15 @@ func _combat() -> void:
 	add_child(quetes)
 	quetes.charger(Partie.reprise.get("quetes", {}))
 	combat.quetes = quetes
+	missions = Missions.new()
+	add_child(missions)
+	missions.charger(Partie.reprise.get("missions", {}))
+	combat.missions = missions
+	combat.calculer_stats()
+	combat.pv = combat.pv_max
+	habitants = Habitants.new()
+	habitants.missions = missions
+	add_child(habitants)
 	var cl := CanvasLayer.new()
 	cl.layer = 6
 	add_child(cl)
@@ -290,6 +304,9 @@ func _combat() -> void:
 	carnet = Carnet.new()
 	carnet.monde = self
 	cl2.add_child(carnet)
+	dialogue = Dialogue.new()
+	dialogue.monde = self
+	cl2.add_child(dialogue)
 	messages = HudMonde.Messages.new()
 	cl2.add_child(messages)
 	tournee = Tournee.new()
@@ -658,6 +675,7 @@ func _ville() -> void:
 	_ascenseur()
 	poser("puits", _sol(place, 0.1), 0.3)
 	tableau = poser("tableau_quetes", _sol(place + Vector2(4.6, 6.5), 0.1), 0.45)
+	_punaiser()
 	for k in 7:
 		var a := k * TAU / 7 + 0.2
 		var q := place + Vector2(sin(a), cos(a)) * 13.0
@@ -698,6 +716,44 @@ func _ville() -> void:
 	print("ville : %d bâtiments" % _batis.size())
 
 
+## Cinq avis sur le panneau, un sceau de la couleur de chaque quête
+func _punaiser() -> void:
+	var recto := Node3D.new()
+	recto.rotation.y = PI                    # côté place
+	tableau.add_child(recto)
+	for i in 5:
+		var f := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.44 + 0.05 * (i % 3), 0.58 - 0.05 * (i % 2), 0.012)
+		f.mesh = b
+		f.material_override = Talents._mat(Color(0.97, 0.93, 0.82).darkened(0.04 * (i % 3)), 0.0, 0.0)
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		recto.add_child(f)
+		f.position = Vector3(-1.0 + i * 0.5, 1.56 + (0.1 if i % 2 else -0.06), AVIS_Z + 0.004 * i)
+		f.rotation.z = [0.07, -0.05, 0.03, -0.09, 0.05][i]
+		for l in 5:
+			var t := MeshInstance3D.new()
+			var tb := BoxMesh.new()
+			tb.size = Vector3(b.size.x * [0.62, 0.74, 0.7, 0.76, 0.4][l], 0.035 if l == 0 else 0.016, 0.004)
+			t.mesh = tb
+			t.material_override = Talents._mat(Color(0.2, 0.16, 0.2) if l == 0 else Color(0.5, 0.44, 0.42), 0.0, 0.0)
+			t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			f.add_child(t)
+			t.position = Vector3(0 if l < 4 else -b.size.x * 0.17, 0.15 - l * 0.07 - (0.03 if l else 0.0), 0.008)
+		var s := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.055
+		c.bottom_radius = 0.06
+		c.height = 0.02
+		c.radial_segments = 8
+		s.mesh = c
+		s.material_override = Talents._mat(Quetes.COULEURS[i], 0.0, 0.25)
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.add_child(s)
+		s.position = Vector3(b.size.x * 0.3, -b.size.y * 0.34, 0.012)
+		s.rotation.x = PI * 0.5
+
+
 ## La loge de Monsieur Lune : dans un coin de la ville, façade vers la place, à l'écart des rues
 func _porte_bleue(place: Vector2) -> void:
 	for d in [33.0, 37.0, 41.0, 46.0, 52.0]:
@@ -727,7 +783,7 @@ func _reverberes() -> void:
 func _lieux_de_nuit() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen.graine + 4000
-	for l in [["tom", 0, 9, 7.0, 3.0], ["baptiste", 1, 14, 16.0, 11.0], ["rosalie", 2, 40, 14.0, 6.0]]:
+	for l in [["tom", 0, 9, 7.0, 3.0], ["baptiste", 1, 14, 16.0, 11.0], ["rosalie", 2, 40, 14.0, 6.0], ["ysolde", 3, 16, 15.0, 10.0]]:
 		var route: Array = gen.routes[int(l[1]) % gen.routes.size()]
 		var mieux := Vector2.INF
 		var bord := Vector2.INF
@@ -759,6 +815,7 @@ func _lieux_de_nuit() -> void:
 
 
 ## L'ascenseur du monde à l'envers, en bordure de la place du marché
+const AVIS_Z := 0.09                     # devant la planche du panneau
 const POSTE := Vector2(-26.5, 16.5)
 
 func _ascenseur() -> void:
@@ -1452,6 +1509,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		pass
 	elif not libre and Touches.appui(e, "agir") and tournee.agir():
 		pass
+	elif not libre and Touches.appui(e, "agir") and habitants.agir():
+		get_viewport().set_input_as_handled()
 	elif not libre and Touches.appui(e, "agir") and quetes.pres_du_tableau():
 		combat.relacher()
 		journal.ouvrir(true)
@@ -1527,7 +1586,7 @@ func _process(dt: float) -> void:
 			_suivre_sol(heros.global_position)
 			_faune(dt)
 			if not envers.occupe:
-				interface.invite = "%s : DESCENDRE" % Touches.nom("agir") if _poste.pret() else tournee.invite()
+				interface.invite = "%s : DESCENDRE" % Touches.nom("agir") if _poste.pret() else (habitants.invite() if tournee.invite() == "" else tournee.invite())
 		_ambiance_musique(dt)
 		hud.text = ""
 		return

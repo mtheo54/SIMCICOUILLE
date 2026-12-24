@@ -88,6 +88,7 @@ class Anneau extends Node3D:
 	var longueur := 0.0
 	var large := 1.2
 	var avance := 0.0
+	var approche := 0.0                 # un cercle qui vient vers le héros (bond) : il menace déjà ceux qu'il va rejoindre
 	var reste := 0.0
 	var sens := Callable()
 	var tient := Callable()
@@ -177,6 +178,6 @@ class Anneau extends Node3D:
 					return []                                      # elle est passée
 				r += maxf(p.dot(_d) - 1.0, 0.0) / avance
 				total += maxf(e.dot(_d) - 1.0, 0.0) / avance
-		elif e.length() > rayon + 0.6:
+		elif e.length() > rayon + 0.6 + approche * r:
 			return []
 		return [clampf(1.0 - r / total, 0.0, 1.0), r]

@@ -123,7 +123,7 @@ func _process(dt: float) -> void:
 		if b != _biome and not monde.en_bas:
 			_biome = b
 			_biome_t = 3.5
-	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible and not monde.carnet.visible
+	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible and not monde.carnet.visible and not monde.dialogue.visible
 	_annonce_t = maxf(_annonce_t - dt, 0.0)
 	queue_redraw()
 
@@ -169,6 +169,7 @@ func _draw() -> void:
 		else:
 			_carte(vp)
 		return
+	_habitants(vp)
 	_monstres(vp)
 	_viseur(vp * 0.5)
 	_parade(vp)
@@ -184,6 +185,7 @@ func _draw() -> void:
 	_epreuve(vp)
 	_quete(vp)
 	_tournee(vp)
+	_mission(vp)
 	_skate(vp)
 
 
@@ -648,6 +650,86 @@ func _quete(vp: Vector2) -> void:
 	_droit()
 
 
+## Les habitants : leur nom de près, et de plus loin un signe s'ils ont quelque chose à dire
+func _habitants(vp: Vector2) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or monde.habitants == null:
+		return
+	var o := heros.global_position
+	for h: Habitant in monde.habitants.gens.values() + monde.habitants.passants:
+		if not h.visible or h.bas != monde.en_bas:
+			continue
+		var d := h.global_position.distance_to(o)
+		var t := h.tete()
+		if d > 70.0 or cam.is_position_behind(t):
+			continue
+		var p := cam.unproject_position(t) / _ech
+		if not Rect2(Vector2.ZERO, vp).grow(60.0).has_point(p):
+			continue
+		if h.fiche.nom == "":
+			if h.bulle_t > 0.0:
+				Decoupe.etiquette(self, p + Vector2(0, -10), h.bulle, 21, NOIR, BLANC, 0.5, 301, 0, Color(NOIR, 0.5))
+			continue
+		var c: Color = h.fiche.couleur
+		if d < 13.0:
+			Decoupe.etiquette(self, p + Vector2(0, -4), String(h.fiche.nom).to_upper(), 21, NOIR, c, 0.5, 302, 0, NOIR)
+		var s: String = monde.habitants.signe(h.id)
+		if s != "":
+			var q := p + Vector2(0, (-46.0 if d < 13.0 else -14.0) + sin(_t * 3.0) * 3.0)
+			var k := clampf(1.25 - d / 90.0, 0.55, 1.0)
+			var fond: Color = {"!": OR, "?": Color(0.55, 1.0, 0.65), "R": Color(0.75, 0.65, 1.0)}[s]
+			_losange(q, 21.0 * k, NOIR)
+			_losange(q, 16.5 * k, fond)
+			if s == "R":
+				draw_circle(q + Vector2(-1, 0) * k, 7.5 * k, NOIR)
+				draw_circle(q + Vector2(2.5, -2) * k, 6.0 * k, fond)
+			else:
+				draw_string(_gras, q + Vector2(-20, 9.0 * k), s, HORIZONTAL_ALIGNMENT_CENTER, 40, int(27 * k), NOIR)
+
+
+## La mission en cours : titre, consigne, compte, temps qui reste ; et où aller
+func _mission(vp: Vector2) -> void:
+	var m: Missions = monde.missions
+	var l := m.ligne()
+	if l.is_empty() or (monde.en_bas and monde.envers.chez_lune):
+		return
+	var y := 62.0
+	if not monde.en_bas and monde.quetes.suivi >= 0 and monde.quetes.acceptee(monde.quetes.suivi):
+		y += 86.0
+	if not monde.tournee.ligne().is_empty():
+		y += 86.0
+	var c := Missions.OR
+	draw_set_transform(Vector2(30, y), -0.03)
+	Decoupe.etiquette(self, Vector2.ZERO, String(l[0]).to_upper(), 31, NOIR, BLANC, 0.0, 310, _pas, c)
+	var w := Decoupe.etiquette(self, Vector2(6, 36), l[1], 21, BLANC, Color(NOIR, 0.9), 0.0, 311, 0)
+	if int(l[3]) > 1:
+		Decoupe.etiquette(self, Vector2(6 + w + 4, 36), "%d %%" % l[2] if int(l[3]) == 100 else "%d/%d" % [l[2], l[3]], 21, NOIR, c, 0.0, 312, 0)
+	_droit()
+	if float(l[4]) >= 0.0:
+		var presse: bool = float(l[4]) < 12.0
+		draw_set_transform(Vector2(vp.x * 0.5, 118 if not monde.en_bas else 84), -0.03, Vector2.ONE * (1.0 + (0.08 * maxf(sin(_t * 9.0), 0.0) if presse else 0.0)))
+		Decoupe.etiquette(self, Vector2.ZERO, "%d" % ceili(l[4]), 54, NOIR, Color(1.0, 0.45, 0.35) if presse else BLANC, 0.5, 313, _pas, c)
+		_droit()
+	var v := m.cible()
+	var cam := get_viewport().get_camera_3d()
+	if v == Vector3.INF or cam == null:
+		return
+	var dist := v.distance_to(heros.global_position)
+	if dist < 5.0:
+		return
+	var haut := v + Vector3.UP * 2.6
+	var p: Vector2
+	if cam.is_position_behind(haut):
+		var cote := signf(cam.global_basis.x.dot(haut - cam.global_position))
+		p = Vector2(vp.x - 70.0 if cote >= 0.0 else 70.0, vp.y * 0.5)
+	else:
+		p = (cam.unproject_position(haut) / _ech).clamp(Vector2(70, 130), vp - Vector2(70, 220))
+	_losange(p, 16, NOIR)
+	_losange(p, 12, c)
+	_losange(p, 5, NOIR)
+	Decoupe.etiquette(self, p + Vector2(0, 40), "%d M" % roundi(dist), 19, NOIR, c, 0.5, 314, 0)
+
+
 ## La tournée de Monsieur Lune, sous la quête suivie ; la lanterne, à côté de la vie ; où aller, dans la ville du dessous
 func _tournee(vp: Vector2) -> void:
 	var t: Tournee = monde.tournee
@@ -827,6 +909,15 @@ func _carte_dessous(vp: Vector2) -> void:
 	for i in e.circuits.size():
 		var c: RouteSkate = e.circuits[i]
 		Decoupe.etiquette(self, sur.call(c.piste.pos[0]) + Vector2(24 if i == 0 else -24, 34), c.nom, 14, NOIR, OR, 0.0 if i == 0 else 1.0, 220, 0)
+	for h: Habitant in monde.habitants.gens.values():
+		if h.bas and (e.visites.has(int(h.fiche.zone)) or int(h.fiche.zone) == 0):
+			var pg: Vector2 = sur.call(e.to_local(h.global_position))
+			draw_circle(pg, 7, NOIR)
+			draw_circle(pg, 5, h.fiche.couleur)
+	var vm: Vector3 = monde.missions.cible()
+	if vm != Vector3.INF:
+		_losange(sur.call(e.to_local(vm)), 13.0, NOIR)
+		_losange(sur.call(e.to_local(vm)), 9.0, Missions.OR)
 	_fleche_moi(sur.call(e.to_local(heros.global_position)), 1.0)
 	Decoupe.etiquette(self, Vector2(r.position.x, r.end.y + 62), "%s : FERMER" % Touches.nom("carte"), 21, NOIR, OR, 0.0, 83, 0)
 
@@ -991,6 +1082,16 @@ func _carte(vp: Vector2) -> void:
 		draw_circle(pt, 14, NOIR)
 		draw_circle(pt, 10, Tournee.BLEU)
 		draw_circle(pt + Vector2(5, -3), 7.5, NOIR)
+	for h: Habitant in monde.habitants.gens.values():
+		if not h.bas:
+			var s: String = monde.habitants.signe(h.id)
+			var pg: Vector2 = sur.call(h.global_position)
+			draw_circle(pg, 5.5 if s == "" else 8.0, NOIR)
+			draw_circle(pg, 3.5 if s == "" else 6.0, h.fiche.couleur if s == "" else OR)
+	var vm: Vector3 = monde.missions.cible()
+	if vm != Vector3.INF:
+		_losange(sur.call(vm), 13.0 + sin(_t * 4.0) * 2.0, NOIR)
+		_losange(sur.call(vm), 9.0 + sin(_t * 4.0) * 2.0, Missions.OR)
 	var v := q.cible()
 	if v != Vector3.INF and not (q.suivi >= 0 and q.finie(q.suivi)):
 		var pv: Vector2 = sur.call(v)

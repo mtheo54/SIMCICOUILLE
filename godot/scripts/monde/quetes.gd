@@ -166,6 +166,8 @@ func suivre(i: int) -> void:
 
 ## Un événement du jeu (monstre vaincu, sort lancé…) fait avancer toutes les quêtes acceptées qui l'attendent
 func compter(genre: String, sujet: String) -> void:
+	if monde.missions:
+		monde.missions.compter(genre, sujet)
 	if Reseau.quete("compter", [genre, sujet]):
 		return
 	for i in LISTE.size():

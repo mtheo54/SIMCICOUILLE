@@ -94,6 +94,8 @@ func _physics_process(dt: float) -> void:
 		if m.has_meta("sanctuaire"):
 			continue
 		var d := Reseau.proche((m as Node3D).global_position, 0, heros)
+		if m.has_meta("mission") and d < 260.0:
+			continue                         # une mission le garde
 		if d > 130.0 or (m as Node3D).global_position.y < -40.0:
 			m.queue_free()
 		elif (m as Node3D).global_position.distance_to(o) < 130.0:

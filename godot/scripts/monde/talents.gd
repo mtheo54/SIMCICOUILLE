@@ -73,7 +73,7 @@ func charges_max(id: String) -> int:
 
 
 func recharge(id: String) -> float:
-	return float(LISTE[id][2]) * (0.75 if niveau(id) >= 5 else 1.0)
+	return float(LISTE[id][2]) * (0.75 if niveau(id) >= 5 else 1.0) * (combat.missions.mult_talent() if combat.missions else 1.0)
 
 
 ## 1 au premier niveau du héros ; suit la vie des monstres
@@ -127,6 +127,8 @@ func vider() -> void:
 func amplifie(c: Cible, d: float) -> float:
 	if d <= 0.0:
 		return d
+	if combat.missions:
+		d *= combat.missions.mult_degats()
 	if force > 0.0:
 		d *= 1.35
 	if triple > 0.0 and d > 2.0:

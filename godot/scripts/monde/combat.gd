@@ -67,11 +67,13 @@ var _boule_l: OmniLight3D
 var _boule_f: Flammes.Boule            # la même en flammes, pour les sorts de feu
 var _lentille := {}
 var quetes: Quetes
+var missions: Missions
 var boss_vaincus := {}                  # boss déjà battus -> nombre de fois (le premier donne le grappin)
 var _apercu: MeshInstance3D             # zone touchée, au sol
 var _apercu_mat: ShaderMaterial
 var _sauve_t := 0.0
 const PARADE_NETTE := 0.3               # parer dans les derniers instants : aucun dégât, l'attaquant chancelle, le tir repart
+const PARADE_SUITE := 0.5               # après une parade nette, la fenêtre reste ouverte plus longtemps
 const PARADE_REPOS := 0.8               # taper la touche sans arrêt réduit cette fenêtre
 var parade := false                     # en garde
 var parades_nettes := 0
@@ -165,7 +167,7 @@ func etat_partie() -> Dictionary:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
 	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
-		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {},
+		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {},
 		"etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
 
@@ -230,7 +232,7 @@ func syn(cle: String) -> bool:
 func calculer_stats(plein := false) -> void:
 	var ap := pv_max
 	var am := mana_max
-	pv_max = Specialites.pv_max(duo, niveaux_spe)
+	pv_max = Specialites.pv_max(duo, niveaux_spe) * (missions.mult_vie() if missions else 1.0)
 	mana_max = Specialites.mana_max(duo, niveaux_spe)
 	pv = pv_max if plein else clampf(pv + pv_max - ap, 1.0, pv_max)
 	mana = mana_max if plein else clampf(mana + mana_max - am, 0.0, mana_max)
@@ -694,12 +696,14 @@ func _agresseur() -> Cible:
 
 func _parade_nette() -> void:
 	parades_nettes += 1
+	if missions:
+		missions.compter("parer", "")
 	parade_eclat = 1.0
 	_invuln = 0.4
 	_sans_coup = 0.0
 	_parade_repos = 0.0                  # réussie : on peut enchaîner
 	_parade_t = 0.0
-	_parade_fenetre = PARADE_NETTE
+	_parade_fenetre = PARADE_SUITE       # le reste d'une rafale se pare dans la foulée
 	mana = minf(mana + mana_max * 0.12, mana_max)
 	surcharge = maxf(surcharge - 10.0, 0.0)
 	var de := heros.global_position + heros.avant_monde()
@@ -899,7 +903,7 @@ func _process(dt: float) -> void:
 	reste_t = maxf(reste_t - dt, 0.0)
 	_sans_coup += dt
 	surcharge = maxf(surcharge - dt * 7.0, 0.0)
-	mana = minf(mana + Specialites.regen_mana(mana_max) * (1.4 if syn("arcane+savoir") else 1.0) * dt, mana_max)
+	mana = minf(mana + Specialites.regen_mana(mana_max) * (1.4 if syn("arcane+savoir") else 1.0) * (missions.mult_mana() if missions else 1.0) * dt, mana_max)
 	if _sans_coup > 6.0:
 		pv = minf(pv + pv_max * dt * (0.05 if a("survivaliste") else 0.015), pv_max)
 	if a("medecin"):

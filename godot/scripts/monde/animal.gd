@@ -33,6 +33,10 @@ var nuee_centre := Vector3.ZERO
 var nuee_rayon := 20.0
 var _ang := 0.0
 var _vit_ang := 0.6
+var maitre: Node3D                  # il suit quelqu'un, à « ecart » mètres
+var ecart := 2.2
+var enclos := Vector2.INF          # il ne s'éloigne pas de ce point
+var pilote := false                # mené par autre chose (la charrette)
 var _decal := Vector3.ZERO
 
 
@@ -73,6 +77,11 @@ func _process(dt: float) -> void:
 		return                                 # le héros est dans la ville du dessous
 	dt = minf(dt, 0.05)
 	_t += dt
+	if pilote:
+		return
+	if maitre:
+		_suivre(dt)
+		return
 	if vole():
 		_voler(dt)
 		return
@@ -133,6 +142,34 @@ func _choisir() -> void:
 		_duree = randf_range(3.0, 8.0)
 		var a := randf() * TAU
 		_cible = p + Vector2(cos(a), sin(a)) * randf_range(5.0, 18.0)
+		if enclos != Vector2.INF:
+			_cible = enclos + Vector2(cos(a), sin(a)) * randf_range(1.0, 5.0)
+
+
+## Il trottine derrière son maître ; perdu trop loin, il réapparaît dans son dos
+func _suivre(dt: float) -> void:
+	var v := maitre.global_position - global_position
+	var d := Vector2(v.x, v.z).length()
+	if d > 60.0:
+		var a := maitre.global_position - Vector3(v.x, 0, v.z).normalized() * 14.0
+		position.x = a.x
+		position.z = a.z
+		return
+	var vise := 0.0 if d < ecart else clampf((d - ecart) * 2.2, 1.0, 13.0)
+	_vit = move_toward(_vit, vise, dt * 22.0)
+	etat = "marche" if _vit > 0.2 else "regarde"
+	if _vit > 0.05:
+		position.x += v.x / d * _vit * dt
+		position.z += v.z / d * _vit * dt
+		rotation.y = lerp_angle(rotation.y, atan2(v.x, v.z), 1.0 - exp(-dt * 7.0))
+	position.y = gen.hauteur(position.x, position.z)
+	_trotter(dt)
+
+
+func trotter(v: float, dt: float) -> void:
+	_vit = move_toward(_vit, v, dt * 4.0)
+	etat = "marche" if _vit > 0.2 else "broute"
+	_trotter(dt)
 
 
 func _trotter(dt: float) -> void:

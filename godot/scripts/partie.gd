@@ -12,7 +12,7 @@ static var reprise := {}                                # sauvegarde à recharge
 static var dev := false                                 # mode développeur : la sauvegarde est lue, jamais écrite
 static var en_visite := false                           # dans le monde d'un autre : seul notre héros s'enregistre
 ## ce qui appartient au héros, et le suit de monde en monde ; le reste (graine, quêtes, tournée) appartient au monde
-const HEROS := ["duo", "niveaux", "xp", "grilles", "maitrise", "parchemins", "memoire", "tues", "choix", "boss", "skate", "etoiles", "circuits_2", "descente_11", "eclats_cite_3"]
+const HEROS := ["duo", "niveaux", "xp", "grilles", "maitrise", "parchemins", "memoire", "tues", "choix", "boss", "skate", "etoiles", "circuits_2", "descente_11", "eclats_cite_3", "missions"]
 
 
 ## Tenue portée par une première classe
