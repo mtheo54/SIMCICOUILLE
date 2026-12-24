@@ -4,7 +4,7 @@ func _ready():
 	Partie.dev = OS.has_environment("DEV"); Partie.nouvelle = not Partie.dev; Partie.graine = 1234; Partie.duo = ["samourai", "combattant"]; Partie.classe = "samourai"
 	var m = load("res://scenes/monde.tscn").instantiate(); add_child(m)
 	var t = 0.0; var ev = false
-	while t < 45.0:
+	while t < 90.0:
 		await get_tree().create_timer(0.5).timeout; t += 0.5
 		var e = m.find_children("*", "Eveil", true, false)
 		if not e.is_empty() and not ev: ev = true; print("premier réveil à %.1f s, voile %.1f" % [t, m.envers.voile.k])
