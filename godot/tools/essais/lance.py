@@ -46,7 +46,7 @@ T = {
     "ryu_tirs": ("arenes", {"PART": "tirs", "BOSS": "ryu"}, 7, False), "tetsu_tirs": ("arenes", {"PART": "tirs", "BOSS": "dragon"}, 7, False),
     "trame_haut": ("trame", {"PART": "haut"}, 23, False), "trame_bas": ("trame", {"PART": "bas"}, 12, False),
     # deux jeux ouverts en même temps, en temps réel
-    "ligne_combat": ("ligne", {"PART": "combat", "ROLE": "hote", "SORT": "Tempête"}, 41, True), "ligne_monde": ("ligne", {"PART": "monde", "ROLE": "hote"}, 34, True), "ligne_serpents": ("ligne", {"PART": "serpents", "ROLE": "hote"}, 31, True),
+    "ligne_combat": ("ligne", {"PART": "combat", "ROLE": "hote", "SORT": "Tempête"}, 42, True), "ligne_monde": ("ligne", {"PART": "monde", "ROLE": "hote"}, 34, True), "ligne_serpents": ("ligne", {"PART": "serpents", "ROLE": "hote"}, 31, True),
     "ligne_course": ("ligne", {"PART": "course", "ROLE": "hote"}, 32, True), "ligne_grille": ("ligne", {"PART": "grille", "ROLE": "hote"}, 29, True),
 }
 
