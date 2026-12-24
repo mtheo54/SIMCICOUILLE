@@ -162,7 +162,24 @@ func _ready() -> void:
 			ev.jouer(self)
 		elif envers.chez_soi() and not Partie.dev:
 			trame.commencer_en_bas()
+		elif Partie.dev:
+			_essayer()
 	Partie.nouvelle = false
+
+
+## Raccourci du créateur, au lancement seulement : « -- --dev --essai=fete » (la fin de Monsieur Soleil) ou « --essai=jour » (la ville au matin)
+func _essayer() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--essai=") and not has_meta("essai"):
+			set_meta("essai", true)
+			await get_tree().create_timer(2.5).timeout
+			combat.boss_vaincus["lune"] = 1
+			combat.boss_vaincus["soleil"] = 1
+			if a == "--essai=jour":
+				trame.jour = true
+				trame.commencer_en_bas()
+			elif a == "--essai=fete":
+				Illusion.jouer(self)
 
 
 # ---------------------------------------------------------------------------------------------- construction
