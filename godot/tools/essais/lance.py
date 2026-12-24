@@ -9,7 +9,7 @@ import os, re, shutil, subprocess, sys, tempfile, time
 ICI = os.path.dirname(os.path.abspath(__file__)); JEU = os.path.dirname(os.path.dirname(ICI))
 # nom : (scène, variables, contrôles attendus, temps réel)
 T = {
-    "ca": ("ca", {}, 7, False), "cr": ("cr", {}, 15, False), "ct2": ("ct2", {}, 10, False), "sk1": ("sk1", {}, 17, False),
+    "ca": ("ca", {}, 7, False), "ecrans": ("ecrans", {}, 16, False), "cr": ("cr", {}, 15, False), "ct2": ("ct2", {}, 10, False), "sk1": ("sk1", {}, 17, False),
     "cb_colosse": ("cb", {"BOSS": "colosse"}, 11, False), "cb_dragon": ("cb", {"BOSS": "dragon"}, 11, False),
     "q2": ("q2", {}, 29, False), "b2": ("b2", {}, 24, False), "b3": ("b3", {"ESP": "ryu,ver"}, 16, False),
     "lu_secret": ("lu", {"PART": "secret"}, 20, False), "lu_combat": ("lu", {"PART": "combat"}, 32, False),

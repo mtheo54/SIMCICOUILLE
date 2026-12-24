@@ -1498,9 +1498,18 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func ecran_ouvert() -> bool:
+	for x in [menu, forge, fiche, journal, dialogue]:
+		if x and x.visible:
+			return true
+	return false
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if Reseau.en_menu:
 		return                              # en ligne, le jeu continue derrière un écran ouvert
+	if ecran_ouvert():
+		return                              # un seul écran à la fois : le monde n'écoute plus rien derrière
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_yaw -= e.relative.x * 0.0025
 		_pitch = clampf(_pitch - e.relative.y * 0.0025, -1.5, 1.5)
