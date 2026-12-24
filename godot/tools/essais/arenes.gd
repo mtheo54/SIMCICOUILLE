@@ -47,6 +47,8 @@ func scenario():
 		"eveil": await eveil()
 		"eveil_vues": await eveil(true)
 		"geant_b": await geant_b()
+		"murs": await murs()
+		"relief": await relief_()
 		"geant_vues": await geant_vues()
 		"entree": await entree()
 		"mesure": await mesure()
@@ -329,6 +331,39 @@ func geant():                          # BOSS=ryu|dragon : l'arène, le bouclier
 	b._eclater(); await att(0.2)
 	for x in (["ecaille", "flammes", "pics"] if id == "ryu" else ["ecaille", "orbes", "failles"]):
 		h.global_position = a.centre() + Vector3(0, 0.3, 8); h.velocity = Vector3.ZERO; b.nu_t = 20.0; b._nouvelle("duel"); b._ordre = [x, x]; b._duel_t = 0.0; var r = await menacer(b, 4.0); print("  ", x, r, b.action, b.bouclier, b.porte_h, (h.global_position - a.centre()).round()); v("duel, %s : annoncé, et touche" % x, r[0] and r[1])
+func relief_():                        # la carte des toits autour de la Tour Zéro, par rapport au toit (une case : 40 m)
+	var a = await entrer("dragon"); var r = Relief.new(); var t0 = Time.get_ticks_msec(); var hors: Array[RID] = []; hors.assign(a.boss._corps.map(func(x): return x.get_rid())); r.sonder(h.get_world_3d(), a.centre(), 51.0, 78.0, 32.0, hors); print("  sondé en %d ms" % (Time.get_ticks_msec() - t0))
+	var x0 = int(env("X0", "-560")); var x1 = int(env("X1", "560")); var z0 = int(env("Z0", "-560")); var z1 = int(env("Z1", "560")); var pas = int(env("PAS", "40"))
+	for quoi in 2:
+		print("  ", ["toits", "plancher"][quoi])
+		for z in range(z0, z1 + 1, pas):
+			var l = "  %5d |" % z
+			for x in range(x0, x1 + 1, pas): l += "%5d" % ((r.toits[(z / 10 + r.MOITIE) * r.N + x / 10 + r.MOITIE] if quoi == 0 else r.plancher(a.centre().x + x, a.centre().z + z, OS.has_environment("SERRE"))) - a.centre().y)
+			print(l)
+func murs():                           # BOSS=ryu|dragon : son corps entre-t-il dans un bâtiment, et le héros est-il bousculé pour rien ?
+	seed(7); var id = env("BOSS", "dragon"); var a = await entrer(id); var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4); c.invincible = false
+	var hors = b._corps.map(func(x): return x.get_rid()) + [h.get_rid()]; var esp = h.get_world_3d().direct_space_state; var tot = [0, 0, 0]; var pousse = 0; var ou = {}
+	for x in OS.get_environment("QUOI").split(",") if OS.has_environment("QUOI") else (["ronde", "souffle", "foudre", "croc", "pics", "dessous", "duel", "duel", "vol", "approche"] if id == "ryu" else ["ronde", "rayon", "failles", "croc", "salve", "duel", "duel", "vol", "bout"]):
+		var n = [0, 0, 0]; b._demande = false; b._ordre = []; b._fatigue = 0.0
+		if x == "duel": b.bouclier = false; b.nu_t = 99.0; b._duel_pv = b.pv
+		else: b.bouclier = true; b.nu_t = 0.0
+		if x == "bout": await regler(a, func(): return b._js < 0 and b._passage.is_empty(), 20.0)
+		b._nouvelle(x if x != "vol" else "ronde"); h.global_position = a.centre() + Vector3(0, 0.3, 4); h.velocity = Vector3.ZERO
+		for k in int(float(env("SECS", "14")) * 10.0):
+			for j in 6: await get_tree().physics_frame
+			if x == "vol": b.action = "vol"; b.porte_h = true; b._u = 9.0; b._local = Vector3(0, b._rayon_en(9.0) + 0.1, 0); b._dos_t = 9.0
+			if x == "duel": b.nu_t = 99.0; b._duel_t = 9.0
+			c.pv = c.pv_max; n[0] += 1; var dedans = false
+			for i in b._corps.size():
+				if b._js >= 0 and absf(i * 0.5 - b._coupe) < 2.0: continue
+				var q = PhysicsShapeQueryParameters3D.new(); q.shape = b._corps[i].get_child(0).shape; q.transform = b._corps[i].global_transform; q.collision_mask = 1; q.exclude = hors
+				for r in esp.intersect_shape(q, 6):
+					if a.is_ancestor_of(r.collider): n[2] += 1
+					elif not dedans: dedans = true; n[1] += 1; var cl = "%s, en %s, anneau %d vers %s" % [x, b.action, i / 2, ((b._corps[i].global_position - a.centre()) / 10.0).round() * 10.0] + ("  %s %s touché en %s" % [r.collider.get_parent().get_script().get_global_name() if r.collider.get_parent().get_script() else "", r.collider.name, (esp.collide_shape(q, 1)[1] - a.centre()).round()] if OS.has_environment("BAVARD") else ""); ou[cl] = ou.get(cl, 0) + 1
+		if x == "vol": b.porte_h = false
+		print("  %-9s dans un bâtiment %3d fois sur %d ; dans l'arène %d ; à la fin %s" % [x, n[1], n[0], n[2], b.action]); for k in 3: tot[k] += n[k]
+	print("  en tout %d / %d" % [tot[1], tot[0]]); var l = ou.keys(); l.sort_custom(func(p1, p2): return ou[p1] > ou[p2]); for k in l.slice(0, 12): print("     ", k, "  ", ou[k])
+	v("son corps ne traverse aucun bâtiment", tot[1] <= tot[0] * 0.01)
 func geant_b():                        # monter, briser les verrous, être projeté, le duel, tomber, les tableaux, la fin
 	var id = OS.get_environment("BOSS"); var a = await entrer(id); var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4); c.invincible = true
 	if id == "ryu":

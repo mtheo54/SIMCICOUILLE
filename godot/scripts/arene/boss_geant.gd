@@ -21,6 +21,9 @@ const NU := 24.0                         # durée du duel, en secondes
 var ile := Vector3.ZERO                  # centre du dessus de l'île
 var bord := 28.0                         # son rayon
 var cote := Vector3.RIGHT                # de quel côté il se range
+var relief: Relief                       # en ville : ce qu'il doit survoler ou contourner (null en plein ciel)
+var tour := Vector3.ZERO                 # centre de sa ronde, par rapport à l'île
+var tour_r := 225.0                      # son rayon
 var haut_piste := 0.4                    # hauteur de son dos au-dessus de l'île quand il se range
 var porte_h := false:                    # le héros est sur son dos
 	set(x):
@@ -557,8 +560,8 @@ func _refermer() -> void:
 func poser_le_long(p: Vector3, dir: Vector3) -> void:
 	_piste.clear()
 	for i in int(N * ECART / PAS) + 12:
-		_piste.append(p - dir * i * PAS)
-	_tete_p = p
+		_piste.append(_au_dessus(p - dir * i * PAS))
+	_tete_p = _piste[0]
 	_cap = dir
 	_enfiler()
 	_c0 = _c.duplicate()
@@ -584,14 +587,21 @@ func _vers(dt: float, but: Vector3, vitesse: float, virage: float, pente := 0.42
 		return
 	var d := but - _tete_p
 	# son corps suivra ce chemin : il contourne l'île, sauf quand il vient exprès
-	if not (action in ["pose", "dessous", "croc", "bout"] or (action == "approche" and _marques.has("ligne"))) and etat != "scene":
+	if not (action in ["pose", "dessous", "bout"] or (action == "croc" and _at > 1.4) or (action == "approche" and _marques.has("ligne"))) and etat != "scene":
 		var o := _tete_p - ile
 		var plat := Vector2(o.x, o.z).length()
 		var large := bord + GROS + 62.0
-		if plat < large and o.y > -20.0 and o.y < GROS * 2.0 + 34.0:
+		if plat < large and (o.y > -20.0 or relief) and o.y < GROS * 2.0 + 34.0:
 			var dehors := o.slide(Vector3.UP).normalized()
 			d = d.normalized() + dehors * ((large - plat) / 22.0) + Vector3.UP * (0.6 if o.y > 40.0 else 0.0)
 			d *= 100.0
+	if relief and _libre():                    # un bâtiment devant : il prend de la hauteur avant d'y être
+		var l := 130.0 if porte_h else 55.0      # le héros sur le dos : de plus loin, et en pente douce
+		var devant := _tete_p + _cap * l
+		var manque := relief.plancher(devant.x, devant.z, action == "croc") - _tete_p.y - d.normalized().y * l
+		if manque > 0.0:
+			d = d.normalized() * l + Vector3.UP * manque
+			pente = maxf(pente, 0.55 if porte_h else 1.2)
 	if d.length() > 1.0:
 		d = d.normalized()
 		d.y = clampf(d.y, -pente, pente)
@@ -603,7 +613,36 @@ func _vers(dt: float, but: Vector3, vitesse: float, virage: float, pente := 0.42
 	_avancer(_tete_p + _cap * _allure * dt)
 
 
+## Suit-il la règle des bâtiments ? Le long du toit, son chemin est tracé d'avance, au mètre près
+func _libre() -> bool:
+	return relief != null and _passage.is_empty() and not (action in ["pose", "bout"] or (action == "approche" and _marques.has("ligne")))
+
+
+func _au_dessus(p: Vector3, marge := 0.0) -> Vector3:
+	return p if relief == null else Vector3(p.x, maxf(p.y, relief.plancher(p.x, p.z) + marge), p.z)
+
+
 func _avancer(p: Vector3) -> void:
+	# rangé le long du toit, seule la tête, loin devant, doit encore se méfier de ce qui vient
+	var devant := relief != null and action in ["approche", "pose"] and _marques.has("ligne") and (p - ile).dot(_quai()[1]) > 220.0
+	if _libre() or devant:
+		var y := relief.plancher(p.x, p.z, devant or porte_h or action == "croc")
+		if p.y < y:                            # jamais dans un mur : tout le corps passera par là
+			var pas := _tete_p.distance_to(p)
+			var h := (p - _tete_p).slide(Vector3.UP)
+			if h.length() < pas * 0.3:             # il monte déjà tout droit : qu'il avance aussi
+				h = _cap.slide(Vector3.UP).normalized() * pas * 0.3
+			p = _tete_p + h + Vector3.UP * maxf(p.y - _tete_p.y, minf(y - _tete_p.y, h.length() * (0.6 if porte_h else 1.6)))
+			var d := p - _tete_p
+			if d.length() > 0.01:
+				_cap = _cap.slerp(d.normalized(), 0.3).normalized()
+	if etat == "combat" and _passage.is_empty() and not (action in ["pose", "dessous", "bout"] or (action == "approche" and _marques.has("ligne"))):
+		# l'arène non plus, il ne la traverse pas : il en fait le tour
+		var o := p - ile
+		var plat := o.slide(Vector3.UP)
+		var mini_ := bord + GROS + 25.0
+		if plat.length() < mini_ and o.y < GROS * 2.0 + 10.0 and (relief != null or o.y > -30.0):
+			p += plat.normalized() * minf(mini_ - plat.length(), _tete_p.distance_to(p) * 1.5)
 	_tete_p = p
 	while _piste[0].distance_to(p) >= PAS:
 		_piste.insert(0, _piste[0].move_toward(p, PAS))
@@ -619,7 +658,13 @@ func _sauter(b: Vector3, db: Vector3) -> bool:
 	if _js >= 0 or not _passage.is_empty() or porte_h:
 		return false
 	db = db.normalized()
-	_passage = {"a": _tete_p + _cap * maxf(_allure * 0.5, 75.0), "da": _cap, "b": b, "db": db}
+	var a := _tete_p + _cap * maxf(_allure * 0.5, 75.0)
+	if relief:                                 # il y file tout droit : rien ne doit être sur le chemin
+		for k in 4:
+			var q := _tete_p.lerp(a, (k + 1) / 4.0)
+			if q.y < relief.plancher(q.x, q.z, true):
+				return false
+	_passage = {"a": a, "da": _cap, "b": b, "db": db}
 	for x in [[_passage.a, _cap], [b, db]]:
 		_portes.append(FailleGeante.ouvrir(get_parent(), (x[0] as Vector3) - Vector3.UP * GROS * 0.7, x[1], 62.0))
 	Bruits.jouer(self, "charge", joueur.global_position, 0.45, 8.0)
@@ -731,6 +776,17 @@ func _transporter() -> void:
 	_collees = _collees.filter(func(z: Array) -> bool: return is_instance_valid(z[0]))
 
 
+## On ne bute sur lui que lorsqu'on peut lui monter dessus : quand il se range, ou quand le grappin nous y mène. Le reste du temps
+## il ne nous bouscule pas en passant : seules ses attaques, toutes annoncées, font mal.
+func _offert() -> bool:
+	var h := joueur as Heros
+	if porte_h or h == null or etat == "dort":
+		return true
+	if espece == "ryu" and (action == "vol" or h.grappin and h.grappin.etat in ["tire", "vol"]):
+		return true
+	return action == "pose" or action == "approche" and _marques.has("ligne")
+
+
 ## Son corps arrête-t-il le héros ? (Les tirs, eux, le touchent toujours)
 func _solide(oui: bool) -> void:
 	var c := (1 if oui else 0) | COUCHE
@@ -778,7 +834,7 @@ func _sentir(dt: float) -> void:
 		return
 	if touche_ and (porte_h or action in ["ronde", "vol", "approche", "pose"]):      # en pleine attaque, il nous bouscule sans nous emporter
 		porte_h = true
-	elif porte_h and (haut_ > 26.0 or not dessus or (h.is_on_floor() and haut_ > 1.6) or etat == "agonie"):
+	elif porte_h and (haut_ > 26.0 or not dessus or (h.is_on_floor() and haut_ > (1.6 if action != "vol" else 6.0)) or etat == "agonie"):
 		porte_h = false
 	_aerien()
 	if porte_h:
@@ -895,7 +951,9 @@ func _physics_process(dt: float) -> void:
 	for i in N:
 		_c0[i] = _c[i]
 		_q0[i] = _q[i]
-	_onde = move_toward(_onde, _onde_but, dt * 0.35)
+	# tant qu'il frôle le toit, il n'ondule pas : sa queue mordrait sur la tour
+	_onde = move_toward(_onde, _onde_but if relief == null or _degage() else minf(_onde_but, 0.15), dt * 0.35)
+	_solide(_offert())
 	match etat:
 		"dort":
 			_sommeil(dt)
@@ -925,7 +983,6 @@ func _dormir() -> void:
 
 
 func _nouvelle(a: String) -> void:
-	_solide(true)
 	_lacher_feu()
 	action = a
 	_at = 0.0
@@ -939,7 +996,7 @@ func _nouvelle(a: String) -> void:
 func _quai() -> Array:
 	var d := cote.normalized()
 	# Tetsuryū reste hors de portée d'un saut : il faut le grappin
-	return [ile + d * (bord + (7.0 if espece == "ryu" else 36.0)) + Vector3.UP * (haut_piste if espece == "ryu" else 5.0), Vector3.UP.cross(d).normalized()]
+	return [ile + d * (bord + (7.0 if espece == "ryu" else 36.0)) + Vector3.UP * (haut_piste if espece == "ryu" else 24.0), Vector3.UP.cross(d).normalized()]
 
 
 func _message(t: String) -> void:
@@ -992,13 +1049,13 @@ func _degage() -> bool:
 
 ## Il tourne autour de l'île (le héros sur le dos ou non)
 func _tourner(dt: float, _h: Vector3) -> void:
-	var o := _tete_p - ile
-	var a := atan2(o.z, o.x) + 0.75 * _sens
-	var r := 290.0 if porte_h else 225.0
+	var o := _tete_p - ile - tour
+	var a := atan2(o.z, o.x) + (0.75 if relief == null else 0.5) * _sens
+	var r := maxf(290.0, tour_r) if porte_h else tour_r
 	var y := (40.0 if porte_h else 62.0) + sin(_t * 0.4) * (55.0 if porte_h else 45.0)
-	if Arene.dedans and Arene.dedans.en_ville():
-		y = 105.0 + sin(_t * 0.4) * 28.0       # au-dessus des gratte-ciel
-	_vers(dt, ile + Vector3(cos(a) * r, y, sin(a) * r), 78.0 if porte_h else 150.0, 0.6 if porte_h else 1.0, 0.4)
+	if relief:
+		y = 88.0 + sin(_t * 0.4) * 40.0        # il tourne autour des gratte-ciel, et passe au-dessus des toits
+	_vers(dt, ile + tour + Vector3(cos(a) * r, y, sin(a) * r), 78.0 if porte_h else 150.0, 0.6 if porte_h else 1.0, 0.4)
 	_gueule = maxf(sin(_t * 0.8), 0.0) * 0.4
 	if action == "ronde":
 		if porte_h:
@@ -1018,12 +1075,20 @@ func _tourner(dt: float, _h: Vector3) -> void:
 				return
 			_suite += 1
 			var l := ["souffle", "foudre", "croc", "dessous", "pics"] if espece == "ryu" else ["rayon", "failles", "failles", "croc", "salve"]
+			if not _en_face(_h):
+				l.erase("croc")
 			_nouvelle(_ordre.pop_front() if not _ordre.is_empty() else _choisir(l))
 			_derniere = action
 	elif not porte_h:
 		_nouvelle("ronde")
 	elif _at > 24.0 and espece == "ryu":
 		_nouvelle("approche")
+
+
+## Est-il du même côté que le héros ? Sinon, pour le mordre, il devrait traverser l'arène
+func _en_face(h: Vector3) -> bool:
+	var a := (h - ile).slide(Vector3.UP)
+	return a.length() < 3.0 or a.normalized().dot((_tete_p - ile).slide(Vector3.UP).normalized()) > 0.1
 
 
 ## Fin d'une attaque : le duel reprend, ou la ronde
@@ -1050,8 +1115,10 @@ func _approcher(dt: float) -> void:
 			else:
 				_message("Il repasse près du bord")
 		return
-	_vers(dt, p + d * (s + clampf(ecart * 2.2, 60.0, 170.0)), clampf(180.0 - maxf(s + 40.0, 0.0) * 0.44, 28.0, 180.0) if not porte_h else clampf(80.0 - maxf(s - 100.0, 0.0) * 0.2, 28.0, 80.0), 1.6, 0.5)
-	if s > -230.0:                                # pile dans l'axe et à la bonne hauteur : c'est là-dessus qu'on va marcher
+	var loin := s + clampf(ecart * 2.2, 60.0, 170.0) if relief == null or s < 170.0 else s + 60.0
+	# en ville, une fois le toit dépassé, la tête oblique vers la rue : la falaise est au bout
+	_vers(dt, p + d * loin + (cote * pow(maxf(loin - 170.0, 0.0), 2.0) / 260.0 if relief else Vector3.ZERO), clampf(180.0 - maxf(s + 40.0, 0.0) * 0.44, 28.0, 180.0) if not porte_h else clampf(80.0 - maxf(s - 100.0, 0.0) * 0.2, 28.0, 80.0), 1.6, 0.5)
+	if s > -230.0 and (relief == null or s < 110.0):   # pile dans l'axe et à la bonne hauteur : c'est là-dessus qu'on va marcher
 		var e := (_tete_p - p) - d * (_tete_p - p).dot(d)
 		_tete_p -= e * (1.0 - exp(-dt * 3.0))
 		_cap = _cap.slerp(d, 1.0 - exp(-dt * 3.0)).normalized()
@@ -1064,7 +1131,10 @@ func _ranger(dt: float) -> void:
 	var q := _quai()
 	var s: float = (_tete_p - (q[0] as Vector3)).dot(q[1])
 	# la tête s'écarte en montant et se retourne pour regarder
-	_vers(dt, _tete_p + (q[1] as Vector3) * 90.0 + cote * maxf(s - 320.0, 0.0) * 0.5 + Vector3.UP * clampf(s - 330.0, 0.0, 60.0), 7.0, 0.35)
+	if relief:
+		_vers(dt, _tete_p + (q[1] as Vector3) * 25.0 + cote * 90.0 + Vector3.UP * 20.0, 7.0, 0.35)
+	else:
+		_vers(dt, _tete_p + (q[1] as Vector3) * 90.0 + cote * maxf(s - 320.0, 0.0) * 0.5 + Vector3.UP * clampf(s - 330.0, 0.0, 60.0), 7.0, 0.35)
 	_regard = joueur.global_position
 	_gueule = 0.25 + 0.15 * sin(_t * 1.5)
 	if porte_h:
@@ -1101,6 +1171,13 @@ func _planer(dt: float, h: Vector3, loin: float, haut_: float) -> void:
 	if _passe(0.0):
 		var o := (_tete_p - ile).slide(Vector3.UP).normalized()
 		_dir = o if o != Vector3.ZERO else Vector3.RIGHT
+		if relief:                             # face au toit, là où aucune tour ne le gêne
+			for k in 13:
+				var e := _dir.rotated(Vector3.UP, (k + 1) / 2 * (0.25 if k % 2 else -0.25))
+				var p := ile + e * loin
+				if relief.plancher(p.x, p.z) <= ile.y + haut_ + 14.0:
+					_dir = e
+					break
 	var but := ile + _dir * loin + Vector3.UP * haut_
 	var d := _tete_p.distance_to(but)
 	_vers(dt, but, clampf(d * 1.1, 6.0, 190.0), 1.9, 0.9)
@@ -1162,9 +1239,10 @@ func _a_foudre(dt: float, h: Vector3) -> void:
 
 
 func _tourner_vite(dt: float) -> void:
-	var o := _tete_p - ile
-	var a := atan2(o.z, o.x) + 0.8 * _sens
-	_vers(dt, ile + Vector3(cos(a) * 210.0, 95.0, sin(a) * 210.0), 150.0, 1.0)
+	var o := _tete_p - ile - tour
+	var a := atan2(o.z, o.x) + (0.8 if relief == null else 0.5) * _sens
+	var r := tour_r - 15.0
+	_vers(dt, ile + tour + Vector3(cos(a) * r, 95.0, sin(a) * r), 150.0, 1.0)
 	_gueule = 0.6
 
 
@@ -1190,11 +1268,8 @@ func _eclair(p: Vector3, sur_dos := false) -> void:
 func _a_croc(dt: float, h: Vector3) -> void:
 	if _passe(0.0):
 		var o := (h - ile).slide(Vector3.UP)
-		_dir = o.normalized() if o.length() > 3.0 else Vector3.RIGHT
+		_dir = o.normalized() if o.length() > 3.0 else (_tete_p - ile).slide(Vector3.UP).normalized()
 		_marques[0.0] = true
-		_solide(false)                       # sa tête arrive de l'autre bord : elle ne nous pousse pas hors de sa morsure
-	if _at > 3.0 and _marques.has(0.9):
-		_solide(true)
 	var bout := ile + _dir * (bord * 0.62)
 	var pres := smoothstep(1.4, 2.3, _at)
 	var but := bout + _dir * lerpf(250.0, GROS * 2.9, pres) + Vector3.UP * lerpf(70.0, 26.0, pres)
@@ -1294,9 +1369,19 @@ func _se_debattre(dt: float, h: Vector3) -> void:
 			_sens = -_sens
 		var o := _tete_p - ile
 		var a := atan2(o.z, o.x) + _sens * randf_range(0.45, 0.95)
-		var bas := 96.0 if Arene.dedans and Arene.dedans.en_ville() else -8.0
-		var y := bas + randf_range(118.0, 160.0) * (0.75 if bas > 0.0 else 1.0) if _zig_n % 2 else randf_range(bas, bas + 22.0)
+		var bas := -8.0
 		var r := bord + randf_range(95.0, 135.0)
+		if relief:                             # du côté où la vue est dégagée : devant une tour, il fait demi-tour
+			r += 15.0
+			for k in 3:
+				var p := ile + Vector3(cos(a) * r, 0, sin(a) * r)
+				bas = relief.plancher(p.x, p.z) - ile.y + 4.0
+				if bas < 112.0:
+					break
+				if k == 0:
+					_sens = -_sens
+				a = atan2(o.z, o.x) + _sens * randf_range(0.5, 0.95) * (k + 1)
+		var y := bas + randf_range(118.0, 160.0) * (0.75 if relief else 1.0) if _zig_n % 2 else randf_range(bas, bas + 22.0)
 		_zig = ile + Vector3(cos(a) * r, y, sin(a) * r)
 	_vers(dt, _zig, 215.0 if fureur else 190.0, 2.5, 1.7)
 	_gueule = 0.35 + 0.35 * sin(_t * 4.0)
@@ -1311,6 +1396,8 @@ func _se_debattre(dt: float, h: Vector3) -> void:
 	_duel_t = 1.75 if fureur else 2.35
 	var l := ["ecaille", "flammes", "ecaille", "pics", "croc"] if espece == "ryu" else ["failles", "ecaille", "orbes", "failles", "croc"]
 	var a2: String = _ordre.pop_front() if not _ordre.is_empty() else l[_duel_n % l.size()]
+	if a2 == "croc" and not _en_face(h):
+		a2 = "ecaille"
 	match a2:
 		"ecaille":
 			for k in (3 if fureur else 2):
@@ -1509,11 +1596,21 @@ func _petites_failles(h: Vector3) -> void:
 
 ## Une faille devant lui, une autre n'importe où autour de l'île : il en sort en rasant le toit
 func _faille_au_hasard() -> void:
-	var a := randf() * TAU
-	var o := Vector3(cos(a), 0, sin(a))
-	var b := ile + o * randf_range(190.0, 250.0) + Vector3.UP * randf_range(95.0, 140.0)
-	_sauter(b, o.cross(Vector3.UP) * [1.0, -1.0][randi() % 2] - o * 0.35 + Vector3.UP * randf_range(-0.25, 0.15))
-	_zig = b
+	for k in 8:
+		var a := randf() * TAU
+		var o := Vector3(cos(a), 0, sin(a))
+		var b := ile + o * randf_range(190.0, 250.0) + Vector3.UP * randf_range(95.0, 140.0)
+		var db: Vector3 = (o.cross(Vector3.UP) * (1.0 if randi() % 2 else -1.0) - o * 0.35 + Vector3.UP * randf_range(-0.25, 0.15)).normalized()
+		if relief:                             # jamais d'une faille droit dans une tour
+			b = _au_dessus(b, 6.0)
+			var c: Vector3 = b + db * 80.0
+			if b.y > ile.y + 150.0 or relief.plancher(c.x, c.z) > c.y + 20.0:
+				continue
+		if _sauter(b, db):
+			_zig = b
+		else:
+			_saut_t = 0.6
+		return
 
 
 ## Trop d'attaques, trop de failles : la dernière le recrache contre le bord du toit, vidé

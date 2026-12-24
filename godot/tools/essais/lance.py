@@ -37,6 +37,7 @@ T = {
     "seuil_bas": ("arenes", {"PART": "seuil", "ZONE": "bas"}, 10, False),
     "ryu_ile": ("arenes", {"PART": "geant", "BOSS": "ryu"}, 12, False), "ryu_dos": ("arenes", {"PART": "geant_b", "BOSS": "ryu"}, 21, False),
     "tetsu_toit": ("arenes", {"PART": "geant", "BOSS": "dragon"}, 12, False), "tetsu_dos": ("arenes", {"PART": "geant_b", "BOSS": "dragon"}, 22, False),
+    "ryu_murs": ("arenes", {"PART": "murs", "BOSS": "ryu"}, 1, False), "tetsu_murs": ("arenes", {"PART": "murs", "BOSS": "dragon"}, 1, False),
     "nuit_a": ("arenes", {"PART": "nuit", "N": "1-2"}, 16, False), "nuit_c": ("arenes", {"PART": "nuit", "N": "3-4"}, 16, False), "nuit_b": ("arenes", {"PART": "nuit_b"}, 15, False),
     # la vraie Nuit blanche, derrière Monsieur Soleil, puis le jour en bas
     "ult_a": ("arenes", {"PART": "ult_a", "MONDES": "fin,futur"}, 6, False), "ult_d": ("arenes", {"PART": "ult_a", "MONDES": "cretace"}, 5, False), "ult_e": ("arenes", {"PART": "ult_a", "MONDES": "dessin,pixels,blanc"}, 6, False),

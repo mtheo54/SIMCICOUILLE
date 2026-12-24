@@ -11,6 +11,7 @@ var _rose: StandardMaterial3D
 var _acier: StandardMaterial3D
 var _pluie: GPUParticles3D
 var _dechirures: Array = []
+var _relief: Relief                      # les toits de la ville autour : le dragon les contourne
 
 
 func en_ville() -> bool:
@@ -30,7 +31,18 @@ func _eclairer(so: DirectionalLight3D) -> void:
 
 func _poser_boss() -> void:
 	super()
-	_dragon().cote = Vector3.LEFT           # de l'autre côté, la tour voisine est trop près
+	var b := _dragon()
+	b.cote = Vector3.LEFT                   # de l'autre côté, la tour voisine est trop près
+	b.tour = Vector3(38, 0, -60)            # sa ronde fait le tour de tous les gratte-ciel voisins
+	b.tour_r = 292.0
+	if _relief == null:
+		var hors: Array[RID] = []
+		for x: StaticBody3D in b._corps:
+			hors.append(x.get_rid())
+		_relief = Relief.new()
+		_relief.sonder(get_world_3d(), centre(), BossGeant.GROS + 17.0, BossGeant.GROS * 2.0 + 10.0, 32.0, hors)
+	b.relief = _relief
+	b.poser_le_long(centre() + Vector3(-160, 70, -230), Vector3(1, 0, 0.1).normalized())
 
 
 ## Le ciel est celui de la ville
