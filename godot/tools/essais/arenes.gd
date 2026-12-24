@@ -53,6 +53,8 @@ func scenario():
 		"geant_vues": await geant_vues()
 		"entree": await entree()
 		"mesure": await mesure()
+		"classes": await classes()
+		"plonge": await plonge()
 		"cadran_vues": await cadran_vues()
 		"reveil_vues": await reveil_vues(true)
 		"reveil_vues2": await reveil_vues(false)
@@ -186,6 +188,7 @@ func ult_b():                          # les reflets, l'envoi, la chute, la mort
 	calme(b); b._attente = 0.2; var mondes_ = {}
 	for j in 340: await att(0.1); mondes_[a.ici.nom] = 1; c.pv = c.pv_max; h.velocity.x *= 0.5
 	print("  mondes traversés en 34 s : ", mondes_.keys()); v("les mondes défilent", mondes_.size() >= 3)
+	for j in 80: if b._absent: await att(0.1)      # disparue, rien ne la touche : on attend qu'elle revienne
 	calme(b); a._passage = false; b._seau = 0.0; b._passage_t = 0.0; b.pv = b.pv_max / 6.0 + 40.0; b.subir(400.0, Vector3.ZERO, b.milieu()); await att(0.8); v("la page blanche", b.nuit == 6 and a.ici.nom == "blanc")
 	calme(b); b._seau = 0.0; b._passage_t = 0.0; b.pv = 20.0; b.subir(400.0, Vector3.ZERO, b.milieu()); await att(0.5); v("elle ferme les yeux", b.mort and a.etat == "gagne")
 	for j in 900:
@@ -664,6 +667,62 @@ func cadran_vues():
 
 # un pilote qui avance, frappe, et pare PARE % des coups au bon moment (il n'esquive jamais) : BOSS= CLASSE= AVEC= NIV= PARE= SECS= HEURE=
 func env(n, d): return OS.get_environment(n) if OS.has_environment(n) else d
+func plonge():                         # son museau planté dans le sol, et ses écailles qu'on renvoie d'un coup de lame. BOSS=ryu|dragon
+	var id = env("BOSS", "ryu"); var a = await entrer(id); var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4); c.invincible = true
+	c.duo = ["samourai", "ingenieur"]; c.calculer_stats(true); c.recompiler(); c.choisir(0); b.bouclier = false; b.nu_t = 99.0; b._duel_pv = b.pv; b._nouvelle("duel"); b._duel_t = 99.0; await att(1.2)
+	for pare in [false, true]:
+		h.global_position = a.centre() + Vector3(3, 0.3, 6); h.velocity = Vector3.ZERO; b._nouvelle("plonge"); var ann = 0.0; var t = 0.0; c._sans_coup = 9.0; var pn = c.parades_nettes; var touche_ = false; b.nu_t = 99.0
+		while t < 4.0 and not is_instance_valid(b.museau):
+			await get_tree().physics_frame; t += 1.0 / 60.0; b.nu_t = 99.0; var l = Alerte.menaces(h); if not l.is_empty(): ann += 1.0 / 60.0
+			if not pare: c._invuln = 0.0
+			elif not l.is_empty() and l[0][2] < 0.1 and not c.parade: c.parer()
+			touche_ = touche_ or c._sans_coup < 0.1
+		c.parade = false; v("%s : annoncé %.1f s" % ["paré" if pare else "pas paré", ann], ann > 0.8)
+		if pare: v("il se pare", c.parades_nettes > pn and b._coince > 6.0)
+		else: v("il touche qui ne bouge pas", touche_)
+		v("jamais la tête sur le héros (%.1f m)" % h.global_position.distance_to(b._ancre), h.global_position.distance_to(b._ancre) > 4.5)
+		v("son museau est dans le sol, à portée", is_instance_valid(b.museau)); if not is_instance_valid(b.museau): return
+		await att(0.5); var e = (b.tete.global_transform * b._museau_l).distance_to(b._ancre); v("là où on le voit (%.1f m)" % e, e < 1.5); v("dans l'arène", (b._ancre - a.centre()).slide(Vector3.UP).length() < b.bord)
+		if env("IMAGE", "") != "":
+			var w0 = b._ancre - h.global_position; h.global_position = b._ancre + b._dir * -11.0 + Vector3.DOWN; h.yaw_cam = atan2(-b._dir.x, -b._dir.z); h.pitch_cam = 0.16; await att(0.7); await photo("pl_%s_%d" % [id, int(pare)]); h.yaw_cam += 0.9; await att(0.4); await photo("pl_%s_%d_b" % [id, int(pare)])
+		# deux classes au contact, puis de loin
+		for cl in [0, 3]:
+			c.choisir(cl); var q = b.museau.global_position - b._dir * 6.4; h.global_position = Vector3(q.x, b._ancre.y - 0.8, q.z); h.velocity = Vector3.ZERO; c.vise_force = b.museau.global_position; var w = c.vise_force - h.global_position; h.yaw_cam = atan2(-w.x, -w.z); await att(0.1); var p0 = b.pv
+			for k in 60: await get_tree().physics_frame; c.frapper()
+			print("  %s, une seconde au contact : %d" % [c.arme().famille, p0 - b.pv]); v("%s le touche de près" % c.arme().famille, p0 - b.pv > 40.0)
+		t = 0.0
+		while is_instance_valid(b.museau) and t < 8.0: await att(0.1); t += 0.1; b.nu_t = 99.0
+		v("il s'arrache", t < 7.0); await att(1.8); b._duel_t = 99.0; v("et le duel reprend", b.action == "duel" and b._ancre == Vector3.INF)
+	# une écaille plantée
+	c.choisir(3); h.global_position = a.centre() + Vector3(0, 0.3, 4); h.velocity = Vector3.ZERO; b._planter(a.centre() + Vector3(0, 0.5, -1.0)); await att(0.2); var pl = m.get_tree().get_nodes_in_group("ecailles_plantees"); v("une écaille se plante", pl.size() == 1); if pl.is_empty(): return
+	c.vise_force = pl[0].global_position; h.global_position = pl[0].global_position + Vector3(0, -1.2, 3.6); h.yaw_cam = 0.0; await att(0.1); var p1 = b.pv; c.frapper(); await att(0.7); v("un coup de clé la déplante", m.get_tree().get_nodes_in_group("ecailles_plantees").is_empty()); await att(3.0); print("  renvoyée : %.2f %% de sa vie" % (100.0 * (p1 - b.pv) / b.pv_max)); v("elle le frappe en plein vol", p1 - b.pv > b.pv_max * 0.005)
+	# le duel qui se termine pendant qu'il est planté : le bouclier revient
+	b._nouvelle("plonge"); for k in 60: await att(0.1); if is_instance_valid(b.museau): break
+	b.nu_t = 0.0; for k in 90: await att(0.1); if b.bouclier: break
+	v("fin du duel pendant l'attaque : son bouclier se referme", b.bouclier and not is_instance_valid(b.museau))
+func classes():                        # ce que chaque classe enlève à un dragon pendant le duel, et sur un verrou. BOSS=ryu|dragon QUI=samourai,ingenieur NIV=10 SECS=20
+	seed(5); var niv = int(env("NIV", "10")); var secs = float(env("SECS", "20")); c.maitrise.tout_debloque = true; var a = await entrer(env("BOSS", "ryu")); var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4); c.invincible = true
+	for id in env("QUI", "samourai,ingenieur,batisseur,combattant,medecin,athlete,artiste,scientifique,pilote,hors_la_loi,survivaliste").split(","):
+		c.maitrise.sorts[Combat.cle_arme(id)] = {"niv": 5, "xp": 0.0}; c.duo = [id, "entrepreneur"]; c.niveaux_spe = [niv, niv]; c.calculer_stats(true); c.recompiler(); c.choisir(0)
+		b.bouclier = false; b.nu_t = 99.0; b.pv = b.pv_max; b._nouvelle("duel"); b._zig_t = 0.0; await att(1.0); var tot = [0.0, 0]; var f = func(_x, d): tot[0] += d; tot[1] += 1
+		b.touche.connect(f); var t = 0.0; var st = 0.0; b._duel_t = 1.6; b._duel_n = 0
+		while t < secs:
+			await get_tree().physics_frame; t += 1.0 / 60.0; st -= 1.0 / 60.0; b.nu_t = 99.0; b.pv = b.pv_max; b._duel_pv = b.pv; c.vise_force = b.point_proche(h.global_position); var w = c.vise_force - h.global_position; h.yaw_cam = atan2(-w.x, -w.z)
+			if (h.global_position - a.centre()).length() > 14.0: h.global_position = a.centre() + Vector3(0, 0.4, 6); h.velocity = Vector3.ZERO
+			if is_instance_valid(b.museau): c.vise_force = b.museau.global_position; var w3 = c.vise_force - h.global_position; h.yaw_cam = atan2(-w3.x, -w3.z)
+			if OS.has_environment("BAVARD") and fmod(t, 1.0) < 0.016: print("    ", snappedf(t, 0.1), " ", b.action, " ", snappedf(b._at, 0.1), " héros ", (h.global_position - a.centre()).round(), " tête ", (b._tete_p - a.centre()).round(), " dégâts ", int(tot[0]), " étourdi ", c._etourdi, " fige ", h.fige, " porté ", b.porte_h)
+			if not c.arme().genre in ["lame", "masse", "poings"]: var e3 = (h.global_position - a.centre()).slide(Vector3.UP); var d3 = e3.normalized().cross(Vector3.UP) * 6.0 + e3.normalized() * (8.0 - e3.length()); h.velocity = Vector3(d3.x, h.velocity.y, d3.z)      # un tireur tourne autour du milieu
+			if c.arme().genre in ["lame", "masse", "poings"]:      # il court au museau planté, ou à une écaille à renvoyer
+				var but = b.museau.global_position if is_instance_valid(b.museau) else null; var pres = 5.5 if but != null else 2.2
+				if but == null:
+					for e in m.get_tree().get_nodes_in_group("ecailles_plantees"): if but == null or e.global_position.distance_to(h.global_position) < but.distance_to(h.global_position): but = e.global_position
+				if but != null:
+					var e2 = (but - h.global_position).slide(Vector3.UP); c.vise_force = but; h.yaw_cam = atan2(-e2.x, -e2.z)
+					if e2.length() > pres: h.velocity = Vector3(e2.x, 0, e2.z).normalized() * 9.0 + Vector3.UP * h.velocity.y; continue
+			if st <= 0.0 and c.attente(c.cle_technique(0)) <= 0.0: st = 1.2; c.technique()
+			elif st <= 0.0 or not OS.has_environment("ARTS"): c.frapper()
+		b.touche.disconnect(f)
+		print("  CLASSE %-13s %-5s %4d dégâts/s, %3d touches ; en un duel de 24 s : %4.1f %% de sa vie" % [id, c.arme().genre, tot[0] / secs, tot[1], 2400.0 * tot[0] / secs / b.pv_max])
 func mesure():
 	seed(5); var niv = int(env("NIV", "26")); var id = env("CLASSE", "samourai"); var av = env("AVEC", "combattant"); var secs = float(env("SECS", "50")); var pare = float(env("PARE", "50")) / 100.0
 	c.maitrise.tout_debloque = true; var g = ["Grosse boule de feu", "Cristaux", "Pilier de roche", "Tapis de feu", "Rayon écarlate", "Jugement"]

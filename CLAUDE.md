@@ -53,5 +53,6 @@ Voir « Mode développeur » dans `docs/PORTAGE_GODOT.md`.
 5. Demandé le 24/12/2026 au soir, fait, en attente de son avis : dragons plus rapides avec duel de loin, failles de Tetsuryū, Kaitaï-09 et Tetsuryū dans la vraie ville, chute à la moitié de la vie, Monsieur Soleil en cinq parties, Monsieur Lune en combat calme, la Nuit blanche en boss final difficile. Personne n'a encore joué ces combats à la main.
 6. Demandé le 24/12/2026 au soir, fait, en attente de son avis : Monsieur Soleil contrôlé par la Nuit blanche, fausse victoire et écran qui se déchire, combat ultime à travers six mondes au rendu différent, le jour qui se lève en bas, dormir chez soi pour rêver du monde du dessus. Personne n'a encore joué ce combat à la main ; sa difficulté est à régler avec lui.
 7. Demandé le 24/12/2026 au soir après avoir joué, fait, en attente de son avis : dragons qui contournent les bâtiments, boss qu'on défie d'un bouton avec niveau et missions requis, niveaux plus longs, plus de distorsion quand le terrain change, tout se charge à l'ouverture. À suivre, évoqué par lui : de meilleurs effets sonores.
-8. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
+8. Demandé le 24/12/2026 au soir, fait, en attente de son avis : duel des dragons adapté aux armes de mêlée (samouraï, ingénieur…), museau planté dans le sol, écailles à renvoyer.
+9. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
 Pas de nouveaux essais du multijoueur sauf demande de sa part.

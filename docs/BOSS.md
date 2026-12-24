@@ -19,7 +19,7 @@
 >
 > **Tomber de l'arène coûte la moitié de la vie** (sans jamais tuer), partout.
 >
-> **Les deux dragons** mesurent plus d'un kilomètre et filent. Un bouclier les protège : il faut monter sur leur dos et casser deux verrous. Le dragon nous rejette alors sur l'arène, et c'est le duel de loin : il zigzague de haut en bas et de droite à gauche, crache, envoie des écailles à sa taille. Au bout d'un moment le bouclier revient. Tetsuryū, lui, ouvre des failles et change d'endroit ; on ne peut monter dessus, au grappin, que lorsqu'il s'épuise, environ une fois par minute. Leur peau brûle et boit la vie.
+> **Les deux dragons** mesurent plus d'un kilomètre et filent. Un bouclier les protège : il faut monter sur leur dos et casser deux verrous. Le dragon nous rejette alors sur l'arène, et c'est le duel : il zigzague de haut en bas et de droite à gauche, crache, envoie des écailles à sa taille (un coup de lame sur une écaille plantée la lui renvoie), et se jette sur le héros. Son museau reste alors coincé dans le sol quelques secondes : c'est le moment des armes de mêlée. Au bout d'un moment le bouclier revient. Tetsuryū, lui, ouvre des failles et change d'endroit ; on ne peut monter dessus, au grappin, que lorsqu'il s'épuise, environ une fois par minute. Leur peau brûle et boit la vie.
 >
 > **Monsieur Soleil** : cinq parties et quinze tableaux. L'aube sur le cadran ; midi sur l'Avenue qui défile devant un mur de lumière, puis de toit en toit, puis dans les galeries ; le soir en îles ; la nuit dans la Tour à escalader avant la lumière qui monte ; minuit. Ses propres coups, esquivés au dernier moment, le blessent.
 >

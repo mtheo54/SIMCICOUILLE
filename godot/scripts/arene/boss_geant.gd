@@ -6,7 +6,9 @@ extends Boss
 ## LE COMBAT : un bouclier couvre tout son corps. Il attaque l'île ; puis on monte sur son dos (Kokuryū vient longer le bord ;
 ## Tetsuryū, lui, ne se laisse prendre qu'épuisé, une fois par minute environ, au grappin). Là-haut, deux verrous (EcailleGeant) :
 ## brisés tous les deux, le bouclier éclate, il nous projette jusque sur l'île, et c'est le duel : quelques dizaines de secondes où
-## il se débat en zigzags, crache, lance ses propres écailles, et où nos tirs portent enfin. Puis le bouclier se referme.
+## il se débat en zigzags, crache, lance ses propres écailles, et où nos coups portent enfin. Puis le bouclier se referme.
+## Pendant le duel, deux occasions sont pour les armes de mêlée : il plante son museau dans le sol (_a_plonge, MuseauGeant),
+## et ses écailles plantées se renvoient d'un coup de lame (renvoyer_ecaille).
 ## Sa peau brûle et boit la vie. Tetsuryū ouvre des failles : son corps passe d'un bout du ciel à l'autre (_sauter, _coupe).
 
 const N := 30
@@ -16,6 +18,9 @@ const PAS := 3.0
 const DRAIN := 0.011
 const ANGLES := 26
 const PART_DUEL := 0.24                  # ce qu'un duel peut lui prendre au plus : même le héros le plus fort devra remonter trois ou quatre fois
+const IMPACT := 2.9                      # _a_plonge : l'instant où son museau s'enfonce
+const COINCE := 4.6                      # combien de temps il y reste ; COINCE_PARE si on l'a paré
+const COINCE_PARE := 6.6
 const NU := 24.0                         # durée du duel, en secondes
 
 var ile := Vector3.ZERO                  # centre du dessus de l'île
@@ -90,6 +95,14 @@ var _flash := 0.0
 var _rage := 0.0
 var _ordre: Array = []                   # bancs d'essai : les prochaines attaques
 var _dos_t := 4.0
+var museau: MuseauGeant                  # planté dans le sol, à portée de lame
+var _museau_l := Vector3.ZERO            # le bout du museau, dans le repère de la tête
+var _ancre := Vector3.INF                # où ce bout est tenu, et dans quel sens (_axe) ; _tenue : 0 à 1
+var _axe := Vector3.DOWN
+var _tenue := 0.0
+var _coince := 0.0
+var _parees := 0
+var _conseils := 3
 var _demande := false                    # il doit venir se ranger
 
 
@@ -132,6 +145,7 @@ func _monter() -> void:
 	tete = _piece(src, "tete")
 	_mach = _piece(src, "machoire", tete)
 	_m0 = _mach.transform
+	_museau_l = _bout_du_museau()
 	tete.scale = Vector3.ONE * ech * 0.92
 	_queue = _piece(src, "queue")
 	for x in [[4, 0.0], [17, 2.0]]:
@@ -290,6 +304,33 @@ func _armer_lumieres(ech: float) -> void:
 
 # ---------------------------------------------------------------- le corps, comme une route
 
+func _bout_du_museau() -> Vector3:
+	var pts: Array[Vector3] = []
+	var z := -INF
+	for n in [tete] + tete.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi == null or mi == _mach or _mach.is_ancestor_of(mi) or mi.mesh == null:
+			continue
+		var t := Transform3D.IDENTITY
+		var p: Node = mi
+		while p != tete:
+			t = (p as Node3D).transform * t
+			p = p.get_parent()
+		for s in mi.mesh.get_surface_count():
+			for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				var q := t * v
+				if absf(q.x) < 0.45:                 # ni les cornes, ni les moustaches
+					pts.append(q)
+					z = maxf(z, q.z)
+	var tot := Vector3.ZERO
+	var k := 0
+	for q in pts:
+		if q.z > z - 0.1:
+			tot += q
+			k += 1
+	return tot / maxi(k, 1)
+
+
 func _rayon_en(u: float) -> float:
 	var i := clampi(int(u), 0, N - 2)
 	return lerpf(_r[i], _r[i + 1], clampf(u - i, 0.0, 1.0))
@@ -358,6 +399,8 @@ func hauteur_dos(x: float, z: float, y: float) -> float:
 
 
 func milieu() -> Vector3:
+	if is_instance_valid(museau):
+		return museau.milieu()
 	for e in ecailles:
 		if is_instance_valid(e) and e.vive() and joueur and e.global_position.distance_to(joueur.global_position) < 70.0:
 			return e.global_position
@@ -530,6 +573,7 @@ func succomber() -> void:
 		(joueur as Heros).fige = false
 		_volee = []
 	super()
+	_degager_museau()
 	_fermer_failles()
 	_lacher_feu()
 	for e in ecailles:
@@ -644,7 +688,7 @@ func _avancer(p: Vector3) -> void:
 			var d := p - _tete_p
 			if d.length() > 0.01:
 				_cap = _cap.slerp(d.normalized(), 0.3).normalized()
-	if etat == "combat" and _passage.is_empty() and not (action in ["pose", "dessous", "bout"] or (action == "approche" and _marques.has("ligne"))):
+	if etat == "combat" and _passage.is_empty() and not (action in ["pose", "dessous", "bout", "plonge"] or (action == "approche" and _marques.has("ligne"))):
 		# l'arène non plus, il ne la traverse pas : il en fait le tour
 		var o := p - ile
 		var plat := o.slide(Vector3.UP)
@@ -921,10 +965,14 @@ func _afficher(f: float) -> void:
 	var av := t.basis.z
 	if _regard != Vector3.INF:
 		av = (_regard - t.origin).normalized()
+	if _ancre != Vector3.INF:
+		av = _axe
 	var x := Vector3.UP.cross(av).normalized()
 	var vise := Basis(x, av.cross(x), av) * Basis.from_euler(Vector3(sin(_t * 0.9) * 0.05, sin(_t * 0.7) * 0.05, 0))
 	var s := tete.scale.x
-	tete.global_transform = Transform3D(Basis(tete.global_basis.get_rotation_quaternion().slerp(vise.get_rotation_quaternion(), 0.06)).scaled(Vector3.ONE * s), t.origin + t.basis.z * GROS * 0.4)
+	tete.global_transform = Transform3D(Basis(tete.global_basis.get_rotation_quaternion().slerp(vise.get_rotation_quaternion(), 0.06 if _ancre == Vector3.INF else 0.16)).scaled(Vector3.ONE * s), t.origin + t.basis.z * GROS * 0.4)
+	if _tenue > 0.0 and _ancre != Vector3.INF:      # le bout du museau reste exactement où il s'est planté
+		tete.global_position += (_ancre - tete.global_transform * _museau_l) * _tenue
 	_mach.transform = _m0 * Transform3D(Basis(Vector3.RIGHT, 0.08 + _gueule * 0.6), Vector3.ZERO)
 	for p in _pattes:
 		var r := _repere(l1 if p[1] < _coupe else l2, p[1])
@@ -992,6 +1040,11 @@ func _dormir() -> void:
 
 func _nouvelle(a: String) -> void:
 	_lacher_feu()
+	if action == "plonge" or is_instance_valid(museau):
+		action = a
+		_degager_museau()
+	_ancre = Vector3.INF
+	_tenue = 0.0
 	action = a
 	_at = 0.0
 	_marques.clear()
@@ -1101,6 +1154,9 @@ func _en_face(h: Vector3) -> bool:
 
 ## Fin d'une attaque : le duel reprend, ou la ronde
 func _souffler() -> void:
+	if not bouclier and nu_t <= 0.0:         # le duel s'est fini pendant l'attaque
+		_refermer()
+		return
 	_nouvelle("duel" if nu_t > 0.0 else "ronde")
 
 
@@ -1295,6 +1351,117 @@ func _a_croc(dt: float, h: Vector3) -> void:
 		_souffler()
 
 
+## Il se jette sur le héros du haut du ciel, gueule la première. Manqué ou paré, son museau reste planté dans le sol : on lui tombe dessus
+func _a_plonge(dt: float, h: Vector3) -> void:
+	if _passe(0.0):
+		_dir = (_tete_p - ile).slide(Vector3.UP).normalized()
+		if relief:                             # du côté où aucune tour ne gêne sa descente
+			var mieux := INF
+			for k in 13:
+				var e := _dir.rotated(Vector3.UP, (k + 1) / 2 * (0.25 if k % 2 else -0.25))
+				var gene := k * 1.5
+				for r in [85.0, 125.0, 165.0, 210.0]:
+					var q: Vector3 = ile + e * float(r)
+					gene += maxf(relief.plancher(q.x, q.z, true) - ile.y - (float(r) - 5.0) * 1.05, 0.0)
+				if gene < mieux:
+					mieux = gene
+					_marques["dir"] = e
+			_dir = _marques["dir"]
+		_axe = (-_dir * 0.66 + Vector3.DOWN * 0.75).normalized()
+	if _at < 1.5:
+		_vers(dt, ile + _dir * (bord + GROS + 120.0) + Vector3.UP * 175.0, 225.0, 2.8, 1.3)
+		_gueule = 0.5
+	if _passe(0.9):
+		# juste devant le héros, du côté d'où il vient : jamais la tête par-dessus celui qui pare sans bouger
+		var o := ((h - ile).slide(Vector3.UP).limit_length(bord * 0.45) + _dir * 7.0).limit_length(bord * 0.62)
+		for k in 6:                            # sous lui, il faut du sol
+			_ancre = Vector3(ile.x + o.x, Danger.sol(ile.x + o.x, ile.z + o.z), ile.z + o.z)
+			if _ancre.y > ile.y - 3.0:
+				break
+			o *= 0.7
+		_ancre.y = maxf(_ancre.y, ile.y - 3.0) + 1.2
+		_cri_boss(0.8)
+		_message("Il fond sur toi !")
+		_zone(_ancre, minf(bord * 0.5, 12.0), IMPACT - 0.9 - 0.25, 1.5, _se_planter, 3.0)
+	if _at < IMPACT - 0.1 and joueur is Heros:
+		_parees = (joueur as Heros).combat.parades_nettes
+	if _at >= 1.5 and not _marques.has("arc"):
+		_marques["arc"] = [_tete_p, _tete_p + _cap * 60.0, _fin_plonge() - _axe * 130.0, _fin_plonge()]
+	if _at >= 1.5 and _at < IMPACT:
+		var x := (_at - 1.5) / (IMPACT - 1.5)
+		_suivre_arc(x * x * (1.7 - 0.7 * x))
+		_tenue = smoothstep(0.75, 1.0, x)
+		_gueule = 1.2 * (1.0 - smoothstep(0.85, 1.0, x))
+	elif _at >= IMPACT and _coince >= 0.0 and is_instance_valid(museau):
+		_allure = 0.0
+		_tenue = 1.0
+		_coince -= dt
+		_gueule = 0.12 + 0.1 * sin(_t * 13.0)
+		if fmod(_t, 0.5) < dt:
+			Vfx.gerbe(get_parent(), _ancre, "poussiere", 3, 1.0)
+			_trembler(0.12, _ancre)
+		if _coince <= 0.0:
+			_message("Il s'arrache !")
+			_choc_sol(_ancre, 5.0)
+			_degager_museau()
+			var cote_ := Vector3.UP.cross(_dir) * _sens
+			_marques["arc"] = [_tete_p, _tete_p + (_dir + Vector3.UP * 1.4).normalized() * 70.0, _tete_p + (_dir + cote_).normalized() * 90.0 + Vector3.UP * 90.0, _tete_p + _dir * 90.0 + cote_ * 190.0 + Vector3.UP * 70.0]
+			_marques["sort"] = _at
+	elif _marques.has("sort"):
+		_tenue = move_toward(_tenue, 0.0, dt * 2.5)
+		var x2 := clampf((_at - float(_marques["sort"])) / 1.5, 0.0, 1.0)
+		_suivre_arc(x2)
+		if _tenue <= 0.0:
+			_ancre = Vector3.INF
+		if x2 >= 1.0:
+			_allure = 190.0
+			_souffler()
+	elif _at > IMPACT + 1.0:                   # rien ne s'est planté (combat interrompu)
+		_souffler()
+
+
+## Où doit être le haut de sa nuque pour que le bout du museau touche _ancre
+func _fin_plonge() -> Vector3:
+	var x := Vector3.UP.cross(_axe).normalized()
+	var o := _ancre - Basis(x, _axe.cross(x), _axe) * (_museau_l * tete.scale.x)
+	return o - _axe * GROS * 0.4 + Vector3.UP * _r[0]
+
+
+func _suivre_arc(x: float) -> void:
+	var a: Array = _marques["arc"]
+	var p := (a[0] as Vector3).bezier_interpolate(a[1], a[2], a[3], x)
+	var d := p - _tete_p
+	if d.length() > 0.05:
+		_cap = d.normalized()
+		_avancer(p)
+
+
+## Le coup est tombé
+func _se_planter(p: Vector3) -> void:
+	if etat != "combat" or action != "plonge":
+		return
+	Vfx.onde(get_parent(), p + Vector3.UP * 0.3, fiche.couleur, 16.0, 0.4)      # peu de poussière : c'est là qu'il faut y voir
+	Vfx.gerbe(get_parent(), p, "poussiere", 16, 3.0)
+	_trembler(0.9, p)
+	Bruits.jouer(self, "boum", p, 0.5, 9.0)
+	var pare := joueur is Heros and (joueur as Heros).combat.parades_nettes > _parees
+	_coince = COINCE_PARE if pare else COINCE
+	museau = MuseauGeant.new()
+	museau.boss = self
+	get_parent().add_child(museau)
+	museau.poser(_ancre + Vector3.UP * 1.6 - _axe * 2.0, _axe)
+	_message("Paré ! Il est sonné, le museau dans le sol : frappe !" if pare else "Son museau est coincé dans le sol : frappe-le de près !")
+
+
+func _degager_museau() -> void:
+	if is_instance_valid(museau):
+		museau.retirer()
+	museau = null
+	if action != "plonge" or etat != "combat":
+		_ancre = Vector3.INF
+		_tenue = 0.0
+
+
 ## Il passe sous l'île et la heurte du dos : on saute, ou l'on pare
 func _a_dessous(dt: float, _h: Vector3) -> void:
 	if _passe(0.0):
@@ -1402,10 +1569,8 @@ func _se_debattre(dt: float, h: Vector3) -> void:
 		return
 	_duel_n += 1
 	_duel_t = 1.75 if fureur else 2.35
-	var l := ["ecaille", "flammes", "ecaille", "pics", "croc"] if espece == "ryu" else ["failles", "ecaille", "orbes", "failles", "croc"]
+	var l := ["ecaille", "ecaille", "plonge", "flammes" if _duel_n % 2 else "pics"] if espece == "ryu" else ["ecaille", "failles", "plonge", "orbes" if _duel_n % 2 else "ecaille"]
 	var a2: String = _ordre.pop_front() if not _ordre.is_empty() else l[_duel_n % l.size()]
-	if a2 == "croc" and not _en_face(h):
-		a2 = "ecaille"
 	match a2:
 		"ecaille":
 			for k in (3 if fureur else 2):
@@ -1418,8 +1583,8 @@ func _se_debattre(dt: float, h: Vector3) -> void:
 			_orbes_magiques(h)
 		"failles":
 			_petites_failles(h)
-		"croc":
-			_nouvelle("croc")
+		"plonge", "croc":
+			_nouvelle(a2)
 
 
 static var _ecaille_m: ArrayMesh
@@ -1502,14 +1667,41 @@ func _planter(p: Vector3) -> void:
 	mi.material_override = _matiere_ecaille()
 	b.add_child(mi)
 	EcranClair.poser(mi, 3.4, joueur)
+	b.add_to_group("ecailles_plantees")      # une arme de mêlée la lui renvoie (Maniement._porter)
+	b.set_meta("renvoi", renvoyer_ecaille.bind(b))
+	if _conseils > 0 and joueur is Heros and (joueur as Heros).combat.arme().genre in ["lame", "masse", "poings"]:
+		_conseils -= 1
+		_message("Frappe l'écaille plantée : elle repart vers lui !")
 	get_parent().add_child(b)
 	b.global_transform = Transform3D(Basis.from_euler(Vector3(randf_range(-0.3, 0.3), randf() * TAU, randf_range(-0.25, 0.25))), Vector3(p.x, sol_y + 1.6, p.z))
 	if joueur.global_position.distance_to(b.global_position) < 3.2:       # jamais dans le héros
 		cs.disabled = true
 	var tw := b.create_tween()
-	tw.tween_interval(6.0)
+	tw.tween_interval(7.0)
 	tw.tween_property(b, "scale", Vector3.ONE * 0.05, 0.25)
 	tw.tween_callback(b.queue_free)
+
+
+## Un coup de lame, de masse ou de poing : l'écaille s'arrache du sol et repart vers lui
+func renvoyer_ecaille(b: Node3D) -> void:
+	if not is_instance_valid(b) or not b.is_in_group("ecailles_plantees") or etat != "combat" or not joueur is Heros:
+		return
+	b.remove_from_group("ecailles_plantees")
+	var p := b.global_position + Vector3.UP * 2.0
+	b.queue_free()
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	mi.mesh = ecaille_mesh()
+	mi.material_override = _matiere_ecaille()
+	n.add_child(mi)
+	var x := Danger.tir(get_parent(), p, (joueur.global_position - p).normalized() * 30.0, _degats * 0.6, joueur, fiche.couleur, {"taille": 0.7, "rayon": 2.8, "modele": n, "tourne": 5.0, "part": 0.004})
+	x.trainee = true
+	x.renvoyer(joueur)
+	x.global_position = p
+	Vfx.gerbe(get_parent(), p, "etincelles", 40, 1.6, fiche.couleur)
+	Vfx.onde(get_parent(), p, fiche.couleur, 5.0, 0.3)
+	Bruits.jouer(self, "metal", p, 0.7, 8.0)
+	(joueur as Heros).secouer(0.4)
 
 
 ## Il crache en passant : une langue de feu traverse l'île, droit sur le héros

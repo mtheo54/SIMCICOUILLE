@@ -117,6 +117,11 @@ func _porter(f: Dictionary, i: int, deg: float, point: Vector3) -> void:
 		if f.famille == "policier" and fort:
 			etourdir(c, 0.7)
 		n += 1
+	for e in get_tree().get_nodes_in_group("ecailles_plantees") if combat else []:      # les écailles d'un dragon géant
+		var ec := ((e as Node3D).global_position - heros.global_position).slide(Vector3.UP)
+		if ec.length() < float(f.portee) + 2.6 and ec.normalized().dot(av) > 0.2:
+			(e.get_meta("renvoi") as Callable).call()
+			n += 1
 	if n > 0:
 		Bruits.jouer(heros, "touche", o + av, 0.75 if fort else 1.0)
 		heros.secouer(0.3 if fort else 0.15)
@@ -231,6 +236,29 @@ func technique(f: Dictionary, deg: float, point: Vector3) -> void:
 	heros.regarder(point)
 	heros.art(f.art, DUREES[f.art], f.genre)
 	call("_art_" + f.art, f, total, point)
+	if _croissant_genre(f) and AU_LOIN.has(f.art) and _geant_loin():
+		_vers_le_geant(f, total * 0.75, point)
+
+
+## Techniques de mêlée qui, face à un géant hors d'atteinte, partent aussi vers lui : [nombre, taille, décalage]
+const AU_LOIN := {"seisme": [4, 1.5, 0.45], "tourbillon": [5, 1.2, 0.2], "percee": [1, 2.6, 0.2], "salve": [7, 0.8, 0.1], "vague": [3, 2.4, 0.3]}
+
+
+## Un dragon géant file trop loin pour une lame
+func _geant_loin() -> bool:
+	if Arene.porte_loin() <= 1.0 or not Arene.dedans.boss is BossGeant:
+		return false
+	var b := Arene.dedans.boss as BossGeant
+	return not is_instance_valid(b.museau) and b.point_proche(heros.global_position).distance_to(heros.global_position) > 14.0
+
+
+## Le séisme arrache des blocs au sol et les jette ; les autres lancent des lames d'air
+func _vers_le_geant(f: Dictionary, deg: float, point: Vector3) -> void:
+	var r: Array = AU_LOIN[f.art]
+	var n: int = r[0] + (int(f.nombre) if r[0] > 1 else 0)
+	for i in n:
+		_dans(float(r[2]) + 0.6 * i / n, func() -> void:
+			_lancer_croissant(f, deg / n, point, [0.0, 0.8, -0.8, 1.5][i % 4], 30.0, float(r[1]) * float(f.zone), f.art == "seisme"))
 
 
 func _croissant_genre(f: Dictionary) -> bool:
@@ -248,12 +276,14 @@ func _art_croissant(f: Dictionary, deg: float, point: Vector3) -> void:
 		_dans(0.28 + i * 0.12, _lancer_croissant.bind(f, deg / n * (1.0 + 0.12 * (n - 1)), point, [0.12, 0.75, -0.75, 1.5, 0.35][i % 5], 30.0, 1.55 * float(f.zone)))
 
 
-func _lancer_croissant(f: Dictionary, deg: float, point: Vector3, roulis: float, portee: float, taille: float) -> void:
-	var c := Croissant.new()
+func _lancer_croissant(f: Dictionary, deg: float, point: Vector3, roulis: float, portee: float, taille: float, bloc := false) -> void:
+	var c := Bloc.new() if bloc else Croissant.new()
 	c.m = self
 	c.f = f
 	c.deg = deg
 	c.elan = Arene.porte_loin()
+	if c.elan > 1.0 and Arene.dedans.boss is BossGeant:
+		c.proie = Arene.dedans.boss
 	c.reste = portee if c.elan <= 1.0 else maxf(portee * c.elan, 150.0)
 	c.taille = taille
 	c.roulis = roulis
@@ -537,6 +567,7 @@ class Croissant extends Node3D:
 	var dir := Vector3.FORWARD
 	var reste := 26.0
 	var elan := 1.0
+	var proie: BossGeant                 # un géant qui file à deux cents mètres par seconde : elle s'infléchit vers lui
 	var taille := 1.5
 	var roulis := 0.0
 	var _vus := {}
@@ -573,8 +604,15 @@ class Croissant extends Node3D:
 
 	func _physics_process(dt: float) -> void:
 		_t += dt
-		var pas := dir * 34.0 * elan * dt
 		var a := global_position
+		var vite := 34.0 * elan
+		if proie and is_instance_valid(proie):
+			vite *= 1.7
+			var e := (proie.point_proche(a) - a).normalized()
+			if e.dot(dir) > 0.4:
+				dir = dir.slerp(e, 1.0 - exp(-dt * 9.0)).normalized()
+				global_basis = (Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.FORWARD) * Basis(Vector3.BACK, roulis)).scaled(scale)
+		var pas := dir * vite * dt
 		var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + pas, 1))
 		reste -= pas.length()
 		for c in m.magie.le_long(a, a + pas, maxf(0.75 * taille, 0.6)):
@@ -602,6 +640,29 @@ class Croissant extends Node3D:
 			var tw := create_tween()
 			tw.tween_property(self, "scale", Vector3.ONE * 0.05, 0.12)
 			tw.tween_callback(queue_free)
+
+
+## Un bloc de roche arraché au sol, lancé vers un géant : même vol, même coup
+class Bloc extends Croissant:
+	func partir() -> void:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.36, 0.33, 0.32)
+		mat.roughness = 0.95
+		mat.emission_enabled = true
+		mat.emission = f.couleur
+		mat.emission_energy_multiplier = 0.35
+		for k in 3:
+			var mi := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = Vector3(0.8, 0.6, 0.7) * (1.0 - 0.22 * k)
+			mi.mesh = b
+			mi.material_override = mat
+			mi.transform = Transform3D(Basis.from_euler(Vector3(k * 1.1, k * 2.3, k * 0.7)), Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)) * float(k > 0))
+			add_child(mi)
+		m.magie.trainee(self, f.couleur, 0.6, 40, 0.35)
+		scale = Vector3.ONE * taille
+		Bruits.jouer(m.heros, "choc", global_position, 1.1)
+		Vfx.gerbe(m.sorts, global_position, "poussiere", 14, 1.2)
 
 
 ## Une vague haute et large qui court au sol : flammes, glace, éclairs… selon le noyau

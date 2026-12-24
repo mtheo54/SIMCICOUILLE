@@ -147,6 +147,26 @@ Le créateur a atteint le premier dragon en 15 à 20 minutes : beaucoup trop vit
 
 Temps estimé par calcul (2 à 5 monstres par minute, 4 à 6 minutes par mission, en suivant l'histoire), **pas encore vérifié par un vrai joueur** : Grosh vers 17 à 33 min, l'Hydre vers 50 à 65 min, Kokuryū vers 1 h 45 à 2 h 30, le Réveil vers 2 h 10 à 3 h 10.
 
+## Les classes face aux dragons (24/12/2026 au soir)
+Part de la vie du dragon enlevée en un duel de 24 s, par un pilote automatique qui vise parfaitement (héros 10 + 10, maîtrise 5). Un vrai joueur fera moins. Un duel ne peut pas dépasser 24 % (`PART_DUEL`).
+
+| Classe | Kokuryū avant | Kokuryū après | Tetsuryū avant | Tetsuryū après |
+|---|---|---|---|---|
+| Samouraï | 5,8 % | 15,7 % | 5,3 % | 11,0 % |
+| Ingénieur | 1,1 % | 12,8 % | 2,6 % | 9,6 % |
+| Bâtisseur | 5,4 % | 14,8 % | 4,8 % | 10,7 % |
+| Combattant | 3,1 % | 13,7 % | 3,2 % | 14,2 % |
+| Médecin | 3,1 % | 14,4 % | 3,5 % | 10,7 % |
+| Athlète | 2,8 % | 13,6 % | 3,0 % | 11,7 % |
+| Artiste | 2,2 % | 11,8 % | 2,2 % | 8,5 % |
+| Policier | 0,4 % | 12,2 % | 2,4 % | 7,8 % |
+| Scientifique | 7,9 % | 9,7 % | 7,5 % | 10,5 % |
+| Pilote | 4,5 % | 5,5 % | 7,5 % | 6,1 % |
+| Hors-la-loi | 12,5 % | 15,6 % | 12,4 % | 17,0 % |
+| Survivaliste | 7,8 % | 7,2 % | 5,3 % | 7,4 % |
+
+Les mesures varient d'un essai à l'autre. Entre « avant » et « après », le pilote a aussi appris à bouger. Pour régler : `MuseauGeant.MELEE`, `COINCE`, la part de `renvoyer_ecaille`.
+
 ## Mesures du 24/12/2026 (boss de duel, héros 26 + 26, 526 PV)
 Un pilote automatique frappe sans arrêt, pare une attaque sur deux et n'esquive jamais. Un vrai joueur frappe moins et esquive plus.
 
