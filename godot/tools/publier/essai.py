@@ -3,13 +3,13 @@
     python tools/publier/telechargeur.py <travail>/essais essai
     python tools/publier/essai.py <travail>/essais [<travail>/envoi]      le deuxième dossier : essaie aussi avec le vrai jeu
 """
-import hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading, zipfile
+import hashlib, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time, traceback, zipfile
 from pathlib import Path
 
 E = Path(sys.argv[1]).resolve()
 EXE = str(E / "essai-telechargeur.exe")
 BASE = Path(tempfile.mkdtemp(prefix="passe-", dir=E))
-etat = {"coupe": 0, "zip": b"", "fiche": {}, "plages": [], "absent": False}
+etat = {"coupe": 0, "zip": b"", "fiche": {}, "plages": [], "absent": False, "lent": False}
 
 
 class S(http.server.BaseHTTPRequestHandler):
@@ -28,7 +28,9 @@ class S(http.server.BaseHTTPRequestHandler):
         if etat["coupe"] > 0:
             etat["coupe"] -= 1; fin = min(len(z), a + len(z) // 4)
         try:
-            for i in range(a, fin, 1 << 16): self.wfile.write(z[i:min(i + (1 << 16), fin)])
+            for i in range(a, fin, 1 << 20):
+                self.wfile.write(z[i:min(i + (1 << 20), fin)])
+                if etat["lent"]: time.sleep(0.002)      # laisse à l'essai le temps d'arrêter en route, même sur une machine très rapide
         except OSError: pass
         self.close_connection = True
 
@@ -46,8 +48,20 @@ def lance(d, *a):
     t = (d / "essai.txt").read_text(encoding="utf-8"); (d / "essai.txt").unlink(); return r, t
 
 
+def annonce(m):
+    if os.environ.get("GITHUB_ACTIONS"): print("::error::" + m.strip().replace("%", "%25").replace("\r", "").replace("\n", "%0A"), flush=True)
+
+
+def plante(*e):
+    m = "".join(traceback.format_exception(*e)); print(m); annonce(m + "place libre : %d Mo" % (shutil.disk_usage(E).free >> 20))
+
+
+sys.excepthook = plante
+
+
 def v(nom, ok, t=""):
     print("OK  " if ok else "FAUX", nom, "" if ok else "\n" + t); global faux; faux += not ok
+    if not ok: annonce(nom + " : " + t)
 
 
 faux = 0
@@ -67,7 +81,8 @@ etat["fiche"]["fichier"] = "../../x.zip"; r, t = lance(d); v("un nom de fichier 
 paquet("0.1.6"); etat["fiche"]["installe"] = 10 ** 15; r, t = lance(d); v("disque plein : il le dit avant de commencer", r == 1 and "place" in t, t)
 etat["absent"] = True; r, t = lance(d); v("serveur absent : pas de plantage", r == 1, t); etat["absent"] = False
 if len(sys.argv) > 2:
-    etat["zip"] = Path(sys.argv[2], "Onirique-windows.zip").read_bytes(); etat["fiche"] = json.loads(Path(sys.argv[2], "version.json").read_text()); g = BASE / "vrai"; etat["plages"] = []
-    r, t = lance(g, "0.3"); part = [x.stat().st_size for x in g.glob("*.part")]; v("vrai jeu : arrêté en route, il garde le début", r == 1 and part and part[0] > 1e8, t)
-    r, t = lance(g); v("vrai jeu : il reprend et s'installe", r == 0 and etat["plages"][-1] == part[0] and (g / "jeu" / "onirique.pck").exists(), t); print(t)
+    etat["zip"] = Path(sys.argv[2], "Onirique-windows.zip").read_bytes(); etat["fiche"] = json.loads(Path(sys.argv[2], "version.json").read_text()); g = BASE / "vrai"; etat["plages"] = []; etat["lent"] = True
+    r, t = lance(g, "0.3"); part = [x.stat().st_size for x in g.glob("*.part")]; v("vrai jeu : arrêté en route, il garde le début", r == 1 and bool(part) and part[0] > 1e8, t)
+    r, t = lance(g); v("vrai jeu : il reprend et s'installe", r == 0 and etat["plages"][-1:] == part and (g / "jeu" / "onirique.pck").exists(), t); print(t)
 print("dossier", BASE); print("faux :", faux)
+sys.exit(faux > 0)
