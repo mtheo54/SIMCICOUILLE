@@ -457,7 +457,8 @@ func _carte_sort(i: int, c: Vector2) -> void:
 		var u := combat.part_attente(String(r.nom))
 		if u > 0.0:                          # le papier noir recouvre la carte, et se retire de haut en bas
 			var h := 86.0 * u
-			draw_colored_polygon(PackedVector2Array([Vector2(-38, 42 - h), Vector2(37, 40 - h), Vector2(35, 43), Vector2(-39, 40)]), Color(NOIR, 0.78))
+			if h > 4.0:                        # plus fin, ses bords se croisent
+				draw_colored_polygon(PackedVector2Array([Vector2(-38, 42 - h), Vector2(37, 40 - h), Vector2(35, 43), Vector2(-39, 40)]), Color(NOIR, 0.78))
 			Decoupe.gros(self, Vector2(-40, 14), ("%.1f" if combat.attente(String(r.nom)) < 1.0 else "%.0f") % combat.attente(String(r.nom)), 34, BLANC, NOIR, 10, HORIZONTAL_ALIGNMENT_CENTER, 80)
 		if not libre:
 			_cadenas(Vector2(20, -24))

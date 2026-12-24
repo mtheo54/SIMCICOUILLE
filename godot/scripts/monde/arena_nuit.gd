@@ -270,6 +270,7 @@ func _presenter() -> void:
 	b.corps.visible = false
 	var im := _image
 	_image = null
+	var photo := [im]                         # elle s'efface toute seule une fois déchirée
 	var vu: bool = monde.trame.vus.has("nuit")
 	if not vu:
 		_pendre_soleil()
@@ -289,7 +290,8 @@ func _presenter() -> void:
 				b._cap = 0.0],
 		[Vector3(-1.1, 2.4, -4.2), Vector3(-0.8, 2.6, -5.0), Vector3(0, 2.75, -9.0)],
 		[Vector3(0, 2.0, 4.5), Vector3(0, 6.5, 13.0), Vector3(0, 4.0, -9.0), func() -> void:
-			_ceder(im)
+			if is_instance_valid(photo[0]):
+				_ceder(photo[0])
 			if is_instance_valid(b):
 				if b._absent or not b.corps.visible:
 					b.corps.visible = true
