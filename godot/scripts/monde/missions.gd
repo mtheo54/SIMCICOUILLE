@@ -690,6 +690,16 @@ func _tenir(dt: float, o: Vector3) -> void:
 		monde.interface.annoncer("VAGUE %d" % _vague, OR)
 
 
+func _enter_tree() -> void:
+	add_to_group("missions")
+
+
+## Une gelée de la troupe s'est séparée : ses moitiés comptent aussi
+func renfort(mere: Node, petite: Node) -> void:
+	if mere in _troupe:
+		_troupe.append(petite)
+
+
 func _lancer_vague() -> void:
 	var d: Menaces = _horde()
 	var esp: Array = active.troupes

@@ -216,6 +216,15 @@ func _chaque() -> void:
 		if mi.phase == "rendre":
 			break
 	dit(mi.a_rendre() == "berthe" and max_n >= 4, "trois vagues tenues devant la porte (jusqu'à %d à la fois)" % max_n)
+	# les moitiés d'une gelée comptent dans la troupe
+	var mere = m.menaces.apparaitre("slime", h.global_position + Vector3(6, 0.5, 0), 3, 20.0)
+	mi._troupe.append(mere)
+	mere.subir(1e7, Vector3.ZERO)
+	await att(0.3)
+	var moities = mi._troupe.filter(func(q): return is_instance_valid(q) and q.petit)
+	dit(moities.size() == 2, "gelée séparée : %d moitiés comptées dans la troupe" % moities.size())
+	for q in moities:
+		q.queue_free()
 	# escorte
 	await prendre("anselme_3")
 	dit(mi._charrette != null and mi._longueur() > 250.0, "la charrette part pour %d m" % roundi(mi._longueur()))
@@ -225,14 +234,20 @@ func _chaque() -> void:
 		h.global_position = mi._charrette.global_position + Vector3(3, 1.2, 0) if mi._charrette else h.global_position
 		await att(0.6)
 		bloque = bloque or mi._bloquee()
-		for t in mi._troupe:
-			if is_instance_valid(t) and not t.mort:
+		# comme un joueur : il abat la troupe, et tout rôdeur qui barre la route
+		for t in get_tree().get_nodes_in_group("monstres"):
+			if not t.mort and mi._charrette and (t in mi._troupe or t.global_position.distance_to(mi._charrette.global_position) < 18.0):
 				if t.elite:
 					t.elite.blindage = 0.0
 				t.subir(1e7, Vector3.ZERO)
 		if mi.phase != "cours":
 			break
 	Engine.time_scale = 1.0
+	if mi.a_rendre() != "anselme" or not bloque:
+		print("   escorte : phase ", mi.phase, " fait ", roundi(mi._fait), " sur ", roundi(mi._longueur()), " bloquée une fois ", bloque, " vie ", roundi(c.pv))
+		for t in get_tree().get_nodes_in_group("monstres"):
+			if mi._charrette and not t.mort and t.global_position.distance_to(mi._charrette.global_position) < 20.0:
+				print("     ", t.espece, " à ", snappedf(t.global_position.distance_to(mi._charrette.global_position), 0.1), " m, de la troupe : ", t in mi._troupe)
 	dit(mi.a_rendre() == "anselme" and bloque, "arrivée au hameau malgré les embuscades")
 	var ct = mi._contrat(7)
 	dit(ct.dit[0] != "" and mi._trouver("contrat_7").nom == ct.nom, "contrats sans fin de Berthe : %s, %s" % [ct.nom, ct.espece])

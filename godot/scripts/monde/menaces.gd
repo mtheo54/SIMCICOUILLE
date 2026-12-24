@@ -69,6 +69,9 @@ func diviser(m: Monstre) -> void:
 		var p := m.global_position + Vector3(0.7 if i else -0.7, 0, randf_range(-0.4, 0.4))
 		var f := apparaitre("slime", p, m.niveau, m.eveil)
 		f.petit = true
+		if m.has_meta("mission"):
+			f.set_meta("mission", true)
+		get_tree().call_group("missions", "renfort", m, f)
 		f.alerte = true
 		f.pv_max = m.pv_max * (0.35 if m.elite == null else 0.18)
 		f.pv = f.pv_max
