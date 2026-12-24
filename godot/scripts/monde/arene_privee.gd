@@ -6,6 +6,8 @@ extends Node3D
 ## Chaque arène (sous-classe) bâtit son décor, donne son sol, sa lumière et son boss.
 
 static var dedans: Arene = null          # l'arène où se trouve le héros
+static var actives := true               # faux : les boss du monde se battent sur place (à plusieurs, et dans certains bancs d'essai)
+static var _seuils := {}                 # boss -> [dernier passage (ms), on y est déjà allé]
 
 var monde: Node
 var heros: Heros
@@ -25,11 +27,43 @@ var _fermee := false
 static func entrer(m: Node, nom: String) -> void:
 	if dedans or m.envers.occupe:
 		return
-	var a: Arene = ArenaSoleil.new() if nom == "soleil" else ArenaReveil.new()
+	var a: Arene
+	match nom:
+		"soleil": a = ArenaSoleil.new()
+		"reveil": a = ArenaReveil.new()
+		"ryu": a = ArenaCiel.new()
+		"dragon": a = ArenaTour.new()
+		_: a = ArenaTheme.new()
 	a.id = nom
 	a.monde = m
 	a.heros = m.heros
 	await a._ouvrir()
+
+
+## Chez un boss endormi, seul : on est prévenu de loin, et c'est en s'approchant qu'il nous emmène dans son arène.
+## Si l'on renonce, il faut s'éloigner puis revenir (ou le frapper).
+static func seuil(m: Node, nom: String, b: Boss, force := false) -> void:
+	if dedans or m.envers.occupe or m.trame._occupe or m.heros.fige or m.ecran_ouvert() or m.combat.pv <= 0.0:
+		return
+	var t := Time.get_ticks_msec()
+	var x: Array = _seuils.get(nom, [-99999, false])
+	if t - int(x[0]) > 2500:                # il revient de loin
+		x = [t, false]
+		m.ecran.message("%s dort ici. Prépare-toi avant d'approcher." % b.fiche.nom, b.fiche.couleur)
+	x[0] = t
+	_seuils[nom] = x
+	var d := ((m.heros.global_position as Vector3) - b.maison).slide(Vector3.UP).length()
+	if not force and (x[1] or d > (34.0 if b is BossGeant else maxf(float(b.fiche.taille[0]) + 17.0, 24.0))):
+		return
+	x[1] = true
+	m.ecran.secousse(1.0)
+	b._cri_boss(0.8)
+	entrer(m, nom)
+
+
+## Boss qui ont leur arène ; les autres (Monsieur Lune) se battent là où ils sont
+static func a_la_sienne(nom: String) -> bool:
+	return actives and not Reseau.actif and nom in ["ryu", "dragon", "roi_gobelin", "chene", "hydre", "ver", "yeti", "kitsune", "colosse"]
 
 
 # ---------------------------------------------------------------- à remplir par chaque arène
@@ -148,6 +182,7 @@ func _poser_boss() -> void:
 	boss.magie = monde.combat.magie
 	boss.set_meta("sanctuaire", true)
 	boss.maison = centre()
+	boss.attend = true
 	add_child(boss)
 	boss.global_position = centre()
 	boss.preparer(id, int(Boss.fiche_de(id).niveau) + int(monde.combat.boss_vaincus.get(id, 0)) * 3, heros)
@@ -174,6 +209,9 @@ func _gagne() -> void:
 	etat = "gagne"
 	heros.face_boss = false
 	monde.repaires.recompenser(id)
+	if is_instance_valid(boss) and (id in Boss.FICHES or id in ["colosse", "dragon"]):
+		monde.combat.gagner_xp(boss._xp)
+		monde.repaires.vider_apres(id)
 	await _attendre(3.2)
 	if is_inside_tree() and dedans == self:
 		_finir()
@@ -261,22 +299,29 @@ func _physics_process(dt: float) -> void:
 	var e := (h - centre()).slide(Vector3.UP)
 	heros.face_boss = is_instance_valid(boss) and boss.etat == "combat"
 	heros.recul_boss = _recul()
-	if e.length() > rayon:
-		var d := e.normalized()
-		var p := centre() + d * rayon
-		heros.global_position = Vector3(p.x, h.y, p.z)
-		heros.velocity -= d * maxf(heros.velocity.dot(d), 0.0)
-	if h.y < centre().y - 25.0:
-		_repecher(h)
+	if not _porte():
+		if e.length() > rayon:
+			var d := e.normalized()
+			var p := centre() + d * rayon
+			heros.global_position = Vector3(p.x, h.y, p.z)
+			heros.velocity -= d * maxf(heros.velocity.dot(d), 0.0)
+		if h.y < centre().y - 25.0:
+			_repecher(h)
 	if monde.envers.occupe or heros.fige:
 		return
 	var pres := pres_de_l_entree()
 	monde.interface.invite = "%s : RENONCER" % Touches.nom("agir") if etat == "attente" and pres and not monde.ecran_ouvert() else ""
 	if etat == "attente" and is_instance_valid(boss) and (not pres or boss.etat == "combat"):
 		etat = "combat"
+		boss.attend = false
 		if boss.etat == "dort":
 			boss._reveil()
 		monde.interface.annoncer(String(boss.fiche.nom).to_upper(), boss.fiche.couleur, String(boss.fiche.titre).to_upper())
+
+
+## Vrai quand autre chose que le sol tient le héros (le dos d'un dragon) : ni bord, ni vide
+func _porte() -> bool:
+	return false
 
 
 func pres_de_l_entree() -> bool:

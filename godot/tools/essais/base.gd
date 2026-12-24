@@ -12,6 +12,7 @@ func _ready():
 		if a.begins_with("--dos="): dos = a.substr(6)
 	DirAccess.make_dir_recursive_absolute(dos)
 	if OS.has_environment("VITE"): Qualite.charger(); Qualite.niveau = 0
+	Arene.actives = OS.has_environment("ARENES")      # sinon les boss du monde se battent sur place, comme à plusieurs
 	Partie.graine = 1234; Partie.duo = ["magicien", "combattant"]; Partie.classe = "magicien"
 	m = load("res://scenes/monde.tscn").instantiate()
 	add_child(m)

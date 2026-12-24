@@ -122,7 +122,8 @@ func _process(dt: float) -> void:
 
 
 func appeler(id: String) -> Boss:
-	var b := Boss.creer(id)
+	var seul := Arene.a_la_sienne(id)
+	var b: Boss = BossGeant.new() if seul and id == "ryu" else Boss.creer(id)
 	b.horde = monde.menaces
 	b.monde = monde.gen
 	b.magie = monde.combat.magie
@@ -133,6 +134,10 @@ func appeler(id: String) -> Boss:
 	monde.menaces.add_child(b)
 	b.global_position = b.maison
 	b.preparer(id, niv, monde.heros)
+	if seul:
+		b.porte = Arene.seuil.bind(monde, id, b)
+		if b is BossGeant:
+			_coucher(b)
 	Reseau.naitre(b)
 	b.vaincu.connect(monde.combat.ennemi_vaincu)
 	b.vaincu.connect(_battu.bind(id))
@@ -141,6 +146,34 @@ func appeler(id: String) -> Boss:
 	b.enrage.connect(func(x: Boss): monde.ecran.message("%s s'enrage !" % x.fiche.nom, x.fiche.couleur))
 	vivants[id] = b
 	return b
+
+
+## Le dragon noir dort sous la montagne : on n'en voit qu'une bosse, au fond de la clairière. Elle respire.
+func _coucher(b: BossGeant) -> void:
+	var c: Vector3 = b.maison
+	var vers := Vector3(-c.x, 0, -c.z).normalized()
+	var t := vers.cross(Vector3.UP)
+	var l := PackedVector3Array()
+	var o := c - vers * 46.0
+	var x := -230.0
+	while l.size() < int(BossGeant.N * BossGeant.ECART / BossGeant.PAS) + 14:
+		l.append(o + t * x + Vector3.UP * (24.0 - 70.0 * pow(absf(x) / 130.0, 2.0)))
+		var pente := 140.0 * x / (130.0 * 130.0)
+		x += BossGeant.PAS / sqrt(1.0 + pente * pente)
+	b._onde = 0.0
+	b._onde_but = 0.0
+	b.poser_sur(l)
+
+
+## Vaincu dans son arène : son repaire se vide pour un temps
+func vider_apres(id: String) -> void:
+	if lieux.has(id):
+		_morts[id] = RETOUR
+		if is_instance_valid(vivants.get(id)):
+			vivants[id].queue_free()
+		vivants.erase(id)
+	elif monde.envers.rondes and monde.envers.rondes.repaires.has(id):
+		monde.envers.rondes._vides[id] = Rondes.RETOUR_BOSS
 
 
 func _battu(_c: Cible, id: String) -> void:

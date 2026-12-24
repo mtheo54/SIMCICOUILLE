@@ -23,6 +23,12 @@ func scenario():
 		"soleil_b": await soleil_b()
 		"cadran": await cadran()
 		"tableaux": await tableaux()
+		"geant": await geant()
+		"theme": await theme()
+		"theme_vues": await theme_vues()
+		"seuil": await seuil()
+		"geant_b": await geant_b()
+		"geant_vues": await geant_vues()
 		"entree": await entree()
 		"mesure": await mesure()
 		"cadran_vues": await cadran_vues()
@@ -69,6 +75,95 @@ func reveil_vues(un):
 	if not un: for x in [["fente", 0.55, "a"], ["triple", 0.75, "b"], ["triple", 1.95, "c"], ["saut", 0.6, "d"], ["saut", 1.25, "e"], ["lames", 0.95, "f"], ["couronne", 0.75, "g"], ["pluie", 1.6, "h"], ["cadran", 3.2, "i"]]:
 		calme(b); b._elan_d = []; await att(0.3); h.global_position = a.centre() + Vector3(1.5, 0.1, 12); h.velocity = Vector3.ZERO; b.global_position = a.centre() + Vector3(0, 0, 4); h.yaw_cam = 0.0; h.pitch_cam = -0.05; b.suite = [x[0]]; b._attente = 0.0; await att(x[1]); await photo("reveil_" + x[2])
 
+func regler(a, quoi, t := 60.0):       # attend que « quoi » soit vrai
+	var x = 0.0
+	while x < t and not quoi.call(): await att(0.1); x += 0.1
+	return quoi.call()
+func theme():                          # BOSS=id[,id] : l'arène d'un boss du monde, de l'entrée à la victoire
+	for id in OS.get_environment("BOSS").split(","):
+		var a = await entrer(id); var b = a.boss; var ch0 = 0
+		v("%s : son arène, il attend" % id, a is ArenaTheme and a.etat == "attente" and b.etat == "dort" and h.cam.current); await att(1.0); v("  il ne se réveille pas tout seul", b.etat == "dort")
+		h.global_position = a.centre() + Vector3(0, 0.4, 24); await att(0.4); v("  le combat commence", a.etat == "combat" and b.etat == "combat"); c.invincible = false
+		var acts = {}; var sub = 0.0; var ang = 0.0; var loin = 0.0
+		for tab in 3:
+			if tab > 0: b.pv = b.pv_max * (0.6 if tab == 1 else 0.3); if b.pv < b.pv_max * 0.5: b.fureur = true
+			for k in 110:
+				await att(0.1); acts[b.action] = 1; sub += maxf(c.pv_max - c.pv, 0.0); c.pv = c.pv_max; ang += 0.02; loin = maxf(loin, (b.global_position - a.centre()).slide(Vector3.UP).length())
+				var q = a.centre() + Vector3(sin(ang), 0, cos(ang)) * 17.0; h.global_position = Vector3(q.x, a.sol(q.x, q.z) + 0.2, q.z); h.velocity = Vector3.ZERO
+			v("  tableau %d" % tab, a.num == tab)
+		v("  attaques variées, et il touche", (acts.size() >= 4 or b is BossHydre) and sub > 20.0); v("  il reste sur le sol", (loin < 45.0 or b.espece == "ver") and (b is BossChaine or b.global_position.y > a.centre().y - 9.0)); print("  ", id, " ", acts.keys(), " dégâts ", int(sub), " éloignement ", int(loin))
+		c.invincible = true; b.pv = 1.0; b.subir(b.pv_max, Vector3.ZERO, b.milieu()); if not b.mort: b.succomber()
+		for k in 160:
+			await att(0.1); m.envers._passer = true
+			if Arene.dedans == null and not m.envers.occupe: break
+		v("  vaincu, retour au monde", c.boss_vaincus.has(id) and Arene.dedans == null and not h.fige and h.pesanteur == 1.0); await att(0.5)
+func theme_vues():
+	var id = OS.get_environment("BOSS"); Arene.entrer(m, id); await att(4.6); await photo("th_%s_e1" % id); m.envers._passer = true; await att(2.2); await photo("th_%s_e2" % id); m.envers._passer = true; await att(1.6); m.envers._passer = true; await att(1.5); await photo("th_%s_e3" % id)
+	for k in 60:
+		if not m.envers.occupe and not h.fige: break
+		m.envers._passer = true; await att(0.1)
+	var a = Arene.dedans; var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.4, 24); c.invincible = true; await att(2.5); await photo("th_%s_0" % id)
+	for i in [1, 2]: b.pv = b.pv_max * (0.6 if i == 1 else 0.3); await att(4.5); h.global_position = a.centre() + Vector3(0, 0.4, 25); h.velocity = Vector3.ZERO; h.yaw_cam = 0.0; h.pitch_cam = 0.02; await att(0.7); await photo("th_%s_%d" % [id, i])
+func seuil():                          # du repaire à l'arène, et retour en renonçant (ZONE=haut|bas)
+	Arene.actives = true; var bas = env("ZONE", "haut") == "bas"; var r
+	if bas: var e = m.envers; e.entrer(); e.arriver(e.cab_depart); await att(0.2); r = e.rondes
+	else: r = m.repaires; m.menaces.actif = true
+	for id in (["colosse", "dragon"] if bas else ["roi_gobelin", "ryu"]):
+		var o = r.repaires[id] if bas else r.lieux[id]; c.pv = c.pv_max; c.invincible = true
+		h.global_position = o + (Vector3(0, 0.6, 52.0) if bas else Vector3(-o.x, 0, -o.z).normalized() * 52.0 + Vector3.UP * 3.0); h.velocity = Vector3.ZERO; if not bas: h.global_position.y = m.gen.hauteur(h.global_position.x, h.global_position.z) + 0.5
+		await att(1.8); var b = r.boss.get(id) if bas else r.vivants.get(id)
+		v("%s dort dans son repaire" % id, b != null and b.etat == "dort" and Arene.dedans == null); if b == null: continue
+		v("  à sa vraie taille" if id in ["ryu", "dragon"] else "  comme avant", (b is BossGeant) == (id in ["ryu", "dragon"])); if OS.has_environment("IMAGE"): h.yaw_cam = atan2(h.global_position.x - o.x, h.global_position.z - o.z); h.pitch_cam = 0.1; await att(0.6); await photo("se_" + id)
+		h.global_position = o + (Vector3(0, 0.6, 20.0) if bas else Vector3(-o.x, 0, -o.z).normalized() * 20.0 + Vector3.UP * 2.0); if not bas: h.global_position.y = m.gen.hauteur(h.global_position.x, h.global_position.z) + 0.5
+		await att(0.3)
+		for k in 200:
+			await att(0.1); m.envers._passer = true
+			if Arene.dedans and not m.envers.occupe and not h.fige: break
+		v("  s'approcher nous emmène dans son arène", Arene.dedans != null and Arene.dedans.id == id); if Arene.dedans == null: continue
+		await att(0.4); v("  on peut renoncer", Arene.dedans.agir()); for k in 60: if Arene.dedans or m.envers.occupe: await att(0.1)
+		await att(1.5); v("  revenu chez lui, il ne nous reprend pas aussitôt", Arene.dedans == null and not h.fige and h.global_position.distance_to(o) < 40.0 and m.en_bas == bas)
+func geant():                          # BOSS=ryu|dragon : attaques, montée, transport, écailles, tableaux, fin
+	var id = OS.get_environment("BOSS"); var a = await entrer(id); var b = a.boss
+	v("on entre dans son arène, il attend", a is ArenaDragon and b is BossGeant and a.etat == "attente" and h.cam.current); v("plus d'un kilomètre", b.N * b.ECART > 1200.0)
+	h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4); v("le combat commence", a.etat == "combat" and b.etat == "combat"); c.invincible = true
+	for x in (["souffle", "foudre", "croc", "dessous"] if id == "ryu" else ["rayon", "foudre", "croc", "dessous", "salve"]):
+		h.global_position = a.centre() + Vector3(0, 0.3, 8); h.velocity = Vector3.ZERO; b._suite = 0; b._nouvelle(x); var ann = false; var t = 0.0; var touche = 0
+		while t < 9.0 and b.action == x:
+			await att(0.1); t += 0.1; ann = ann or not Alerte.menaces(h).is_empty(); touche += int(c._sans_coup < 0.11)
+			if touche == 0: c._invuln = 0.0
+		v("%s : annoncé, et touche qui ne bouge pas" % x, ann and touche > 0)
+func geant_b():
+	var id = OS.get_environment("BOSS"); var a = await entrer(id); var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4); c.invincible = true
+	b._nouvelle("approche"); v("il vient se ranger", await regler(a, func(): return b.action == "pose", 40.0)); var q = a.centre() + Vector3(b.bord + 4.0, 0, 0); v("son dos est à hauteur du bord", absf(b.hauteur_dos(q.x, q.z, q.y) - a.centre().y) < 1.4); print("  dos ", b.hauteur_dos(q.x, q.z, q.y) - a.centre().y)
+	h.global_position = a.centre() + Vector3(b.bord - 3.0, 0.3, 0); h.yaw_cam = -PI / 2; h.force_entree = Vector2(0, 1); await att(1.1); h.force_entree = Vector2.ZERO; await att(0.5); v("on monte dessus en marchant", b.porte_h)
+	var u0 = b._u; await att(1.5); v("il nous porte sans glisser", b.porte_h and absf(b._u - u0) < 0.05)
+	c.invincible = false; c._invuln = 0.0; c.pv = c.pv_max; b._dos_t = 99.0; await att(3.0); v("sa peau boit la vie", c.pv < c.pv_max * 0.985 and c.pv > c.pv_max * 0.8); print("  en 3 s ", 100.0 * (1.0 - c.pv / c.pv_max), " %"); c.invincible = true
+	v("il s'envole avec nous", await regler(a, func(): return b.action == "vol", 8.0)); b._dos_t = 99.0; await att(8.0); v("toujours sur son dos, loin de l'île", b.porte_h and h.global_position.distance_to(a.centre()) > 90.0); print("  loin ", h.global_position.distance_to(a.centre()), " anneau ", b._u, " de ", u0, " vitesse ", b._allure)
+	for x in (["jets", "foudre"] if id == "ryu" else ["decharge", "salve"]):
+		b._ordre = [x]; b._dos_t = 0.0; var ann = false; var touche = 0
+		for k in 45: await att(0.1); b._dos_t = 99.0; ann = ann or not Alerte.menaces(h).is_empty(); touche += int(c._sans_coup < 0.2); c._invuln = 0.0 if touche == 0 else c._invuln
+		v("%s sur le dos : annoncé et touche" % x, ann and touche > 0); print("  ", x, " ", ann, " ", touche, " porté ", b.porte_h, " ", b.action)
+	var e = b.ecailles[0]; var p1 = b.pv; b.subir(100.0, Vector3.ZERO); var peau = p1 - b.pv; p1 = b.pv; e.subir(100.0, Vector3.ZERO); v("l'écaille cède bien plus que la peau", p1 - b.pv > peau * 2.5); c.pv = c.pv_max * 0.5; p1 = b.pv; e.subir(1e6, Vector3.ZERO); v("brisée : gros dégâts et un peu de vie rendue", e.mort and b.pv < p1 - b.pv_max * 0.05 and c.pv > c.pv_max * 0.6 or b.mort)
+	b.pv = b.pv_max * 0.9; b.etat = "combat"
+	c.invincible = false; c._invuln = 0.0; c.pv = c.pv_max; b._ordre = ["secoue"]; b._dos_t = 0.0; await att(2.4); v("secoué sans parer : éjecté", not b.porte_h or a.chutes > 0); c.invincible = true; b._dos_t = 99.0; await regler(a, func(): return a.chutes > 0, 8.0); await att(0.3); v("et ramené sur l'île", h.global_position.distance_to(a.centre()) < 40.0 and a.sol_.sous(h.global_position + Vector3.UP) != null)
+	b.pv = b.pv_max * 0.6; await att(4.0); v("deux tiers : l'île se défait", a.num == 1 and a.sol_.solides().size() < a.sol_.l.size() and a.sol_.solides().size() > 4)
+	b.pv = b.pv_max * 0.3; await att(4.0); v("un tiers : plus d'île, on est sur son dos", a.num == 2 and b.toujours and b.porte_h and a.sol_.solides().is_empty()); await att(6.0); v("et l'on y tient", b.porte_h)
+	b.pv = 1.0; b._perdre(10.0); await att(0.3); v("vaincu", b.mort and c.boss_vaincus.has(id))
+	for k in 160:
+		await att(0.1); m.envers._passer = true
+		if Arene.dedans == null and not m.envers.occupe: break
+	v("retour au monde", Arene.dedans == null and not h.fige and h.cam.current and Alerte.etage == 0.0 and h.pesanteur == 1.0)
+func geant_vues():                     # le dragon BOSS : au loin, attaques, rangé, sur le dos, tableaux 2 et 3
+	var id = OS.get_environment("BOSS"); var a = await entrer(id); var b = a.boss; c.invincible = true; await att(1.0); await photo("ge_%s_00" % id)
+	h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(1.0); var quoi = OS.get_environment("QUOI")
+	if quoi == "ile":
+		var l = {"souffle": 2.9, "foudre": 1.9, "croc": 2.5, "dessous": 2.6} if id == "ryu" else {"rayon": 3.2, "salve": 1.9, "croc": 2.5, "dessous": 2.6}
+		for x in l: h.global_position = a.centre() + Vector3(0, 0.3, 8); b._nouvelle("ronde"); await att(1.5); b._nouvelle(x); await att(l[x]); h.yaw_cam = atan2(h.global_position.x - b._tete_p.x, h.global_position.z - b._tete_p.z); h.pitch_cam = 0.12; await att(0.05); await photo("ge_%s_%s" % [id, x])
+		return
+	if quoi == "tab": a.tableau(1); await att(4.0); await photo("ge_%s_t1" % id); a.tableau(2); await att(1.2); await photo("ge_%s_t2a" % id); await att(5.0); await photo("ge_%s_t2b" % id); h.yaw_cam += 1.2; h.pitch_cam = -0.35; await att(4.0); await photo("ge_%s_t2c" % id); return
+	b._nouvelle("approche"); print("  rangé ", await regler(a, func(): return b.action == "pose", 40.0)); h.global_position = a.centre() + Vector3(b.bord - 5.0, 0.4, 2.0); h.yaw_cam = -1.2; h.pitch_cam = -0.1; await att(1.0); await photo("ge_%s_pose" % id)
+	h.global_position = b.dos(9.6, 0.0, 1.0); await att(0.6); h.yaw_cam = atan2(-b._repere(b._c, 9.0).basis.z.x, -b._repere(b._c, 9.0).basis.z.z) + PI; await att(0.2); print("  porté ", b.porte_h); await photo("ge_%s_dos" % id)
+	await regler(a, func(): return b.action == "vol", 10.0); await att(6.0); print("  porté en vol ", b.porte_h, " à ", h.global_position.distance_to(a.centre())); await photo("ge_%s_vol" % id); b._ordre = ["secoue"]; b._dos_t = 0.0; await att(1.0); await photo("ge_%s_vol2" % id)
 func entree():
 	Arene.entrer(m, OS.get_environment("BOSS")); await att(float(env("T0", "2.0")))
 	for k in int(env("N", "8")): await photo("en_%s_%d" % [OS.get_environment("BOSS"), k]); await att(float(env("PAS", "2.6")))

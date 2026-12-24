@@ -49,6 +49,8 @@ const LAISSE := 150.0                    # au-delà il renonce, rentre et récup
 var fiche := {}
 var etat := "dort"                       # dort, combat, agonie
 var fureur := false
+var attend := false                     # dans une arène : il dort tant que le héros n'a pas franchi le cercle
+var porte := Callable()                 # dans le monde, seul : son réveil ouvre son arène (Repaires, Rondes) au lieu d'un combat sur place
 var action := ""
 var _at := 0.0                           # temps dans l'action
 var _ad := 1.0
@@ -156,6 +158,11 @@ func subir(degats: float, _impulsion: Vector3, point := Vector3.INF) -> void:
 	if Reseau.coup(self, degats, _impulsion, point):
 		return
 	if etat == "dort":
+		if attend:
+			return
+		if porte.is_valid():
+			porte.call(true)                 # le frapper dans son sommeil suffit
+			return
 		_reveil()
 	degats *= _fragilite() * force * faiblesse()
 	if degats <= 0.0:
@@ -291,8 +298,11 @@ func _physics_process(dt: float) -> void:
 	if etat == "dort":
 		_sommeil(dt)
 		var de_chez_lui := joueur.global_position - maison
-		if not aveugle and Vector2(de_chez_lui.x, de_chez_lui.z).length() < VUE and absf(de_chez_lui.y) < 30.0 and Reseau.dirige(self):
-			_reveil()
+		if not attend and not aveugle and Vector2(de_chez_lui.x, de_chez_lui.z).length() < VUE and absf(de_chez_lui.y) < 30.0 and Reseau.dirige(self):
+			if porte.is_valid():
+				porte.call()
+			else:
+				_reveil()
 		return
 	if (aveugle or joueur.global_position.distance_to(maison) > LAISSE) and Reseau.dirige(self):
 		_dormir()
@@ -500,6 +510,13 @@ func _roi_gobelin(vers: Vector3, plat: float) -> Vector3:
 		"horde":
 			if _passe(0.7):
 				Bruits.jouer(self, "rire", global_position, 0.6, 4.0)
+				if Arene.dedans:                 # chez lui, il n'appelle personne : il jette son butin
+					for i in (9 if fureur else 6):
+						var p0 := milieu() + Vector3.UP * 0.5 * float(fiche.taille[1])
+						var q0 := Danger.au_sol(joueur.global_position + (Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)) if i else Vector3.ZERO))
+						_zone(q0, 2.0, 1.1 + i * 0.1, 1.0, func(q: Vector3): _choc_sol(q, 1.8))
+						Danger.tir(get_parent(), p0, Danger.cloche(p0, q0, (1.1 + i * 0.1) * _l), 0.0, null, Color(1.0, 0.8, 0.25), {"gravite": 18.0, "taille": 0.7, "vie": (1.15 + i * 0.1) * _l})
+					return Vector3.ZERO
 				var deja := 0
 				for m in get_tree().get_nodes_in_group("monstres"):
 					if m.has_meta("sbire") and not m.mort:

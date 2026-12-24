@@ -170,8 +170,29 @@ func _boss() -> void:
 			boss.erase(id)
 
 
+## Le dragon d'acier flotte dans le noir, derrière la rambarde du belvédère : on ne voit que sa tête, énorme, tournée vers nous
+func _guetter(b: BossGeant) -> void:
+	var l := PackedVector3Array()
+	for i in int(BossGeant.N * BossGeant.ECART / BossGeant.PAS) + 14:
+		var s := i * BossGeant.PAS
+		l.append(b.maison + Vector3(sin(s * 0.006) * 40.0, 34.0 - s * 0.3, -118.0 - s * 0.95))
+	b._onde = 0.0
+	b._onde_but = 0.0
+	b.poser_sur(l)
+	for x in [-34.0, 34.0]:                # deux lueurs, pour que sa gueule se détache de la nuit
+		var o := OmniLight3D.new()
+		o.light_color = Color(0.75, 0.55, 1.0)
+		o.light_energy = 26.0
+		o.omni_range = 95.0
+		o.shadow_enabled = false
+		b.add_child(o)
+		o.top_level = true
+		o.global_position = b.maison + Vector3(x, 58.0, -62.0)
+
+
 func appeler(id: String) -> Boss:
-	var b := Boss.creer(id)
+	var seul := Arene.a_la_sienne(id)
+	var b: Boss = BossGeant.new() if seul and id == "dragon" else Boss.creer(id)
 	b.horde = self
 	b.magie = magie
 	b.maison = repaires.get(id, FaceCachee.CENTRE)      # Monsieur Lune se bat chez lui
@@ -180,6 +201,10 @@ func appeler(id: String) -> Boss:
 	add_child(b)
 	b.global_position = b.maison
 	b.preparer(id, int(f.niveau) + int(combat.boss_vaincus.get(id, 0)) * 3, heros)
+	if seul:
+		b.porte = Arene.seuil.bind(envers.monde, id, b)
+		if b is BossGeant:
+			_guetter(b)
 	Reseau.naitre(b)
 	b.vaincu.connect(combat.ennemi_vaincu)
 	b.vaincu.connect(func(_c: Cible) -> void:
