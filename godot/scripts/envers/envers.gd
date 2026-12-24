@@ -550,7 +550,8 @@ func _invites() -> void:
 		t = monde.habitants.invite()
 	if tr == "" and t == "":
 		t = Reseau.course.invite()           # un ami lance une course
-	monde.interface.invite = tr if tr != "" else t
+	var seuil := Arene.invite_seuil(monde)
+	monde.interface.invite = seuil if seuil != "" else (tr if tr != "" else t)
 
 
 ## En skate, sans toucher la souris, la caméra se replace doucement derrière la planche et regarde la pente

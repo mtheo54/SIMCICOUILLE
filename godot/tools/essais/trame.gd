@@ -33,7 +33,11 @@ func haut(t):
 	m.habitants.parler(m.habitants.gens.maud); await att(0.1); v("elle parle du fil", m.dialogue.visible and String(m.dialogue._pages[0]).contains("fil"))
 	for k in 12: if m.dialogue.visible: m.dialogue._avancer(); await att(0.3)
 	v("chapitre suivant : Zélie", t.n == 1 and t.attend("zelie") and not m.dialogue.visible)
-	t.entendu("berthe"); v("un autre ne fait rien", t.n == 1); t.entendu("zelie"); v("puis Grosh", t.n == 2 and t.niveau_conseille() == 4)
+	t.entendu("berthe"); v("un autre ne fait rien", t.n == 1); t.entendu("zelie"); v("puis Grosh", t.n == 2 and t.niveau_requis() == 4)
+	var sig = func(p): return m.habitants.gens.values().any(func(x): return x.global_position.distance_to(p) < 0.1 and m.habitants.signe(x.id) == "!")
+	await att(0.5); v("pas de taille : on nous le dit", t.consigne().contains("niveau 4") and t.consigne().contains("2 missions")); print("  ", t.consigne()); v("le fil mène à quelqu'un qui a du travail", sig.call(t.cible()))
+	m.missions.accepter(m.missions._trouver("berthe_1")); await att(0.5); v("pendant une mission, le fil se tait", t.cible() == Vector3.INF); m.missions.abandonner()
+	c.niveaux_spe = [20, 20]; c.calculer_stats(); m.missions.faites = {"essai": 20}; await att(0.5); v("assez fort : chez Grosh", t.manque() == "" and t.cible().distance_to(m.repaires.lieux.roi_gobelin) < 0.1)
 	await att(0.4); await fil_pret(); r = praticable(false); v("le fil sort par une porte", r[0] <= 3 and t.fil.chemin[-1].distance_to(m.repaires.lieux.roi_gobelin) < 25.0)
 	c.boss_vaincus.roi_gobelin = 1; await att(0.5); v("Grosh battu : le Chêne", t.n == 3)
 	c.boss_vaincus.hydre = 1; c.boss_vaincus.chene = 1; await att(0.5); v("le Chêne battu : Odilon", t.attend("odilon"))
@@ -46,7 +50,7 @@ func haut(t):
 	Qualite.o.fil_or = false; await att(0.8); v("réglage : fil éteint", not t.fil._mi.visible); Qualite.o.fil_or = true
 	m.journal.ouvrir(); v("journal : la page de l'histoire d'abord", m.journal.page == 2); m.journal._tourner(0); m.journal._tourner(1); m.journal.fermer()
 func bas(t):
-	var e = m.envers; t.n = t._rang("descente"); e.entrer(); e.arriver(e.cab_depart); await att(1.2)
+	c.niveaux_spe = [20, 20]; c.calculer_stats(); m.missions.faites = {"essai": 20}; var e = m.envers; t.n = t._rang("descente"); e.entrer(); e.arriver(e.cab_depart); await att(1.2)
 	v("descendre suffit", t.n == t._rang("hana") and m.habitants.gens.has("hana"))
 	e.rondes.actif = false
 	await fil_pret(60.0); var r = praticable(true); v("le fil mène à Hana", t.fil.chemin[-1].distance_to(m.habitants.gens.hana.global_position) < 8.0 and r[0] <= 4)
@@ -61,6 +65,7 @@ func bas(t):
 	t.n = t._rang("reveil"); await att(0.6); v("le remontoir au bout du belvédère", t._remontoir != null and t._remontoir.visible); await fil_pret(60.0); praticable(true)
 	h.global_position = t.lieu_reveil() + Vector3(0, 0.4, 2.0); h.velocity = Vector3.ZERO; await att(0.5); v("invite à remonter", m.interface.invite.contains("REMONTER LE")); print("  ", m.interface.invite)
 func vues(t):
+	c.niveaux_spe = [20, 20]; c.calculer_stats(); m.missions.faites = {"essai": 20}
 	await fil_pret(); await att(0.6); await photo("trame_1")
 	h.global_position = Vector3(0, m.gen.hauteur(0, 32) + 0.3, 32); h.yaw_cam = 0.0; await fil_pret(); await att(0.8); await photo("trame_2")
 	t.n = 2; await att(0.4); await fil_pret(); var l = t.fil.chemin; var i = mini(90, l.size() - 20)

@@ -47,7 +47,6 @@ const CHAPITRES := [
 	{"acte": 4, "id": "fin", "genre": "fin", "titre": "Bonne nuit", "but": "",
 		"texte": "Le Réveil s'est arrêté. La suite t'appartient."},
 ]
-const NIVEAU_REVEIL := 22
 const YEUX := 1.45                       # hauteur des yeux du héros debout
 
 var monde: Node
@@ -59,6 +58,7 @@ var _lit: Node3D
 var _lit_ou := Vector3.INF
 var _remontoir: Node3D
 var _occupe := false
+var _aide := Vector3.INF                 # pas encore de taille contre le prochain boss : où trouver du travail en attendant
 var vus := {}                            # boss dont on a déjà vu l'entrée
 var cadran: Cadran                       # le deuxième secret
 var jour := false                        # le jour s'est levé en bas (Matin) : on y vit, le village est un rêve
@@ -114,6 +114,9 @@ func consigne() -> String:
 	var c := chapitre()
 	if c.is_empty():
 		return ""
+	var il := manque()
+	if il != "":
+		return "Deviens assez fort pour %s : %s" % [Boss.fiche_de(_boss()).nom, il]
 	var bas := _en_bas(c)
 	if bas != bool(monde.en_bas) and c.genre != "descendre":
 		if monde.envers.chez_soi():
@@ -122,11 +125,36 @@ func consigne() -> String:
 	return c.but
 
 
-func niveau_conseille() -> int:
+## Le boss du chapitre en cours, ou ""
+func _boss() -> String:
 	var c := chapitre()
-	if c.get("genre", "") == "boss":
-		return int(Boss.fiche_de(c.boss).niveau)
-	return NIVEAU_REVEIL if c.get("genre", "") == "reveil" else 0
+	return "reveil" if c.get("genre", "") == "reveil" else String(c.get("boss", ""))
+
+
+## Ce qu'il faut encore gagner avant de pouvoir le défier (niveau, missions), en toutes lettres
+func manque() -> String:
+	return Arene.manque_texte(monde, _boss()) if _boss() != "" else ""
+
+
+func niveau_requis() -> int:
+	return int(Boss.fiche_de(_boss()).niveau) if _boss() != "" else 0
+
+
+## Quelqu'un, dans le monde où l'on est, qui a du travail ou qui attend un résultat ; INF pendant une mission (elle a ses propres repères)
+func _chercher_aide() -> Vector3:
+	var h: Habitants = monde.habitants
+	var o: Vector3 = monde.heros.global_position
+	var rendre: String = monde.missions.a_rendre()
+	if rendre == "" and monde.missions.en_cours() != null:
+		return Vector3.INF
+	var mieux := Vector3.INF
+	for id in h.gens:
+		if bool(h.gens[id].bas) != bool(monde.en_bas) or (id != rendre if rendre != "" else h.signe(id) != "!"):
+			continue
+		var p: Vector3 = h.gens[id].global_position
+		if mieux == Vector3.INF or p.distance_to(o) < mieux.distance_to(o):
+			mieux = p
+	return mieux
 
 
 static func _en_bas(c: Dictionary) -> bool:
@@ -186,6 +214,7 @@ func _process(dt: float) -> void:
 		return
 	_t = 0.3
 	var c := chapitre()
+	_aide = _chercher_aide() if manque() != "" else Vector3.INF
 	fil.but = cible() if not Arene.dedans else Vector3.INF
 	if c.is_empty() or _occupe or monde.envers.occupe or monde.dialogue.visible or monde.heros.fige:
 		_ranger(c)
@@ -234,6 +263,8 @@ func cible() -> Vector3:
 		return _lit_ou
 	if c.is_empty() or c.genre == "fin" or monde.envers == null:
 		return Vector3.INF
+	if manque() != "" and (_aide != Vector3.INF or monde.missions.en_cours() != null):
+		return _aide
 	var bas := _en_bas(c)
 	if c.genre == "descendre" or bas != bool(monde.en_bas):
 		return _ascenseur()
@@ -304,6 +335,11 @@ func agir() -> bool:
 				_soulever()
 			return true
 		"reveil":
+			var il := Arene.manque_texte(monde, "reveil")
+			if il != "":
+				monde.ecran.message("La clé ne tourne pas. Il te faut : %s." % il, Color(1.0, 0.5, 0.4))
+				Bruits.jouer(monde.heros, "sonnette", monde.heros.global_position, 0.5)
+				return true
 			entrer_reveil()
 			return true
 	return cadran.agir()

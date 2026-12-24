@@ -127,4 +127,4 @@ static func cout_sort(niveau_sort: int, duo: Array, element: String) -> float:
 
 ## expérience pour passer du niveau n au niveau n + 1
 static func xp_requise(n: int) -> float:
-	return round(60.0 * pow(float(n), 1.4))
+	return round(140.0 * pow(float(n), 1.65))

@@ -159,7 +159,7 @@ func gemme(pos: Vector3, xp: float) -> void:
 	add_child(g)
 	g.global_position = pos + Vector3.UP * 0.5
 	g.scale = Vector3.ONE * (1.3 + minf(xp / 25.0, 1.6))
-	_gemmes.append([g, Vector3(randf_range(-2, 2), 5.0, randf_range(-2, 2)), xp * 3.0, false, 0.0])
+	_gemmes.append([g, Vector3(randf_range(-2, 2), 5.0, randf_range(-2, 2)), xp, false, 0.0])
 
 
 func _maj_gemmes(dt: float) -> void:

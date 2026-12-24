@@ -89,7 +89,7 @@ func scenario():
 func h_serpents(a):
 	place(); await att(0.3)
 	for id in ["hydre", "ryu", "ver"]:
-		var b = m.repaires.appeler(id); b.global_position = h.global_position + Vector3(0, 0.5, 20); b.maison = b.global_position; b._attente = 0.5; await att(0.2); fil.dire(id, b.get_meta("numero"))
+		var b = m.repaires.appeler(id); b.global_position = h.global_position + Vector3(0, 0.5, 20); b.maison = b.global_position; b._attente = 0.5; await att(0.2); fil.dire(id, b.get_meta("numero")); b.subir(1.0, Vector3.ZERO)
 		var fin = Time.get_ticks_msec() + 8000; var act = {}
 		while Time.get_ticks_msec() < fin:
 			c.pv = c.pv_max

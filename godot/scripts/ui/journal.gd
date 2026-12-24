@@ -271,10 +271,10 @@ func _page_histoire(vp: Vector2) -> void:
 	if not t.finie() and ch.but != "":
 		draw_string(gras, Vector2(x + 48, 470), "MAINTENANT", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(NOIR, 0.55))
 		draw_multiline_string(gras, Vector2(x + 48, 508), t.consigne(), HORIZONTAL_ALIGNMENT_LEFT, l - 100, 32, 2, NOIR)
-		var niv := t.niveau_conseille()
+		var niv := t.niveau_requis()
 		if niv > 0:
-			Decoupe.etiquette(self, Vector2(x + 46, 600), "NIVEAU CONSEILLÉ %d     TON NIVEAU %d" % [niv, monde.combat.niveau_heros()], 24, NOIR, c if monde.combat.niveau_heros() >= niv - 2 else Color(1.0, 0.55, 0.45), 0.0, 421)
-	draw_multiline_string(ThemeOnirique.normal(), Vector2(x + 48, 700), "Va où tu veux, dans l'ordre que tu veux : le pays ne se ferme jamais. Le fil d'or, lui, mène toujours à la suite de l'histoire, jusqu'à sa fin.", HORIZONTAL_ALIGNMENT_LEFT, l - 110, 22, 4, Color(NOIR, 0.6))
+			Decoupe.etiquette(self, Vector2(x + 46, 600), "NIVEAU %d (TOI %d)     MISSIONS %d (TOI %d)" % [niv, monde.combat.niveau_heros(), Arene.MISSIONS[t._boss()], monde.missions.rendues()], 24, NOIR, c if t.manque() == "" else Color(1.0, 0.55, 0.45), 0.0, 421)
+	draw_multiline_string(ThemeOnirique.normal(), Vector2(x + 48, 700), "Va où tu veux : le pays ne se ferme jamais. Mais un grand boss ne se défie qu'une fois assez fort, et les missions des habitants sont le meilleur chemin. Le fil d'or, lui, mène toujours à la suite.", HORIZONTAL_ALIGNMENT_LEFT, l - 110, 22, 4, Color(NOIR, 0.6))
 	draw_string(ThemeOnirique.normal(), Vector2(56, vp.y - 26), "%s OU %s : FERMER     %s : QUÊTES SECONDAIRES" % [Touches.nom("journal"), Touches.retour(), "LB / RB" if Touches.manette else "TAB"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
 	_onglets(vp)
 

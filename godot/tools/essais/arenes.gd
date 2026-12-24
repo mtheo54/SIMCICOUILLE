@@ -296,6 +296,7 @@ func eveil(vues := false):              # le premier matin : nouvelle partie seu
 		if vues and k < 26 and t > 8.0 + k * 1.1: await photo("ev_%02d" % k); k += 1
 	v("les yeux s'ouvrent seuls si l'on ne touche à rien", ouvert > 1.0); v("il était couché, il se relève", couche and h._anim != "couche"); v("on reprend la main", not h.fige and not m.envers.occupe and m.interface.visible and h.cam.current and h.visible and not m.trame._occupe)
 	v("le jour est normal", m._soleil.rotation.is_equal_approx(so)); v("il ne rejoue pas", m.trame.vus.has("eveil") and not Eveil.a_jouer(m)); print("  durée ", int(t), " s"); if vues: await att(0.5); await photo("ev_fin")
+var IMAGES = OS.has_environment("IMAGE")
 func seuil():                          # du repaire à l'arène, et retour en renonçant (ZONE=haut|bas)
 	Arene.actives = true; var bas = env("ZONE", "haut") == "bas"; var r
 	if bas: var e = m.envers; e.entrer(); e.arriver(e.cab_depart); await att(0.2); r = e.rondes
@@ -307,12 +308,20 @@ func seuil():                          # du repaire à l'arène, et retour en re
 		v("%s dort dans son repaire" % id, b != null and b.etat == "dort" and Arene.dedans == null); if b == null: continue
 		v("  à sa vraie taille" if id in ["ryu", "dragon"] else "  comme avant", (b is BossGeant) == (id in ["ryu", "dragon"])); if OS.has_environment("IMAGE"): h.yaw_cam = atan2(h.global_position.x - o.x, h.global_position.z - o.z); h.pitch_cam = 0.1; await att(0.6); await photo("se_" + id)
 		h.global_position = o + (Vector3(0, 0.6, 20.0) if bas else Vector3(-o.x, 0, -o.z).normalized() * 20.0 + Vector3.UP * 2.0); if not bas: h.global_position.y = m.gen.hauteur(h.global_position.x, h.global_position.z) + 0.5
-		await att(0.3)
+		m.missions.faites = {}; await att(0.7); v("  tout près, rien ne commence tout seul", Arene.dedans == null and not h.fige)
+		if IMAGES: await photo("se_%s_non" % id)
+		b.subir(50.0, Vector3.ZERO); await att(0.3); v("  ni en le frappant", Arene.dedans == null and b.etat == "dort" and b.pv == b.pv_max)
+		v("  sans missions, l'écran dit ce qui manque", m.interface.invite.contains("TROP FORT") and m.interface.invite.contains("MISSIONS")); print("     ", m.interface.invite)
+		Arene.agir_seuil(m); await att(0.3); v("  et c'est non", Arene.dedans == null and not m.envers.occupe)
+		m.missions.faites = {"essai": 20}; var av = c.niveaux_spe.duplicate(); c.niveaux_spe = [1, 2]; v("  sans le niveau non plus", Arene.manque_texte(m, id).contains("niveau")); c.niveaux_spe = av; await att(0.3)
+		v("  assez fort, on nous propose de l'affronter", m.interface.invite.contains("AFFRONTER")); print("     ", m.interface.invite)
+		if IMAGES: await photo("se_%s_oui" % id)
+		v("  on accepte", Arene.agir_seuil(m))
 		for k in 200:
 			await att(0.1); m.envers._passer = true
 			if Arene.dedans and not m.envers.occupe and not h.fige: break
-		v("  s'approcher nous emmène dans son arène", Arene.dedans != null and Arene.dedans.id == id); if Arene.dedans == null: continue
-		await att(0.4); v("  on peut renoncer", Arene.dedans.agir()); for k in 60: if Arene.dedans or m.envers.occupe: await att(0.1)
+		v("  nous voilà dans son arène", Arene.dedans != null and Arene.dedans.id == id); if Arene.dedans == null: continue
+		await att(1.0); v("  dans le cercle, il attend", Arene.dedans.etat == "attente" and Arene.dedans.boss.etat == "dort"); v("  on peut renoncer", Arene.dedans.agir()); for k in 60: if Arene.dedans or m.envers.occupe: await att(0.1)
 		var reel = Time.get_ticks_msec(); while Time.get_ticks_msec() - reel < 8000: await att(0.2)      # en temps réel : la mémoire du seuil se compte en vraies secondes
 		v("  revenu chez lui, il ne nous reprend pas aussitôt", Arene.dedans == null and not h.fige and h.global_position.distance_to(o) < 40.0 and m.en_bas == bas)
 func menacer(b, duree):                 # [annoncé, touché] pendant « duree »

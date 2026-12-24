@@ -53,7 +53,7 @@ var fiche := {}
 var etat := "dort"                       # dort, combat, agonie
 var fureur := false
 var attend := false                     # dans une arène : il dort tant que le héros n'a pas franchi le cercle
-var porte := Callable()                 # dans le monde, seul : son réveil ouvre son arène (Repaires, Rondes) au lieu d'un combat sur place
+var porte := Callable()                 # dans le monde, seul : près de lui, on peut le défier dans son arène (Arene.seuil) au lieu d'un combat sur place
 var action := ""
 var _at := 0.0                           # temps dans l'action
 var _ad := 1.0
@@ -166,7 +166,7 @@ func subir(degats: float, _impulsion: Vector3, point := Vector3.INF) -> void:
 		if attend:
 			return
 		if porte.is_valid():
-			porte.call(true)                 # le frapper dans son sommeil suffit
+			porte.call()                     # le frapper dans son sommeil ne l'éveille pas : il faut le défier (Arene.seuil)
 			return
 		_reveil()
 	degats *= _fragilite() * force * faiblesse()
@@ -306,7 +306,7 @@ func _physics_process(dt: float) -> void:
 		if not attend and not aveugle and Vector2(de_chez_lui.x, de_chez_lui.z).length() < VUE and absf(de_chez_lui.y) < 30.0 and Reseau.dirige(self):
 			if porte.is_valid():
 				porte.call()
-			else:
+			elif not Reseau.actif:             # à plusieurs, c'est le premier coup qui le réveille
 				_reveil()
 		return
 	if (aveugle or joueur.global_position.distance_to(maison) > LAISSE) and Reseau.dirige(self):
@@ -425,7 +425,7 @@ func _butin() -> void:
 	if horde and horde.has_method("gemme"):
 		for k in 12:
 			var a := k * TAU / 12.0
-			horde.gemme(Danger.au_sol(global_position + Vector3(cos(a), 0, sin(a)) * 2.0) + Vector3.UP, _xp / 36.0)      # une gemme vaut trois fois son nombre
+			horde.gemme(Danger.au_sol(global_position + Vector3(cos(a), 0, sin(a)) * 2.0) + Vector3.UP, _xp / 12.0)
 
 
 # ---------------------------------------------------------------- briques d'attaque

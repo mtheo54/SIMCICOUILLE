@@ -9,7 +9,12 @@ const CHUTE := 0.5                       # part de la vie perdue en tombant de l
 
 static var dedans: Arene = null          # l'arène où se trouve le héros
 static var actives := true               # faux : les boss du monde se battent sur place (à plusieurs, et dans certains bancs d'essai)
-static var _seuils := {}                 # boss -> [dernier passage (ms), on y est déjà allé]
+static var _seuils := {}                 # boss -> [dernier passage (ms), on a prévenu]
+static var devant := []                  # le boss endormi à portée de voix : [nom, Boss, quand (ms)]
+
+## Missions rendues qu'il faut avoir derrière soi pour défier chacun ; le niveau requis, lui, est celui de sa fiche (Boss.FICHES).
+## Rien pour les combats secrets : on n'y arrive qu'au bout du reste.
+const MISSIONS := {"roi_gobelin": 2, "chene": 4, "hydre": 6, "ver": 7, "yeti": 8, "colosse": 9, "kitsune": 10, "ryu": 12, "dragon": 14, "reveil": 16}
 
 var monde: Node
 var heros: Heros
@@ -47,25 +52,75 @@ static func entrer(m: Node, nom: String) -> void:
 	await a._ouvrir()
 
 
-## Chez un boss endormi, seul : on est prévenu de loin, et c'est en s'approchant qu'il nous emmène dans son arène.
-## Si l'on renonce, il faut s'éloigner puis revenir (ou le frapper).
-static func seuil(m: Node, nom: String, b: Boss, force := false) -> void:
+## Ce qui manque au héros pour défier ce boss : [niveau requis, missions requises], ou [] s'il est prêt.
+## Un boss déjà battu se défie toujours ; en mode développeur, tout est ouvert.
+static func manque(m: Node, nom: String) -> Array:
+	if Partie.dev or not MISSIONS.has(nom) or m.combat.boss_vaincus.has(nom):
+		return []
+	var niv := int(Boss.fiche_de(nom).niveau)
+	var n: int = MISSIONS[nom]
+	return [] if m.combat.niveau_heros() >= niv and m.missions.rendues() >= n else [niv, n]
+
+
+## « NIVEAU 4 (TU ES 2), 2 MISSIONS (1 FAITE) » : seulement ce qui manque encore
+static func manque_texte(m: Node, nom: String) -> String:
+	var x := manque(m, nom)
+	if x.is_empty():
+		return ""
+	var l := []
+	if m.combat.niveau_heros() < int(x[0]):
+		l.append("niveau %d (tu es niveau %d)" % [x[0], m.combat.niveau_heros()])
+	var n: int = m.missions.rendues()
+	if n < int(x[1]):
+		l.append("%d missions (%s)" % [x[1], "aucune faite" if n == 0 else ("1 faite" if n == 1 else "%d faites" % n)])
+	return " et ".join(l)
+
+
+## Chez un boss endormi, seul : on est prévenu de loin, puis, tout près, l'écran propose de l'affronter. Rien ne commence sans
+## notre accord : ni en passant par là, ni en le frappant dans son sommeil.
+static func seuil(m: Node, nom: String, b: Boss) -> void:
 	if dedans or m.envers.occupe or m.trame._occupe or m.heros.fige or m.ecran_ouvert() or m.combat.pv <= 0.0:
 		return
 	var t := Time.get_ticks_msec()
 	var x: Array = _seuils.get(nom, [-99999, false])
 	if t - int(x[0]) > 2500:                # il revient de loin
 		x = [t, false]
-		m.ecran.message("%s dort ici. Prépare-toi avant d'approcher." % b.fiche.nom, b.fiche.couleur)
+		var il := manque_texte(m, nom)
+		m.ecran.message("%s dort ici. %s" % [b.fiche.nom, "Prépare-toi avant de le défier." if il == "" else "Tu n'es pas encore de taille."], b.fiche.couleur)
 	x[0] = maxi(t, int(x[0]))
 	_seuils[nom] = x
 	var d := ((m.heros.global_position as Vector3) - b.maison).slide(Vector3.UP).length()
-	if not force and (x[1] or d > (34.0 if b is BossGeant else maxf(float(b.fiche.taille[0]) + 17.0, 24.0))):
-		return
-	x[1] = true
-	m.ecran.secousse(1.0)
+	if d < (44.0 if b is BossGeant else maxf(float(b.fiche.taille[0]) + 17.0, 24.0)):
+		devant = [nom, b, t]
+
+
+static func _devant(m: Node) -> bool:
+	return not devant.is_empty() and Time.get_ticks_msec() - int(devant[2]) < 400 and is_instance_valid(devant[1]) and dedans == null and not m.envers.occupe
+
+
+static func invite_seuil(m: Node) -> String:
+	if not _devant(m):
+		return ""
+	var nom := String((devant[1] as Boss).fiche.nom).to_upper()
+	var il := manque_texte(m, devant[0])
+	return "%s : AFFRONTER %s   (NIVEAU %d)" % [Touches.nom("agir"), nom, (devant[1] as Boss).niveau] if il == "" else "%s EST TROP FORT.   IL TE FAUT : %s" % [nom, il.to_upper()]
+
+
+static func agir_seuil(m: Node) -> bool:
+	if not _devant(m):
+		return false
+	var b: Boss = devant[1]
+	var nom: String = devant[0]
+	var il := manque_texte(m, nom)
+	if il != "":
+		m.ecran.message("Pas encore. Il te faut : %s. Les habitants ont du travail pour toi." % il, Color(1.0, 0.5, 0.4))
+		Bruits.jouer(m.heros, "sonnette", m.heros.global_position, 0.5)
+		return true
+	devant = []
+	m.ecran.secousse(0.6)
 	b._cri_boss(0.8)
 	entrer(m, nom)
+	return true
 
 
 ## Boss qui ont leur arène ; les autres (Monsieur Lune) se battent là où ils sont
@@ -391,7 +446,7 @@ func _physics_process(dt: float) -> void:
 	if monde.envers.occupe or heros.fige:
 		return
 	var pres := pres_de_l_entree()
-	monde.interface.invite = "%s : RENONCER" % Touches.nom("agir") if etat == "attente" and pres and not monde.ecran_ouvert() else ""
+	monde.interface.invite = "SORS DU CERCLE POUR COMMENCER     %s : RENONCER" % Touches.nom("agir") if etat == "attente" and pres and not monde.ecran_ouvert() else ""
 	if etat == "attente" and is_instance_valid(boss) and (not pres or boss.etat == "combat"):
 		etat = "combat"
 		boss.attend = false

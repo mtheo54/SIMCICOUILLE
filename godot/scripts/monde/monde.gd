@@ -1567,6 +1567,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		journal.ouvrir(quetes.pres_du_tableau())
 	elif not libre and combat.parade and e is InputEventJoypadButton and Touches.appui(e, "agir"):
 		combat.talents.lancer(1)             # garde tenue : le bouton d'action devient le second talent
+	elif not libre and Touches.appui(e, "agir") and Arene.agir_seuil(self):
+		pass
 	elif not libre and Touches.appui(e, "agir") and trame.agir():
 		pass
 	elif not libre and Touches.appui(e, "agir") and envers.agir():
@@ -1655,7 +1657,8 @@ func _process(dt: float) -> void:
 			_suivre_sol(heros.global_position)
 			_faune(dt)
 			if not envers.occupe:
-				interface.invite = "%s : %s" % [Touches.nom("agir"), "SE RÉVEILLER" if envers.chez_soi() else "DESCENDRE"] if _poste.pret() else (tournee.invite() if tournee.invite() != "" else (trame.invite() if trame.invite() != "" else habitants.invite()))
+				var seuil := Arene.invite_seuil(self)
+				interface.invite = seuil if seuil != "" else "%s : %s" % [Touches.nom("agir"), "SE RÉVEILLER" if envers.chez_soi() else "DESCENDRE"] if _poste.pret() else (tournee.invite() if tournee.invite() != "" else (trame.invite() if trame.invite() != "" else habitants.invite()))
 		_ambiance_musique(dt)
 		hud.text = ""
 		return

@@ -112,6 +112,14 @@ func proposee(id: String):
 	return _contrat(contrat) if id == "berthe" and (active == null or not String(active.id).begins_with("contrat")) else null
 
 
+## Combien de missions rendues, contrats compris (les boss en demandent : Arene.MISSIONS)
+func rendues() -> int:
+	var n := 0
+	for k in faites:
+		n += int(faites[k])
+	return n
+
+
 func permise(m: Dictionary) -> bool:
 	return Partie.dev or monde.combat.niveau_heros() >= int(m.niveau)
 
@@ -156,7 +164,7 @@ func resume(m: Dictionary) -> String:
 
 func _xp(m: Dictionary) -> int:
 	var n: int = (int(monde.combat.niveaux_spe[0]) + int(monde.combat.niveaux_spe[1])) / 2
-	return roundi(Specialites.xp_requise(clampi(n, 1, 20)) * 2.0 * float(m.xp) * 0.55 / 5.0) * 5
+	return roundi(Specialites.xp_requise(clampi(n, 1, 20)) * 2.0 * float(m.xp) * 0.38 / 5.0) * 5
 
 
 func _gloire(m: Dictionary) -> int:

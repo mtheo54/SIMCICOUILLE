@@ -749,9 +749,9 @@ func _trame(vp: Vector2) -> void:
 	_noeud(Vector2(24, -9), 12.0, Trame.OR)
 	Decoupe.etiquette(self, Vector2(56, 0), String(l[0]).to_upper(), 31, NOIR, Trame.OR, 0.0, 331, _pas, BLANC)
 	var w := Decoupe.etiquette(self, Vector2(6, 36), l[1], 21, BLANC, Color(NOIR, 0.9), 0.0, 332, 0)
-	var n := t.niveau_conseille()
+	var n := t.niveau_requis()
 	if n > 0:
-		Decoupe.etiquette(self, Vector2(10 + w, 36), "NIV %d" % n, 21, NOIR, Trame.OR if monde.combat.niveau_heros() >= n - 2 else Color(1.0, 0.5, 0.4), 0.0, 333, 0)
+		Decoupe.etiquette(self, Vector2(10 + w, 36), "NIV %d" % n, 21, NOIR, Trame.OR if t.manque() == "" else Color(1.0, 0.5, 0.4), 0.0, 333, 0)
 	_droit()
 	var v := t.cible()
 	var cam := get_viewport().get_camera_3d()
