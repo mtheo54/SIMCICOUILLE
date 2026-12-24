@@ -23,7 +23,7 @@ const ACTES := [
 	["« Midi. Marchons un peu. Je n'aime pas m'arrêter. »", "« La rue ? Quelle rue ? Vous avez les toits. »", "« Baissez les yeux. C'est l'heure où l'on ne me regarde pas. »"],
 	["« Il se fait tard. Je n'aime pas quand il se fait tard. »", "« Votre chambre. Vous étiez si petit. Vous ne dormiez déjà pas. »", "« Tout s'en va par là. Tout, sauf moi. »"],
 	["« Montons. D'en haut, on voit encore un peu le jour. »", "« Vous êtes monté jusqu'ici ? À pied ? Pour moi ? »", "« Le bas, le haut… Ce sont des habitudes. »"],
-	["« … Je ne me suis jamais couché, vous savez. Pas une fois. »", "« Vous tombez. Tout le monde tombe, à cette heure-ci. »", "« Restez. Encore un peu. Juste le temps que… »"],
+	["« … Je ne me suis jamais couché, vous savez. Pas une fois. »", "« Vous tombez. Tout le monde tombe, à cette heure-ci. »", "« Ce n'est pas moi qui demande tout ça. Je vous l'ai dit ? Non ? Elle écoute. »"],
 ]
 const OR := Color(1.0, 0.8, 0.3)
 const DUREE := 1800.0                    # secondes : le temps qu'il faut, au mieux, pour vider sa vie

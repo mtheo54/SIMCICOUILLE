@@ -194,6 +194,22 @@ const CONTRATS := [["loup", GenMonde.B.FORET], ["gobelin", GenMonde.B.PRAIRIE], 
 	["cristallin", GenMonde.B.MONTAGNE], ["crapaud", GenMonde.B.MARAIS], ["champignon", GenMonde.B.ENCHANTEE], ["souche", GenMonde.B.FORET], ["tortue", GenMonde.B.MONTAGNE]]
 const NOMS_CONTRAT := ["LE BOITEUX", "GROS-MALIN", "SANS-SOMMEIL", "LA TEIGNE", "VIEUX-CHAGRIN", "MANGE-TOUT", "L'INCONSOLABLE", "TROIS-DENTS", "BONNE-MAMAN", "LE PRESSÉ", "GRAND-RIEN", "FAUX-FRÈRE"]
 
+## En bas, quand le jour s'est levé (Trame.jour) : ce que chacun en dit la première fois
+const MATIN := {
+	"mira": "Il y a une grosse lampe au plafond. J'ai cherché l'interrupteur toute la matinée. Personne ne bouge, surtout.",
+	"hana": "J'ai fermé une heure. Une heure entière ! Je me suis assise, et quand j'ai rouvert les yeux, les nouilles étaient froides. C'était merveilleux.",
+	"vera": "Toutes mes cartes sont fausses. Avec la lumière, on voit que la ville a des couleurs. Il va falloir tout recommencer. Je suis ravie.",
+	"noe": "T'as vu mon ombre ? Elle me suit partout ! Elle court aussi vite que moi !",
+	"leandre": "Une pousse. Là, entre deux dalles. Je n'ai rien fait, je te jure. Elle est venue toute seule.",
+	"colombe": "Le noir que je couds depuis trente ans… il est bleu. Tout ce temps, il était bleu.",
+	"octave": "Onze tours, et de chacune on voit le matin. J'ai ouvert les portes. On ne garde pas ça pour soi.",
+	"soren": "La neige brille. Elle fond un peu, aussi. Je crois que je ne suis plus de garde.",
+	"lila": "Enfin un éclairage digne de moi. Et le soir, il paraît qu'il baisse tout seul. Quelle mise en scène.",
+	"abel": "Je me suis levé. Ça a l'air de rien, dit comme ça. Mais pour se lever, il faut s'être couché.",
+	"gaspard": "Le chantier s'arrête à dix-huit heures. C'est écrit nulle part. On a juste vu la lumière descendre, et on a posé les outils.",
+	"irene": "Cent ans de calculs, et je n'avais jamais mis cette ligne-là : attendre le matin.",
+}
+
 ## Phrases des passants, en haut et en bas
 const PASSANTS := ["Belle journée ! Comme hier. Comme toujours, tiens.", "Vous avez vu mon chat ? Moi non plus.", "Je vais au marché. J'en reviens. J'y retourne.", "On dit que la terre bourdonne, la nuit. Collez l'oreille, vous verrez.",
 	"Berthe m'a crié dessus. Ça veut dire qu'elle m'aime bien.", "J'ai rêvé que je travaillais. Quelle horreur.", "Le pain de Maud, c'est ce qui tient le village debout.", "Une créature qui brille ? Courez. Ou visez bien.",

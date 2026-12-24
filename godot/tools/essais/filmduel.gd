@@ -114,6 +114,36 @@ func scenario():
 				if c.charge >= 0.0: c.relacher()
 				elif i % 16 == 0: c.choisir([0, 2, 4][(i / 16) % 3]); c.lancer()
 				await image()
+		"fausse":                              # la fausse victoire, l'image qui se déchire, et elle
+			c.boss_vaincus["lune"] = 1; c.boss_vaincus["soleil"] = 1; equiper("magicien", "combattant"); Illusion.jouer(m); var k = 0
+			while k < 1700 and not (Arene.dedans and Arene.dedans.etat == "combat"):
+				k += 1; await get_tree().process_frame
+				if Arene.dedans and not h.fige and not m.envers.occupe: h.global_position = Arene.dedans.centre() + Vector3(0, 0.4, 9)
+				if k > 6: await image()
+			await film(4.0, Arene.dedans.boss)
+		"ultime":                              # MONDES=fin,futur… : elle, d'un monde à l'autre
+			c.boss_vaincus["soleil"] = 1; m.trame.vus["nuit"] = true; equiper("samourai", "combattant"); var a = await entrer("nuit"); var b = await combattre(a); var i = 0; var duo = {"fin": ["debris", "regard"], "futur": ["rames", "grille"], "cretace": ["rex", "meteores"], "dessin": ["gomme", "crayons"], "pixels": ["blocs", "rangees"], "blanc": ["reflets", "derriere"]}
+			var l = OS.get_environment("MONDES").split(",")
+			a._montrer(l[0]); a._sous_les_pieds(); await att(1.0)
+			for w in l:
+				var np = MondeNuit.NOMS.find(w) + 1
+				if i > 0: a._passage = false; a.aller(w); await film(0.4, b)
+				b.pv = b.pv_max * (6.6 - np) / 6.0; b.nuit = np; b.tempo = b.ALLURES[np]; b._passage_t = 0.0; b.action = ""; b.suite = duo[w].duplicate(); b._attente = 0.5; a._passage = true; i += 1; await film(8.0, b)
+		"matin":                               # elle tombe pour de bon, et le jour se lève
+			c.boss_vaincus["soleil"] = 1; m.trame.vus["nuit"] = true; equiper("magicien", "combattant"); var a = await entrer("nuit"); await combattre(a); a.etat = "gagne"; a.boss.queue_free(); a._finir()
+			for k in 1500:
+				await get_tree().process_frame; await image()
+				if m.en_bas and not h.fige and m.trame.jour and k > 900: break
+			await film(4.0)
+		"maison":                              # rentrer chez soi, dormir, et rêver du village
+			var t = m.trame; c.boss_vaincus["soleil"] = 1; t.jour = true; equiper("magicien", "combattant"); await t.commencer_en_bas(); await att(4.0); var av = t._lit.global_basis.z
+			h.global_position = t._lit_ou + av * 9.0 + Vector3.UP * 0.4; h.yaw_cam = atan2(av.x, av.z); h.pitch_cam = -0.1; await att(0.6)
+			for k in 150: await get_tree().process_frame; h.force_entree = Vector2(0, 1) if h.global_position.distance_to(t._lit_ou) > 2.0 else Vector2.ZERO; await image()
+			h.force_entree = Vector2.ZERO; await film(0.6); t.agir()
+			for k in 700:
+				await get_tree().process_frame; await image()
+				if not m.en_bas and not h.fige: break
+			await film(4.0)
 		"chantier":
 			equiper("samourai", "combattant"); var a = await entrer("colosse"); var b = a.boss; h.global_position = a.centre() + Vector3(0, 1.5, 22); await att(1.0); await film(5.0, b); b.pv = b.pv_max * 0.6; await film(6.0, b); b.pv = b.pv_max * 0.3; await film(5.0, b)
 		"soleil":

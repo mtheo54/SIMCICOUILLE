@@ -61,6 +61,7 @@ var _soleil := []
 var _lune := 0.62
 var _eclair_t := 14.0
 var _eclair := 0.0
+var jour := 0.0                          # 0 : la nuit de toujours ; 1 : le jour s'est levé (Matin, Trame.jour)
 
 
 func preparer(m: Monde) -> void:
@@ -116,6 +117,7 @@ func _ambiance(p: Vector3, dt := 0.0) -> void:
 	if dt <= 0.0 or _teintes.is_empty():
 		_teintes = [l[5], l[6], l[7], l[8]]
 	elif _teintes[0] == l[5] and _teintes[3] == l[8]:
+		_teintes = [l[5], l[6], l[7], l[8]]
 		return
 	else:
 		var k := minf(dt * 1.6, 1.0)
@@ -125,12 +127,55 @@ func _ambiance(p: Vector3, dt := 0.0) -> void:
 		_teintes[3] = (_teintes[3] as Color).lerp(l[8], k)
 		if absf((_teintes[3] as Color).v - (l[8] as Color).v) < 0.002 and absf((_teintes[0] as Color).b - (l[5] as Color).b) < 0.001:
 			_teintes = [l[5], l[6], l[7], l[8]]
-	env.fog_light_color = _teintes[0]
-	env.fog_density = _teintes[1]
-	env.ambient_light_color = _teintes[3]
-	_ciel.set_shader_parameter("brume", _teintes[0])
+	_peindre()
+
+
+## De jour, chaque quartier garde un peu de sa couleur, dans la brume et dans l'ombre
+func _peindre() -> void:
+	if _teintes.is_empty():
+		return
+	var b: Color = _teintes[0]
+	var a: Color = _teintes[3]
+	var matin := sin(clampf(jour, 0.0, 1.0) * PI)      # rose et or pendant qu'il se lève
+	var ciel := Color(0.5, 0.7, 0.95).lerp(b * 3.0, 0.14).lerp(Color(1.0, 0.62, 0.42), matin * 0.7)
+	env.fog_light_color = b.lerp(ciel, jour)
+	env.fog_density = lerpf(_teintes[1], float(_teintes[1]) * 0.17, jour)
+	env.volumetric_fog_density = lerpf(0.0055, 0.0006, jour)
+	env.ambient_light_color = a.lerp(Color(0.6, 0.72, 0.95).lerp(a, 0.2), jour)
+	env.ambient_light_energy = lerpf(0.7, 1.15, jour)
+	env.tonemap_exposure = lerpf(1.5, 1.22, jour)
+	env.adjustment_enabled = jour > 0.0        # le plein jour est plus vif que le néon
+	env.adjustment_saturation = lerpf(1.0, 1.28, jour)
+	env.adjustment_contrast = lerpf(1.0, 1.06, jour)
+	_ciel.set_shader_parameter("jour", jour)
+	_ciel.set_shader_parameter("brume", b.lerp(ciel, jour))
 	_ciel.set_shader_parameter("lueur", _teintes[2])
 	_ciel.set_shader_parameter("couvert", 0.5)
+
+
+func pluie() -> float:
+	return 1.0 - jour
+
+
+## Règle toute la lumière de la ville sur cette heure-là
+func eclairer_jour(k: float) -> void:
+	jour = k
+	if lune:
+		lune.visible = k < 0.98
+	if not visible:
+		return
+	RenderingServer.global_shader_parameter_set("cite_pluie", pluie())
+	_clair_de_ville()
+	_peindre()
+	if cite and (absf(k - _lampes_a) > 0.08 or k in [0.0, 1.0]) and k != _lampes_a:
+		_lampes_a = k
+		for l in cite.lampes:
+			if not l.has_meta("force"):
+				l.set_meta("force", l.light_energy)
+			l.light_energy = float(l.get_meta("force")) * lerpf(1.0, 0.3, k)
+
+
+var _lampes_a := 0.0
 
 
 func _particules() -> void:
@@ -350,6 +395,7 @@ func _process(dt: float) -> void:
 		return
 	if visible and construit:
 		circulation.rouler(dt)
+		lune.visible = jour < 0.98 or occupe
 		lune.suivre(get_viewport().get_camera_3d(), heros.global_position + Vector3.UP, dt)
 		_ciel.set_shader_parameter("presence", 0.08 if cam.current else 0.3)
 		_orage(dt)
@@ -422,13 +468,18 @@ func _quartier(p: Vector3) -> void:
 	var o := heros.global_position + Vector3(0, 5.0, 0) + heros.velocity.limit_length(40.0) * 0.5
 	for k in _chutes:
 		var g: GPUParticles3D = _chutes[k]
-		g.emitting = k in actifs
+		g.emitting = k in actifs and not (k == "pluie" and jour > 0.3)
 		if g.emitting:
 			g.global_position = o
 
 
 ## Éclairs au loin, puis le tonnerre
 func _orage(dt: float) -> void:
+	if jour > 0.3:
+		if _eclair > 0.0:
+			_eclair = 0.0
+			_ciel.set_shader_parameter("eclair", 0.0)
+		return
 	_eclair_t -= dt
 	if _eclair_t <= 0.0:
 		_eclair_t = randf_range(16.0, 42.0)
@@ -488,7 +539,8 @@ func _invites() -> void:
 	var t: String = monde.tournee.invite()
 	for a in [cab_depart, cab_village, cab_retour]:
 		if a.pret():
-			t = "%s : %s" % [Touches.nom("agir"), "REMONTER AU VILLAGE" if a.vers == "village" else "RETOURNER EN HAUT DE LA VILLE"]
+			var au_village: String = "DEMANDER POURQUOI IL NE MONTE PLUS" if chez_soi() else "REMONTER AU VILLAGE"
+			t = "%s : %s" % [Touches.nom("agir"), au_village if a.vers == "village" else "RETOURNER EN HAUT DE LA VILLE"]
 	if _a_la_lunette():
 		t = "%s : REGARDER LA LUNE" % Touches.nom("agir")
 	if t == "":
@@ -718,7 +770,7 @@ func _quitter_face() -> void:
 	for n in [cite, circulation, cab_depart, cab_retour, cab_village] + circuits:
 		n.visible = true
 	_voir_chutes(true)
-	RenderingServer.global_shader_parameter_set("cite_pluie", 1.0)
+	RenderingServer.global_shader_parameter_set("cite_pluie", pluie())
 	_clair_de_ville()
 	monde.appliquer_qualite()
 	_sur = Cite.LUNE + OEILLETON
@@ -762,9 +814,16 @@ func agir() -> bool:
 		if a and a.is_visible_in_tree() and a.pret():
 			match a.vers:
 				"envers":
-					descendre()
+					if chez_soi():
+						se_reveiller()
+					else:
+						descendre()
 				"village":
-					remonter(a)
+					if chez_soi():
+						monde.ecran.message("Il n'y a rien là-haut. Il n'y a jamais rien eu. Rentre chez toi, et dors.", Color(1.0, 0.8, 0.3))
+						Bruits.jouer(a, "sonnette", a.global_position, 0.5)
+					else:
+						remonter(a)
 				"depart":
 					retour_depart()
 			return true
@@ -810,6 +869,25 @@ func _glisser(a: Ascenseur, y0: float, y1: float, duree: float) -> void:
 		heros.global_position = a.cabine.to_global(Vector3(0, 0.15, 0))
 
 
+## Le jour s'est levé : on vit en bas, et le village n'est plus qu'un rêve. À plusieurs, les ascenseurs marchent comme avant.
+func chez_soi() -> bool:
+	return monde.trame.jour and not Reseau.actif and not Partie.en_visite
+
+
+## Du village à la chambre : l'ascenseur descend, et l'on ouvre les yeux dans son lit
+func se_reveiller() -> void:
+	await _monter_dans(gare)
+	_glisser(gare, 0.0, -3.2, 1.3)
+	await _attendre(0.65)
+	await voile.aller(1.0, 0.6)
+	await _attendre(0.4)                    # la cabine a fini de descendre
+	await batir()
+	gare.cabine.position.y = 0.0
+	gare.bloque = false
+	entrer()
+	await monde.trame.au_lit()
+
+
 func descendre() -> void:
 	await _monter_dans(gare)
 	_glisser(gare, 0.0, -3.2, 1.3)
@@ -835,13 +913,13 @@ func entrer() -> void:
 	heros.gravite_nette(Vector3.UP)
 	visible = true
 	Danger.ville = true
-	RenderingServer.global_shader_parameter_set("cite_pluie", 1.0)
+	RenderingServer.global_shader_parameter_set("cite_pluie", pluie())
 	monde.basculer_dessous(true)
 	heros.skate.rails = rails
 	heros.skate.vmax = 46.0
 	if _soleil.is_empty():
 		_soleil = [monde._soleil.rotation, monde._soleil.light_color, monde._soleil.light_energy]
-	_clair_de_ville()
+	eclairer_jour(1.0 if monde.trame.jour else 0.0)
 	compter()
 	regler()
 	_ambiance(Vector3.ZERO)
@@ -853,6 +931,12 @@ func _clair_de_ville() -> void:
 	so.light_color = Color(0.55, 0.66, 1.0)
 	so.light_energy = _lune
 	so.light_volumetric_fog_energy = 0.3
+	if jour > 0.0:                          # il sort du vide, derrière le belvédère, et monte
+		so.rotation = Vector3(lerpf(0.03, -0.98, jour), PI - 0.62 * jour, 0.0)
+		so.light_color = Color(1.0, 0.5, 0.24).lerp(Color(1.0, 0.93, 0.8), smoothstep(0.1, 0.9, jour))
+		so.light_energy = 3.4 * smoothstep(0.0, 0.5, jour)
+		so.light_volumetric_fog_energy = lerpf(0.3, 0.6, jour)
+	_ciel.set_shader_parameter("vers_soleil", so.global_basis.z)
 	monde._we.environment = env
 	monde.ecran.changer_ambiance(env)
 

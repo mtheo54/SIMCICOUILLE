@@ -23,6 +23,19 @@
 >
 > **Monsieur Soleil** : cinq parties et quinze tableaux. L'aube sur le cadran ; midi sur l'Avenue qui défile devant un mur de lumière, puis de toit en toit, puis dans les galeries ; le soir en îles ; la nuit dans la Tour à escalader avant la lumière qui monte ; minuit. Ses propres coups, esquivés au dernier moment, le blessent.
 >
+> **La vraie Nuit blanche** (secrète, derrière Monsieur Soleil) : le combat le plus dur et le plus rapide du jeu. Six parties, un monde chacune, avec son rendu et ses coups :
+>
+> | Monde | Rendu | Ce qui tombe dessus |
+> |---|---|---|
+> | La fin du monde | Papier sombre, soleil fendu | Des maisons et des débris qui tombent |
+> | La ville d'après | Futuriste, néons et trafic | Des grilles de rayons, des rames lancées à pleine vitesse |
+> | Le temps des dinosaures | Jungle et volcan | Un grand prédateur qui charge, des troupeaux, des météores, des planeurs |
+> | Le dessin d'enfant | Feutre sur papier | La gomme qui efface le sol, des crayons géants |
+> | Le vieux jeu | Gros pixels | Des blocs et des rangées entières |
+> | Le blanc | Plus rien | Elle, et tout ce qui précède |
+>
+> Elle envoie le héros voler d'un bout à l'autre, se cache parmi ses reflets, bascule le monde. Dès la troisième partie, le monde attaque en même temps qu'elle. À la fin de la quatrième, elle fait semblant de mourir. Tout reste annoncé et se pare. On reprend à la partie atteinte, sauf en Cauchemar.
+>
 > **Monsieur Lune** : un combat calme. Deux ou trois gestes lents, puis il vient poser son menton au bord du cratère : c'est là qu'on le frappe. Le reste du temps il a la peau dure, et le frapper ne fait que l'énerver.
 >
 > **Le Réveil** : d'abord le balancier (une barre sur cinq), puis **la Nuit blanche**, aussi dure que Monsieur Soleil, en quatre parties. Le cadran s'abîme : entier, puis les heures tombent une à une, puis des îles à toutes les hauteurs, puis les heures en orbite, et à la fin un dernier carré. Elle passe par des failles, fend le sol, change de place quand tu clignes des yeux, et fait sonner minuit (tout y passe, sauf un rond de lumière). Quand elle charge, l'esquiver au tout dernier moment la fait tomber dans sa propre faille.

@@ -205,6 +205,21 @@ func _arene() -> ArenaReveil:
 	return Arene.dedans as ArenaReveil
 
 
+## Ce que ses coups demandent à l'endroit où l'on se bat
+func _abri(p: Vector3, loin: float) -> Vector3:
+	return _arene().abri(p, loin) if _arene() else maison
+
+
+func _paupieres() -> void:
+	if _arene():
+		_arene().paupieres()
+
+
+func _fendre(p: Vector3, d: Vector3) -> void:
+	if _arene():
+		_arene().fendre(p, d)
+
+
 func _dire(t: String, c := ANGE) -> void:
 	if magie and t != "":
 		magie.arene.message(t, c)
@@ -661,8 +676,7 @@ func _a_tranche(_dt: float, vers: Vector3, _plat: float) -> void:
 					magie.faisceau(a + Vector3.UP * 0.6, a + d * rayon_arene * 2.4 + Vector3.UP * 0.6, 0.7, _eclat(), 0.4)
 				Bruits.jouer(self, "boum", h, 0.7, 6.0)
 				_trembler(0.6, h)
-				if _arene():
-					_arene().fendre(h, d))
+				_fendre(h, d))
 
 
 ## Tu clignes des yeux ; elle, non. À chaque fois elle est plus près.
@@ -673,8 +687,7 @@ func _a_clin(_dt: float, vers: Vector3, _plat: float) -> void:
 		_dire("Ne la quitte pas des yeux…")
 	for i in 3:
 		if _passe(0.25 + 0.62 * i):
-			if _arene():
-				_arene().paupieres()
+			_paupieres()
 			Bruits.jouer(self, "murmure", joueur.global_position, 1.0 + 0.2 * i, 2.0)
 		if _passe(0.35 + 0.62 * i):          # pendant que tout est noir
 			var a := randf() * TAU
@@ -759,7 +772,7 @@ func _a_minuit(_dt: float, vers: Vector3, _plat: float) -> void:
 		set_meta("rond", joueur.global_position)
 	for i in 3:
 		if _passe(temps[i]):
-			var p := _arene().abri(get_meta("rond"), 7.0 if i == 0 else 5.0) if _arene() else maison
+			var p := _abri(get_meta("rond"), 7.0 if i == 0 else 5.0)
 			set_meta("rond", p)
 			var delai := 2.0 if i == 0 else 1.55
 			if magie:

@@ -41,6 +41,9 @@ const FICHES_BAS := {
 	# le deuxième secret (Cadran), dans son arène (ArenaSoleil)
 	"soleil": {"geant": 2.5, "lourd": 1.0, "nom": "Monsieur Soleil", "titre": "Il ne s'est jamais couché", "niveau": 32, "pv": 60000.0, "vitesse": 11.0, "degats": 27.0, "taille": [1.1, 5.0], "xp": 12000.0,
 		"couleur": Color(1.0, 0.78, 0.3), "attaques": {}},
+	# derrière lui, celle qui le tenait (ArenaNuit) : le vrai dernier combat
+	"nuit": {"geant": 1.9, "lourd": 1.0, "nom": "La Nuit blanche", "titre": "Elle n'a jamais montré que des images", "niveau": 36, "pv": 32000.0, "vitesse": 13.0, "degats": 30.0, "taille": [0.4, 1.8], "xp": 20000.0,
+		"couleur": Color(0.86, 0.9, 1.0), "attaques": {}},
 }
 const COUCHE_CAMERA := 1 << 14            # la caméra bute contre le corps des géants au lieu d'y entrer
 const VUE := 62.0                        # distance à laquelle il se réveille
@@ -82,6 +85,8 @@ static func creer(esp: String) -> Boss:
 			return BossReveil.new()
 		"soleil":
 			return BossSoleil.new()
+		"nuit":
+			return BossNuit.new()
 		"ryu", "ver", "dragon":
 			return BossChaine.new()
 		"hydre":

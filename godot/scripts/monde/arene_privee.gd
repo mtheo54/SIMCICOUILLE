@@ -38,6 +38,7 @@ static func entrer(m: Node, nom: String) -> void:
 		"reveil": a = ArenaReveil.new()
 		"ryu": a = ArenaCiel.new()
 		"dragon": a = ArenaTour.new()
+		"nuit": a = ArenaNuit.new()
 		"colosse": a = ArenaChantier.new()
 		_: a = ArenaTheme.new()
 	a.id = nom
@@ -161,9 +162,7 @@ func _ouvrir() -> void:
 		heros.skate.descendre()
 	heros.arreter_tout()
 	heros.fige = true
-	if e.voile.k > 1.99:
-		e.voile.k = 0.0
-	await e.voile.aller(1.0, 0.7)
+	await _couvrir()
 	_etait_bas = monde.en_bas
 	_retour = heros.global_position
 	_yaw = heros.yaw_cam
@@ -181,7 +180,7 @@ func _ouvrir() -> void:
 		Danger.ville = true
 	else:
 		e.visible = false
-	RenderingServer.global_shader_parameter_set("cite_pluie", 1.0 if en_ville() else 0.0)
+	RenderingServer.global_shader_parameter_set("cite_pluie", e.pluie() if en_ville() else 0.0)
 	dedans = self
 	monde.add_child(self)
 	global_position = centre()
@@ -204,11 +203,23 @@ func _ouvrir() -> void:
 	_poser_boss()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	e.voile.aller(2.0, 0.8)
+	await _decouvrir()
 	await _presenter()
 	heros.fige = false
 	heros.cam.make_current()
 	e.occupe = false
+
+
+## Le rideau tombe pendant qu'on bâtit, puis se lève
+func _couvrir() -> void:
+	var v: Ascenseur.Voile = monde.envers.voile
+	if v.k > 1.99:
+		v.k = 0.0
+	await v.aller(1.0, 0.7)
+
+
+func _decouvrir() -> void:
+	monde.envers.voile.aller(2.0, 0.8)
 
 
 func _placer() -> void:
@@ -334,7 +345,7 @@ func ranger() -> void:
 	so.light_volumetric_fog_energy = _so[3]
 	if _etait_bas:
 		e.visible = true
-		RenderingServer.global_shader_parameter_set("cite_pluie", 1.0)
+		RenderingServer.global_shader_parameter_set("cite_pluie", e.pluie())
 		e._teintes = []                      # les couleurs du lieu où l'on revient
 		e._clair_de_ville()
 		monde.appliquer_qualite()

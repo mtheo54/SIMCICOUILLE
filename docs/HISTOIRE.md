@@ -1,6 +1,6 @@
 # ONIRIQUE : l'histoire (validée)
 
-> Ce qui est **déjà dans le jeu** : l'introduction, la quête principale en seize chapitres (le fil d'or), le combat final contre le Réveil et la Nuit blanche, les trois fins, la tournée de Monsieur Lune, et Monsieur Soleil. Les textes de la quête principale attendent l'avis du créateur.
+> Ce qui est **déjà dans le jeu** : l'introduction, la quête principale en seize chapitres (le fil d'or), le combat final contre le Réveil et la Nuit blanche, les trois fins, la tournée de Monsieur Lune, Monsieur Soleil, et ce qu'il y a derrière lui (la vraie Nuit blanche, puis le jour qui se lève en bas). Les textes de la quête principale attendent l'avis du créateur.
 
 ## En une phrase
 En bas, une ville a décidé de ne plus jamais dormir. En haut, il y a tous les rêves qu'elle ne fait plus. Et entre les deux, un type gentil essayait de tenir tout seul.
@@ -37,13 +37,22 @@ Aux gens qui avaient peur, il disait : « Donne-la-moi, je la garde jusqu'au mat
 Tout ce qui fait peur chez lui a une raison : l'œil sans paupière (il n'a plus dormi), la bouche décousue (il a fini par crier), les clous (il l'a demandé), les petits yeux (chaque personne qu'il a veillée), les statues (ceux qui sont montés le chercher).
 
 ## Monsieur Soleil (dans le jeu, secret)
-Le grand frère. Un monsieur très poli, en costume clair, une aiguille de cadran pour canne. Il ne s'est jamais couché, pas une fois, et il en est plutôt fier. La Nuit blanche n'a pas eu besoin d'entrer chez lui : il ne sait pas ce qu'est une nuit.
+Le grand frère. Un monsieur très poli, en costume clair, une aiguille de cadran pour canne. Il ne s'est jamais couché, pas une fois, et il en est plutôt fier. Il croit que c'est son choix. **C'est la Nuit blanche qui le tient debout**, par des fils qu'on ne voit pas ; il en laisse échapper un mot pendant le combat (« Ce n'est pas moi qui demande tout ça… »).
 
 Dans un coin du village, un vieux cadran solaire sans aiguille à qui il manque quatre heures. Rien ne le signale. Chaque heure a sa devinette, gravée : **l'aube** au plus haut endroit où l'on tienne debout, **midi** au-dessus de l'eau la plus profonde, **le soir** dans le sable, **minuit** devant la porte bleue, pour celui-là seulement qui a endormi Monsieur Lune. L'aiguille redressée, on monte.
 
 On l'aperçoit une seule fois avant, sans qu'il se présente : il prend le thé sur un nuage, pendant que Kokuryū nous emporte.
 
 Le combat a quatre phases et dure une bonne demi-heure, même en trichant : il se soigne à chaque coup porté, pare, esquive et renvoie les sorts plus forts. Son cadran se défait morceau par morceau, et le rêve avec. C'est le plus dur du jeu. Il ne meurt pas : il se couche. « C'est joli, la nuit. Réveillez-moi demain. » On y gagne le **cœur de Soleil**, un noyau d'arme que personne ne voit à l'atelier avant de l'avoir gagné.
+
+## Derrière l'image (dans le jeu, secret)
+Monsieur Soleil se couche enfin. Le village fait la fête, « BOSS VAINCU », des confettis. Puis les confettis ne tombent plus. Plus personne ne bouge. Elle est là, juste derrière toi : « Depuis combien de temps as-tu les yeux fermés ? » Et l'écran se déchire comme une feuille, interface comprise. Il n'y avait pas de fête : il n'y avait qu'une image, et tu étais devant.
+
+Derrière, c'est presque la fin du monde. Monsieur Soleil pend à ses fils. Elle les coupe : elle n'a plus besoin de lui. C'est le combat ultime, en six parties, et chacune se passe dans un autre monde, avec un autre dessin : la fin du monde, une ville d'après la nôtre, le temps des dinosaures, un dessin d'enfant, un vieux jeu en pixels, et le blanc, quand il ne reste rien. Elle fait même semblant de mourir.
+
+**Le jour se lève.** Une fois battue, Monsieur Soleil a dormi, une vraie nuit. Alors il se lève : c'est son métier, après tout. Le monde du dessous voit son premier matin, et chacun en dit un mot. On vit désormais **en bas** : les ascenseurs ne montent plus, car il n'y a jamais rien eu au-dessus. Pour revoir le village, on rentre **chez soi**, au Vieux Quartier, et on **dort** : c'est un rêve. Se réveiller ramène dans son lit.
+
+Si l'on perd, ou si l'on s'en va, une déchirure reste ouverte près du cadran : on y retourne sans refaire Monsieur Soleil.
 
 ## Le fil d'or (dans le jeu)
 Un fil d'or sort de ta poitrine. C'est lui qu'on suit, par terre, d'un bout à l'autre de l'histoire : Maud, Zélie, Grosh, le Vieux Chêne, le Père Odilon, l'Hydre, Berthe, la descente, Hana, **la chambre où tu dors**, Irène, puis les trois pièces du Réveil (Kaitaï-09, Kokuryū, Tetsuryū), et la machine. On peut partir se promener quand on veut : il attend.

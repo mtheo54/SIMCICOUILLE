@@ -221,6 +221,9 @@ func signe(id: String) -> String:
 	return "!" if m != null and missions.permise(m) else ""
 
 
+var _matin := {}
+
+
 func parler(h: Habitant) -> void:
 	var id := h.id
 	var f: Dictionary = h.fiche
@@ -238,6 +241,10 @@ func parler(h: Habitant) -> void:
 		var m: Dictionary = missions.active
 		var bilan := missions.finir()
 		d.dire(m.merci, func(): _menu(h, false), bilan)
+		return
+	if monde.trame.jour and Paroles.MATIN.has(id) and not _matin.has(id):      # son premier jour
+		_matin[id] = true
+		d.dire([Paroles.MATIN[id]], func(): _menu(h))
 		return
 	if f.has("reve"):
 		_reveur(h)

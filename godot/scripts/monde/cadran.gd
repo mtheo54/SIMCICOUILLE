@@ -23,6 +23,7 @@ var _pieces := {}                        # heure -> nœud
 var _cases := {}                         # heure -> nœud sur le cadran
 var _aiguille: Node3D
 var _t := 0.0
+var _faille: Node3D
 var _chante := 0.0
 
 
@@ -230,6 +231,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	var ici: bool = not monde.en_bas and Arene.dedans == null
 	visible = ici
+	_fendre(ici and dechire())
 	var h: Vector3 = monde.heros.global_position
 	for x in _places:
 		var p: Vector3 = _places[x]
@@ -263,6 +265,58 @@ func _process(dt: float) -> void:
 			_prendre(x)
 
 
+## Une déchirure dans l'air, au-dessus du cadran : du papier blanc autour, et derrière, rien
+func _fendre(oui: bool) -> void:
+	if not oui:
+		if _faille:
+			_faille.queue_free()
+			_faille = null
+		return
+	if _faille == null:
+		_faille = Node3D.new()
+		add_child(_faille)
+		_faille.position = Vector3(0, 3.3, 0)
+		var h := RandomNumberGenerator.new()
+		h.seed = 5
+		var g: Array = []
+		var d: Array = []
+		for i in 13:
+			var u := i / 12.0
+			var l := sin(u * PI) * 0.62 + 0.02
+			var x := sin(u * 9.0) * 0.16
+			g.append(Vector2(x - l * h.randf_range(0.6, 1.1), lerpf(-1.9, 1.9, u)))
+			d.append(Vector2(x + l * h.randf_range(0.6, 1.1), lerpf(-1.9, 1.9, u)))
+		for k in 2:
+			var im := ImmediateMesh.new()
+			im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+			for i in 13:
+				var b := 0.0 if k else 0.07 + h.randf() * 0.09
+				im.surface_add_vertex(Vector3(g[i].x - b, g[i].y, 0.0))
+				im.surface_add_vertex(Vector3(d[i].x + b, d[i].y, 0.0))
+			im.surface_end()
+			for cote in [-1.0, 1.0] if k else [0.0]:
+				var mi := MeshInstance3D.new()
+				mi.mesh = im
+				var m := StandardMaterial3D.new()
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.albedo_color = Color(0.03, 0.0, 0.02) if k else Color(1.6, 1.55, 1.45)
+				mi.material_override = m
+				mi.position.z = 0.012 * float(cote)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_faille.add_child(mi)
+		var o := OmniLight3D.new()
+		o.light_color = Color(1.0, 0.35, 0.3)
+		o.light_energy = 2.2
+		o.omni_range = 7.0
+		_faille.add_child(o)
+	_faille.scale = Vector3(1.0 + 0.12 * sin(_t * 2.1), 1.0 + 0.02 * sin(_t * 3.3), 1.0)
+	var c := get_viewport().get_camera_3d()
+	if c:
+		var e := c.global_position - _faille.global_position
+		_faille.global_rotation = Vector3(0, atan2(e.x, e.z), 0)
+
+
 func _prendre(x: String) -> void:
 	trouvees[x] = true
 	var p: Vector3 = _places[x]
@@ -283,16 +337,25 @@ func pres() -> bool:
 	return lieu != Vector3.INF and not monde.en_bas and Arene.dedans == null and monde.heros.global_position.distance_to(lieu) < 3.4
 
 
+## Monsieur Soleil est couché, mais le jour ne s'est pas levé : il reste quelqu'un, derrière l'image
+func dechire() -> bool:
+	return monde.combat.boss_vaincus.has("soleil") and not monde.trame.jour and not Illusion.en_cours and not Reseau.actif
+
+
 func invite() -> String:
 	if not pres():
 		return ""
+	if dechire():
+		return "%s : PASSER DERRIÈRE L'IMAGE" % Touches.nom("agir")
 	return "%s : REDRESSER L'AIGUILLE" % Touches.nom("agir") if complet() else "%s : LIRE LE CADRAN" % Touches.nom("agir")
 
 
 func agir() -> bool:
 	if not pres() or monde.envers.occupe or monde.heros.fige:
 		return false
-	if complet():
+	if dechire():
+		Arene.entrer(monde, "nuit")
+	elif complet():
 		_monter()
 	else:
 		_lire()

@@ -139,9 +139,12 @@ Un pilote automatique frappe sans arrêt, pare une attaque sur deux et n'esquive
 | Monsieur Soleil (samouraï) | 30 à 55 min selon la partie | 30 min |
 | Le Réveil et la Nuit blanche (samouraï) | 10 à 25 min selon la partie | 13 min 30 |
 | Le Réveil et la Nuit blanche (magicien) | environ 10 min | 13 min 30 |
+| La vraie Nuit blanche (samouraï, 90 % de parades) | 13 à 40 min selon la partie, parfois bien plus | 15 min |
 
 Certaines estimations passent sous le minimum : la mesure est courte, et une garde brisée laisse passer 1,7 fois plus. Leur vie ne peut pas descendre plus vite que `DUREE`, quoi qu'on leur inflige (`BossDuel.debit`).
 Un grand coup enlève 55, 88, 97 ou 108 % de la vie selon la difficulté ; un petit, 18, 30, 40 ou 50 % (`BossDuel.GRAND`, `PETIT`). Le pilote perd environ 3 à 5 vies par minute contre la Nuit blanche. On reprend au début de la partie atteinte, sauf en Cauchemar.
+
+**La vraie Nuit blanche** a été mesurée une minute par partie : 4 à 9 vies perdues par minute, contre 5 à 12 pour la première Nuit blanche dans les mêmes conditions. Les dégâts du pilote vont de 0 à 550 par seconde d'un essai à l'autre : la mesure est trop bruitée pour dire laquelle des deux est la plus dure. Elle est plus rapide et le décor attaque aussi, mais seul un vrai joueur tranchera. Pour régler : `BossNuit.ALLURES` (vitesse), `_renfort` (coups du décor), et sa fiche dans `boss.gd` (vie, dégâts).
 
 ## 6. Combats équitables
 

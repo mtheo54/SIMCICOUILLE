@@ -160,6 +160,8 @@ func _ready() -> void:
 			var ev := Eveil.new()
 			add_child(ev)
 			ev.jouer(self)
+		elif envers.chez_soi() and not Partie.dev:
+			trame.commencer_en_bas()
 	Partie.nouvelle = false
 
 
@@ -1636,7 +1638,7 @@ func _process(dt: float) -> void:
 			_suivre_sol(heros.global_position)
 			_faune(dt)
 			if not envers.occupe:
-				interface.invite = "%s : DESCENDRE" % Touches.nom("agir") if _poste.pret() else (tournee.invite() if tournee.invite() != "" else (trame.invite() if trame.invite() != "" else habitants.invite()))
+				interface.invite = "%s : %s" % [Touches.nom("agir"), "SE RÉVEILLER" if envers.chez_soi() else "DESCENDRE"] if _poste.pret() else (tournee.invite() if tournee.invite() != "" else (trame.invite() if trame.invite() != "" else habitants.invite()))
 		_ambiance_musique(dt)
 		hud.text = ""
 		return

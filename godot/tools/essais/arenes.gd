@@ -22,6 +22,14 @@ func scenario():
 		"nuit": await nuit()
 		"nuit_b": await nuit_b()
 		"nuit_vues": await nuit_vues()
+		"ult_vues": await ult_vues()
+		"ult_a": await ult_a()
+		"ult_ips": await ult_ips()
+		"ult_b": await ult_b()
+		"ult_c": await ult_c()
+		"jour": await jour()
+		"jour_vues": await jour_vues()
+		"fete_vues": await fete_vues()
 		"soleil": await soleil()
 		"soleil_b": await soleil_b()
 		"duree": await duree()
@@ -127,6 +135,123 @@ func reveil_vues(un):
 	calme(b); b.pv = b.pv_max * 0.501; b.subir(200.0, Vector3.ZERO, b.milieu()); await att(1.35); await photo("reveil_8"); await att(1.5); h.global_position = a.centre() + Vector3(1, 0.1, 9); await att(0.5); await photo("reveil_9"); await att(3.0)
 	if not un: for x in [["fente", 0.55, "a"], ["triple", 0.75, "b"], ["triple", 1.95, "c"], ["saut", 0.6, "d"], ["saut", 1.25, "e"], ["lames", 0.95, "f"], ["couronne", 0.75, "g"], ["pluie", 1.6, "h"], ["cadran", 3.2, "i"]]:
 		calme(b); b._elan_d = []; await att(0.3); h.global_position = a.centre() + Vector3(1.5, 0.1, 12); h.velocity = Vector3.ZERO; b.global_position = a.centre() + Vector3(0, 0, 4); h.yaw_cam = 0.0; h.pitch_cam = -0.05; b.suite = [x[0]]; b._attente = 0.0; await att(x[1]); await photo("reveil_" + x[2])
+
+func ult(id := "nuit"):
+	c.boss_vaincus["lune"] = 1; c.boss_vaincus["soleil"] = 1; m.trame.vus["nuit"] = true
+	var a = await entrer(id); await att(0.3); return a
+func vers_partie(a, b, n): a._passage = false; b.reprendre_a(n); calme(b); b._elan_d = []; await att(0.7); a._passage = false; b._passage_t = 0.0
+func ult_a():                          # chaque coup neuf : annoncé, et il touche qui ne bouge pas. MONDES=fin,futur…
+	var a = await ult(); var b = await combattre(a); v("le combat commence", a.etat == "combat" and b.etat == "combat" and a.ici.nom == "fin")
+	var l = {"fin": ["regard", "debris", "envoi"], "futur": ["grille", "rames"], "cretace": ["rex", "pietine", "meteores", "planeurs"], "dessin": ["gomme", "crayons"], "pixels": ["blocs", "rangees"], "blanc": ["reflets"]}
+	for n in OS.get_environment("MONDES").split(","):
+		for x in l[n]:
+			calme(b); a._passage = false; a._montrer(n); c.invincible = true; c.pv = c.pv_max; await att(0.5); calme(b); a._montrer(n); h.velocity = Vector3.ZERO; h.global_position = a.centre() + Vector3(0, 0.4, 9); a._sous_les_pieds(); await att(0.3); b.suite = [x]; b._attente = 0.0
+			var t0 = 0.0; var ann = false; var touche = 0; var faux_ = 0
+			while t0 < 6.0 and (t0 < 0.5 or b.action != "" or not get_tree().get_nodes_in_group("menace").is_empty()):
+				await att(0.05); t0 += 0.05; c._invuln = 0.0 if touche == 0 else c._invuln; b._attente = 9.0
+				if not Alerte.menaces(h).is_empty(): ann = true
+				if c._sans_coup < 0.08: touche += 1
+				if x == "envoi" and touche: a._passage = false
+			v("%s, %s : annoncé, et touche qui ne bouge pas" % [n, x], ann and touche > 0)
+func ult_ips():                        # images par seconde dans chaque monde, elle qui se bat (à lancer seul, en 1920x1080)
+	var a = await ult(); var b = await combattre(a); c.invincible = true; Engine.max_fps = 0; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for n in MondeNuit.NOMS:
+		b.nuit = 2; a._passage = false; a._montrer(n); a._sous_les_pieds(); await att(1.0); var i = 0; var pire = 0.0; var t0 = Time.get_ticks_usec(); var av = t0
+		while Time.get_ticks_usec() - t0 < 5000000: await get_tree().process_frame; i += 1; var x = Time.get_ticks_usec(); pire = maxf(pire, (x - av) / 1000.0); av = x; a._passage = true; c.pv = c.pv_max
+		print("  %s : %d images/s, la plus longue %.0f ms" % [n, i / 5.0, pire])
+	m.trame.jour = true; a._passage = false; await a.sortir(); await m.trame.commencer_en_bas(); await att(3.0); var j = 0; var t1 = Time.get_ticks_usec()
+	while Time.get_ticks_usec() - t1 < 5000000: await get_tree().process_frame; j += 1
+	print("  la ville de jour, devant chez soi : %d images/s" % (j / 5.0))
+func ult_b():                          # les reflets, l'envoi, la chute, la mort, les six parties, la fausse mort, la fin et le jour
+	var a = await ult(); var b = await combattre(a); c.invincible = true; calme(b); await att(0.4)
+	h.global_position = a.centre() + Vector3(0, 0.3, 8); h.velocity = Vector3.ZERO; c.pv = c.pv_max; c.invincible = false
+	var n = Coups.Couloir.new(); n.d = Vector3(0, 0, 1); n.longueur = 20.0; n.large = 2.0; n.faux = true; b._mettre(n, a.centre(), 0.5, 1.0, func(_q): pass); await att(0.15); v("un reflet ne prévient pas", Alerte.menaces(h).is_empty()); await att(0.8); v("et ne touche personne", c.pv == c.pv_max)
+	c.invincible = true; b.lancer("reflets"); await att(1.0); var vus = b._reflets.filter(func(r): return r[0].visible).size(); v("cinq reflets et elle", vus == 5 and b.corps.visible); calme(b); b._dissiper(); v("elles n'ont pas d'ombre", b._reflets[0][0].find_children("*", "MeshInstance3D", true, false).all(func(g): return g.cast_shadow == 0))
+	c.invincible = false; a._passage = false; calme(b); h.global_position = a.centre() + Vector3(0, 0.3, 8); h.velocity = Vector3.ZERO; await att(0.4); c.pv = c.pv_max; c._invuln = 0.0; b.lancer("envoi"); var k = 0
+	while a.ici.nom == "fin" and k < 40: k += 1; await att(0.05); c.pv = c.pv_max
+	v("touché, on est jeté dans un autre monde", a.ici.nom != "fin" and h.global_position.y > a.centre().y - 5.0); print("  ", a.ici.nom, " ", h.velocity); calme(b); await att(1.6); v("et l'on y retombe sur ses pieds", h.global_position.y > a.centre().y - 6.0)
+	a._passage = false; a._montrer("futur"); calme(b); c.pv = c.pv_max; c._invuln = 0.0; var ch = a.chutes; h.global_position = a.centre() + Vector3(52, -10, 0); h.velocity = Vector3.DOWN; await att(1.6); v("tomber coûte la moitié de la vie", a.chutes == ch + 1 and absf(c.pv / c.pv_max - 0.5) < 0.12); v("grappin prêté", a.grappin_prete())
+	c.pv = c.pv_max; b._seau = 0.0; var p0 = b.pv; b._passage_t = 0.0; b.subir(b.pv_max * 5.0, Vector3.ZERO, b.milieu()); v("une bombe n'enlève presque rien", b.pv < p0 and (p0 - b.pv) < b.pv_max * 0.01)
+	c.invincible = true
+	for q in [[2, "futur"], [3, "cretace"], [4, "dessin"]]:
+		b._seau = 0.0; b._passage_t = 0.0; b.pv = b.pv_max * (6.0 - q[0] + 1.0) / 6.0 + 40.0; a._passage = false; b.subir(400.0, Vector3.ZERO, b.milieu()); await att(0.6); v("partie %d : %s" % q, b.nuit == q[0] and a.ici.nom == q[1]); calme(b); b._passage_t = 0.0
+	v("le monde du dessous n'y est pour rien", not m.trame.jour)
+	c.invincible = false; c.pv = 5.0; c._invuln = 0.0; h.subir(5000.0, Vector3.ZERO, true); await att(2.8); b = a.boss; v("tombé : on reprend à la même partie", a.etat == "attente" and b.nuit == 4 and h.global_position.distance_to(a.depart()) < 3.0)
+	c.invincible = true; h.global_position = a.centre() + Vector3(0, 0.4, 8); await att(0.6); b = a.boss; calme(b); b._seau = 0.0; b._passage_t = 0.0; b.pv = b.pv_max * 2.0 / 6.0 + 40.0; b.subir(400.0, Vector3.ZERO, b.milieu()); await att(1.2)
+	v("elle tombe, on croit avoir gagné", b._fausse > 0.0 and not b.mort and b.corps._anim == "tapis" and a.etat == "combat"); p0 = b.pv; b.subir(900.0, Vector3.ZERO, b.milieu()); v("et rien ne la blesse à terre", b.pv == p0); await att(5.0)
+	v("non : elle est derrière nous", b.nuit == 5 and b._fausse < 0.0 and b.corps.visible and not b._absent)
+	calme(b); b._attente = 0.2; var mondes_ = {}
+	for j in 340: await att(0.1); mondes_[a.ici.nom] = 1; c.pv = c.pv_max; h.velocity.x *= 0.5
+	print("  mondes traversés en 34 s : ", mondes_.keys()); v("les mondes défilent", mondes_.size() >= 3)
+	calme(b); a._passage = false; b._seau = 0.0; b._passage_t = 0.0; b.pv = b.pv_max / 6.0 + 40.0; b.subir(400.0, Vector3.ZERO, b.milieu()); await att(0.8); v("la page blanche", b.nuit == 6 and a.ici.nom == "blanc")
+	calme(b); b._seau = 0.0; b._passage_t = 0.0; b.pv = 20.0; b.subir(400.0, Vector3.ZERO, b.milieu()); await att(0.5); v("elle ferme les yeux", b.mort and a.etat == "gagne")
+	for j in 900:
+		await att(0.1); m.envers._passer = true
+		if m.trame.jour and not h.fige: break
+	print("  jour ", m.trame.jour, " bas ", m.en_bas, " k ", m.envers.jour, " arène ", Arene.dedans, " figé ", h.fige, " occupé ", m.envers.occupe, " voile ", m.envers.voile.k)
+	v("le jour se lève en bas", m.trame.jour and m.en_bas and m.envers.jour == 1.0 and Arene.dedans == null); v("on est debout au belvédère", h.au_sol and h.visible and h.cam.current)
+	await att(8.0); v("elle reste secrète : ni journal, ni pourcentage", not JSON.stringify(m.interface.messages if "messages" in m.interface else "").contains("Nuit"))
+func ult_c():                          # après Monsieur Soleil : la fête, puis l'image se déchire
+	c.boss_vaincus["lune"] = 1; var cad = m.trame.cadran; for x in Cadran.HEURES: cad.trouvees[x] = true
+	v("avant lui, pas de déchirure", not cad.dechire()); c.boss_vaincus["soleil"] = 1; v("après lui, une déchirure l'attend au cadran", cad.dechire()); h.global_position = cad.lieu + Vector3(0, 0.5, 2.4); await att(0.6); v("on nous le propose", cad.invite().contains("DERRIÈRE") and cad._faille != null)
+	h.global_position = Vector3(0, m.gen.hauteur(0, 32) + 0.6, 32); await att(0.5); Illusion.jouer(m); await att(1.5); v("on croit avoir gagné, et l'on marche librement", Illusion.en_cours and not h.fige and Arene.dedans == null and not cad.dechire())
+	var gel = false; var parle = false
+	for j in 700:
+		await att(0.1)
+		if m.habitants.gens.values().any(func(g): return g.process_mode == Node.PROCESS_MODE_DISABLED): gel = true
+		if m.envers.occupe: parle = true
+		if parle: m.envers._passer = true
+		if Arene.dedans and not m.envers.occupe and not h.fige: break
+	v("tout le monde se fige", gel); v("l'image se déchire : la voilà", Arene.dedans is ArenaNuit and Arene.dedans.boss is BossNuit and Arene.dedans.boss.corps.visible); v("tout le monde bouge de nouveau, derrière", m.habitants.gens.values().all(func(g): return g.process_mode == Node.PROCESS_MODE_INHERIT) and not Illusion.en_cours)
+	var a = Arene.dedans; await att(0.5); v("on peut renoncer", m.interface.invite.contains("RENONCER")); await a.sortir(); await att(0.5); v("et revenir par le cadran", not m.en_bas and cad.dechire() and not m.trame.jour); var img = m.find_children("*", "Dechirure", true, false); v("aucune image oubliée", img.is_empty())
+func jour():                           # le jour levé : la ville au soleil, dormir chez soi pour remonter, se réveiller pour redescendre
+	var t = m.trame; var e = m.envers; c.boss_vaincus["soleil"] = 1; t.jour = true; v("sauvé", t.etat().jour == true)
+	await t.commencer_en_bas(); await att(1.0); print("  lit ", t._lit_ou, " héros ", h.global_position, " sol ", h.au_sol); v("on se réveille chez soi", m.en_bas and t._lit != null and h.global_position.distance_to(t._lit_ou) < 3.0 and h.au_sol and not h.fige); v("il fait jour", e.jour == 1.0 and m._soleil.light_energy > 2.0 and e.pluie() == 0.0)
+	v("le lit est vide, la maison est là", not t._dormeur.visible and t._maison != null); v("plus une goutte", not e._chutes.pluie.emitting); await att(0.5); print("  ", t.invite()); v("on propose de dormir", t.invite().contains("DORMIR")); v("le fil mène au lit", t.cible() == t._lit_ou)
+	v("chacun a un mot pour son premier matin", m.habitants.gens.keys().filter(func(x): return Paroles.GENS[x].has("zone")).all(func(x): return Paroles.MATIN.has(x)))
+	h.global_position = e.cab_depart.cabine.to_global(Vector3(0, 0.3, 0.4)); await att(0.6); var pret = e.cab_depart.pret(); print("  ", m.interface.invite); e.agir(); await att(2.5); v("l'ascenseur ne monte plus", pret and m.en_bas and not e.occupe)
+	h.global_position = t._lit_ou + Vector3(0, 0.3, 0.2); await att(0.5); t.agir(); await att(0.6)
+	for j in 200:
+		await att(0.1); e._passer = true
+		if not m.en_bas and not h.fige: break
+	await att(1.2); v("en rêve, le village", not m.en_bas and h.global_position.y > -50.0 and h.cam.current and t.reves == 1 and h.au_sol); v("sa lumière est revenue", absf(m._soleil.light_energy - e._soleil[2]) < 0.01)
+	h.global_position = e.gare.cabine.to_global(Vector3(0, 0.3, 0.4)); await att(0.6); print("  ", m.interface.invite); v("l'ascenseur réveille", m.interface.invite.contains("RÉVEILLER")); e.agir()
+	for j in 200:
+		await att(0.1)
+		if m.en_bas and not h.fige: break
+	await att(0.8); print("  ", h.global_position, " ", t._lit_ou, " ", e.occupe, m.en_bas); v("on ouvre les yeux dans son lit", m.en_bas and h.global_position.distance_to(t._lit_ou) < 3.0 and not e.occupe)
+	Reseau.actif = true; v("à plusieurs, les ascenseurs marchent comme avant", not e.chez_soi()); Reseau.actif = false
+
+func jour_vues():
+	var t = m.trame; var e = m.envers; c.boss_vaincus["soleil"] = 1; t.jour = true; await t.commencer_en_bas(); await att(4.5); await photo("jour_1"); h.yaw_cam = 0.4; h.pitch_cam = -0.1; await att(0.5); await photo("jour_2")
+	h.global_position += t._lit.global_basis.z * 7.0; h.yaw_cam = 0.5; h.pitch_cam = -0.12; await att(0.8); await photo("jour_3")
+	var k = 4; var ca = Camera3D.new(); m.add_child(ca); ca.far = 3200.0; ca.fov = 45.0; ca.make_current(); m.interface.visible = false; var i_ = 0
+	for x in [[Vector3(10, 170, 9), Vector3(-60, -20, -611)], [Vector3(-380, 130, -251), Vector3(-40, -60, -891)], [Vector3(0, 260, -700), Vector3(0, -100, -1400)], [Vector3(260, 60, -500), Vector3(-200, -60, -900)]]: ca.global_position = e.to_global(x[0]); ca.look_at(e.to_global(x[1])); await att(0.8); await photo("jourv_%d" % i_); i_ += 1
+	ca.queue_free(); h.cam.make_current(); m.interface.visible = true
+	for p in [[Vector3(0, 0.6, 12), 0.0, 0.0], [Vector3(0, 0.6, -80), 0.3, -0.1], [Cite.BELVEDERE + Vector3(0, 0.5, 30), 0.0, 0.05], [Cite.BELVEDERE + Vector3(0, 0.5, 30), PI, 0.2]]:
+		var q = p[0]; q.y = maxf(Cite.sol(q.x, q.z), q.y if k > 5 else -9999.0) + 0.5; h.global_position = e.to_global(q); h.velocity = Vector3.ZERO; h.yaw_cam = p[1]; h.pitch_cam = p[2]; Arene.actives = false; await att(1.6); await photo("jour_%d" % k); k += 1
+	for z in [2, 5, 8, 11, 12]:
+		var pl = e.cite.places.filter(func(x): return Cite.zone(x[0].x, x[0].z) == z)
+		if pl.is_empty(): continue
+		h.global_position = e.to_global(pl[0][0]) + Vector3.UP * 0.6; h.velocity = Vector3.ZERO; h.yaw_cam = 0.0; h.pitch_cam = -0.05; await att(1.8); await photo("jour_%d" % k); k += 1
+func suivre_photos(nom, secs, pas):
+	var t = 0.0; var i = 0
+	while t < secs: await photo("%s_%02d" % [nom, i]); i += 1; await att(pas); t += pas
+func fete_vues():                      # PLAN=fete (la fausse victoire et la déchirure) | matin (la fin et le lever du jour)
+	c.boss_vaincus["lune"] = 1; c.boss_vaincus["soleil"] = 1; var pas = float(env("PAS", "1.5"))
+	if env("PLAN", "fete") == "fete": Illusion.jouer(m); await suivre_photos("fete", float(env("SECS", "55")), pas); return
+	m.trame.vus["nuit"] = true; var a = await entrer("nuit"); await combattre(a); a.etat = "gagne"; a.boss.queue_free(); a._finir(); await suivre_photos("matin", float(env("SECS", "55")), pas)
+
+func ult_vues():                       # MONDE=fin|futur|… : chaque monde de la Nuit blanche ultime, puis ses coups
+	c.boss_vaincus["soleil"] = 1; m.trame.vus["nuit"] = true
+	var a = await entrer("nuit"); var b = await combattre(a); c.invincible = true
+	for n in OS.get_environment("MONDE").split(","):
+		calme(b); a._passage = false; a._montrer(n); a._sous_les_pieds(); await att(0.8); h.global_position = a.centre() + Vector3(1.5, 0.3, 13); a._sous_les_pieds(); h.velocity = Vector3.ZERO; h.yaw_cam = 0.0; h.pitch_cam = 0.02; b.global_position = a.centre() + Vector3(0, 0, 2); await att(0.9); await photo("ult_%s_a" % n)
+		h.yaw_cam = 2.2; h.pitch_cam = 0.2; await att(0.4); await photo("ult_%s_b" % n); h.yaw_cam = 0.0; h.pitch_cam = -0.35; await att(0.4); await photo("ult_%s_c" % n)
+		for x in OS.get_environment("COUPS").split(",", false):
+			var q = x.split(":"); calme(b); await att(0.3); h.global_position = a.centre() + Vector3(1.5, 0.3, 13); a._sous_les_pieds(); h.velocity = Vector3.ZERO; h.yaw_cam = 0.0; h.pitch_cam = -0.14; b.suite = [q[0]]; b._attente = 0.0
+			var t0 = 0.0
+			for z in q.slice(1): await att(float(z) - t0); t0 = float(z); await photo("ult_%s_%s_%s" % [n, q[0], z.replace(".", "")])
 
 func regler(a, quoi, t := 60.0):       # attend que « quoi » soit vrai
 	var x = 0.0
@@ -502,11 +627,13 @@ func mesure():
 	if hh > 0: b.reprendre_a(hh)
 	var p0 = b.pv; var t = 0.0; var recu = 0.0; var vies = 0; var garde = 0.0; var st = 0.0; var pv = c.pv; var dit = false
 	Cible.force = float(env("FORCE", "1"))
+	var suivi = 0.0
 	while t < secs and is_instance_valid(b) and not b.mort and Arene.dedans:
-		await get_tree().physics_frame; t += 1.0 / 60.0
+		await get_tree().physics_frame; t += 1.0 / 60.0; suivi += 1.0 / 60.0
+		if suivi > 2.0 and OS.has_environment("SUIVI"): suivi = 0.0; print("  t%d %s d%.1f héros %s boss %s abs %s garde %s mana %d pv %.4f" % [t, b.action if is_instance_valid(b) else "", h.global_position.distance_to(b.global_position) if is_instance_valid(b) else 0.0, str((h.global_position - a.centre()).round()), str((b.global_position - a.centre()).round()), b._absent, c.parade, c.mana, b.pv / b.pv_max])
 		if not is_instance_valid(b) or b != a.boss: b = a.boss; p0 = b.pv; vies += 1; h.global_position = a.centre() + Vector3(0, 0.4, 12); continue
 		if c.pv < pv: recu += pv - c.pv
-		if b is BossReveil and a.num >= 2 and (h.global_position - a.centre()).slide(Vector3.UP).length() > 6.5: var ec = a.centre() - h.global_position; h.velocity = Vector3(ec.x, 0, ec.z).limit_length(6.0) + Vector3.UP * h.velocity.y      # ce pilote ne sait pas sauter
+		if b is BossReveil and (a is ArenaNuit or a.num >= 2) and (h.global_position - a.centre()).slide(Vector3.UP).length() > 6.5: var ec = a.centre() - h.global_position; h.velocity = Vector3(ec.x, 0, ec.z).limit_length(6.0) + Vector3.UP * h.velocity.y      # ce pilote ne sait pas sauter
 		if c.pv < c.pv_max * 0.35: c.pv = c.pv_max; vies += 1
 		pv = c.pv; var w = (b.global_position - h.global_position).slide(Vector3.UP); var d = w.length(); h.yaw_cam = atan2(-w.x, -w.z); c.vise_force = b.milieu(); garde -= 1.0 / 60.0; st -= 1.0 / 60.0
 		var l = Alerte.menaces(h)

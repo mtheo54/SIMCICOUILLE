@@ -14,6 +14,7 @@ class Coup extends Node3D:
 	var haut := 1.6                        # au-dessus, on n'est pas touché
 	var fin := Callable()                  # appelée avec la position quand le coup part
 	var couleur := Danger.ROUGE
+	var faux := false                      # une illusion : elle ne touche personne, et rien ne prévient au bord de l'écran
 	var _t := 0.0
 	var _peints: Array = []                # [objet, matière]
 	var _parti := false
@@ -41,7 +42,7 @@ class Coup extends Node3D:
 		return false
 
 	func presse(h: Node3D) -> Array:
-		if _parti or not dessus(h):
+		if _parti or faux or not dessus(h):
 			return []
 		var r := maxf(delai - _t, 0.0)
 		return [clampf(_t / delai, 0.0, 1.0), r]
@@ -59,7 +60,7 @@ class Coup extends Node3D:
 		_suivre(dt)
 		for l in _peints:
 			(l[1] as ShaderMaterial).set_shader_parameter("k", minf(_t / delai, 1.0))
-			(l[1] as ShaderMaterial).set_shader_parameter("vif", 1.0 if delai - _t < Alerte.SIGNAL else 0.0)
+			(l[1] as ShaderMaterial).set_shader_parameter("vif", 1.0 if delai - _t < Alerte.SIGNAL and not faux else 0.0)
 		if _t >= delai:
 			_partir()
 
@@ -76,7 +77,9 @@ class Coup extends Node3D:
 	func _partir() -> void:
 		_parti = true
 		var h: Node3D = qui.victime()
-		if h and dessus(h) and _haut_de(h) < haut:
+		if faux:
+			pass
+		elif h and dessus(h) and _haut_de(h) < haut:
 			qui.frapper(k, sens(h))
 		elif h:
 			qui.esquivee(h, global_position)

@@ -958,5 +958,8 @@ func _finir() -> void:
 		[Vector3(5, 2.2, 8), Vector3(3.6, 1.8, 6.6), Vector3(0, 0.8, 0)],
 		[Vector3(0, 3.0, 12), Vector3(0, 3.4, 13), Vector3(0, 10.0, -8)]],
 		["« Tiens. Il y a des étoiles. Depuis le temps, personne ne m'avait rien dit. »", "« C'est joli, la nuit. Réveillez-moi demain. »"])
-	monde.ecran.message("Cœur de Soleil : un nouveau cœur t'attend à l'atelier d'armes", Color(1.0, 0.8, 0.3))
+	if monde.trame.jour or Reseau.actif:
+		monde.ecran.message("Cœur de Soleil : un nouveau cœur t'attend à l'atelier d'armes", Color(1.0, 0.8, 0.3))
+	else:
+		Illusion.jouer(monde)                 # c'est fini, on a gagné. N'est-ce pas ?
 	sortir()

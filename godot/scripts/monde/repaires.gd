@@ -194,7 +194,7 @@ func recompenser(id: String) -> void:
 	c.pv = c.pv_max
 	c.mana = c.mana_max
 	c.sauver()
-	if id in ["lune", "soleil"]:
+	if id in ["lune", "soleil", "nuit"]:
 		return                              # on ne les a pas battus, on les a couchés : pas de fanfare (Envers.lune_vaincue, ArenaSoleil)
 	monde.ecran.hitstop(0.25)
 	monde.ecran.flash_ecran(0.4)

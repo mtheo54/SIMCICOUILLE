@@ -61,12 +61,18 @@ var _remontoir: Node3D
 var _occupe := false
 var vus := {}                            # boss dont on a déjà vu l'entrée
 var cadran: Cadran                       # le deuxième secret
+var jour := false                        # le jour s'est levé en bas (Matin) : on y vit, le village est un rêve
+var reves := 0                           # nuits passées chez soi depuis
+var _dormeur: Node3D
+var _maison: Node3D
 
 
 func preparer_partie(m: Node, d: Dictionary) -> void:
 	monde = m
 	n = clampi(int(d.get("n", 0)), 0, CHAPITRES.size())
 	fin = String(d.get("fin", ""))
+	jour = bool(d.get("jour", false))
+	reves = int(d.get("reves", 0))
 	for x in d.get("vus", []):
 		vus[String(x)] = true
 	m.combat.trame = self
@@ -79,7 +85,7 @@ func preparer_partie(m: Node, d: Dictionary) -> void:
 
 
 func etat() -> Dictionary:
-	return {"n": n, "fin": fin, "cadran": cadran.etat() if cadran else {}, "vus": vus.keys()}
+	return {"n": n, "fin": fin, "cadran": cadran.etat() if cadran else {}, "vus": vus.keys(), "jour": jour, "reves": reves}
 
 
 ## Nouveau monde : les chemins changent
@@ -110,6 +116,8 @@ func consigne() -> String:
 		return ""
 	var bas := _en_bas(c)
 	if bas != bool(monde.en_bas) and c.genre != "descendre":
+		if monde.envers.chez_soi():
+			return "%s (%s)" % [c.but, "réveille-toi, par l'ascenseur" if bas else "rentre dormir chez toi"]
 		return "%s (l'ascenseur %s)" % [c.but, "descend" if bas else "remonte"]
 	return c.but
 
@@ -196,10 +204,14 @@ func _process(dt: float) -> void:
 func _ranger(c: Dictionary) -> void:
 	var bas: bool = monde.en_bas and monde.envers.construit and not Arene.dedans
 	var i := _rang("lit")
-	if bas and n >= i and _lit == null and monde.habitants.gens.has("hana"):
+	if bas and (n >= i or jour) and _lit == null and monde.habitants.gens.has("hana"):
 		_poser_lit()
 	if _lit:
-		_lit.visible = bas and fin != "eteindre"
+		_lit.visible = bas and (fin != "eteindre" or jour)
+		if _dormeur and not _occupe:
+			_dormeur.visible = not jour
+		if jour and _maison == null:
+			_batir_maison()
 	if bas and n >= _rang("reveil") and _remontoir == null:
 		_poser_remontoir()
 	if _remontoir:
@@ -218,6 +230,8 @@ static func _rang(id: String) -> int:
 ## Le but dans le monde où l'on est : la chose elle-même, ou l'ascenseur qui y mène
 func cible() -> Vector3:
 	var c := chapitre()
+	if jour and reves == 0 and monde.en_bas and _lit:      # la première nuit : le fil montre où l'on habite
+		return _lit_ou
 	if c.is_empty() or c.genre == "fin" or monde.envers == null:
 		return Vector3.INF
 	var bas := _en_bas(c)
@@ -239,6 +253,8 @@ func cible() -> Vector3:
 
 func _ascenseur() -> Vector3:
 	var e: Envers = monde.envers
+	if monde.en_bas and e.chez_soi():
+		return _lit_ou                       # on ne remonte plus qu'en rêve
 	var o: Vector3 = monde.heros.global_position
 	var mieux := Vector3.INF
 	for a: Ascenseur in ([e.cab_depart, e.cab_village] if monde.en_bas else [e.gare]):
@@ -268,6 +284,8 @@ func _pres() -> String:
 
 func invite() -> String:
 	match _pres():
+		"lit" when monde.envers.chez_soi():
+			return "%s : DORMIR, ET RÊVER DU VILLAGE" % Touches.nom("agir")
 		"lit":
 			return "%s : SOULEVER LE VOILE" % Touches.nom("agir") if chapitre().get("genre", "") == "lit" else "%s : SE REGARDER DORMIR" % Touches.nom("agir")
 		"reveil":
@@ -280,7 +298,10 @@ func agir() -> bool:
 		return false
 	match _pres():
 		"lit":
-			_soulever()
+			if monde.envers.chez_soi():
+				_dormir()
+			else:
+				_soulever()
 			return true
 		"reveil":
 			entrer_reveil()
@@ -381,6 +402,7 @@ func _poser_lit() -> void:
 		d.au_sol = true
 		d._anim = ""
 		d._animer(0.1, Vector3.ZERO)
+	_dormeur = d
 	# un masque de nuit : il dort pour de bon
 	var ba := BoneAttachment3D.new()
 	d.squelette.add_child(ba)
@@ -410,6 +432,144 @@ func _soulever() -> void:
 	await scene("LA CHAMBRE", _lit.global_transform, [[Vector3(3.6, 2.1, 3.4), Vector3(2.6, 1.9, 2.4), Vector3(0, 0.8, -0.8)], [Vector3(-1.9, 1.9, 0.9), Vector3(-1.4, 1.8, 0.2), Vector3(0, 0.8, -1.1)], [Vector3(-0.5, 1.75, -0.4), Vector3(-0.25, 1.6, -0.8), Vector3(0, 0.85, -1.45)], [Vector3(0.2, 2.6, -0.6), Vector3(0.6, 7.5, 1.2), Vector3(0, 0.8, -1.0)]], dits_)
 	if premier:
 		avancer()
+
+
+# ---------------------------------------------------------------- chez soi
+
+## Le jour levé, quelqu'un a construit des murs autour du lit. Trois : le quatrième, c'est la vue.
+func _batir_maison() -> void:
+	_maison = Node3D.new()
+	_lit.add_child(_maison)
+	var bois := _mat(Color(0.42, 0.27, 0.17), 0.7)
+	var clair := _mat(Color(0.93, 0.88, 0.78), 0.95)
+	var tuile := _mat(Color(0.2, 0.3, 0.42), 0.6)
+	var murs := StaticBody3D.new()
+	_maison.add_child(murs)
+	var mur := func(t: Vector3, p: Vector3, m: Material, dur := true) -> void:
+		_boite(t, p, m, _maison)
+		if dur:
+			var f := CollisionShape3D.new()
+			var b := BoxShape3D.new()
+			b.size = t
+			f.shape = b
+			f.position = p
+			murs.add_child(f)
+	mur.call(Vector3(5.6, 1.0, 0.14), Vector3(0, 0.6, -2.55), clair)
+	mur.call(Vector3(5.6, 0.7, 0.14), Vector3(0, 2.95, -2.55), clair)
+	for x in [-2.75, 2.75]:
+		mur.call(Vector3(0.14, 3.2, 3.6), Vector3(x, 1.7, -0.75), clair)
+		for z in [-2.55, 2.4]:
+			mur.call(Vector3(0.2, 3.3, 0.2), Vector3(x, 1.65, z), bois)
+		mur.call(Vector3(1.3, 1.4, 0.14), Vector3(x * 0.79, 1.9, -2.55), clair)
+		# deux pans de toit, un peu trop grands : il pleut beaucoup, ou plutôt il pleuvait
+		var pan := _boite(Vector3(3.6, 0.14, 6.6), Vector3(x * 0.58, 3.95, 0.0), tuile, _maison)
+		pan.rotation.z = -0.42 * signf(x)
+	_boite(Vector3(0.24, 0.2, 6.7), Vector3(0, 4.62, 0), bois, _maison)
+	_boite(Vector3(5.7, 0.2, 0.2), Vector3(0, 3.25, 2.4), bois, _maison)
+	# une plante, une chaise, une tasse : on compte rester
+	_boite(Vector3(0.5, 0.08, 0.5), Vector3(-1.9, 0.6, 0.5), bois, _maison)
+	_boite(Vector3(0.5, 0.7, 0.07), Vector3(-1.9, 0.95, 0.27), bois, _maison)
+	for q in [Vector2(-2.1, 0.3), Vector2(-1.7, 0.3), Vector2(-2.1, 0.7), Vector2(-1.7, 0.7)]:
+		_boite(Vector3(0.06, 0.5, 0.06), Vector3(q.x, 0.33, q.y), bois, _maison)
+	_boite(Vector3(0.32, 0.36, 0.32), Vector3(2.2, 0.3, 1.9), _mat(Color(0.72, 0.36, 0.22), 0.9), _maison)
+	for k in 6:
+		var f := _boite(Vector3(0.12, 0.7, 0.03), Vector3(2.2, 0.8, 1.9) + Vector3(sin(k * 1.05), 0, cos(k * 1.05)) * 0.12, _mat(Color(0.25, 0.55, 0.25), 0.9), _maison)
+		f.rotation = Vector3(cos(k * 1.05) * 0.4, k * 1.05, -sin(k * 1.05) * 0.4)
+	_boite(Vector3(2.3, 0.56, 0.08), Vector3(0, 3.62, 2.5), bois, _maison)
+	var t := Label3D.new()
+	t.text = "CHEZ TOI"
+	t.font = ThemeOnirique.gras()
+	t.font_size = 96
+	t.pixel_size = 0.0042
+	t.outline_size = 0
+	t.modulate = Color(1.0, 0.86, 0.45)
+	t.position = Vector3(0, 3.62, 2.56)
+	_maison.add_child(t)
+
+
+const DORMIR := [["Tu te couches. Dehors, il fait jour. C'est la première fois que tu fermes les yeux exprès.", "Le village est toujours là. Il t'attend, comme tous les rêves qu'on aime bien."],
+	["Tu fermes les yeux."], ["Cinq minutes. Pas plus."], ["Bonne nuit, en plein jour."], ["Le fil d'or remonte tout seul."]]
+
+## Le héros dans son lit : la même pose que celui qu'on avait trouvé là
+func _dormir() -> void:
+	var e: Envers = monde.envers
+	var l: Array = DORMIR[0] if reves == 0 else DORMIR[1 + randi() % (DORMIR.size() - 1)]
+	if _dormeur:
+		(_dormeur as Heros).changer_classe(monde.heros.classe)
+		for a in (_dormeur as Heros)._tenues:
+			if a:
+				(a as Node3D).visible = false
+		_dormeur.visible = true
+	Bruits.jouer(monde.heros, "murmure", monde.heros.global_position, 0.6, 0.0)
+	await scene("CHEZ TOI", _lit.global_transform, [[Vector3(1.9, 2.3, 1.7), Vector3(1.4, 2.1, 1.1), Vector3(0, 0.8, -1.0)], [Vector3(0.1, 2.2, -0.2), Vector3(0.05, 1.8, -0.7), Vector3(0, 0.75, -1.5)]], l)
+	if not is_inside_tree():
+		return
+	e.occupe = true
+	monde.heros.fige = true
+	if e.voile.k > 1.99:
+		e.voile.k = 0.0
+	await e.voile.aller(1.0, 0.8)
+	reves += 1
+	fil.oublier()
+	e.sortir()
+	var h: Heros = monde.heros
+	h.global_position = Vector3(0, monde.gen.hauteur(0, 32) + 0.6, 32)
+	h.velocity = Vector3.ZERO
+	h._cap = PI
+	h.yaw_cam = 0.0
+	h.pitch_cam = -0.1
+	h.sans_lissage()
+	h.pivot_cam.global_position = h.global_position + Vector3.UP * 1.55
+	h.fige = false
+	h.cam.make_current()
+	e.occupe = false
+	monde.combat.sauver()
+	e.voile.aller(2.0, 1.2)
+	monde.interface.annoncer("LE PAYS QU'ON RÊVE", OR, "L'ASCENSEUR TE RÉVEILLERA")
+
+
+## On ouvre les yeux chez soi (le rideau est baissé, la ville est là). Sert aussi au chargement d'une partie.
+func au_lit() -> void:
+	var e: Envers = monde.envers
+	var h: Heros = monde.heros
+	e.occupe = true
+	h.fige = true
+	h.visible = true
+	h.gravite_nette(Vector3.UP)
+	var t := 0.0
+	h.global_position = e.to_global(Vector3(0, 0.4, 12))
+	h.velocity = Vector3.ZERO
+	e.occupe = false                        # les habitants ne s'installent que si rien n'est en cours (Habitants)
+	while _lit == null and t < 6.0:         # la chambre se pose quand la ville et ses habitants sont là
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		t += get_process_delta_time()
+	if _lit:
+		h.global_position = _lit_ou + Vector3(0, 0.3, 0.2)
+		e._sur = e.to_local(h.global_position)
+	h._cap = 0.0
+	h.yaw_cam = PI
+	h.pitch_cam = -0.05
+	h.sans_lissage()
+	h.pivot_cam.global_position = h.global_position + Vector3.UP * 1.55
+	h.cam.make_current()
+	h.fige = false
+	e.occupe = false
+	await get_tree().process_frame
+	e.voile.aller(2.0, 1.0)
+	monde.interface.annoncer("BONJOUR", OR, "IL FAIT JOUR SUR LA VILLE DU DESSOUS")
+
+
+## Une partie où le jour s'est levé : on se réveille en bas
+func commencer_en_bas() -> void:
+	var e: Envers = monde.envers
+	e.occupe = true
+	monde.heros.fige = true
+	e.voile.k = 1.0
+	await e.batir()
+	e.entrer()
+	await au_lit()
 
 
 ## Une petite scène : bandes noires, une phrase par plan. plans : [départ, arrivée, regard] dans le repère de base
