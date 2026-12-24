@@ -36,7 +36,7 @@ func _installer() -> void:
 	var postes := {
 		"maud": [ronde.call(0.2, 10.4), place], "anselme": [Vector2(-3.4, 5.6), place], "isaure": [ronde.call(3 * TAU / 7 + 0.2, 10.4), place],
 		"odilon": [pe + (place - pe).normalized() * 14.5, place], "zelie": [Vector2(15, -22), place], "colin": [Vector2(-20, 20.5), place],
-		"pip": [Vector2(3.4, 21.2), place], "berthe": [porte - porte.normalized() * 9.0 + porte.normalized().orthogonal() * 3.4, Vector2.ZERO],
+		"pip": [Vector2(-5.0, 23.0), place], "berthe": [porte - porte.normalized() * 9.0 + porte.normalized().orthogonal() * 3.4, Vector2.ZERO],
 	}
 	if monde.lieux_nuit.has("ysolde"):
 		var y: Vector3 = monde.lieux_nuit.ysolde

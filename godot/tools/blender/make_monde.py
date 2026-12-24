@@ -9,6 +9,7 @@ import bpy, bmesh, sys, os, math, random
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from lowpoly_base import *
 from lowpoly_base import _fin
+from mathutils import Vector
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 OUT = ARGS[0]
@@ -576,11 +577,42 @@ def arbre_magique():
 
 
 def fougere():
+    """huit frondes qui montent puis retombent, avec leurs folioles de plus en plus petites ; chaque face est double"""
     with Piece("corps", (0, 0, 0)):
-        for k in range(7):
-            a = k * TAU_ / 7 + R.uniform(-0.2, 0.2)
-            lp_bloc("feuille", (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.32), (0.9, 0.22, 0.04), "m_feuille_f" if k % 2 else "m_feuille",
-                    rot=(0, -0.6, a))
+        for k in range(8):
+            a = k * TAU_ / 8 + R.uniform(-0.25, 0.25)
+            l = R.uniform(0.95, 1.25)
+            haut = R.uniform(0.55, 0.85)
+            d = Vector((math.cos(a), math.sin(a), 0))
+            c = Vector((-d.y, d.x, 0))
+            bm = bmesh.new()
+
+            def pt(t):
+                return d * (l * (0.06 + 0.94 * t)) + Vector((0, 0, 0.1 + haut * math.sin(min(t * 1.15, 1.0) * math.pi * 0.62) * 1.02 - 0.42 * max(t - 0.55, 0) ** 1.3))
+
+            def face(*v):
+                bm.faces.new([bm.verts.new(x) for x in v])
+                bm.faces.new([bm.verts.new(x) for x in reversed(v)])
+            n = 10
+            for i in range(n):
+                t0, t1 = i / n, (i + 1) / n
+                p0, p1 = pt(t0), pt(t1)
+                e0, e1 = 0.022 * (1 - t0) + 0.004, 0.022 * (1 - t1) + 0.004
+                face(p0 - c * e0, p0 + c * e0, p1 + c * e1, p1 - c * e1)
+                if i == 0:
+                    continue
+                g = 0.3 * math.sin(math.pi * (0.22 + 0.74 * t0)) + 0.03       # longueur des folioles
+                av = (p1 - p0).normalized()
+                for s in (-1, 1):
+                    b = p0 + c * s * e0
+                    bout = b + c * s * g + av * g * 0.45 - Vector((0, 0, g * 0.25))
+                    m = b.lerp(bout, 0.45)
+                    w = av * 0.07
+                    if s > 0:
+                        face(b, m - w, bout, m + w)
+                    else:
+                        face(b, m + w, bout, m - w)
+            new_obj("fronde", bm, "m_feuille_f" if k % 3 == 0 else "m_feuille", smooth=False)      # sans recalculer les normales : chaque face a son envers
 
 
 def souche():

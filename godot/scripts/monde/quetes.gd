@@ -132,7 +132,7 @@ func compte(i: int) -> int:
 
 
 func pres_du_tableau() -> bool:
-	return monde != null and monde.tableau != null and monde.heros.global_position.distance_to(monde.tableau.global_position) < 4.5
+	return monde != null and monde.tableau != null and monde.heros.global_position.distance_to(monde.tableau.global_position) < 3.6
 
 
 func accepter(i: int) -> void:

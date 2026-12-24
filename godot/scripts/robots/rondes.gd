@@ -108,6 +108,8 @@ func _physics_process(dt: float) -> void:
 		if _tenus.has(i) or _vides.has(i) or (hash(i * 7 + 3) % 100 > 55 and Cite.zone(places[i][0].x, places[i][0].z) < 7):    # dans la nature, chaque clairière a la sienne
 			continue
 		var p := envers.to_global(places[i][0])
+		if get_tree().get_nodes_in_group("gens_du_bas").any(func(x: Node3D) -> bool: return x.global_position.distance_to(p) < 32.0):
+			continue                           # quelqu'un vit là : pas de patrouille sous son nez
 		var d := p.distance_to(o)
 		if d < dm and Reseau.proche(p, 1, heros) > 34.0 and absf(p.y - o.y) < 60.0 and p.distance_to(envers.cab_depart.global_position) > 45.0 and p.distance_to(repaires.colosse) > 45.0 and p.distance_to(repaires.dragon) > 75.0:
 			var cam := get_viewport().get_camera_3d()

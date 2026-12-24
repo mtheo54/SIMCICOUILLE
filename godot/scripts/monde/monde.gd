@@ -42,7 +42,7 @@ const BAS := {
 ## distance d'affichage et contour par objet (par défaut : 1000 m, contour)
 const PORTEE := {"fleurs": 140.0, "herbe_haute": 140.0, "pierres": 120.0, "champignons": 110.0, "fougere": 200.0, "souche": 260.0,
 	"tronc_couche": 300.0, "buisson": 380.0, "buisson_fleuri": 380.0, "roseaux": 220.0, "nenuphar": 220.0}
-const SANS_CONTOUR := ["fleurs", "herbe_haute", "pierres", "champignons", "roseaux", "nenuphar"]
+const SANS_CONTOUR := ["fleurs", "herbe_haute", "pierres", "champignons", "roseaux", "nenuphar", "fougere"]
 ## Faune par biome : [espèce, poids, taille du groupe min, max]
 const FAUNE := {
 	GenMonde.B.PRAIRIE: [["lapin", 3.0, 1, 3], ["renard", 1.0, 1, 1], ["cerf", 1.0, 2, 3]],
@@ -54,10 +54,13 @@ const FAUNE := {
 	GenMonde.B.ENCHANTEE: [["lapin", 2.0, 2, 3], ["cerf", 2.0, 1, 3]],
 }
 ## objets solides (rayon de collision à l'échelle 1)
-const SOLIDES := {"arbre_rond": 0.3, "arbre_haut": 0.3, "arbre_automne": 0.3, "arbre_sombre": 0.35, "chene_geant": 0.8, "bouleau": 0.2,
+const SOLIDES := {"arbre_rond": 0.3, "arbre_haut": 0.3, "arbre_automne": 0.3, "arbre_sombre": 0.35, "chene_geant": 0.35, "bouleau": 0.2,
 	"saule": 0.45, "cerisier": 0.3, "arbre_magique": 0.35, "sapin": 0.3, "sapin_neige": 0.3, "arbre_mort": 0.25, "cactus": 0.35,
 	"palmier": 0.25, "rocher": 1.1, "rocher_grand": 2.6, "rocher_desert": 1.7, "rocher_neige": 1.9, "champi_geant": 0.5,
 	"champi_geant_t": 0.4, "cristaux": 0.6, "souche": 0.5, "tronc_couche": 0.4}
+## ceux-là gardent leur vraie forme (enveloppe du modèle) : on monte dessus, on ne bute pas sur du vide
+const EXACTS := ["rocher", "rocher_grand", "rocher_desert", "rocher_neige", "cristaux", "souche", "tronc_couche"]
+const LUEUR_MAX := 0.55
 const NB_ANIMAUX := 55
 const NB_NUEES := 7
 const MAISONS := ["maison_a", "maison_b", "maison_c", "maison_a", "maison_b", "maison_c", "maison_pierre"]
@@ -610,6 +613,15 @@ func _mesh_toon(nom: String, contour: bool) -> Mesh:
 		if not contour and t is ShaderMaterial:
 			t = (t as ShaderMaterial).duplicate()
 			t.next_pass = null
+		if t is ShaderMaterial and nom.begins_with("fougere"):
+			t = t.duplicate()                    # des feuilles toutes minces : le liseré de lumière les blanchirait
+			t.set_shader_parameter("bord", 0.0)
+			t.set_shader_parameter("brillance", 0.0)
+			t.set_shader_parameter("couleur", Color(0.2, 0.42, 0.13) if i == 0 else Color(0.12, 0.32, 0.14))
+		if t is ShaderMaterial:
+			var fl = (t as ShaderMaterial).get_shader_parameter("force_lueur")
+			if fl != null and float(fl) > LUEUR_MAX:      # en plein jour, plus fort virait au blanc pur
+				t.set_shader_parameter("force_lueur", LUEUR_MAX)
 		m.surface_set_material(i, t)
 	n.free()
 	_meshes[cle] = m
@@ -934,7 +946,7 @@ func _maison(p: Vector2, rot: float, rng: RandomNumberGenerator) -> void:
 	_batis.append([p, 4.6])
 	if rng.randf() < 0.35:
 		var c := p + Vector2(sin(rot + 1.2), cos(rot + 1.2)) * 4.0
-		poser("tonneau" if rng.randf() < 0.5 else "caisse", _sol(c, 0.05), rng.randf() * TAU, 1.0, false)
+		poser("tonneau" if rng.randf() < 0.5 else "caisse", _sol(c, 0.05), rng.randf() * TAU)
 
 
 # ---------------------------------------------------------------------------------------------- campagne
@@ -1093,6 +1105,9 @@ func _vegetation() -> void:
 ## Troncs et rochers solides : un corps statique par région, des cylindres
 func _collisions_vegetation() -> void:
 	var corps := {}
+	var formes := {}
+	for n in EXACTS:
+		formes[n] = _mesh_toon(n, false).create_convex_shape(true, true)
 	for t in _troncs:
 		var cle := Vector2i(int(floor(float(t[0]) / REGION)), int(floor(float(t[1]) / REGION)))
 		if not corps.has(cle):
@@ -1100,11 +1115,16 @@ func _collisions_vegetation() -> void:
 			_decor.add_child(sb)
 			corps[cle] = sb
 		var cs := CollisionShape3D.new()
-		var cy := CylinderShape3D.new()
+		if formes.has(t[4]):
+			cs.shape = formes[t[4]]
+			cs.transform = t[5]
+			(corps[cle] as StaticBody3D).add_child(cs)
+			continue
+		var cy := CapsuleShape3D.new()       # arrondi en haut : on ne tient pas debout dans le feuillage
 		cy.radius = float(t[2])
-		cy.height = 3.0
+		cy.height = 3.0 if String(t[4]).begins_with("cactus") or String(t[4]).begins_with("champi") else 6.0
 		cs.shape = cy
-		cs.position = Vector3(float(t[0]), float(t[3]) + 1.2, float(t[1]))
+		cs.position = Vector3(float(t[0]), float(t[3]) + cy.height * 0.5 - 0.6, float(t[1]))
 		(corps[cle] as StaticBody3D).add_child(cs)
 	print("collisions végétation : %d" % _troncs.size())
 
@@ -1120,7 +1140,7 @@ func _ajouter(lots: Dictionary, nom: String, x: float, z: float, hh: float, rng:
 	b = Basis(Vector3(1, 0, 0), rng.randf_range(-0.06, 0.06)) * b
 	(lots[cle][0] as Array).append(Transform3D(b, Vector3(x, hh - 0.15 * s, z)))
 	if SOLIDES.has(nom):
-		_troncs.append([x, z, float(SOLIDES[nom]) * s, hh])
+		_troncs.append([x, z, float(SOLIDES[nom]) * s, hh, nom, Transform3D(b, Vector3(x, hh - 0.15 * s, z))])
 	# chaque plante a sa teinte : un peu plus claire, plus sombre, plus jaune ou plus bleue
 	var t := Color.from_hsv(rng.randf_range(0.08, 0.3), rng.randf_range(0.0, 0.18), rng.randf_range(0.86, 1.12))
 	(lots[cle][1] as Array).append(t)

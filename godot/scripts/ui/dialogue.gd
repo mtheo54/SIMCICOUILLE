@@ -22,6 +22,7 @@ var _t_choix := 0.0
 var _bip := 0.0
 var _cam: Camera3D
 var _cam_avant: Camera3D
+var _jour: OmniLight3D
 var _de := Transform3D.IDENTITY
 var _vers := Transform3D.IDENTITY
 var _fov := 60.0
@@ -55,6 +56,8 @@ func fermer() -> void:
 		return
 	visible = false
 	qui.parle = false
+	if _jour:
+		_jour.visible = false
 	Reseau.pause(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if _cam and is_instance_valid(_cam_avant):
@@ -69,6 +72,16 @@ func _cadrer() -> void:
 		_cam = Camera3D.new()
 		_cam.process_mode = Node.PROCESS_MODE_ALWAYS
 		monde.add_child(_cam)
+		# un peu de lumière sur le visage de celui qui parle : la nuit et en bas, on ne le verrait pas
+		_jour = OmniLight3D.new()
+		_jour.light_color = Color(1.0, 0.93, 0.84)
+		_jour.omni_range = 5.0
+		_jour.light_specular = 0.2
+		_jour.shadow_enabled = false
+		_jour.position = Vector3(0.7, 0.5, 0.2)
+		_cam.add_child(_jour)
+	_jour.visible = true
+	_jour.light_energy = 1.7 if qui.bas else 0.35
 	var cv := get_viewport().get_camera_3d()
 	if cv != _cam:
 		_cam_avant = cv
@@ -81,7 +94,7 @@ func _cadrer() -> void:
 	var mieux := Vector3.ZERO
 	var loin := -1.0
 	for s in [-1.0, 1.0]:                    # le héros à gauche, les réponses à droite
-		for r in [Vector2(2.7, 1.25), Vector2(1.9, 1.5)]:
+		for r in [Vector2(2.35, 1.4), Vector2(1.9, 1.5)]:
 			var c: Vector3 = p + d * r.x + cote * s * r.y + Vector3.UP * (1.62 if qui.taille() > 0.9 else 1.35)
 			var q := PhysicsRayQueryParameters3D.create(yeux, c, 1)
 			q.exclude = _corps_exclus()

@@ -51,6 +51,7 @@ func preparer(nom: String, f: Dictionary, g: GenMonde, dessous := false) -> Habi
 		_passant.vif = 0.0
 		_corps.add_child(_passant)
 		_lanterne(f.couleur)
+		add_to_group("gens_du_bas")
 	else:
 		var m: Node3D = (load("res://assets/habitants/%s.glb" % f.get("modele", nom)) as PackedScene).instantiate()
 		_corps.add_child(m)

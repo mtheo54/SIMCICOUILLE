@@ -35,6 +35,8 @@ void vertex() {
 	}
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
 	NORMAL = vec3(0.0, 1.0, 0.0);
+	// collée à la caméra, elle se couche : on voit toujours le héros
+	VERTEX.y *= mix(0.12, 1.0, smoothstep(0.7, 1.8, distance((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz, CAMERA_POSITION_WORLD)));
 }
 
 void fragment() {
