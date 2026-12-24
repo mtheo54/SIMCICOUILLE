@@ -140,6 +140,7 @@ func _draw() -> void:
 	_texte(Vector2(0, 52), "FICHE PERSONNAGE", 34, Color(1.0, 0.85, 0.55), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
 	_texte(Vector2(0, 80), "Deux spécialités : chacune a son niveau (1 à 20) et donne de la vie et de la mana à chaque niveau. %s : 1re spécialité · %s : 2de." % ([Touches.nom_bouton(JOY_BUTTON_A), Touches.nom_bouton(JOY_BUTTON_X)] if Touches.manette else ["Clic gauche", "clic droit"]), 15, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
 	_cartes_dessin(vp)
+	_talent(vp)
 	_duo(vp)
 	if Touches.manette and not _cartes.is_empty():
 		if _curseur == Vector2.ZERO:
@@ -170,13 +171,36 @@ func _cartes_dessin(vp: Vector2) -> void:
 			_texte(r.position + Vector2(0, 34), ["1re", "2de"][slot], 13, Color(1, 0.85, 0.55), HORIZONTAL_ALIGNMENT_RIGHT, w - 12)
 		_texte(r.position + Vector2(12, 62), "+%d PV / niveau" % int(s.pv), 14, Color(1, 0.55, 0.55))
 		_texte(r.position + Vector2(12, 82), "+%d mana / niveau" % int(s.mana), 14, Color(0.55, 0.7, 1.0))
-		_texte(r.position + Vector2(12, 102), String(s.passif), 12, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_LEFT, w - 20)
+		Talents.icone(self, id, r.position + Vector2(w - 26, 84), 12.0, Color(s.couleur).lightened(0.2))
+		_texte(r.position + Vector2(12, 102), String(Talents.LISTE[id][0]), 13, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_LEFT, w - 20)
 		var aff: Array = s.affinites
 		var x := r.position.x + 12
 		for el in aff:
 			Runes.icone(self, String(el), Vector2(x + 7, r.position.y + h - 12), 6.0)
 			x += 17
 		_cartes[id] = r
+
+
+## Sous les cartes : le passif et le talent de la classe montrée (sinon ceux du duo)
+func _talent(vp: Vector2) -> void:
+	var ids: Array = [_survol] if _survol != "" else joueur.duo.duplicate()
+	var y := 104.0 + 3 * 137.0 + 12.0
+	for id in ids:
+		var s: Dictionary = Specialites.LISTE[id]
+		var t: Array = Talents.LISTE[id]
+		var c := Color(s.couleur).lightened(0.25)
+		var r := Rect2(20, y, minf(1000.0, vp.x - 600), 118)
+		if r.end.y > vp.y - 44:
+			break
+		_boite(r, 0.75, Color(s.couleur, 0.6))
+		draw_circle(r.position + Vector2(48, 58), 32, Color(s.couleur, 0.25))
+		Talents.icone(self, id, r.position + Vector2(48, 58), 22.0, c)
+		_texte(r.position + Vector2(96, 32), "%s : %s" % [s.nom, t[0]], 20, c)
+		_texte(r.position + Vector2(0, 32), "recharge %d s" % int(t[2]), 15, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16)
+		_texte(r.position + Vector2(96, 56), String(t[1]), 15, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 110)
+		_texte(r.position + Vector2(96, 79), "Passif : " + String(s.passif), 15, Color(1, 0.93, 0.75), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 110)
+		_texte(r.position + Vector2(96, 102), "Niveau 5 : recharge plus courte     Niveau 10 : moitié plus fort     Niveau 15 : deux charges", 13, Color(1, 1, 1, 0.55))
+		y += 126.0
 
 
 func _duo(vp: Vector2) -> void:

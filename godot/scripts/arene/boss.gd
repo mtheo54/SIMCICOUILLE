@@ -88,11 +88,11 @@ func preparer(esp: String, niv: int, j: Node3D) -> void:
 	hostile = true
 	niveau = niv
 	specialite = "batisseur"
-	pv_max = round(float(fiche.pv) * (1.0 + 0.25 * (niv - 1)))
+	pv_max = round(float(fiche.pv) * (1.0 + 0.25 * (niv - 1)) * float(Difficulte.d().vie))
 	pv = pv_max
 	_vitesse = float(fiche.vitesse) * sqrt(_g)
-	_degats = float(fiche.degats) * (1.0 + 0.1 * (niv - 1))
-	_xp = float(fiche.xp)
+	_degats = float(fiche.degats) * Difficulte.degats(niv)
+	_xp = float(fiche.xp) * float(Difficulte.d().xp)
 	collision_layer = COUCHE | COUCHE_CAMERA
 	collision_mask = 1
 	floor_max_angle = deg_to_rad(65.0)
@@ -142,7 +142,7 @@ func subir(degats: float, _impulsion: Vector3, point := Vector3.INF) -> void:
 		return
 	if etat == "dort":
 		_reveil()
-	degats *= _fragilite() * force
+	degats *= _fragilite() * force * faiblesse()
 	if degats <= 0.0:
 		return
 	pv -= degats

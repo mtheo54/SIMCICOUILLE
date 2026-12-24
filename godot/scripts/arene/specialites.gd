@@ -14,18 +14,18 @@ const NIVEAU_MAX := 20
 ## pv / mana : gain par niveau ; vitesse : multiplicateur de course ; affinites : éléments des runes
 const LISTE := {
 	"magicien": {"nom": "Magicien", "pv": 3.0, "mana": 12.0, "couleur": Color(0.62, 0.42, 1.0), "affinites": ["feu", "glace", "terre", "vent", "lumiere", "vide", "arcane", "lune"], "passif": "+50 % de mana"},
-	"scientifique": {"nom": "Scientifique", "pv": 4.0, "mana": 9.0, "couleur": Color(0.3, 0.85, 1.0), "affinites": ["foudre", "sang"], "passif": "surcharge −25 %"},
-	"ingenieur": {"nom": "Ingénieur", "pv": 5.0, "mana": 5.0, "couleur": Color(1.0, 0.62, 0.2), "affinites": ["foudre"], "passif": "incantations −15 %"},
-	"batisseur": {"nom": "Bâtisseur", "pv": 7.0, "mana": 3.0, "couleur": Color(0.82, 0.62, 0.38), "affinites": ["terre"], "passif": "dégâts reçus −12 %"},
-	"combattant": {"nom": "Combattant", "pv": 10.0, "mana": 2.0, "couleur": Color(0.95, 0.25, 0.2), "affinites": ["feu"], "passif": "+20 % de vie"},
-	"pilote": {"nom": "Pilote", "pv": 5.0, "mana": 3.0, "couleur": Color(0.5, 0.8, 0.95), "affinites": ["vent"], "passif": "dash rechargé 30 % plus vite"},
-	"medecin": {"nom": "Médecin", "pv": 6.0, "mana": 7.0, "couleur": Color(0.45, 1.0, 0.55), "affinites": ["sang", "lumiere"], "passif": "rend 1 % de vie par seconde"},
-	"hors_la_loi": {"nom": "Hors-la-loi", "pv": 6.0, "mana": 4.0, "couleur": Color(0.55, 0.5, 0.6), "affinites": ["vide"], "passif": "15 % de coups critiques (×2)"},
-	"policier": {"nom": "Policier", "pv": 8.0, "mana": 3.0, "couleur": Color(0.3, 0.5, 1.0), "affinites": ["lumiere", "foudre"], "passif": "recul et étourdissement −60 %"},
-	"entrepreneur": {"nom": "Entrepreneur", "pv": 4.0, "mana": 4.0, "couleur": Color(1.0, 0.85, 0.3), "affinites": [], "passif": "+25 % d'expérience"},
-	"survivaliste": {"nom": "Survivaliste", "pv": 9.0, "mana": 3.0, "couleur": Color(0.45, 0.7, 0.3), "affinites": ["terre", "glace"], "passif": "soin après 6 s sans être touché"},
-	"artiste": {"nom": "Artiste", "pv": 4.0, "mana": 8.0, "couleur": Color(1.0, 0.45, 0.8), "affinites": ["lumiere", "arcane", "lune"], "passif": "maîtrise des sorts +25 %"},
-	"athlete": {"nom": "Athlète", "pv": 8.0, "mana": 2.0, "couleur": Color(0.3, 1.0, 0.85), "affinites": ["vent"], "passif": "+25 % de vitesse"},
+	"scientifique": {"nom": "Scientifique", "pv": 4.0, "mana": 9.0, "couleur": Color(0.3, 0.85, 1.0), "affinites": ["foudre", "sang"], "passif": "surcharge −25 %, sorts à deux éléments +15 %"},
+	"ingenieur": {"nom": "Ingénieur", "pv": 5.0, "mana": 5.0, "couleur": Color(1.0, 0.62, 0.2), "affinites": ["foudre"], "passif": "incantations 25 % plus courtes"},
+	"batisseur": {"nom": "Bâtisseur", "pv": 7.0, "mana": 3.0, "couleur": Color(0.82, 0.62, 0.38), "affinites": ["terre"], "passif": "dégâts reçus −15 %, murs et boucliers 40 % plus longs"},
+	"combattant": {"nom": "Combattant", "pv": 10.0, "mana": 2.0, "couleur": Color(0.95, 0.25, 0.2), "affinites": ["feu"], "passif": "+20 % de vie, coups d'arme +25 %"},
+	"pilote": {"nom": "Pilote", "pv": 5.0, "mana": 3.0, "couleur": Color(0.5, 0.8, 0.95), "affinites": ["vent"], "passif": "dash rechargé 30 % plus vite, +25 % de dégâts en l'air"},
+	"medecin": {"nom": "Médecin", "pv": 6.0, "mana": 7.0, "couleur": Color(0.45, 1.0, 0.55), "affinites": ["sang", "lumiere"], "passif": "rend 1 % de vie par seconde, soins +50 %"},
+	"hors_la_loi": {"nom": "Hors-la-loi", "pv": 6.0, "mana": 4.0, "couleur": Color(0.55, 0.5, 0.6), "affinites": ["vide"], "passif": "15 % de critiques (×2), dégâts doublés par surprise"},
+	"policier": {"nom": "Policier", "pv": 8.0, "mana": 3.0, "couleur": Color(0.3, 0.5, 1.0), "affinites": ["lumiere", "foudre"], "passif": "recul −60 %, parades nettes trois fois plus fortes"},
+	"entrepreneur": {"nom": "Entrepreneur", "pv": 4.0, "mana": 4.0, "couleur": Color(1.0, 0.85, 0.3), "affinites": [], "passif": "+25 % d'expérience, chaque gemme rend de la mana"},
+	"survivaliste": {"nom": "Survivaliste", "pv": 9.0, "mana": 3.0, "couleur": Color(0.45, 0.7, 0.3), "affinites": ["terre", "glace"], "passif": "soin après 6 s sans coup, +40 % de dégâts si blessé"},
+	"artiste": {"nom": "Artiste", "pv": 4.0, "mana": 8.0, "couleur": Color(1.0, 0.45, 0.8), "affinites": ["lumiere", "arcane", "lune"], "passif": "maîtrise +25 %, changer de sort donne +25 % de puissance"},
+	"athlete": {"nom": "Athlète", "pv": 8.0, "mana": 2.0, "couleur": Color(0.3, 1.0, 0.85), "affinites": ["vent"], "passif": "+25 % de vitesse, coups enchaînés de plus en plus forts"},
 }
 
 ## Titres de quelques duos (docs/SPECIALITES.md, section 3)

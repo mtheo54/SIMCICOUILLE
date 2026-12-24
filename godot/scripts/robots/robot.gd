@@ -40,11 +40,12 @@ func preparer(esp: String, niv: int, j: Node3D) -> void:
 	niveau = niv
 	specialite = "batisseur"
 	var d: Array = MODELES[esp]
-	pv_max = round(float(d[0]) * (1.0 + 0.25 * (niv - 1)))
+	pv_max = round(float(d[0]) * Difficulte.vie(niv))
 	pv = pv_max
 	_vitesse = float(d[1]) * randf_range(0.92, 1.08)
-	_degats = float(d[2]) * (1.0 + 0.1 * (niv - 1))
-	_xp = float(d[4]) * (1.0 + 0.2 * (niv - 1))
+	_degats = float(d[2]) * Difficulte.degats(niv)
+	_xp = float(d[4]) * Difficulte.xp(niv)
+	rythme = float(Difficulte.d().rythme)
 	collision_layer = COUCHE
 	collision_mask = 1 | 4
 	_forme = CollisionShape3D.new()
@@ -132,6 +133,8 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	if espece == "milicien" and action == "" and impulsion.length() > 0.1 and impulsion.normalized().dot(corps.global_basis.z) < -0.3:
 		degats *= 0.55
 		Vfx.gerbe(get_parent(), milieu() + corps.global_basis.z * 0.6, "magie", 6, 0.4, Color(0.3, 0.7, 1.0))
+	if elite:
+		degats = elite.recevoir(degats, impulsion)
 	pv -= degats
 	touche.emit(self, degats)
 	get_tree().call_group("joueur", "credit_degats", minf(degats, maxf(pv + degats, 0.0)))
@@ -153,6 +156,8 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 func succomber() -> void:
 	mort = true
 	vaincu.emit(self)
+	if elite:
+		elite.mourir()
 	_detruire()
 
 
@@ -266,7 +271,7 @@ func _physics_process(dt: float) -> void:
 	var plat := Vector3(e.x, 0, e.z)
 	var dist := plat.length()
 	var vers := plat / dist if dist > 0.01 else Vector3.FORWARD
-	if aveugle:
+	if aveugle or fumee:
 		if alerte:
 			alerte = false
 			_finir(1.0)
@@ -289,7 +294,7 @@ func _physics_process(dt: float) -> void:
 	if _cri <= 0.0 and _etourdi <= 0.0:
 		if alerte:
 			_at += dt
-			_attente -= dt
+			_attente -= dt * rythme
 			v = call("_" + espece, dt, vers, dist, e)
 		else:
 			v = _patrouille(dt)

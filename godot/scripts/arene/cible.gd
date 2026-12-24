@@ -31,6 +31,8 @@ var _t_chiffre := 0.0
 var _gel := 0.0
 var _poussee := Vector3.ZERO      # traction extérieure (gravité d'un sort)
 var _glacon: MeshInstance3D
+var _faible := 1.0               # affaibli : dégâts reçus multipliés (talents)
+var _faible_t := 0.0
 var dodo := 0.0                  # secondes de sommeil restantes (rune Lune, veilleuse)
 var _somnole := 0.0              # 0 à 1 : à 1 il s'endort
 var _zzz: Label3D
@@ -143,6 +145,17 @@ func attirer(v: Vector3) -> void:
 		_poussee += v
 
 
+func faiblesse() -> float:
+	return _faible if _faible_t > Time.get_ticks_msec() * 0.001 else 1.0
+
+
+## Prend k fois les dégâts pendant t secondes
+func affaiblir(k: float, t: float) -> void:
+	var fin := Time.get_ticks_msec() * 0.001 + t
+	_faible = maxf(k, _faible) if _faible_t > Time.get_ticks_msec() * 0.001 else k
+	_faible_t = maxf(_faible_t, fin)
+
+
 ## Une dose de sommeil ; à 1 il s'endort. Le prochain coup le réveille, et fait le double.
 func endormir(dose: float) -> void:
 	if mort or dodo > 0.0:
@@ -181,6 +194,7 @@ func _dodeliner(dt: float) -> bool:
 ## Le coup qui réveille
 func _reveil_coup(degats: float) -> float:
 	degats *= force
+	degats *= faiblesse()
 	if dodo <= 0.0 or degats <= 0.0:
 		return degats
 	dodo = 0.0

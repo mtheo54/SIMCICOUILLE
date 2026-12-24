@@ -61,10 +61,16 @@ const ALERTES := {"gobelin": [0.24, 1.8], "cactus": [0.55, 2.2], "champignon": [
 const ELAN_MIN := 0.7       # un numéro laisse au moins ce temps avant son premier coup
 const DUREE_TAS := 2.4       # squelette : temps en tas d'os avant de se relever
 const LOURDS := ["cristallin", "gardien", "tortue"]
+const AGILES := ["loup", "gobelin", "scorpion", "corbeau", "feu_follet", "oeil_volant", "squelette", "limier"]
 const VOLANTS := ["oeil_volant", "feu_follet", "corbeau"]
 
 ## Monde du dessus : relief, éveil quand le héros approche, retour à la maison ; null dans l'arène
 var monde: GenMonde
+static var fumee := false    # talent du hors-la-loi : ils perdent le héros de vue
+var elite: Elite             # créature d'élite (Elite.de)
+var rythme := 1.0            # vitesse à laquelle ses attaques reviennent
+var _esquive_t := 0.0
+var prime := false           # mis à prix (talent de l'entrepreneur)
 static var aveugle := false  # mode développeur : aucune créature ne remarque le héros
 var eveil := 0.0             # 0 : toujours à l'attaque ; sinon distance à laquelle il remarque le héros
 var alerte := false
@@ -117,11 +123,12 @@ func preparer(esp: String, niv: int, j: Node3D) -> void:
 	niveau = niv
 	var d: Array = ESPECES[esp]
 	specialite = d[5]
-	pv_max = round(float(d[0]) * (1.0 + 0.25 * (niv - 1)))
+	pv_max = round(float(d[0]) * Difficulte.vie(niv))
 	pv = pv_max
 	_vitesse = float(d[1]) * randf_range(0.9, 1.1)
-	_degats = float(d[2]) * (1.0 + 0.1 * (niv - 1))
-	_xp = float(d[4]) * (1.0 + 0.2 * (niv - 1))
+	_degats = float(d[2]) * Difficulte.degats(niv)
+	_xp = float(d[4]) * Difficulte.xp(niv)
+	rythme = float(Difficulte.d().rythme)
 	collision_layer = COUCHE
 	collision_mask = 1 | 4
 	_forme = CollisionShape3D.new()
@@ -167,6 +174,8 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		degats *= 0.3                          # rentrée dans sa carapace
 	elif _tournis and _etourdi > 0.0:
 		degats *= 1.4
+	if elite:
+		degats = elite.recevoir(degats, impulsion)
 	pv -= degats
 	touche.emit(self, degats)
 	get_tree().call_group("joueur", "credit_degats", minf(degats, maxf(pv + degats, 0.0)))
@@ -200,6 +209,8 @@ func succomber() -> void:
 	mort = true
 	_arreter_numero()
 	vaincu.emit(self)
+	if elite:
+		elite.mourir()
 	pantin.eclater(get_parent(), _recul)
 	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.5, "etincelles", 14, 0.6)
 	if horde and horde.has_method("gemme"):
@@ -299,6 +310,8 @@ func commencer_numero() -> void:
 
 ## Sa parade nette l'a pris de court : il chancelle (les gardiens et les boss tiennent bon)
 func etre_pare() -> void:
+	if elite:
+		elite.pare()
 	if espece == "gardien":
 		return
 	_armer = 0.0
@@ -347,6 +360,18 @@ func _heurter(k: float, rayon: float, force := 5.0, centre := Vector3.INF) -> bo
 func _sonner(t: float) -> void:
 	_etourdi = maxf(_etourdi, t)
 	_tournis = true
+
+
+## Un sort lui arrive dessus : les plus agiles font un pas de côté
+func esquiver(dir: Vector3) -> void:
+	if _esquive_t > 0.0 or not espece in AGILES or _etourdi > 0.0 or _gel > 0.0 or _en_numero or not alerte or mort:
+		return
+	_esquive_t = 3.5
+	var cote := dir.cross(Vector3.UP).normalized() * (1.0 if randf() < 0.5 else -1.0)
+	_recul += cote * 13.0
+	pantin.impact(0.35)
+	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.2, "poussiere", 10, 0.6)
+	Bruits.jouer(self, "dash", global_position, 1.3, -4.0)
 
 
 ## L'attaque propre à l'espèce ; renvoie la vitesse voulue
@@ -662,7 +687,8 @@ func _physics_process(dt: float) -> void:
 	_t += dt
 	_t_chiffre -= dt
 	_cri = maxf(_cri - dt, 0.0)
-	_n_repos -= dt
+	_n_repos -= dt * rythme
+	_esquive_t -= dt
 	if _tas > 0.0:
 		_tas -= dt
 		_etourdi = 0.2
@@ -678,7 +704,7 @@ func _physics_process(dt: float) -> void:
 		_armer = 0.0
 		if _en_numero:
 			_arreter_numero()
-	_frappe = maxf(_frappe - dt, 0.0)
+	_frappe = maxf(_frappe - dt * rythme, 0.0)
 	var vers := Vector3.ZERO
 	var dist := 99.0
 	if joueur:
@@ -689,9 +715,9 @@ func _physics_process(dt: float) -> void:
 			vers /= dist
 	# en haut ou en bas, hors de portée : le héros vole ou est sur un toit
 	var ecart_y := absf(joueur.global_position.y - global_position.y) if joueur else 0.0
-	var chasse := joueur != null and not aveugle
+	var chasse := joueur != null and not aveugle and not fumee
 	if eveil > 0.0:
-		if aveugle:
+		if aveugle or fumee:
 			alerte = false
 		elif not alerte and dist < eveil and ecart_y < 9.0:
 			alerte = true

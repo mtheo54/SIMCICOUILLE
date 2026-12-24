@@ -41,7 +41,7 @@ func niveau(p: Vector3) -> int:
 	return clampi(int(1.0 + loin + Reseau.niveau(0, combat.niveau_heros()) * 0.35), 1, 20)
 
 
-func apparaitre(esp: String, p: Vector3, niv: int, eveil := 20.0) -> Monstre:
+func apparaitre(esp: String, p: Vector3, niv: int, eveil := 20.0, elite := "") -> Monstre:
 	var m := Monstre.new()
 	m.horde = self
 	m.monde = gen
@@ -54,6 +54,8 @@ func apparaitre(esp: String, p: Vector3, niv: int, eveil := 20.0) -> Monstre:
 	m.floor_max_angle = deg_to_rad(58.0)
 	m.floor_snap_length = 0.5
 	m.vaincu.connect(combat.ennemi_vaincu)
+	if elite != "":
+		Elite.de(m, elite)
 	var fin := m.pantin.scale
 	m.pantin.scale = fin * 0.05
 	m.create_tween().tween_property(m.pantin, "scale", fin, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -68,9 +70,10 @@ func diviser(m: Monstre) -> void:
 		var f := apparaitre("slime", p, m.niveau, m.eveil)
 		f.petit = true
 		f.alerte = true
-		f.pv_max = m.pv_max * 0.35
+		f.pv_max = m.pv_max * (0.35 if m.elite == null else 0.18)
 		f.pv = f.pv_max
 		f._xp *= 0.4
+		f._vitesse *= 1.1
 		f._degats *= 0.6
 		f.scale = Vector3.ONE * 0.58
 
@@ -129,11 +132,19 @@ func _physics_process(dt: float) -> void:
 var _file: Array = []                    # monstres à faire apparaître, un par pas : un groupe entier ferait sauter une image
 
 
+## Le genre d'élite qui mène ce groupe, ou rien
+func _meneur(niv: int) -> String:
+	return String(Elite.SORTES.keys()[randi() % Elite.SORTES.size()]) if niv >= 3 and randf() < float(Difficulte.d().elite) else ""
+
+
 func _groupe(esp: String, p: Vector3, n: int) -> void:
+	n += int(Difficulte.d().groupe) if esp != "epouvantail" else 0
+	var chef := _meneur(niveau(p))
 	for i in n:
 		var q := p + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)) if n > 1 else p
 		if gen.hauteur(q.x, q.z) > GenMonde.NIVEAU_EAU + 0.4:
-			_file.append([esp, q, niveau(q), 9.0 if esp == "epouvantail" else 20.0])
+			_file.append([esp, q, niveau(q), 9.0 if esp == "epouvantail" else 20.0, chef])
+			chef = ""
 
 
 func gemme(pos: Vector3, xp: float) -> void:

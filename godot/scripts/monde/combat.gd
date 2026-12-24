@@ -81,6 +81,11 @@ var _parade_fenetre := PARADE_NETTE
 var _parade_repos := 0.0
 
 
+var talents: Talents
+var usure := {}                         # sort -> lassitude : le même grand sort en boucle s'affaiblit
+var _varie := ""                       # dernier sort lancé (passif de l'artiste)
+var _serie_coups := 0                   # coups d'arme qui ont porté d'affilée (passif de l'athlète)
+var _serie_coups_t := 0.0
 var tournee: Tournee
 var dons := {}                          # techniques données par la tournée de Monsieur Lune : nuit_blanche, courrier, reste, veilleuse
 var _gratuit := 0.0                     # après une esquive parfaite : le prochain sort est offert, et plus fort
@@ -109,6 +114,10 @@ func preparer(h: Heros, camera: Camera3D, s: Sorts, m: Magie, ecran: Node3D) -> 
 	if not Partie.reprise.is_empty():
 		_charger_partie(Partie.reprise)
 	recompiler()
+	talents = Talents.new()
+	add_child(talents)
+	talents.preparer(self)
+	sorts.amplifie = talents.amplifie
 	calculer_stats(true)
 	_apercu = MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -240,6 +249,8 @@ func calculer_stats(plein := false) -> void:
 
 
 func gagner_xp(q: float) -> void:
+	if a("entrepreneur"):
+		mana = minf(mana + mana_max * 0.04, mana_max)
 	q *= (1.25 if a("entrepreneur") else 1.0) * (1.3 if syn("corps+metier") else 1.0)
 	for i in 2:
 		xp[i] = float(xp[i]) + q * 0.5
@@ -305,6 +316,13 @@ func entree(e: InputEvent) -> void:
 		frapper()
 	elif Touches.relache(e, "arme"):
 		_clic_d = false
+	if Touches.appui(e, "talent1"):
+		talents.lancer(0)
+	elif Touches.appui(e, "talent2"):
+		talents.lancer(1)
+	if parade and e is InputEventJoypadButton and Touches.appui(e, "sort_suivant"):
+		talents.lancer(0)                  # garde tenue : le bouton suivant devient le premier talent
+		return
 	if Touches.appui(e, "parade"):
 		parer()
 	elif Touches.relache(e, "parade"):
@@ -376,7 +394,7 @@ func cout_sort(r: Dictionary) -> float:
 func duree_incantation(r: Dictionary, e: Dictionary) -> float:
 	# les petits sorts partent vite ; à partir du rang 5 le geste prend toute son ampleur
 	var rang := int(r.niveau)
-	return float(e.contreparties.incantation) * lerpf(0.45, 1.0, clampf((rang - 2) / 6.0, 0.0, 1.0)) * (0.85 if a("ingenieur") else 1.0)
+	return float(e.contreparties.incantation) * lerpf(0.45, 1.0, clampf((rang - 2) / 6.0, 0.0, 1.0)) * (0.75 if a("ingenieur") else 1.0) * (0.15 if talents and talents.concentre > 0 else 1.0)
 
 
 func lancer() -> void:
@@ -399,7 +417,7 @@ func lancer() -> void:
 	var court := en_courrier()
 	if court:
 		cout *= 0.7
-	if _gratuit > 0.0:
+	if _gratuit > 0.0 or talents.concentre > 0:
 		cout = 0.0
 	if not mana_illimitee:
 		if mana < cout:
@@ -451,6 +469,15 @@ func _declencher() -> void:
 	if _gratuit > 0.0:
 		_gratuit = 0.0
 		r.puissance = float(r.puissance) * 1.5
+	r.puissance = float(r.puissance) * talents.consommer() * (1.0 - lassitude(String(base.nom)))
+	if a("scientifique") and (base.elements as Array).size() >= 2:
+		r.puissance = float(r.puissance) * 1.15
+	if a("artiste") and _varie != "" and _varie != String(base.nom):
+		r.puissance = float(r.puissance) * 1.25
+	_varie = String(base.nom)
+	if a("batisseur") and String(base.forme) in ["mur", "bouclier", "cercle"]:
+		r.duree = float(r.duree) * 1.4
+	usure[_varie] = float(usure.get(_varie, 0.0)) + 0.16 * int(base.niveau)
 	var v := visee()
 	heros.regarder(v.point)
 	heros.lacher_sort()
@@ -458,6 +485,10 @@ func _declencher() -> void:
 	var dir: Vector3 = (v.point - depart).normalized()
 	Bruits.jouer(heros, "tir", depart, 1.35 - 0.08 * int(base.niveau), 0.5 * int(base.niveau))
 	magie.lancer(r, depart + dir * 0.5, v.point, v.collider)
+	if randf() < float(Difficulte.d().esquive):
+		var proie := magie.viser(depart, v.point, v.collider)
+		if proie is Monstre and Reseau.dirige(proie):
+			(proie as Monstre).esquiver(dir)
 	Reseau.acte("sort", [r, depart + dir * 0.5, v.point])
 	_eteindre()
 	heros.secouer(0.12 + 0.05 * int(base.niveau))
@@ -480,6 +511,11 @@ func _declencher() -> void:
 		Vfx.gerbe(sorts, heros.global_position + Vector3.UP, "magie", 60, 1.4, Color(1, 0.2, 0.1))
 		arene.message("SURCHAUFFE", Color(1, 0.3, 0.2))
 	change.emit()
+
+
+## Relancer le même grand sort en boucle le fatigue : jusqu'à −45 %. Il se repose vite, et les petits sorts ne se lassent pas.
+func lassitude(nom: String) -> float:
+	return minf(maxf(float(usure.get(nom, 0.0)) - 0.9, 0.0) * 0.16, 0.45) if int(Qualite.o.difficulte) > 0 else 0.0
 
 
 func _eteindre() -> void:
@@ -532,6 +568,8 @@ func credit_degats(d: float) -> void:
 
 func ennemi_vaincu(c: Cible) -> void:
 	tues += 1
+	if c is Monstre and (c as Monstre).elite:
+		arene.message("%s vaincu !" % Elite.nom(c), (c as Monstre).elite.couleur.lightened(0.3))
 	if quetes and c is Monstre and not (c as Monstre).petit and Reseau.dirige(c):
 		quetes.compter("tuer", (c as Monstre).espece)
 	if syn("corps+savoir"):
@@ -570,7 +608,9 @@ func frapper() -> void:
 	_coup_t = duree
 	_dernier = nom_arme()
 	_dernier_t = 3.0
-	var deg: float = float(ar[1]) * Maitrise.mult_maitrise(n) * (1.0 + 0.06 * (niveau_heros() - 1)) * (1.5 if syn("corps+corps") else 1.0)
+	var deg: float = float(ar[1]) * Maitrise.mult_maitrise(n) * (1.0 + 0.06 * (niveau_heros() - 1)) * (1.5 if syn("corps+corps") else 1.0) * (1.25 if a("combattant") else 1.0)
+	if a("athlete"):
+		deg *= 1.0 + 0.06 * mini(_serie_coups, 10)
 	if a("hors_la_loi") and randf() < 0.15:
 		deg *= 2.0
 	var v := visee()
@@ -596,7 +636,7 @@ func _toucher(deg: float, portee: float, fort: bool, n: int) -> void:
 	for c in sorts.dans_sphere(o + av * portee * 0.55, portee * 0.75):
 		if c is Cible and not (c as Cible).mort:
 			var p := (c as Cible).point_proche(o + av * portee * 0.5) if c is Boss else (c as Node3D).global_position + Vector3.UP * 0.6
-			(c as Cible).subir(deg, (av + Vector3.UP * 0.3) * (9.0 if fort else 5.0), p)
+			sorts.toucher(c, deg, (av + Vector3.UP * 0.3) * (9.0 if fort else 5.0), p)
 			magie.etoile(p, Color(1, 0.85, 0.5), 1.5 if fort else 0.9, 0.2)
 			touches += 1
 			if syn("arcane+corps"):
@@ -604,6 +644,8 @@ func _toucher(deg: float, portee: float, fort: bool, n: int) -> void:
 				magie.impact(p, r, 0.25, true)
 				mana = minf(mana + 5.0, mana_max)
 	if touches > 0:
+		_serie_coups += 1
+		_serie_coups_t = 2.2
 		Bruits.jouer(heros, "touche", o + av, 0.75 if fort else 1.0)
 		arene.hitstop(0.08 if fort else 0.04)
 		heros.secouer(0.3 if fort else 0.15)
@@ -670,7 +712,9 @@ func _parade_nette() -> void:
 			de = c.global_position
 			if c.has_method("etre_pare") and Reseau.dirige(c):
 				c.call("etre_pare")
-			c.subir(4.0 + 2.0 * niveau_heros(), (c.global_position - heros.global_position).slide(Vector3.UP).normalized() * 5.0)
+			if a("policier") and not c is Boss:
+				c.affaiblir(1.3, 4.0)
+			c.subir((4.0 + 2.0 * niveau_heros()) * (3.0 if a("policier") else 1.0), (c.global_position - heros.global_position).slide(Vector3.UP).normalized() * 5.0)
 	heros.regarder(de)
 	var av := (de - heros.global_position).slide(Vector3.UP).normalized()
 	var p := heros.global_position + Vector3.UP * 1.1 + av * 0.7
@@ -702,7 +746,8 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 		_invuln = 0.5
 		_sans_coup = 0.0
 		if a("batisseur"):
-			degats *= 0.88
+			degats *= 0.85
+		degats = talents.encaisse(degats)
 	if bouclier_pv > 0.0 and not propre:
 		var absorbe := minf(bouclier_pv, degats)
 		bouclier_pv -= absorbe
@@ -711,6 +756,10 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 			_bouclier_mat.set_shader_parameter("coup", 1.0)
 	if not invincible:
 		pv -= degats
+	if degats > 0.5 and not propre:
+		var ag := _agresseur()
+		if ag is Monstre and (ag as Monstre).elite:
+			(ag as Monstre).elite.a_blesse()
 	if degats > 0.5:
 		Bruits.jouer(heros, "blesse", heros.global_position)
 		Vfx.nombre(heros.get_parent(), heros.global_position + Vector3.UP * 2.1, degats, Color(1, 0.4, 0.35))
@@ -763,6 +812,7 @@ func _tomber() -> void:
 
 
 func soigner(v: float) -> void:
+	v *= 1.5 if a("medecin") else 1.0
 	if v <= 0.5 or pv >= pv_max:
 		return
 	pv = minf(pv + v, pv_max)
@@ -775,6 +825,12 @@ func proteger(montant: float, duree: float, mat: ShaderMaterial) -> void:
 	_bouclier_t = duree
 	_bouclier_mat = mat
 	mat.set_shader_parameter("coup", 0.0)
+
+
+## Une armure sans bulle (talent du bâtisseur) : elle absorbe les coups comme un bouclier
+func armure(montant: float, duree: float) -> void:
+	bouclier_pv = maxf(bouclier_pv, montant)
+	_bouclier_t = maxf(_bouclier_t, duree)
 
 
 func a_dashe() -> void:
@@ -823,6 +879,13 @@ func _process(dt: float) -> void:
 	_dernier_t = maxf(_dernier_t - dt, 0.0)
 	_pacte = maxf(_pacte - dt, 0.0)
 	_adrenaline = maxf(_adrenaline - dt, 0.0)
+	_serie_coups_t -= dt
+	if _serie_coups_t <= 0.0:
+		_serie_coups = 0
+	for nom in usure.keys():
+		usure[nom] = minf(float(usure[nom]), 3.8) - dt * 0.28
+		if float(usure[nom]) <= 0.0:
+			usure.erase(nom)
 	_gratuit = maxf(_gratuit - dt, 0.0)
 	_nb_t = maxf(_nb_t - dt, 0.0)
 	_parade_t += dt

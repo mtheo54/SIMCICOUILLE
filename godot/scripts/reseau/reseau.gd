@@ -16,7 +16,7 @@ const PLACES := 4
 const COULEURS := [Color(1.0, 0.78, 0.25), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.6), Color(0.55, 1.0, 0.5)]
 ## Les seules décisions qu'un directeur peut faire rejouer aux autres
 const ORDRES := ["commencer_numero", "_agir", "_commencer", "_nouvelle", "_ordonner", "enrager"]
-const ACTES := ["incanter", "rate", "sort", "coup", "tirer", "salto"]
+const ACTES := ["incanter", "rate", "sort", "coup", "tirer", "salto", "talent"]
 
 signal change                             # liste des joueurs, état de la connexion
 signal echec(texte: String)
@@ -546,7 +546,7 @@ func _balayer(z: int) -> void:
 
 func _fiche_bete(m: Monstre) -> Array:
 	var metas := {}
-	for k in ["sanctuaire", "sbire", "lieu"]:
+	for k in ["sanctuaire", "sbire", "lieu", "elite"]:
 		if m.has_meta(k):
 			metas[k] = m.get_meta(k)
 	return [m.get_meta("numero"), m is Boss, m.espece, m.global_position, m.maison, m.niveau, m.eveil, m.pv, m.pv_max, m.scale.x, m.petit, m._degats, m._xp, metas]
@@ -593,6 +593,8 @@ func _naissances(z: int, l: Array) -> void:
 		m._xp = f[12]
 		for k in f[13]:
 			m.set_meta(k, f[13][k])
+		if f[13].has("elite") and Elite.SORTES.has(f[13].elite):
+			Elite.de(m, f[13].elite, false)
 		if z == 1 and f[13].has("lieu"):
 			horde._tenus[f[13].lieu] = (horde._tenus.get(f[13].lieu, []) as Array) + [m]
 		_inscrire(m, f[0])

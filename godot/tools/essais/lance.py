@@ -19,6 +19,8 @@ T = {
     "tour": ("tour", {}, 1, False), "trous": ("trous", {}, 1, False), "suivi_a": ("suivi", {"PART": "a"}, 8, False), "suivi_b": ("suivi", {"PART": "b"}, 10, False),
     "parade_regles": ("parade", {"PART": "regles"}, 12, False), "parade_bas": ("parade", {"PART": "bas"}, 8, False),
     **{"parade_%d" % i: ("parade", {"PART": "haut", "SUR": "4", "MOI": str(i)}, (10, 10, 8, 8)[i], False) for i in range(4)},
+    "talents_a": ("talents", {"CLASSES": "magicien,scientifique,ingenieur"}, 3, False), "talents_b": ("talents", {"CLASSES": "batisseur,combattant,pilote"}, 3, False), "talents_c": ("talents", {"CLASSES": "medecin,hors_la_loi,policier"}, 3, False),
+    "talents_d": ("talents", {"CLASSES": "entrepreneur,survivaliste,artiste,athlete"}, 4, False), "talents_regles": ("talents", {"CLASSES": "regles"}, 13, False),
     # deux jeux ouverts en même temps, en temps réel
     "ligne_combat": ("ligne", {"PART": "combat", "ROLE": "hote", "SORT": "Tempête"}, 41, True), "ligne_monde": ("ligne", {"PART": "monde", "ROLE": "hote"}, 34, True), "ligne_serpents": ("ligne", {"PART": "serpents", "ROLE": "hote"}, 31, True),
     "ligne_course": ("ligne", {"PART": "course", "ROLE": "hote"}, 32, True), "ligne_grille": ("ligne", {"PART": "grille", "ROLE": "hote"}, 29, True),

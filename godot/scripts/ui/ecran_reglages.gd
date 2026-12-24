@@ -179,6 +179,7 @@ func _remplir() -> void:
 			_oui("Champ de vision dynamique", "fov_vitesse", "La vue s'élargit quand tu cours vite.")
 			_curseur("Secousses de caméra", "secousses", 0.0, 1.5, 0.1, "%", "Force des tremblements pendant les explosions. À zéro, la caméra reste stable.")
 			_titre("COMBAT")
+			_liste("Difficulté", "difficulte", Difficulte.NOMS, "Paisible : des monstres tendres. Normale : ils encaissent, il y a des élites. Corsée : plus nombreux et plus rapides. Cauchemar : chaque coup compte, mais l'expérience suit. Vaut pour les monstres qui apparaissent ensuite.")
 			_oui("Arrêt sur image des gros coups", "arret_image", "Le temps se fige un court instant quand un coup puissant porte.")
 			_oui("Chiffres de dégâts", "chiffres", "Affiche les dégâts au-dessus des monstres.")
 			_oui("Montrer la zone des sorts", "apercu", "Dessine au sol l'endroit où le sort va tomber.")
@@ -257,7 +258,7 @@ func _commandes() -> void:
 	_curseur("Sensibilité de la manette", "sens_manette", 0.3, 2.5, 0.05, "%.2f", "Vitesse de la caméra au stick droit.")
 	_oui("Inverser la caméra verticale", "inverser_y", "Pousser vers le haut fait regarder vers le bas.")
 	_oui("Vibrations", "vibrations", "La manette vibre pendant les chocs et les explosions.")
-	for bloc in [["DÉPLACEMENT", 0, 9], ["COMBAT", 9, 20], ["MENUS ET DIVERS", 20, Touches.ACTIONS.size()]]:
+	for bloc in [["DÉPLACEMENT", 0, 9], ["COMBAT", 9, 22], ["MENUS ET DIVERS", 22, Touches.ACTIONS.size()]]:
 		_titre(bloc[0])
 		for i in range(bloc[1], bloc[2]):
 			var a: Array = Touches.ACTIONS[i]

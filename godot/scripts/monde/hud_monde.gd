@@ -333,13 +333,46 @@ func _sorts(vp: Vector2) -> void:
 		var a := 0.0
 		for t in [["%d MANA" % int(combat.cout_sort(rec)), BLANC, _mana.darkened(0.25)], ["MAÎTRISE %d" % combat.maitrise.niveau(String(rec.nom)), BLANC, NOIR], ["RANG %d  %s" % [rang, Maitrise.nom_rang(rang).to_upper()], NOIR if cr.get_luminance() > 0.35 else BLANC, cr]]:
 			a -= Decoupe.etiquette(self, Vector2(a - 6, 22), t[0], 19, t[1], t[2], 1.0, 29 + int(a), 0) + 4.0
+		var las := combat.lassitude(String(rec.nom))
+		if las > 0.02:                      # le même sort en boucle s'use
+			Decoupe.etiquette(self, Vector2(a - 6, 22), "USÉ −%d %%" % roundi(las * 100.0), 19, NOIR, Color(1.0, 0.55, 0.15), 1.0, 33, _pas)
 		_droit()
+	_talents(vp)
 	# l'arme
 	draw_set_transform(Vector2(vp.x - 30, vp.y - 20), -0.035)
 	var l := Decoupe.etiquette(self, Vector2.ZERO, "%s  %d" % [String(combat.arme()[0]).to_upper(), combat.maitrise.niveau(combat.nom_arme())], 25, BLANC, NOIR, 1.0, 37, 0)
 	var l2 := Decoupe.etiquette(self, Vector2(-l - 4, 0), Touches.nom("arme"), 17, NOIR, OR, 1.0, 39, 0)
 	var l3 := Decoupe.etiquette(self, Vector2(-l - l2 - 22, 0), "PARER", 25, NOIR if combat.parade else BLANC, OR if combat.parade else NOIR, 1.0, 41, 0)
 	Decoupe.etiquette(self, Vector2(-l - l2 - l3 - 26, 0), Touches.nom("parade"), 17, NOIR, OR, 1.0, 43, 0)
+	_droit()
+
+
+## Les talents des deux classes : deux éclats de papier au-dessus du nom du sort, qui se remplissent en se rechargeant
+func _talents(vp: Vector2) -> void:
+	var t := combat.talents
+	for i in 2:
+		var id: String = combat.duo[i]
+		var col: Color = Color(Specialites.LISTE[id].couleur).lightened(0.12)
+		var j: Array = t.jauge(id)
+		var pret := int(j[0]) > 0
+		var f: float = t.eclat.get(id, 0.0)
+		var actif: bool = {"combattant": t.force, "magicien": float(t.concentre), "hors_la_loi": t.triple, "scientifique": t._bobine, "medecin": t._dome, "artiste": t._double}.get(id, 0.0) > 0.0
+		draw_set_transform(Vector2(vp.x - 158 + i * 92, vp.y - 322 + i * -3), 0.04 - 0.1 * i, Vector2.ONE * (1.0 + 0.25 * f * f))
+		if f > 0.0 or actif:
+			Decoupe.piece(self, Decoupe.eclat(Vector2.ZERO, 12, 52.0 + 10.0 * maxf(f, 0.3 if actif else 0.0), 38.0, 61 + i, _pas), BLANC, NOIR, 3.0)
+		var pts := Decoupe.froisser(Decoupe.eclat(Vector2.ZERO, 8, 38.0, 34.0, 51 + i), 71 + i, 2.0, _pas if pret else 0)
+		Decoupe.piece(self, pts, col if pret else Color(0.16, 0.15, 0.22), BLANC if pret else Color(BLANC, 0.5), 3.0, Color(NOIR, 0.8), Vector2(5, 6))
+		if not pret:
+			var u := 1.0 - clampf(float(j[1]) / t.recharge(id), 0.0, 1.0)
+			draw_arc(Vector2.ZERO, 30.0, -PI * 0.5, -PI * 0.5 + TAU * u, 40, col, 5.0, true)
+		Talents.icone(self, id, Vector2(0, -1), 19.0, NOIR if pret else Color(BLANC, 0.35))
+		if not pret:
+			Decoupe.gros(self, Vector2(-30, 12), str(ceili(float(j[1]))), 32, BLANC, NOIR, 10, HORIZONTAL_ALIGNMENT_CENTER, 60)
+		if t.charges_max(id) > 1:
+			for k in 2:
+				draw_circle(Vector2(-7 + k * 14, 31), 5.5, NOIR)
+				draw_circle(Vector2(-7 + k * 14, 31), 3.6, OR if int(j[0]) > k else Color(BLANC, 0.25))
+		Decoupe.etiquette(self, Vector2(0, 56), Touches.nom("talent%d" % (i + 1)), 17, NOIR, OR if pret else Color(0.6, 0.58, 0.62), 0.5, 81 + i, 0)
 	_droit()
 
 
@@ -434,19 +467,21 @@ func _monstres(vp: Vector2) -> void:
 			continue
 		var d := cam.global_position.distance_to(m.global_position)
 		var tete := m.global_position + Vector3.UP * (1.1 if m.petit else 1.9)
-		if d > 32.0 or not (m.alerte or m.pv < m.pv_max) or cam.is_position_behind(tete):
+		if d > (48.0 if m.elite else 32.0) or not (m.alerte or m.pv < m.pv_max or m.elite) or cam.is_position_behind(tete):
 			continue
 		var p := cam.unproject_position(tete) / _ech
 		if not Rect2(Vector2.ZERO, vp).grow(120.0).has_point(p):
 			continue                    # hors écran : près du plan de la caméra, la projection part à l'infini
-		var a := clampf((32.0 - d) / 8.0, 0.0, 1.0)
+		var a := clampf(((48.0 if m.elite else 32.0) - d) / 8.0, 0.0, 1.0)
 		if m._cri > 0.0 and m.espece != "epouvantail":
 			Decoupe.gros(self, p + Vector2(-9, -34), "!", 58, Color(1.0, 0.85, 0.1), NOIR, 16)      # il t'a vu
 		draw_colored_polygon(Decoupe.biais(p + Vector2(-40, -3), 80, 15, 5), Color(BLANC, a))
 		draw_colored_polygon(Decoupe.biais(p + Vector2(-37, -1), 75, 11, 4), Color(NOIR, a))
 		draw_colored_polygon(Decoupe.biais(p + Vector2(-36, 0), 73.0 * clampf(m.pv / m.pv_max, 0.02, 1.0), 9, 3), Color(VIE, a))
-		if d < 18.0:
-			Decoupe.etiquette(self, p + Vector2(0, -7), "%s  %d" % [String(Monstre.NOMS[m.espece]).to_upper(), m.niveau], 17, BLANC, NOIR, 0.5, int(m.get_instance_id() % 97), 0, Color.TRANSPARENT, a)
+		if m.elite and m.elite.blindage > 0.0:
+			draw_colored_polygon(Decoupe.biais(p + Vector2(-36, 0), 73.0 * clampf(m.elite.blindage / m.elite.blindage_max, 0.02, 1.0), 9, 3), Color(0.8, 0.86, 0.95, a))
+		if d < (30.0 if m.elite else 18.0):
+			Decoupe.etiquette(self, p + Vector2(0, -7), "%s  %d" % [Elite.nom(m).to_upper(), m.niveau], 21 if m.elite else 17, NOIR if m.elite else BLANC, m.elite.couleur if m.elite else NOIR, 0.5, int(m.get_instance_id() % 97), 0, Color.TRANSPARENT, a)
 
 
 # ---------------------------------------------------------------- boussole, épreuve, carte

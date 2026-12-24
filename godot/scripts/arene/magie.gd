@@ -30,7 +30,7 @@ func lancer(r: Dictionary, depart: Vector3, point: Vector3, collider: Object) ->
 			var d := depart
 			if lanceur and lanceur.has_method("main"):
 				d = lanceur.main()
-			_une(r, d, point, collider, 0.75))
+			_une(r, d, point, collider, pow(0.75, i + 1)))      # chaque écho est plus faible que le précédent
 
 
 ## La créature que le sort va suivre : celle qu'on vise, sinon la plus proche du viseur, à condition de la voir

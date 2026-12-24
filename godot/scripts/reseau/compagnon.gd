@@ -197,6 +197,11 @@ func acte_incanter(g: String, rang: int, c: Color, duree: float) -> void:
 		magie.cercle_runes(global_position, 1.0 + rang * 0.28, c, duree + 0.3)
 
 
+func acte_talent(c: Color) -> void:
+	Vfx.onde(magie, global_position + Vector3.UP * 0.2, c, 3.0, 0.35)
+	magie.cercle_runes(global_position, 1.5, c, 0.8)
+
+
 func acte_rate() -> void:
 	lacher_sort(true)
 

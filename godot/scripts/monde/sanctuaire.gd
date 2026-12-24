@@ -172,6 +172,8 @@ func _vague_suivante() -> void:
 func _creer(esp: String, a: float, r: float, niv: int) -> Monstre:
 	var m := menaces.apparaitre(esp, global_position + Vector3(cos(a), 0, sin(a)) * r, niv, 0.0)
 	m.set_meta("sanctuaire", true)
+	if vague == 3 and a == 0.0 and int(Qualite.o.difficulte) > 0:
+		Elite.de(m)                        # la troisième vague a son meneur
 	Vfx.gerbe(menaces, m.global_position + Vector3.UP * 0.4, "magie", 26, 0.9, _lum.light_color)
 	_vivants.append(m)
 	return m

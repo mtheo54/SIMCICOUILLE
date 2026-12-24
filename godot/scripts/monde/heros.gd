@@ -1039,7 +1039,7 @@ func tirer(point: Vector3, degats: float) -> void:
 			Vfx.gerbe(get_parent(), fin, "etincelles", 4, 0.3)
 			var ci := Cible.de(h.collider)
 			if ci:
-				ci.subir(degats, d * 1.5, fin)
+				combat.sorts.toucher(ci, degats, d * 1.5, fin)
 
 
 func subir(degats: float, impulsion: Vector3, propre := false) -> void:

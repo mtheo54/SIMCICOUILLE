@@ -52,7 +52,7 @@ func niveau(p: Vector3) -> int:
 	return clampi(int(float(Plan.LIEUX[Cite.zone(p.x, p.z)][0]) + Reseau.niveau(1, combat.niveau_heros()) * 0.5), 3, 26)
 
 
-func apparaitre(esp: String, p: Vector3, niv: int, eveil := 24.0) -> Monstre:
+func apparaitre(esp: String, p: Vector3, niv: int, eveil := 24.0, elite := "") -> Monstre:
 	var r := Robot.new()
 	r.horde = self
 	r.eveil = eveil
@@ -62,6 +62,8 @@ func apparaitre(esp: String, p: Vector3, niv: int, eveil := 24.0) -> Monstre:
 	r.maison = p
 	r.preparer(esp, niv, heros)
 	r.vaincu.connect(combat.ennemi_vaincu)
+	if elite != "":
+		Elite.de(r, elite)
 	Reseau.naitre(r)
 	return r
 
@@ -122,14 +124,19 @@ func _poster(i: int, c: Vector3, r: float) -> void:
 	var l := []
 	var ecart := 1.2 if Cite.zone(c.x, c.z) < 7 else 4.5
 	var esp := get_world_3d().direct_space_state
-	for nom in g[randi() % g.size()]:
+	var chef := _meneur(niveau(c))
+	var membres: Array = (g[randi() % g.size()] as Array).duplicate()
+	for k in int(Difficulte.d().groupe):
+		membres.append(membres[randi() % membres.size()])
+	for nom in membres:
 		for essai in 6:
 			var p := c + Vector3(randf_range(-r, r), 0, randf_range(-r, r)) * 0.7
 			var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p + Vector3.DOWN * 6.0, 1)
 			var t := esp.intersect_ray(q)
 			if t.is_empty() or absf(t.position.y - c.y) > ecart:
 				continue                       # au-dessus d'un étal, d'un toit… : ailleurs
-			l.append(apparaitre(nom, (t.position as Vector3) + Vector3.UP * (3.4 if nom == "guetteur" else 0.15), niveau(p)))
+			l.append(apparaitre(nom, (t.position as Vector3) + Vector3.UP * (3.4 if nom == "guetteur" else 0.15), niveau(p), 24.0, chef))
+			chef = ""
 			l[-1].set_meta("lieu", i)          # un autre joueur peut prendre la suite
 			break
 	if l.is_empty():

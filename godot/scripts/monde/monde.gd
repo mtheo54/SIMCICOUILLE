@@ -1446,6 +1446,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif not libre and Touches.appui(e, "journal"):
 		combat.relacher()
 		journal.ouvrir(quetes.pres_du_tableau())
+	elif not libre and combat.parade and e is InputEventJoypadButton and Touches.appui(e, "agir"):
+		combat.talents.lancer(1)             # garde tenue : le bouton d'action devient le second talent
 	elif not libre and Touches.appui(e, "agir") and envers.agir():
 		pass
 	elif not libre and Touches.appui(e, "agir") and tournee.agir():

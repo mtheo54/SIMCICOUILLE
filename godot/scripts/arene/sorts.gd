@@ -18,13 +18,14 @@ const LISTE := [
 
 var arene: Node3D            # la scène de l'arène (impact frames, secousse caméra)
 var lanceur: Node3D          # le joueur (exclu des explosions de ses propres sorts proches)
+var amplifie: Callable       # talents et passifs du héros (Talents.amplifie)
 var fantome := false         # sorts d'un autre joueur, rejoués pour l'image : ses dégâts sont comptés chez lui
 
 
 ## Tout ce qu'un sort blesse passe par ici
 func toucher(c: Cible, degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	if not fantome:
-		c.subir(degats, impulsion, point)
+		c.subir(amplifie.call(c, degats) if amplifie.is_valid() else degats, impulsion, point)
 
 
 

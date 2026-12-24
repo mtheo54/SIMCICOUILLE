@@ -289,6 +289,11 @@ class Tir extends Node3D:
 			if u.dot(d) > -0.2:
 				v = u.slerp(d, minf(guide * dt / maxf(u.angle_to(d), 0.01), 1.0)) * v.length()
 		v.y -= gravite * dt
+		if not _renvoye:
+			for r in get_tree().get_nodes_in_group("remparts"):
+				if (r as Talents.Rempart).arrete(global_position, global_position + v * dt):
+					_finir()
+					return
 		global_position += v * dt
 		if _renvoye:
 			_revenir(dt)
