@@ -148,7 +148,7 @@ func dans_sphere(pos: Vector3, rayon: float) -> Array:
 	var res := []
 	for h in get_world_3d().direct_space_state.intersect_shape(q, 128):
 		var c: Object = h.collider
-		if c is PhysicalBone3D or c is AnimatableBody3D:
+		if c is PhysicalBone3D or c is AnimatableBody3D or (c is StaticBody3D and c.has_meta("relief")):
 			c = Cible.de(c)                # un os ou un anneau de boss : ramené à son propriétaire
 		if c == null or vus.has(c.get_instance_id()):
 			continue
@@ -244,8 +244,26 @@ class Projectile extends Node3D:
 	var sur_impact: Callable
 	var but: Cible                         # la créature qu'il poursuit
 	var virage := 7.0                      # à quelle vitesse il tourne vers elle (rad/s)
+	var _loin := false
+
+	## Face à un géant lointain : il va plus vite que lui, et s'infléchit s'il a été tiré à peu près dans sa direction
+	func _allonger(e: float) -> void:
+		_loin = true
+		var g := Arene.dedans.boss as BossGeant if Arene.dedans else null
+		if e <= 1.0 or g == null or vitesse.length() < 5.0:
+			return
+		vitesse *= clampf(260.0 / vitesse.length(), 1.0, 9.0)
+		gravite = 0.0
+		vie = maxf(vie, 1.6)
+		var d := vitesse.normalized()
+		var p := g.point_proche(global_position + d * 75.0)
+		if (p - global_position).normalized().dot(d) > 0.9:
+			but = g
+			virage = 6.0
 
 	func _physics_process(dt: float) -> void:
+		if not _loin:
+			_allonger(Arene.porte_loin())
 		vitesse.y -= gravite * dt
 		if but != null and is_instance_valid(but) and not but.mort:
 			var l := vitesse.length()

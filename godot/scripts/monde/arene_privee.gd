@@ -33,6 +33,7 @@ static func entrer(m: Node, nom: String) -> void:
 		"reveil": a = ArenaReveil.new()
 		"ryu": a = ArenaCiel.new()
 		"dragon": a = ArenaTour.new()
+		"colosse": a = ArenaChantier.new()
 		_: a = ArenaTheme.new()
 	a.id = nom
 	a.monde = m
@@ -83,6 +84,24 @@ func depart() -> Vector3:
 
 func _batir() -> void:
 	pass
+
+
+## Vrai si l'on se bat dans la ville du dessous elle-même : elle reste là, autour, avec tout ce qui y vit
+func en_ville() -> bool:
+	return false
+
+
+func elan() -> float:
+	return 1.0
+
+
+## Vaut 1 partout ; bien plus face à un géant qui file à cent mètres de là : tirs et sorts portent plus loin et vont plus vite
+static func porte_loin() -> float:
+	return dedans.elan() if dedans else 1.0
+
+
+func grappin_prete() -> bool:
+	return false
 
 
 ## De combien la caméra recule pendant le combat
@@ -136,8 +155,14 @@ func _ouvrir() -> void:
 	Reseau.zone(-1)                        # on y va toujours seul
 	if e.rondes:
 		e.rondes.vider()
-	e.visible = false
-	RenderingServer.global_shader_parameter_set("cite_pluie", 0.0)
+	if en_ville():
+		if not e.construit:
+			await e.batir()
+		e.visible = true
+		Danger.ville = true
+	else:
+		e.visible = false
+	RenderingServer.global_shader_parameter_set("cite_pluie", 1.0 if en_ville() else 0.0)
 	dedans = self
 	monde.add_child(self)
 	global_position = centre()
@@ -147,6 +172,12 @@ func _ouvrir() -> void:
 	Qualite.appliquer(get_viewport(), env, so, monde.cam)
 	get_viewport().use_occlusion_culling = false
 	so.light_volumetric_fog_energy = 0.0
+	if en_ville():
+		if e._soleil.is_empty():
+			e._soleil = [so.rotation, so.light_color, so.light_energy]
+		e._clair_de_ville()
+		e.regler()
+		e._ambiance(centre() - e.global_position)
 	_eclairer(so)
 	heros.refuge = recommencer
 	heros.gravite_nette(Vector3.UP)
@@ -269,10 +300,15 @@ func ranger() -> void:
 	if _etait_bas:
 		e.visible = true
 		RenderingServer.global_shader_parameter_set("cite_pluie", 1.0)
+		e._teintes = []                      # les couleurs du lieu où l'on revient
 		e._clair_de_ville()
 		monde.appliquer_qualite()
 		Reseau.zone(1)
 	else:
+		if en_ville():
+			e.visible = false
+			Danger.ville = false
+			RenderingServer.global_shader_parameter_set("cite_pluie", 0.0)
 		monde.basculer_dessous(false)
 		monde.ecran.changer_ambiance(monde._env)
 	heros.gravite_nette(Vector3.UP)

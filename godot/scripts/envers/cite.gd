@@ -7,6 +7,10 @@ extends Node3D
 const BORD := Plan.BORD
 static var CHANTIER := Plan.en(3, 38.0, -200.0)                 # la cour du colosse, dans les Ateliers
 static var BELVEDERE := Plan.en(6, 0.0, -Plan.fond(6) - 62.0, BORD)      # la place du dragon
+const TOUR := Vector3(-38.0, 172.0, -168.0)  # le toit de la Tour Zéro, au cœur du Centre Néon : Tetsuryū nous y dépose
+const TOUR_HAUT := 64.0                  # le morceau du sommet, qui peut disparaître
+## les gratte-ciel autour d'elle, sur des îlots où ne passe aucun circuit : [x, z, altitude du sommet]
+const GRATTE_CIEL := [[-168.0, -296.0, 222.0], [38.0, -296.0, 196.0], [-38.0, -360.0, 236.0], [168.0, -360.0, 268.0], [168.0, -232.0, 210.0], [-168.0, -360.0, 250.0]]
 static var LUNE := Vector3(-330.0, BELVEDERE.y - BORD, -1510.0)          # l'observatoire de Monsieur Lune
 
 var secteurs: Array[Secteur] = []
@@ -15,6 +19,7 @@ var lampes: Array[OmniLight3D] = []
 var rails: Array = []                    # barres à glisser, dans le repère de la ville
 var places: Array = []                   # [centre, rayon] : lieux dégagés (robots, éclats)
 var fond: Array[AABB] = []               # emprise des tours du fond
+var tour_haut: StaticBody3D
 var rng := RandomNumberGenerator.new()
 
 
@@ -110,7 +115,7 @@ func etapes() -> Array[Callable]:
 	add_child(nature)
 	nature.cite = self
 	l.append_array(nature.etapes())
-	l.append_array([_observatoire, _horizon] as Array[Callable])
+	l.append_array([_observatoire, _horizon, _tour_zero] as Array[Callable])
 	return l
 
 
@@ -195,7 +200,50 @@ func _horizon() -> void:
 		add_child(n)
 
 
-func _bloc(t: Vector3, fac: String, k: int) -> ArrayMesh:
+## Elle avale son îlot tout entier, comme les gratte-ciel qui l'entourent
+func _tour_zero() -> void:
+	for i in GRATTE_CIEL.size():
+		var g: Array = GRATTE_CIEL[i]
+		var t := Vector3(43.5, float(g[2]) + 80.0, 43.5)
+		var b := StaticBody3D.new()
+		b.position = Vector3(g[0], -80.0, g[1])
+		var mi := MeshInstance3D.new()
+		mi.mesh = _bloc(t, "fac_" + ["c", "a", "e", "b", "d", "f"][i], i, [0.7, 0.2, 0.1])
+		b.add_child(mi)
+		var y := 0.0
+		for e in 3:
+			var cs := CollisionShape3D.new()
+			var f := BoxShape3D.new()
+			f.size = Vector3(43.5 * pow(0.76, e), t.y * [0.7, 0.2, 0.1][e], 43.5 * pow(0.76, e))
+			cs.shape = f
+			cs.position.y = y + f.size.y * 0.5
+			y += f.size.y
+			b.add_child(cs)
+		add_child(b)
+		fond.append(AABB(b.position - Vector3(22, 0, 22), t))
+	fond.append(AABB(Vector3(TOUR.x - 26.0, -80.0, TOUR.z - 26.0), Vector3(52.0, TOUR.y + 95.0, 52.0)))      # et la place de se battre au-dessus
+	for p in places:                         # une patrouille ne naît pas dans un mur : elle sort dans la rue
+		for g in GRATTE_CIEL + [[TOUR.x, TOUR.z, 0.0]]:
+			if absf(p[0].x - float(g[0])) < 24.0 and absf(p[0].z - float(g[1])) < 24.0:
+				var z := roundf((float(g[1]) + 40.0) / Plan.RANG) * Plan.RANG - Plan.RUE * 0.5
+				p[0] = Vector3(p[0].x, sol(p[0].x, z), z)
+	for x in [[Vector3(43.0, TOUR.y - TOUR_HAUT + 40.0, 43.0), -40.0], [Vector3(43.0, TOUR_HAUT - 3.0, 43.0), TOUR.y - TOUR_HAUT]]:
+		var b := StaticBody3D.new()
+		b.position = Vector3(TOUR.x, x[1], TOUR.z)
+		var mi := MeshInstance3D.new()
+		mi.mesh = _bloc(x[0], "fac_b", 0, [1.0])
+		b.add_child(mi)
+		var cs := CollisionShape3D.new()
+		var f := BoxShape3D.new()
+		f.size = x[0]
+		cs.shape = f
+		cs.position.y = (x[0] as Vector3).y * 0.5
+		b.add_child(cs)
+		add_child(b)
+		tour_haut = b
+
+
+func _bloc(t: Vector3, fac: String, k: int, parts := [0.62, 0.25, 0.13]) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	var a := SurfaceTool.new()
 	var b := SurfaceTool.new()
@@ -203,8 +251,8 @@ func _bloc(t: Vector3, fac: String, k: int) -> ArrayMesh:
 	b.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var y := 0.0
 	var ech := 1.0
-	for e in 3:
-		var h: float = t.y * [0.62, 0.25, 0.13][e]
+	for e in parts.size():
+		var h: float = t.y * float(parts[e])
 		var x := t.x * 0.5 * ech
 		var z := t.z * 0.5 * ech
 		var c := [Vector3(-x, 0, z), Vector3(x, 0, z), Vector3(x, 0, -z), Vector3(-x, 0, -z)]

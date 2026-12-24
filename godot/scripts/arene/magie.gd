@@ -562,7 +562,7 @@ func rayons(depart: Vector3, dir: Vector3, r: Dictionary, k: float, largeur: flo
 
 func _rayon(depart: Vector3, d: Vector3, r: Dictionary, k: float, largeur: float) -> void:
 	var col: Color = r.couleur
-	var fin := depart + d * 45.0
+	var fin := depart + d * 45.0 * Arene.porte_loin()
 	var q := PhysicsRayQueryParameters3D.create(depart, fin, 1 | 16)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	if not h.is_empty():

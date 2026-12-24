@@ -125,7 +125,7 @@ func _porter(f: Dictionary, i: int, deg: float, point: Vector3) -> void:
 	if fort:
 		if f.element != "" or f.famille == "batisseur" or int(f.maitrise) >= 3:
 			eclat(f, sorts.sol(o + av * float(f.portee) * 0.7), 2.3 * float(f.zone), deg * 0.35)
-	if f.famille == "samourai":              # le katana tranche l'air à chaque coup
+	if f.famille == "samourai" or Arene.porte_loin() > 1.0:      # le katana tranche l'air à chaque coup ; face à un géant hors d'atteinte, toutes les armes
 		_lancer_croissant(f, deg * 0.4, point, [0.45, -0.45, 0.0][i], 11.0, 0.62)
 
 
@@ -135,8 +135,14 @@ func _balle(f: Dictionary, deg: float, point: Vector3, ecart: float, large := 0.
 	# la balle part de la poitrine et le trait du canon : à bout portant, le canon est déjà derrière la bête
 	var de := heros.global_position + heros.grav.y * 1.15
 	var d := ((point - de).normalized() + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * ecart).normalized()
-	var fin := de + d * float(f.portee)
+	var fin := de + d * float(f.portee) * Arene.porte_loin()
 	var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(de, fin, 1 | 4 | 8))
+	var c: Cible = Cible.de(h.collider) if not h.is_empty() else null
+	if Arene.dedans:                         # debout en plein sur un verrou de dragon, le tir partirait de l'intérieur
+		var v := sorts._plus_proche(de, 0.3, {})
+		if v is EcailleGeant:
+			c = v
+			h = {"position": v.point_proche(de), "collider": v, "normal": Vector3.UP}
 	if not h.is_empty():
 		fin = h.position
 	magie.faisceau(o, fin, large, f.couleur, 0.09, 3.0)
@@ -146,7 +152,6 @@ func _balle(f: Dictionary, deg: float, point: Vector3, ecart: float, large := 0.
 	if h.is_empty():
 		return
 	Vfx.gerbe(sorts, fin, "etincelles", 6, 0.35)
-	var c := Cible.de(h.collider)
 	if c and not c.mort:
 		_un_coup(c, f, deg, d * 2.5, fin)
 		if combat:
@@ -248,7 +253,8 @@ func _lancer_croissant(f: Dictionary, deg: float, point: Vector3, roulis: float,
 	c.m = self
 	c.f = f
 	c.deg = deg
-	c.reste = portee
+	c.elan = Arene.porte_loin()
+	c.reste = portee if c.elan <= 1.0 else maxf(portee * c.elan, 150.0)
 	c.taille = taille
 	c.roulis = roulis
 	var o := heros.global_position + heros.grav.y * 1.05 + heros.avant_monde() * 0.7
@@ -530,6 +536,7 @@ class Croissant extends Node3D:
 	var deg := 10.0
 	var dir := Vector3.FORWARD
 	var reste := 26.0
+	var elan := 1.0
 	var taille := 1.5
 	var roulis := 0.0
 	var _vus := {}
@@ -566,7 +573,7 @@ class Croissant extends Node3D:
 
 	func _physics_process(dt: float) -> void:
 		_t += dt
-		var pas := dir * 34.0 * dt
+		var pas := dir * 34.0 * elan * dt
 		var a := global_position
 		var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + pas, 1))
 		reste -= pas.length()

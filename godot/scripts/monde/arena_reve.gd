@@ -5,6 +5,7 @@ extends Arene
 ## ont leur propre arène, bâtie sur celle-ci (ArenaCiel, ArenaTour).
 
 ## sol : couleur du dessus, de la roche ; liseré ; lum : [angle, couleur, force, ambiance, force ambiance, brume] ; ciel : uniformes
+const CHUTE := 0.5                       # part de la vie perdue en tombant de l'arène
 const PIERRE := Color(0.55, 0.53, 0.5)
 
 var sol_: Morceaux
@@ -42,6 +43,17 @@ func depart() -> Vector3:
 func _batir() -> void:
 	rayon = 60.0
 	Alerte.etage = 12.0
+	_poser_ciel()
+	sol_ = Morceaux.new()
+	add_child(sol_)
+	reve = EffetReve.new()
+	add_child(reve)
+	_construire()
+	sol_.forme = _forme.bind(0)
+	sol_.poser()
+
+
+func _poser_ciel() -> void:
 	env = Cite.environnement()
 	_ciel = ShaderMaterial.new()
 	_ciel.shader = load("res://shaders/ciel_reve.gdshader")
@@ -51,13 +63,6 @@ func _batir() -> void:
 	env.fog_density = 0.0004
 	env.glow_bloom = 0.02
 	env.ssao_enabled = true
-	sol_ = Morceaux.new()
-	add_child(sol_)
-	reve = EffetReve.new()
-	add_child(reve)
-	_construire()
-	sol_.forme = _forme.bind(0)
-	sol_.poser()
 
 
 ## À remplir : matières, morceaux, décor, et la liste des tableaux
@@ -192,7 +197,7 @@ func tableau(i: int) -> void:
 
 
 func _teinter() -> void:
-	if _so_ == null or _vers.is_empty():
+	if _so_ == null or _vers.is_empty() or _ciel == null:
 		return
 	var u := smoothstep(0.0, 1.0, _u)
 	for k in _vers.get("ciel", {}):
@@ -228,8 +233,9 @@ func _vivre(dt: float) -> void:
 	var x := _vers
 	_folie = lerpf(_folie, float(x.get("folie", 0.0)), 1.0 - exp(-dt * 0.8))
 	_bascule = lerpf(_bascule, float(x.get("bascule", 0.0)), 1.0 - exp(-dt * 0.5))
-	_ciel.set_shader_parameter("folie", _folie)
-	_ciel.set_shader_parameter("bascule", _bascule)
+	if _ciel:
+		_ciel.set_shader_parameter("folie", _folie)
+		_ciel.set_shader_parameter("bascule", _bascule)
 	if etat == "combat" and is_instance_valid(boss) and not boss.mort:
 		var r := _rang_du_boss()
 		if r > num:
@@ -242,7 +248,7 @@ func effondrer_sous(p: Vector3, delai: float, retour := 8.0) -> void:
 		sol_.effondrer(m, delai, retour)
 
 
-## Tomber coûte un sixième de sa vie (sans jamais tuer) et l'on revient sur le sol le plus proche
+## Tomber coûte la moitié de sa vie (sans jamais tuer) et l'on revient sur le sol le plus proche
 func _repecher(h: Vector3) -> void:
 	chutes += 1
 	var m := sol_.proche(h)
@@ -256,7 +262,7 @@ func _ramener(p: Vector3) -> void:
 	heros.sans_lissage()
 	heros.pivot_cam.global_position = p + Vector3.UP * 1.55
 	if etat == "combat" and not monde.combat.invincible:
-		monde.combat.pv = maxf(monde.combat.pv - monde.combat.pv_max / 6.0, 1.0)
+		monde.combat.pv = maxf(monde.combat.pv - monde.combat.pv_max * CHUTE, 1.0)
 		monde.combat._sans_coup = 1.0
 	monde.combat._invuln = 1.4
 	reve.coup({"inverse": 0.7, "tranches": 0.6}, 0.35)

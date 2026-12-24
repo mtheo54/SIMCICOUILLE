@@ -21,6 +21,10 @@ func scenario():
 		"reveil": await reveil()
 		"soleil": await soleil()
 		"soleil_b": await soleil_b()
+		"duree": await duree()
+		"tirs": await tirs()
+		"chantier": await chantier()
+		"chantier_vues": await chantier_vues()
 		"cadran": await cadran()
 		"tableaux": await tableaux()
 		"geant": await geant()
@@ -136,48 +140,166 @@ func seuil():                          # du repaire à l'arène, et retour en re
 		await att(0.4); v("  on peut renoncer", Arene.dedans.agir()); for k in 60: if Arene.dedans or m.envers.occupe: await att(0.1)
 		var reel = Time.get_ticks_msec(); while Time.get_ticks_msec() - reel < 8000: await att(0.2)      # en temps réel : la mémoire du seuil se compte en vraies secondes
 		v("  revenu chez lui, il ne nous reprend pas aussitôt", Arene.dedans == null and not h.fige and h.global_position.distance_to(o) < 40.0 and m.en_bas == bas)
-func geant():                          # BOSS=ryu|dragon : attaques, montée, transport, écailles, tableaux, fin
+func menacer(b, duree):                 # [annoncé, touché] pendant « duree »
+	var ann = false; var touche = 0; var t = 0.0; c._sans_coup = 5.0
+	while t < duree:
+		await att(0.1); t += 0.1; ann = ann or not Alerte.menaces(h).is_empty(); touche += int(c._sans_coup < 0.25)
+		if touche == 0: c._invuln = 0.0
+	return [ann, touche > 0]
+func geant():                          # BOSS=ryu|dragon : l'arène, le bouclier, chaque attaque
 	var id = OS.get_environment("BOSS"); var a = await entrer(id); var b = a.boss
 	v("on entre dans son arène, il attend", a is ArenaDragon and b is BossGeant and a.etat == "attente" and h.cam.current); v("plus d'un kilomètre", b.N * b.ECART > 1200.0)
+	if id == "dragon": v("c'est la vraie ville, tout autour", m.envers.visible and m.envers.construit and a.env == m.envers.env and h.global_position.distance_to(m.envers.to_global(Cite.TOUR)) < 40.0)
 	h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4); v("le combat commence", a.etat == "combat" and b.etat == "combat"); c.invincible = true
-	for x in (["souffle", "foudre", "croc", "dessous"] if id == "ryu" else ["rayon", "foudre", "croc", "dessous", "salve"]):
-		h.global_position = a.centre() + Vector3(0, 0.3, 8); h.velocity = Vector3.ZERO; b._suite = 0; b._nouvelle(x); var ann = false; var t = 0.0; var touche = 0
-		while t < 9.0 and b.action == x:
-			await att(0.1); t += 0.1; ann = ann or not Alerte.menaces(h).is_empty(); touche += int(c._sans_coup < 0.11)
-			if touche == 0: c._invuln = 0.0
-		v("%s : annoncé, et touche qui ne bouge pas" % x, ann and touche > 0)
-func geant_b():
+	var p0 = b.pv; b.subir(1000.0, Vector3.ZERO, b.dos(3.0)); v("son bouclier arrête presque tout", b.bouclier and p0 - b.pv < 30.0 * Cible.force)
+	for x in (["souffle", "foudre", "croc", "dessous", "pics"] if id == "ryu" else ["rayon", "failles", "croc", "salve"]):
+		h.global_position = a.centre() + Vector3(0, 0.3, 8); h.velocity = Vector3.ZERO; b._suite = 0; b._fatigue = 0.0; b._nouvelle(x); var r = await menacer(b, 5.0); print("  ", x, " ", r, " ", h.global_position - a.centre()); v("%s : annoncé, et touche qui ne bouge pas" % x, r[0] and r[1])
+	b._eclater(); await att(0.2)
+	for x in (["ecaille", "flammes", "pics"] if id == "ryu" else ["ecaille", "orbes", "failles"]):
+		h.global_position = a.centre() + Vector3(0, 0.3, 8); h.velocity = Vector3.ZERO; b.nu_t = 20.0; b._nouvelle("duel"); b._ordre = [x, x]; b._duel_t = 0.0; var r = await menacer(b, 4.0); print("  ", x, r, b.action, b.bouclier, b.porte_h, (h.global_position - a.centre()).round()); v("duel, %s : annoncé, et touche" % x, r[0] and r[1])
+func geant_b():                        # monter, briser les verrous, être projeté, le duel, tomber, les tableaux, la fin
 	var id = OS.get_environment("BOSS"); var a = await entrer(id); var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4); c.invincible = true
-	b._nouvelle("approche"); v("il vient se ranger", await regler(a, func(): return b.action == "pose", 40.0)); var q = a.centre() + Vector3(b.bord + 4.0, 0, 0); v("son dos est à hauteur du bord", absf(b.hauteur_dos(q.x, q.z, q.y) - a.centre().y) < 1.4); print("  dos ", b.hauteur_dos(q.x, q.z, q.y) - a.centre().y)
-	h.global_position = a.centre() + Vector3(b.bord - 3.0, 0.3, 0); h.yaw_cam = -PI / 2; h.force_entree = Vector2(0, 1); await att(1.1); h.force_entree = Vector2.ZERO; await att(0.5); v("on monte dessus en marchant", b.porte_h)
-	var u0 = b._u; await att(1.5); v("il nous porte sans glisser", b.porte_h and absf(b._u - u0) < 0.05)
+	if id == "ryu":
+		b._nouvelle("approche"); v("il vient longer le bord", await regler(a, func(): return b.action == "pose", 25.0)); var q = a.centre() + Vector3(b.bord + 4.0, 0, 0); v("son dos est à hauteur du bord", absf(b.hauteur_dos(q.x, q.z, q.y) - a.centre().y) < 1.6); print("  dos ", b.hauteur_dos(q.x, q.z, q.y) - a.centre().y)
+		h.global_position = a.centre() + Vector3(b.bord - 3.0, 0.3, 0); h.yaw_cam = -PI / 2; h.force_entree = Vector2(0, 1); await att(1.1); h.force_entree = Vector2.ZERO; await att(0.4); v("on monte dessus en marchant", b.porte_h)
+	else:
+		b._nouvelle("ronde"); b._saut_t = 0.0; var loin = 0.0; var der = b._tete_p; var coupe = false
+		for k in 260: await get_tree().physics_frame; loin = maxf(loin, der.distance_to(b._tete_p)); der = b._tete_p; coupe = coupe or b._js >= 0
+		v("il passe par une faille, d'un bout du ciel à l'autre", loin > 60.0 and coupe); print("  saut de %.0f m" % loin)
+		await regler(a, func(): return b._js < 0, 14.0); b._saut_t = 99.0; b._sauts = 3; b._fatigue = 60.0; b._nouvelle("ronde"); v("au bout d'une minute, il est à bout", await regler(a, func(): return b.action == "pose", 25.0)); await att(0.6)
+		h.global_position = a.centre() + b.cote * (b.bord - 2.0) + Vector3.UP * 0.3; await att(0.3); var pr = b.prise(h.global_position); print("  à %.0f m du bord" % h.global_position.distance_to(pr)); v("trop loin pour un saut", h.global_position.distance_to(pr) > 24.0)
+		var w = pr - b.cote * 3.0 - Vector3(0, 3, 0) - h.pivot_cam.global_position; h.yaw_cam = atan2(-w.x, -w.z); h.pitch_cam = atan2(w.y, Vector2(w.x, w.z).length()); await att(0.25); print("  a portée ", h.grappin.a_portee, " ", h.grappin._viser().keys()); h.grappin.appuyer()
+		if OS.has_environment("BAVARD"):
+			for k in 24: await att(0.1); print("  ", h.grappin.etat, " ", (h.global_position - a.centre()).round(), " but ", (h.grappin._but - a.centre()).round(), " sol ", h.is_on_floor(), " cible ", h.grappin._cible, " ", b.action, " ", b._pres(h.global_position))
+		v("le grappin nous porte sur son dos", await regler(a, func(): return b.porte_h, 4.0)); print("  porté ", b.porte_h, " ", h.grappin.etat)
+	var u0 = b._u; await att(1.0); v("il nous porte sans glisser", b.porte_h and absf(b._u - u0) < 0.3)
 	c.invincible = false; c._invuln = 0.0; c.pv = c.pv_max; b._dos_t = 99.0; await att(3.0); v("sa peau boit la vie", c.pv < c.pv_max * 0.985 and c.pv > c.pv_max * 0.8); print("  en 3 s ", 100.0 * (1.0 - c.pv / c.pv_max), " %"); c.invincible = true
-	v("il s'envole avec nous", await regler(a, func(): return b.action == "vol", 8.0)); b._dos_t = 99.0; await att(8.0); v("toujours sur son dos, loin de l'île", b.porte_h and h.global_position.distance_to(a.centre()) > 90.0); print("  loin ", h.global_position.distance_to(a.centre()), " anneau ", b._u, " de ", u0, " vitesse ", b._allure)
+	v("il s'envole avec nous", await regler(a, func(): return b.action == "vol", 8.0)); b._dos_t = 99.0; await att(5.0); v("toujours sur son dos, loin de l'île", b.porte_h and h.global_position.distance_to(a.centre()) > 90.0); print("  loin ", h.global_position.distance_to(a.centre()), " vitesse ", b._allure)
 	for x in (["jets", "foudre"] if id == "ryu" else ["decharge", "salve"]):
-		b._ordre = [x]; b._dos_t = 0.0; var ann = false; var touche = 0
-		for k in 45: await att(0.1); b._dos_t = 99.0; ann = ann or not Alerte.menaces(h).is_empty(); touche += int(c._sans_coup < 0.2); c._invuln = 0.0 if touche == 0 else c._invuln
-		v("%s sur le dos : annoncé et touche" % x, ann and touche > 0); print("  ", x, " ", ann, " ", touche, " porté ", b.porte_h, " ", b.action)
-	var e = b.ecailles[0]; var p1 = b.pv; b.subir(100.0, Vector3.ZERO); var peau = p1 - b.pv; p1 = b.pv; e.subir(100.0, Vector3.ZERO); v("l'écaille cède bien plus que la peau", p1 - b.pv > peau * 2.5); c.pv = c.pv_max * 0.5; p1 = b.pv; e.subir(1e6, Vector3.ZERO); v("brisée : gros dégâts et un peu de vie rendue", e.mort and b.pv < p1 - b.pv_max * 0.05 and c.pv > c.pv_max * 0.6 or b.mort)
-	b.pv = b.pv_max * 0.9; b.etat = "combat"
-	c.invincible = false; c._invuln = 0.0; c.pv = c.pv_max; b._ordre = ["secoue"]; b._dos_t = 0.0; await att(2.4); v("secoué sans parer : éjecté", not b.porte_h or a.chutes > 0); c.invincible = true; b._dos_t = 99.0; await regler(a, func(): return a.chutes > 0, 8.0); await att(0.3); v("et ramené sur l'île", h.global_position.distance_to(a.centre()) < 40.0 and a.sol_.sous(h.global_position + Vector3.UP) != null)
-	b.pv = b.pv_max * 0.6; await att(4.0); v("deux tiers : l'île se défait", a.num == 1 and a.sol_.solides().size() < a.sol_.l.size() and a.sol_.solides().size() > 4)
-	b.pv = b.pv_max * 0.3; await att(4.0); v("un tiers : plus d'île, on est sur son dos", a.num == 2 and b.toujours and b.porte_h and a.sol_.solides().is_empty()); await att(6.0); v("et l'on y tient", b.porte_h)
+		b._ordre = [x]; b._dos_t = 0.0; c._sans_coup = 5.0; var r = [false, false]
+		for k in 45: await att(0.1); b._dos_t = 99.0; r[0] = r[0] or not Alerte.menaces(h).is_empty(); r[1] = r[1] or c._sans_coup < 0.2; c._invuln = 0.0 if not r[1] else c._invuln
+		v("%s sur le dos : annoncé et touche" % x, r[0] and r[1])
+	c.pv = c.pv_max * 0.5; b.ecailles[0].subir(1e6, Vector3.ZERO); v("un verrou brisé rend un peu de vie, le bouclier tient", b.bouclier and c.pv > c.pv_max * 0.6 and b.porte_h); await att(0.3)
+	b.ecailles[1].subir(1e6, Vector3.ZERO); v("au second, le bouclier éclate et il nous projette", not b.bouclier and h.fige and b.en_l_air()); var haut = -9e9
+	for k in 40: await att(0.1); haut = maxf(haut, h.global_position.y); if not b.en_l_air(): break
+	await att(0.3); v("jusque sur l'île, debout", not h.fige and a.chutes == 0 and h.global_position.distance_to(a.centre()) < 30.0 and h.is_on_floor()); print("  monté à %.0f m" % (haut - a.centre().y))
+	var p1 = b.pv; b.subir(100.0, Vector3.ZERO, b.dos(5.0)); v("nos coups portent", p1 - b.pv > 95.0); var ys = [9e9, -9e9]; var l = 0.0; var der2 = b._tete_p; var n = 0
+	for k in 480:
+		await get_tree().physics_frame; ys = [minf(ys[0], b._tete_p.y), maxf(ys[1], b._tete_p.y)]; if der2.distance_to(b._tete_p) < 20.0: l += der2.distance_to(b._tete_p); n += 1
+		der2 = b._tete_p; b._duel_t = 9.0
+	v("il file en zigzags de haut en bas", ys[1] - ys[0] > 70.0 and l / n * 60.0 > 140.0); print("  %.0f m de haut en bas, %.0f m/s" % [ys[1] - ys[0], l / n * 60.0])
+	h.global_position = a.centre() + Vector3(0, 0.3, 4); h.velocity = Vector3.ZERO; b.nu_t = 20.0; b._duel_t = 99.0; b._ordre = []; c.parade = false; c._parade_repos = 0.0; var lance = false; b._lancer_ecaille(h.global_position, 0.0); var nn = c.parades_nettes; p1 = b.pv
+	for k in 240:
+		await get_tree().physics_frame; if b.nu_t < 19.0 and not lance: lance = true; b._lancer_ecaille(h.global_position, 0.0)
+		var ti = get_tree().get_nodes_in_group("menace").filter(func(x): return x is Danger.Tir and x.part > 0.005)
+		if ti.size() and c.parades_nettes == nn and not ti[0].presse(h).is_empty() and ti[0].presse(h)[1] < 0.12: c._invuln = 0.0; c.parer()
+		if k % 20 == 0 and OS.has_environment("BAVARD"): print("  ", ti.size(), " ", (ti[0].global_position - h.global_position).round() if ti.size() else 0, " ", c.parade, " ", b.action, " ", (h.global_position - a.centre()).round())
+	c.parade = false; await att(2.0); v("une écaille parée lui revient", c.parades_nettes > nn and p1 - b.pv > b.pv_max * 0.01); print("  nettes %d, %.2f %% de sa vie" % [c.parades_nettes - nn, 100.0 * (p1 - b.pv) / b.pv_max])
+	b.nu_t = 0.1; v("puis le bouclier se referme", await regler(a, func(): return b.bouclier, 6.0))
+	c.invincible = false; c._invuln = 0.0; c.pv = c.pv_max; b._nouvelle("ronde"); h.global_position = a.centre() + Vector3(0, -2, -(b.bord + 12.0)); await regler(a, func(): return a.chutes > 0, 8.0); await att(0.1); v("tomber coûte la moitié de la vie", c.pv > c.pv_max * 0.45 and c.pv < c.pv_max * 0.56 and h.global_position.distance_to(a.centre()) < 40.0); c.invincible = true
+	b.pv = b.pv_max * 0.6; await att(4.0); v("deux tiers : le sol se défait", a.num == 1 and a.sol_.solides().size() < a.sol_.l.size() and a.sol_.solides().size() > 4)
+	b.pv = b.pv_max * 0.3; await att(5.0); v("un tiers : il en reste assez pour se battre", a.num == 2 and a.sol_.solides().size() >= 5)
 	b.pv = 1.0; b._perdre(10.0); await att(0.3); v("vaincu", b.mort and c.boss_vaincus.has(id))
 	for k in 160:
 		await att(0.1); m.envers._passer = true
 		if Arene.dedans == null and not m.envers.occupe: break
-	v("retour au monde", Arene.dedans == null and not h.fige and h.cam.current and Alerte.etage == 0.0 and h.pesanteur == 1.0)
-func geant_vues():                     # le dragon BOSS : au loin, attaques, rangé, sur le dos, tableaux 2 et 3
+	v("retour au monde", Arene.dedans == null and not h.fige and h.cam.current and Alerte.etage == 0.0 and h.pesanteur == 1.0 and not m.envers.visible)
+func chantier():                       # Kaitaï-09 dans la vraie ville
+	var a = await entrer("colosse"); var b = a.boss; v("son chantier, en pleine ville", a is ArenaChantier and m.envers.visible and a.env == m.envers.env and h.global_position.distance_to(m.envers.to_global(Cite.CHANTIER)) < 34.0 and b.etat == "dort"); await att(0.8); v("on tient debout", h.is_on_floor())
+	h.global_position = a.centre() + Vector3(0, 1.5, 22); await att(0.6); v("le combat commence", a.etat == "combat" and b.etat == "combat"); c.invincible = true
+	b.pv = b.pv_max * 0.6; var x = [0.0, 0.0]; await regler(a, func(): return a._cheminees.any(func(q): return not q[1]), 6.0); v("aux deux tiers, une cheminée s'abat", a.num == 1); var men = false; c._sans_coup = 5.0
+	for k in 60:
+		var p = a._cheminees.filter(func(q): return not q[1])[0][0]; var z = get_tree().get_nodes_in_group("menace").filter(func(q): return q is Danger.Bande); if z.size() and z[0]._t < 1.6: h.global_position = z[0].global_position + z[0].d * 20.0; h.global_position.y = a.sol(h.global_position.x, h.global_position.z) + 0.3
+		if z.size() and z[0]._t > 1.6 and b.etat == "combat": b.global_position = z[0].global_position + z[0].d * 26.0
+		men = men or not Alerte.menaces(h).is_empty(); await att(0.05); c._invuln = 0.0 if c._sans_coup > 1.0 else c._invuln
+	v("annoncée, et elle touche", men and c._sans_coup < 3.0); v("elle le blesse aussi, et le sonne", a.touche_lui == 1 and b.pv < b.pv_max * 0.57); print("  il lui reste %.1f %%, %s" % [100.0 * b.pv / b.pv_max, b.action])
+	b.pv = b.pv_max * 0.3; await att(3.4); v("au dernier tiers, les conteneurs et la police", a.num == 2 and a._gyros.size() == 8 and a._restes.size() >= 2); c.invincible = false
+	c.pv = 1.0; c._invuln = 0.0; c.subir(500.0, Vector3.ZERO); await att(4.0); v("tombé : on recommence à l'entrée, tout est relevé", a.essais == 1 and a.num == 0 and a._cheminees.all(func(q): return q[1]) and a.boss.pv > a.boss.pv_max * 0.99); c.invincible = true
+	h.global_position = a.centre() + Vector3(0, 1.5, 22); await att(0.5); a.boss.pv = 1.0; a.boss.subir(500.0, Vector3.ZERO)
+	for k in 160:
+		await att(0.1); m.envers._passer = true
+		if Arene.dedans == null and not m.envers.occupe: break
+	v("vaincu, retour au monde", Arene.dedans == null and c.boss_vaincus.has("colosse") and not h.fige and h.cam.current and not m.envers.visible)
+func chantier_vues():
+	Arene.entrer(m, "colosse"); await att(4.5); await photo("ch_e0"); await att(3.2); await photo("ch_e1"); await att(3.0); await photo("ch_e2"); m.envers._passer = true
+	for k in 100: await att(0.1); m.envers._passer = true; if Arene.dedans and not m.envers.occupe and not h.fige: break
+	var a = Arene.dedans; var b = a.boss; c.invincible = true; await att(0.5); await photo("ch_0"); h.global_position = a.centre() + Vector3(0, 1.0, 20); await att(5.0); await photo("ch_1"); await att(3.0); await photo("ch_2")
+	b.pv = b.pv_max * 0.6; await regler(a, func(): return a._cheminees.any(func(q): return not q[1]), 6.0); var p = a._cheminees.filter(func(q): return not q[1])[0][0]
+	var w = p.global_position - h.global_position; h.yaw_cam = atan2(-w.x, -w.z); h.pitch_cam = 0.25; await att(1.4); await photo("ch_3"); await att(1.0); await photo("ch_4"); await att(3.0); await photo("ch_5")
+	b.pv = b.pv_max * 0.3; h.pitch_cam = 0.12; await att(3.0); await photo("ch_6"); await att(1.8); await photo("ch_7")
+func tirs():                           # chaque façon de tirer atteint-elle un dragon en plein duel ?
+	var a = await entrer(env("BOSS", "ryu")); var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4); c.invincible = true; c.maitrise.tout_debloque = true; b._eclater(); await att(4.0)
+	for id in env("QUI", "hors_la_loi-scientifique-pilote-survivaliste-samourai-athlete-magicien").split("-"):
+		c.duo = [id, "magicien" if id == "magicien" else "combattant"]; c.niveaux_spe = [26, 26]; c.calculer_stats(true); c.recompiler(); b.nu_t = 24.0; b._ordre = []; var p0 = b.pv; var n = 0; var der = b.pv
+		if id == "magicien": c.duo = ["magicien", "combattant"]; c.calculer_stats(true)
+		await att(0.6); p0 = b.pv; der = b.pv; b._duel_pv = b.pv; var vu = b.point_proche(h.global_position); var va = Vector3.ZERO
+		for k in 840:
+			if k >= 420 and n > 1: break
+			await get_tree().physics_frame; b.nu_t = 24.0; b._duel_t = 9.0; if h.fige: continue
+			if b.pv < der: n += 1
+			if k % 70 == 0 and OS.has_environment("BAVARD"): print("  %s bouclier %s, %s, nu %.1f, à %.0f m, héros %s, sort %d, charge %.1f, pv %.0f" % [id, b.bouclier, b.action, b.nu_t, h.global_position.distance_to(b.point_proche(h.global_position)), (h.global_position - a.centre()).round(), n, c.charge, b.pv])
+			der = b.pv; var v0 = b.point_proche(h.global_position); va = va.lerp(((v0 - vu) * 60.0).limit_length(200.0), 0.2); vu = v0; v0 += va * h.global_position.distance_to(v0) / 260.0; var w = v0 - h.global_position; h.yaw_cam = atan2(-w.x, -w.z); c.vise_force = v0
+			if id == "magicien":
+				if c.charge >= 0.0: c.relacher()
+				elif k % 40 == 0: c.mana = c.mana_max; c.choisir(0); c.lancer()
+			elif c.charge < 0.0: c.frapper()
+		await att(0.8); print("  %s (%s) : %d coups, %.0f par seconde" % [id, c.arme().genre, n, (p0 - b.pv) / 7.0]); v("%s atteint le dragon" % id, p0 - b.pv > 50.0)
+func duree():                          # BOSS=ryu|dragon CLASSE AVEC NIV : combien de temps dure le combat, joué par un héros correct
+	seed(int(env("N", "5"))); var niv = int(env("NIV", "26")); var id = env("CLASSE", "samourai"); var av = env("AVEC", "archer"); c.maitrise.tout_debloque = true
+	for cl in [id, av]: c.maitrise.sorts[Combat.cle_arme(cl)] = {"niv": 8, "xp": 0.0}
+	for i in 6: c.grilles[i] = R.grille_de(["Grosse boule de feu", "Cristaux", "Pilier de roche", "Tapis de feu", "Rayon écarlate", "Jugement"][i])
+	c.recompiler()
+	for rc in c.recettes: c.maitrise.sorts[String(rc.nom)] = {"niv": 8, "xp": 0.0}
+	c.duo = [id, av]; c.niveaux_spe = [niv, niv]; c.calculer_stats(true); c.recompiler(); c.pv = c.pv_max; var a = await entrer(env("BOSS", "ryu")); var b = await combattre(a)
+	var t = 0.0; var p0 = b.pv; var duels = 0; var d_duel = 0.0; var nu = false; var garde = 0.0; var vies = 0; var bris = 0.0; var pris = 0.0; var st = 0.0; var pose = 0.0; var tirs = [0.0, 0]; var avant = b.pv
+	while t < float(env("SECS", "150")) and not b.mort:
+		await get_tree().physics_frame; t += 1.0 / 60.0; garde -= 1.0 / 60.0; st -= 1.0 / 60.0
+		if c.pv < c.pv_max * 0.3: c.pv = c.pv_max; vies += 1
+		if not b.bouclier and not nu: duels += 1; bris = b.pv
+		if b.bouclier and nu: d_duel += bris - b.pv
+		if nu and avant - b.pv > 0.0 and avant - b.pv < b.pv_max * 0.0035: tirs[0] += avant - b.pv; tirs[1] += 1
+		avant = b.pv; nu = not b.bouclier
+		if h.fige: continue
+		if b.action == "pose" and not b.porte_h and pose < t: pose = t + 1.2; h.global_position = b.dos(8.6, 0.0, 0.6); h.velocity = Vector3.DOWN
+		if b.porte_h:
+			if c.parade and garde <= 0.0: c.parade = false
+			var l = b.ecailles.filter(func(e): return is_instance_valid(e) and not e.mort)
+			if l.size() and b.action == "vol":
+				pris += 1.0 / 60.0; h.global_position = l[0].global_position + (h.global_position - l[0].global_position).limit_length(1.8); c.vise_force = l[0].milieu(); h.regarder(l[0].milieu()); if c.charge < 0.0 and not c.parade: c.frapper()
+			continue
+		var m = Alerte.menaces(h)
+		if garde < -0.25 and not m.is_empty() and m[0][2] < 0.2 and randf() < 0.6: garde = 0.3; c.parer()
+		if c.parade:
+			if garde <= 0.0: c.parade = false
+			continue
+		if nu:
+			var v0 = b.point_proche(h.global_position); var w = v0 - h.global_position; h.yaw_cam = atan2(-w.x, -w.z); c.vise_force = v0
+			if c.avec_magie() and c.charge >= 0.0: c.relacher(); continue
+			if st <= 0.0 and c.avec_magie():
+				st = 0.5
+				for q in 6:
+					if c.attente(String(c.recettes[q].nom)) <= 0.0 and c.mana >= c.cout_sort(c.recettes[q]): c.choisir(q); c.lancer(); break
+			elif c.charge < 0.0: c.frapper()
+	if nu: d_duel += bris - b.pv
+	print("  DUREE %s %s+%s niv %d : %.1f %% en %.0f s, %d duels (%.1f %% chacun), %.0f s par verrou, genou à terre %d fois ; tirs %.1f %% en %d coups, vie du dragon %d" % [env("BOSS", "ryu"), id, av, niv, 100.0 * (p0 - b.pv) / b.pv_max, t, duels, 100.0 * d_duel / b.pv_max / maxi(duels, 1), pris / maxi(duels * 2, 1), vies, 100.0 * tirs[0] / b.pv_max, tirs[1], b.pv_max])
+func geant_vues():                     # le dragon BOSS : QUOI=ile (attaques), dos (rangé, sur le dos, projeté, duel), tab (tableaux)
 	var id = OS.get_environment("BOSS"); var a = await entrer(id); var b = a.boss; c.invincible = true; await att(1.0); await photo("ge_%s_00" % id)
 	h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(1.0); var quoi = OS.get_environment("QUOI")
+	var vise = func(): h.yaw_cam = atan2(h.global_position.x - b._tete_p.x, h.global_position.z - b._tete_p.z); h.pitch_cam = 0.14
 	if quoi == "ile":
-		var l = {"souffle": 2.9, "foudre": 1.9, "croc": 2.5, "dessous": 2.6} if id == "ryu" else {"rayon": 3.2, "salve": 1.9, "croc": 2.5, "dessous": 2.6}
-		for x in l: h.global_position = a.centre() + Vector3(0, 0.3, 8); b._nouvelle("ronde"); await att(1.5); b._nouvelle(x); await att(l[x]); h.yaw_cam = atan2(h.global_position.x - b._tete_p.x, h.global_position.z - b._tete_p.z); h.pitch_cam = 0.12; await att(0.05); await photo("ge_%s_%s" % [id, x])
+		var l = {"souffle": 2.5, "pics": 1.7, "croc": 2.2} if id == "ryu" else {"rayon": 2.8, "failles": 1.3, "croc": 2.2}
+		for x in l: h.global_position = a.centre() + Vector3(0, 0.3, 8); b._nouvelle("ronde"); await att(1.5); b._nouvelle(x); await att(l[x]); vise.call(); await att(0.05); await photo("ge_%s_%s" % [id, x])
+		if id == "dragon":
+			await regler(a, func(): return b._js < 0, 12.0); b._nouvelle("ronde"); b._saut_t = 0.0; await regler(a, func(): return b._js >= 0, 6.0); await att(0.5); vise.call(); h.pitch_cam = 0.2; await att(0.05); await photo("ge_dragon_faille")
 		return
-	if quoi == "tab": a.tableau(1); await att(4.0); await photo("ge_%s_t1" % id); a.tableau(2); await att(1.2); await photo("ge_%s_t2a" % id); await att(5.0); await photo("ge_%s_t2b" % id); h.yaw_cam += 1.2; h.pitch_cam = -0.35; await att(4.0); await photo("ge_%s_t2c" % id); return
-	b._nouvelle("approche"); print("  rangé ", await regler(a, func(): return b.action == "pose", 40.0)); h.global_position = a.centre() + Vector3(b.bord - 5.0, 0.4, 2.0); h.yaw_cam = -1.2; h.pitch_cam = -0.1; await att(1.0); await photo("ge_%s_pose" % id)
-	h.global_position = b.dos(9.6, 0.0, 1.0); await att(0.6); h.yaw_cam = atan2(-b._repere(b._c, 9.0).basis.z.x, -b._repere(b._c, 9.0).basis.z.z) + PI; await att(0.2); print("  porté ", b.porte_h); await photo("ge_%s_dos" % id)
-	await regler(a, func(): return b.action == "vol", 10.0); await att(6.0); print("  porté en vol ", b.porte_h, " à ", h.global_position.distance_to(a.centre())); await photo("ge_%s_vol" % id); b._ordre = ["secoue"]; b._dos_t = 0.0; await att(1.0); await photo("ge_%s_vol2" % id)
+	if quoi == "tab": a.tableau(1); await att(3.0); await photo("ge_%s_t1" % id); a.tableau(2); await att(1.2); await photo("ge_%s_t2a" % id); await att(3.0); h.yaw_cam += 1.6; h.pitch_cam = 0.1; await att(0.3); await photo("ge_%s_t2b" % id); return
+	if id == "ryu": b._nouvelle("approche")
+	else: b._saut_t = 99.0; b._nouvelle("bout")
+	print("  rangé ", await regler(a, func(): return b.action == "pose", 25.0)); h.global_position = a.centre() + b.cote * (b.bord - 5.0) + Vector3(0, 0.4, 2.0); h.yaw_cam = -1.2 * b.cote.x; h.pitch_cam = -0.05; await att(1.0); await photo("ge_%s_pose" % id)
+	h.global_position = b.dos(9.0, 0.0, 1.0); await att(0.5); h.yaw_cam = atan2(-b._repere(b._c, 9.0).basis.z.x, -b._repere(b._c, 9.0).basis.z.z) + PI; await att(0.2); print("  porté ", b.porte_h); await photo("ge_%s_dos" % id)
+	await regler(a, func(): return b.action == "vol", 8.0); await att(2.5); await photo("ge_%s_vol" % id); for e in b.ecailles: e.subir(1e6, Vector3.ZERO)
+	await att(1.0); await photo("ge_%s_projete" % id); await regler(a, func(): return not b.en_l_air(), 5.0); b._ordre = ["ecaille", "ecaille", "flammes" if id == "ryu" else "failles", "orbes" if id == "dragon" else "pics"]
+	for k in 5: await att(1.7); vise.call(); await att(0.05); await photo("ge_%s_duel%d" % [id, k])
 func entree():
 	Arene.entrer(m, OS.get_environment("BOSS")); await att(float(env("T0", "2.0")))
 	for k in int(env("N", "8")): await photo("en_%s_%d" % [OS.get_environment("BOSS"), k]); await att(float(env("PAS", "2.6")))

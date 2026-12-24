@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func debloque() -> bool:
-	return h.combat != null and (not h.combat.boss_vaincus.is_empty() or h.combat.maitrise.tout_debloque)
+	return Arene.dedans != null and Arene.dedans.grappin_prete() or h.combat != null and (not h.combat.boss_vaincus.is_empty() or h.combat.maitrise.tout_debloque)
 
 
 func _viser() -> Dictionary:
@@ -110,7 +110,7 @@ func physique(dt: float, appui_saut: bool) -> bool:
 		"vol":
 			_t += dt
 			if is_instance_valid(_cible):
-				_but = _cible.point_proche(_p) if _cible is Boss else _cible.milieu()
+				_but = (_cible as BossGeant).prise(h.global_position) if _cible is BossGeant else (_cible.point_proche(_p) if _cible is Boss else _cible.milieu())
 			_p = _p.move_toward(_but, 170.0 * dt)
 			if _p.distance_to(_but) < 0.3:
 				if not _touche:
@@ -120,12 +120,15 @@ func physique(dt: float, appui_saut: bool) -> bool:
 		"tire":
 			_t += dt
 			if is_instance_valid(_cible):
-				_but = _cible.point_proche(h.global_position + h.grav.y)
+				_but = (_cible as BossGeant).prise(h.global_position) + Vector3.UP * 1.5 if _cible is BossGeant else _cible.point_proche(h.global_position + h.grav.y)
 			_p = _but
 			var d := _but - (h.global_position + h.grav.y * 0.9)
 			var l := d.length()
 			if appui_saut:
 				lacher(true)
+			elif l < 3.0 and _cible is BossGeant:      # on se pose sur son dos, sans passer par-dessus
+				lacher()
+				h.velocity = Vector3.DOWN * 2.0
 			elif l < 1.9 or _t > 2.2 or (_t > 0.35 and h.velocity.length() < 3.0):
 				lacher(l < 1.9)
 			else:

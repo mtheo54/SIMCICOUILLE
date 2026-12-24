@@ -43,12 +43,6 @@ const THEMES := {
 		"tab": [[Color(0.2, 0.2, 0.52), Color(0.98, 0.66, 0.74), 0.0, Color(1.0, 0.9, 0.9), 0.08, 0.0, Color(1.0, 0.86, 0.86), 1.5, Color(0.56, 0.52, 0.76)],
 			[Color(0.08, 0.05, 0.26), Color(0.2, 0.62, 0.66), 0.7, Color(0.6, 1.0, 0.95), 0.2, 0.0, Color(0.72, 1.0, 0.96), 1.3, Color(0.42, 0.44, 0.74)],
 			[Color(0.14, 0.02, 0.2), Color(0.85, 0.3, 0.62), 1.0, Color(1.0, 0.85, 0.95), 0.38, 0.8, Color(1.0, 0.78, 0.92), 1.5, Color(0.5, 0.4, 0.72)]]},
-	"colosse": {"lieu": "LE CHANTIER SANS FOND", "phrases": ["Il a démoli la ville. Il a démoli la rue. Il démolit encore.", "ORDRE EN COURS : TOUT."],
-		"sol": [Color(0.26, 0.26, 0.29), Color(0.14, 0.13, 0.15), Color(1.0, 0.55, 0.12)], "bords": ["", "damier", "monte"], "mots": ["Les plaques lâchent", "Le chantier se démolit tout seul"], "bas": true,
-		"decor": [["_grue", 7, 1.0, 1.7, 0, false], ["_poutre", 40, 1.0, 2.2, 0, false], ["_grue", 7, 1.0, 1.8, 1, true], ["_poutre", 60, 1.4, 3.0, 2, false]],
-		"tab": [[Color(0.03, 0.025, 0.04), Color(0.5, 0.2, 0.06), 0.0, Color(1.0, 0.5, 0.2), 0.0, 0.0, Color(1.0, 0.82, 0.66), 1.2, Color(0.48, 0.42, 0.5)],
-			[Color(0.09, 0.02, 0.02), Color(0.85, 0.3, 0.05), 0.0, Color(1.0, 0.5, 0.2), 0.0, 0.0, Color(1.0, 0.66, 0.42), 1.4, Color(0.55, 0.4, 0.42)],
-			[Color(0.2, 0.04, 0.02), Color(1.0, 0.5, 0.12), 0.3, Color(1.0, 0.75, 0.4), 0.3, 0.6, Color(1.0, 0.76, 0.52), 1.5, Color(0.6, 0.45, 0.42)]]},
 }
 
 var th := {}

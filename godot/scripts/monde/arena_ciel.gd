@@ -1,7 +1,7 @@
 class_name ArenaCiel
 extends ArenaDragon
 ## Le ciel de Kokuryū : il nous y emporte sur son front. Une île-sanctuaire au-dessus des nuages, des portes rouges, des lanternes ;
-## puis l'orage et une lune rouge ; puis plus d'île du tout, seulement son dos et des portes grandes comme des montagnes.
+## puis l'orage et une lune rouge ; puis l'île qui rétrécit, au milieu de portes grandes comme des montagnes.
 ## C'est là, en montant, qu'on aperçoit quelqu'un pour la première fois.
 
 var _rouge: StandardMaterial3D
@@ -75,9 +75,7 @@ func _message(t: String) -> void:
 
 
 func _derniere_course() -> void:
-	for p in _portes:
-		p.visible = true
-	_plus_d_ile()
+	_message("L'île s'en va par morceaux")
 
 
 func tableau(i: int) -> void:
@@ -141,8 +139,8 @@ func _forme(m: Morceaux.Morceau, t: float, i: int) -> Array:
 					return [b, 0.0, true]
 				return [b * 1.16 + Vector3.UP * (sin(t * 0.6 + k * 1.9) * 1.2 + 0.8), sin(t * 0.3 + k) * 0.1, k % 3 != 1]
 			return [b + Vector3.UP * sin(t * 0.5 + k) * 0.25, 0.0, true]
-		2:
-			return [b, 0.0, false]
+		2:                                     # le cœur de l'île, et le bord où il se range
+			return [b + Vector3.UP * sin(t * 0.5 + k) * 0.3, 0.0, m.genre != "bord" or b.normalized().x > 0.8]
 	return [b, 0.0, true]
 
 

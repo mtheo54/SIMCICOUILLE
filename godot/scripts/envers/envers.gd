@@ -366,7 +366,7 @@ func _physics_process(dt: float) -> void:
 				relever()
 		return
 	circulation.porter(dt)
-	if occupe:
+	if occupe or Arene.dedans:               # un combat dans la ville : elle vit autour, mais ne se mêle de rien
 		return
 	var p := to_local(heros.global_position)
 	profondeur = maxf(-p.y, 0.0)

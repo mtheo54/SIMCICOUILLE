@@ -1,6 +1,6 @@
 class_name EcailleGeant
 extends Cible
-## Une écaille fendue sur le dos d'un dragon géant : elle luit, elle cède. C'est par là qu'on l'entame.
+## Un verrou du bouclier, planté dans le dos d'un dragon géant : il luit, on le voit de loin. Les deux brisés, le bouclier éclate.
 
 var boss: BossGeant
 var u := 0.0
@@ -17,20 +17,21 @@ func _ready() -> void:
 	hostile = true
 	joueur = boss.joueur
 	niveau = boss.niveau
-	pv_max = boss.pv_max * 0.045
+	pv_max = boss.pv_max * 0.022
 	pv = pv_max
 	ragdoll = Ragdoll.new(null, self)
 	collision_layer = COUCHE
 	collision_mask = 0
 	_forme = CollisionShape3D.new()
 	var s := SphereShape3D.new()
-	s.radius = 2.6
+	s.radius = 3.2
 	_forme.shape = s
 	_forme.position.y = 0.8
 	add_child(_forme)
 	add_to_group("cibles")
 	# trois plaques soulevées autour d'un cœur brûlant
 	_n = Node3D.new()
+	_n.scale = Vector3.ONE * 1.35
 	add_child(_n)
 	_mat = StandardMaterial3D.new()
 	_mat.albedo_color = Color(1.0, 0.75, 0.4)
@@ -98,11 +99,11 @@ func milieu() -> Vector3:
 
 func point_proche(p: Vector3) -> Vector3:
 	var m := milieu()
-	return m + (p - m).limit_length(2.4)
+	return m + (p - m).limit_length(3.0)
 
 
 func subir(degats: float, _impulsion: Vector3, _point := Vector3.INF) -> void:
-	if mort or degats <= 0.0 or boss.etat != "combat":
+	if mort or degats <= 0.0 or boss.etat != "combat" or not boss.bouclier:
 		return
 	degats = minf(degats * 1.4 * force, pv)
 	pv -= degats
@@ -112,7 +113,7 @@ func subir(degats: float, _impulsion: Vector3, _point := Vector3.INF) -> void:
 		_cumul = 0.0
 		_t_chiffre = 0.25
 	_t = 1.0
-	boss._perdre(degats * 0.8)
+	boss._perdre(degats * 0.3)
 	if pv <= 0.01 and not mort:
 		eteindre()
 		boss.briser(self)

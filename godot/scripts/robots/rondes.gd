@@ -69,7 +69,7 @@ func apparaitre(esp: String, p: Vector3, niv: int, eveil := 24.0, elite := "") -
 
 
 func _physics_process(dt: float) -> void:
-	if envers == null or not envers.visible:
+	if envers == null or not envers.visible or Arene.dedans:
 		return
 	_maj_gemmes(dt)
 	for k in _vides.keys():

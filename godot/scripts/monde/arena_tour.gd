@@ -1,17 +1,41 @@
 class_name ArenaTour
 extends ArenaDragon
-## Le toit de Tetsuryū : il nous a attrapé par le col et posé là. Une dalle au sommet d'une tour, la ville allumée tout en bas.
-## Puis le toit se disloque au-dessus du vide ; puis il n'y a plus de tour, et une deuxième ville pend du ciel, la tête en bas.
+## Le toit de la Tour Zéro, au milieu du Centre Néon : Tetsuryū nous a attrapé par le col et posé là. C'est la vraie ville du
+## dessous, tout autour, avec sa pluie, ses lumières et ses voitures. Aux deux tiers de sa vie, le sommet de la tour est arraché et
+## les dalles du toit flottent ; au dernier tiers, le ciel de la ville se déchire de partout.
 
 const COTE := 15.0                       # côté d'une dalle
 
 var _neon: StandardMaterial3D
 var _rose: StandardMaterial3D
 var _acier: StandardMaterial3D
-var _ville: MultiMeshInstance3D
-var _envers: MultiMeshInstance3D
-var _fut: MeshInstance3D
 var _pluie: GPUParticles3D
+var _dechirures: Array = []
+
+
+func en_ville() -> bool:
+	return true
+
+
+func centre() -> Vector3:
+	return monde.envers.to_global(Cite.TOUR)
+
+
+## De là-haut on voit loin : la brume se lève, et toute la ville brille jusqu'à l'horizon
+func _eclairer(so: DirectionalLight3D) -> void:
+	super(so)
+	env.fog_density = 0.0006
+	env.volumetric_fog_enabled = false
+
+
+func _poser_boss() -> void:
+	super()
+	_dragon().cote = Vector3.LEFT           # de l'autre côté, la tour voisine est trop près
+
+
+## Le ciel est celui de la ville
+func _poser_ciel() -> void:
+	env = monde.envers.env
 
 
 func _bord() -> float:
@@ -38,58 +62,76 @@ func _construire() -> void:
 			en_plus.append([Reveil._boite(t.x, t.y, t.z), mat, Transform3D(Basis.IDENTITY, c)])
 			if solide:
 				murs.append([t, c])
-		# le garde-corps lumineux, côté vide ; jamais du côté où il se range (x > 0)
-		if i % 3 == 0:
-			boite.call(Vector3(0.12, 0.12, COTE - 0.6), Vector3(-COTE * 0.5 + 0.15, 0.1, 0), _neon)
+		# le garde-corps lumineux, côté vide ; jamais du côté où il se range (x < 0)
+		if i % 3 == 2:
+			boite.call(Vector3(0.12, 0.12, COTE - 0.6), Vector3(COTE * 0.5 - 0.15, 0.1, 0), _neon)
 		if i / 3 == 0:
 			boite.call(Vector3(COTE - 0.6, 0.12, 0.12), Vector3(0, 0.1, -COTE * 0.5 + 0.15), _neon)
-		if i % 3 == 2:
-			boite.call(Vector3(0.5, 0.05, COTE - 0.6), Vector3(COTE * 0.5 - 0.6, 0.03, 0), _rose)
-		if i == 0:
-			boite.call(Vector3(5.0, 3.0, 3.6), Vector3(-3.4, 1.5, -3.6), _acier, true)
+		if i % 3 == 0:
+			boite.call(Vector3(0.5, 0.05, COTE - 0.6), Vector3(-COTE * 0.5 + 0.6, 0.03, 0), _rose)
+		if i == 2:
+			boite.call(Vector3(5.0, 3.0, 3.6), Vector3(3.4, 1.5, -3.6), _acier, true)
 			for k in 2:
-				en_plus.append([Reveil._tube(1.0, 0.25, 1.0, 20), _dessus, Transform3D(Basis.IDENTITY, Vector3(-4.6 + k * 2.4, 3.1, -3.6))])
-		if i == 6:
-			boite.call(Vector3(3.2, 2.2, 3.2), Vector3(-4.0, 1.1, 4.0), _acier, true)
-			en_plus.append([Reveil._tube(0.16, 13.0, 0.06, 8), _acier, Transform3D(Basis.IDENTITY, Vector3(-4.0, 8.5, 4.0))])
-			en_plus.append([Reveil._tube(0.22, 0.5, 0.22, 8), _rose, Transform3D(Basis.IDENTITY, Vector3(-4.0, 15.2, 4.0))])
+				en_plus.append([Reveil._tube(1.0, 0.25, 1.0, 20), _dessus, Transform3D(Basis.IDENTITY, Vector3(2.2 + k * 2.4, 3.1, -3.6))])
+		if i == 8:
+			boite.call(Vector3(3.2, 2.2, 3.2), Vector3(4.0, 1.1, 4.0), _acier, true)
+			en_plus.append([Reveil._tube(0.16, 13.0, 0.06, 8), _acier, Transform3D(Basis.IDENTITY, Vector3(4.0, 8.5, 4.0))])
+			en_plus.append([Reveil._tube(0.22, 0.5, 0.22, 8), _rose, Transform3D(Basis.IDENTITY, Vector3(4.0, 15.2, 4.0))])
 		if i == 4:                             # l'aire d'atterrissage
 			en_plus.append([Reveil._tore(5.6, 5.95), _lisere, Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0))])
 			boite.call(Vector3(0.6, 0.05, 4.4), Vector3(-1.4, 0.03, 0), _lisere)
 			boite.call(Vector3(0.6, 0.05, 4.4), Vector3(1.4, 0.03, 0), _lisere)
 			boite.call(Vector3(2.4, 0.05, 0.6), Vector3(0, 0.03, 0), _lisere)
 		_morceau("moyeu" if i == 4 else ("bord" if i % 2 == 0 else "milieu"), Morceaux.rectangle(COTE - 0.08, COTE - 0.08), Vector2(x, z), 0.0, i, 3.0, en_plus, murs)
-	# le fût de la tour, sous le toit
-	_fut = _poser(Reveil._boite(COTE * 3.0 - 2.0, 420.0, COTE * 3.0 - 2.0), _facade(1.0), Vector3(0, -214.0, 0))
-	_ville = _tours(420, 1.0)
-	_ville.position.y = -430.0
-	_envers = _tours(420, 7.0)
-	_envers.position.y = 520.0
-	_envers.rotation.x = PI
-	_envers.visible = false
+		if i in [0, 2, 6, 8]:
+			var o := OmniLight3D.new()
+			o.light_color = Color(0.7, 0.6, 1.0) if i % 4 == 0 else Color(1.0, 0.6, 0.75)
+			o.light_energy = 5.0
+			o.omni_range = 26.0
+			o.position = Vector3(signf(x) * 5.0, 5.0, signf(z) * 5.0)
+			sol_.l[-1].n.add_child(o)
 	_pluie = _pleuvoir()
-	var nuit := {"haut": Color(0.012, 0.012, 0.035), "bas": Color(0.2, 0.09, 0.24), "nuit": 0.15, "dessous_": 1.0, "astre": Vector3(0.6, 0.5, -1.0), "astre_c": Color(0.75, 0.7, 1.0), "astre_r": 0.0, "anneaux": 0.0}
-	var casse := {"haut": Color(0.05, 0.01, 0.12), "bas": Color(0.45, 0.1, 0.42), "nuit": 0.6, "dessous_": 1.0, "astre": Vector3(0.6, 0.5, -1.0), "astre_c": Color(0.75, 0.6, 1.0), "astre_r": 0.0, "anneaux": 0.35}
-	var fin := {"haut": Color(0.35, 0.2, 0.7), "bas": Color(0.08, 0.02, 0.14), "nuit": 1.0, "dessous_": 1.0, "astre": Vector3(0.6, 0.5, -1.0), "astre_c": Color(0.75, 0.6, 1.0), "astre_r": 0.0, "anneaux": 0.9}
-	tableaux = [
-		{"ciel": nuit, "lum": [Vector3(-0.9, 0.7, 0), Color(0.66, 0.7, 1.0), 1.1, Color(0.4, 0.38, 0.62), 1.0, Color(0.13, 0.07, 0.17)]},
-		{"ciel": casse, "lum": [Vector3(-0.7, 1.2, 0), Color(0.95, 0.6, 1.0), 1.2, Color(0.46, 0.32, 0.62), 1.1, Color(0.2, 0.06, 0.2)],
-			"folie": 0.5, "pesanteur": 0.72, "agite": 0.5, "fond": {"couleurs": 0.3}, "allure": 1.2, "alors": func() -> void: monde.ecran.message("Le toit se disloque", Color(0.7, 0.5, 1.0))},
-		{"ciel": fin, "lum": [Vector3(-1.1, 0.3, 0), Color(0.8, 0.72, 1.0), 1.5, Color(0.5, 0.36, 0.75), 1.2, Color(0.2, 0.1, 0.32)],
-			"folie": 0.9, "pesanteur": 0.7, "fond": {"onde": 0.12, "couleurs": 0.4}, "alors": _derniere_course}]
+	tableaux = [{},
+		{"pesanteur": 0.72, "agite": 0.5, "fond": {"couleurs": 0.2}, "allure": 1.2, "alors": _decapiter},
+		{"pesanteur": 0.7, "fond": {"onde": 0.08, "couleurs": 0.3}, "alors": _dechirer}]
 
 
-func _derniere_course() -> void:
-	_plus_d_ile()
+## Il emporte le sommet de la tour : il ne reste que les dalles du toit, qui flottent
+func _decapiter() -> void:
+	monde.ecran.message("Il arrache le sommet de la tour !", Color(0.7, 0.5, 1.0))
+	for k in 14:
+		var p := centre() + Vector3(randf_range(-22, 22), randf_range(-55, -6), randf_range(-22, 22))
+		Vfx.boule(self, p, Color(1.0, 0.55, 0.2), randf_range(6.0, 13.0), 0.6)
+		Vfx.gerbe(self, p, "fumee", 24, 6.0)
+	Bruits.jouer(self, "boum", centre(), 0.4, 12.0)
+
+
+func _dechirer() -> void:
+	monde.ecran.message("Le ciel de la ville se déchire", Color(0.7, 0.5, 1.0))
+	for k in 7:
+		var a := k * TAU / 7.0 + 0.3
+		var d := Vector3(cos(a), 0, sin(a))
+		_dechirures.append(FailleGeante.ouvrir(self, centre() + d * 420.0 + Vector3.UP * (120.0 + 70.0 * sin(k * 2.1)), -d, 95.0, 0.0, Color(0.62, 0.32, 1.0) if k % 2 else Color(0.3, 0.5, 1.0)))
 
 
 func tableau(i: int) -> void:
 	super(i)
-	_fut.visible = i == 0
-	_envers.visible = i == 2
-	if i == 2:
-		_envers.position.y = 900.0
-		create_tween().tween_property(_envers, "position:y", 500.0, 6.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_sommet(i == 0)
+	if i < 2:
+		for f in _dechirures:
+			f.queue_free()
+		_dechirures.clear()
+
+
+func _sommet(la: bool) -> void:
+	var t: StaticBody3D = monde.envers.cite.tour_haut
+	t.visible = la
+	t.collision_layer = 1 if la else 0
+
+
+func ranger() -> void:
+	_sommet(true)
+	super()
 
 
 func _lumiere(c: Color, k: float) -> StandardMaterial3D:
@@ -99,65 +141,6 @@ func _lumiere(c: Color, k: float) -> StandardMaterial3D:
 	m.emission = c
 	m.emission_energy_multiplier = k
 	return m
-
-
-## Une façade de verre, la moitié des fenêtres allumées
-func _facade(graine: float) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = Shader.new()
-	m.shader.code = """shader_type spatial;
-uniform float graine = 0.0;
-varying vec3 p;
-varying vec3 nn;
-varying flat float id;
-varying vec3 ech;
-float h(vec2 v) { uvec2 k = uvec2(ivec2(v) + 4000) * uvec2(1597334673u, 3812015801u); return float((k.x ^ k.y) * 1597334673u) / 4294967295.0; }
-void vertex() {
-	ech = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	p = VERTEX * ech;
-	nn = abs(NORMAL);
-	id = float(INSTANCE_ID) + graine * 31.0;
-}
-void fragment() {
-	vec2 q = nn.x > 0.5 ? p.zy : p.xy;
-	vec2 g = q / vec2(2.6, 3.4) + 0.5;
-	vec2 i = floor(g), f = fract(g);
-	float k = h(i + vec2(id * 13.0, id * 7.0));
-	float etage = h(vec2(id, i.y));
-	float vitre = step(0.12, f.x) * step(f.x, 0.88) * step(0.2, f.y) * step(f.y, 0.86);
-	float d = clamp(-VERTEX.z / 900.0, 0.0, 1.0);
-	vec3 c = mix(vec3(1.0, 0.72, 0.4), mix(vec3(0.5, 0.65, 1.0), vec3(1.0, 0.35, 0.75), step(0.5, h(vec2(id, 3.0)))), step(0.72, h(vec2(id, 9.0)) * 0.6 + k * 0.4));
-	float al = step(0.6, k * 0.7 + etage * 0.4) * vitre;
-	float cote = 1.0 - step(0.5, nn.y);
-	ALBEDO = vec3(0.05, 0.05, 0.075);
-	METALLIC = 0.3;
-	ROUGHNESS = 0.35;
-	float bande = step(0.8, h(vec2(id, 21.0))) * (1.0 - smoothstep(0.2, 0.5, abs(abs(nn.x > 0.5 ? p.z : p.x) - 0.42 * (nn.x > 0.5 ? ech.z : ech.x))));
-	EMISSION = cote * (c * al * (0.35 + 0.8 * k) * mix(1.0, 0.7, d) + c * bande * 1.6);
-}"""
-	m.set_shader_parameter("graine", graine)
-	return m
-
-
-func _tours(n: int, graine: float) -> MultiMeshInstance3D:
-	var h := RandomNumberGenerator.new()
-	h.seed = int(graine) + 40
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var b := BoxMesh.new()
-	mm.mesh = b
-	mm.instance_count = n
-	for i in n:
-		var a := i * 2.39996
-		var r := 90.0 + 46.0 * sqrt(float(i)) * 1.15
-		var l := h.randf_range(26, 58)
-		var haut_ := h.randf_range(90, 270) * (1.25 if h.randf() < 0.12 else 1.0) * (0.72 if r < 420.0 else 1.0)       # il lui faut la place de voler
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, floorf(h.randf() * 4.0) * 0.4).scaled_local(Vector3(l, haut_, l * h.randf_range(0.7, 1.2))), Vector3(cos(a) * r, haut_ * 0.5, sin(a) * r)))
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	mi.material_override = _facade(graine)
-	add_child(mi)
-	return mi
 
 
 func _pleuvoir() -> GPUParticles3D:
@@ -194,10 +177,10 @@ func _forme(m: Morceaux.Morceau, t: float, i: int) -> Array:
 	var k := m.i
 	match i:
 		1:                                     # les dalles s'écartent et flottent ; deux manquent ; celles du quai tiennent
-			var e := b * (1.0 if b.x > 1.0 else 1.13)
-			return [e + Vector3.UP * (sin(t * 0.55 + k * 1.7) * (0.3 if b.x > 1.0 else 1.5)), (0.0 if b.x > 1.0 else sin(t * 0.25 + k) * 0.12), k != 1 and k != 6]
+			var e := b * (1.0 if b.x < -1.0 else 1.13)
+			return [e + Vector3.UP * (sin(t * 0.55 + k * 1.7) * (0.3 if b.x < -1.0 else 1.5)), (0.0 if b.x < -1.0 else sin(t * 0.25 + k) * 0.12), k != 1 and k != 8]
 		2:
-			return [b, 0.0, false]
+			return [b + Vector3.UP * (sin(t * 0.5 + k * 1.3) * (0.25 if b.x < -1.0 else 0.9)), 0.0, k in [0, 3, 4, 5, 6]]
 	return [b, 0.0, true]
 
 
@@ -223,7 +206,7 @@ func _presenter() -> void:
 	b.etat = "scene"
 	b.set_meta("route", [Vector3(-60, 60, -190), Vector3(180, 90, -120), Vector3(240, 70, 120), Vector3(0, 80, 260), Vector3(-240, 70, 60)])
 	b.set_meta("allure", 85.0)
-	await Entree.jouer(monde, "dragon", "TOIT DE LA TOUR ZÉRO", global_transform, [
+	await Entree.jouer(monde, "dragon", "TOIT DE LA TOUR ZÉRO, CENTRE NÉON", global_transform, [
 		[Vector3(70, 40, 120), Vector3(60, 46, 100), Vector3(-90, -10, -200), func() -> void: b._cri_boss(0.9), 0.6],
 		[Vector3(-14, 2.0, 16), Vector3(-9, 2.4, 17), Vector3(40, 60, -70)],
 		[Vector3(40, 60, 60), Vector3(24, 70, 66), Vector3(0, -30, 0)],

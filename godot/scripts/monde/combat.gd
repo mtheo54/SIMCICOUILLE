@@ -394,11 +394,11 @@ func visee() -> Dictionary:
 	var o := cam.project_ray_origin(c)
 	var d := cam.project_ray_normal(c)
 	o += d * maxf((heros.global_position + Vector3.UP * 1.4 - o).dot(d), 0.0)
-	var q := PhysicsRayQueryParameters3D.create(o, o + d * 120.0, 1 | 4 | 8 | 16)
+	var q := PhysicsRayQueryParameters3D.create(o, o + d * 120.0 * Arene.porte_loin(), 1 | 4 | 8 | 16)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	if h.is_empty():
 		return {"point": o + d * 60.0, "collider": null}
-	return {"point": h.position, "collider": Cible.de(h.collider) if h.collider is AnimatableBody3D and Cible.de(h.collider) else h.collider}
+	return {"point": h.position, "collider": Cible.de(h.collider) if (h.collider is AnimatableBody3D or h.collider.has_meta("relief")) and Cible.de(h.collider) else h.collider}
 
 
 func main() -> Vector3:

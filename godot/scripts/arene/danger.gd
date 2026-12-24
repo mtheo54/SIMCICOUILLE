@@ -47,6 +47,27 @@ static func zone(parent: Node, p: Vector3, rayon: float, delai: float, degats: f
 	return z
 
 
+## La même chose en bande droite : de p, vers d, sur une longueur, large de deux fois « large »
+static func bande(parent: Node, p: Vector3, d: Vector3, longueur: float, large: float, delai: float, degats: float, joueur: Node3D, fin := Callable(), haut := 1.5, couleur := ROUGE) -> Bande:
+	var z := Bande.new()
+	z.d = d.slide(Vector3.UP).normalized()
+	z.longueur = longueur
+	z.large = large
+	z.rayon = longueur
+	z.delai = delai
+	z.degats = degats
+	z.joueur = Reseau.victime(joueur)
+	z.fin = fin
+	z.auteur = fin.get_object() if fin.is_valid() else null
+	z.haut = haut
+	z.couleur = couleur
+	parent.add_child(z)
+	var m := p + z.d * longueur * 0.5        # elle peut partir du vide : la hauteur est celle du sol qu'elle traverse
+	z.global_position = Vector3(p.x, maxf(sol(p.x, p.z), sol(m.x, m.z)), p.z)
+	z.dessiner()
+	return z
+
+
 ## Projectile. o : gravite, rayon, taille, vie, guide (rad/s vers le héros), force, fin (appelée à l'impact avec la position)
 static func tir(parent: Node, p: Vector3, v: Vector3, degats: float, joueur: Node3D, couleur: Color, o := {}) -> Tir:
 	var t := Tir.new()
@@ -148,9 +169,13 @@ class Zone extends Node3D:
 		if h != joueur or _t >= delai:
 			return []
 		var e := h.global_position - global_position
-		if e.y > haut + 1.0 or e.y < -4.0 or Vector2(e.x, e.z).length() > rayon + 0.5:
+		if e.y > haut + 1.0 or e.y < -4.0 or not dessus(e, 0.5):
 			return []
 		return [_t / delai, delai - _t]
+
+	## e : du centre vers un point
+	func dessus(e: Vector3, marge: float) -> bool:
+		return Vector2(e.x, e.z).length() < rayon + marge
 
 	func _physics_process(dt: float) -> void:
 		_t += dt
@@ -163,7 +188,7 @@ class Zone extends Node3D:
 			var e := joueur.global_position - global_position
 			var h := joueur.global_position.y - Danger.sol(joueur.global_position.x, joueur.global_position.z)
 			e.y = 0.0
-			if e.length() < rayon + 0.25 and h < haut:
+			if dessus(e, 0.25) and h < haut:
 				joueur.subir(degats, e.normalized() * 6.0 + Vector3.UP * 6.0)
 				remove_from_group("menace")
 		if is_instance_valid(auteur):
@@ -173,8 +198,27 @@ class Zone extends Node3D:
 		tw.tween_callback(queue_free)
 
 
+class Bande extends Zone:
+	var d := Vector3.FORWARD
+	var longueur := 20.0
+	var large := 1.6
+
+	func dessiner() -> void:
+		var l := Alerte.peinture(couleur, longueur, large)
+		_m = l[1]
+		add_child(l[0])
+		Alerte.placer(l[0], _m, global_position, longueur, d, large)
+		if degats > 0.0:
+			add_to_group("menace")
+
+	func dessus(e: Vector3, marge: float) -> bool:
+		var a := e.dot(d)
+		return a > -marge and a < longueur + marge and absf(e.dot(d.cross(Vector3.UP))) < large + marge
+
+
 class Tir extends Node3D:
 	var v := Vector3.ZERO
+	var part := 0.0                        # renvoyé, il enlève en plus cette part de la vie de l'ennemi (les écailles des dragons géants)
 	var degats := 5.0
 	var joueur: Node3D
 	var couleur := Color.WHITE
@@ -227,9 +271,13 @@ class Tir extends Node3D:
 		var note := -1.0
 		for n in get_tree().get_nodes_in_group("monstres"):
 			var c := n as Cible
-			if c and not c.mort and c.global_position.distance_to(global_position) < 45.0:
-				var e := c.milieu() - global_position
-				var k := e.normalized().dot(recul) - e.length() * 0.01
+			var geant := c is BossGeant
+			if c and not c.mort and (geant or c.global_position.distance_to(global_position) < 45.0):
+				var e := (c.point_proche(global_position) if geant else c.milieu()) - global_position
+				if geant:
+					vie = 5.0
+					e = e.limit_length(20.0)
+				var k := 2.0 if geant else e.normalized().dot(recul) - e.length() * 0.01      # un géant a filé ailleurs entre-temps : elle le retrouve
 				if k > note:
 					note = k
 					_retour = c
@@ -242,12 +290,15 @@ class Tir extends Node3D:
 		var c: Cible = _retour if is_instance_valid(_retour) and not _retour.mort else null
 		if c == null:
 			return
-		var e := c.milieu() - global_position
-		v = v.normalized().slerp(e.normalized(), minf(dt * 14.0, 1.0)).normalized() * v.length()
+		var e := (c.point_proche(global_position) if c is BossGeant else c.milieu()) - global_position
+		if c is BossGeant:                      # il file à cent quatre-vingt-dix mètres par seconde : elle va toujours plus vite que lui
+			v = v.normalized().lerp(e.normalized(), minf(dt * 14.0, 1.0)).normalized() * minf(v.length() + dt * 500.0, 700.0)
+		else:
+			v = v.normalized().slerp(e.normalized(), minf(dt * 14.0, 1.0)).normalized() * v.length()
 		if e.length() < 1.0 + v.length() * dt or global_position.distance_to(c.point_proche(global_position)) < 0.8:
 			if c.has_method("rejouer") and c.call("rejouer", self):
 				return                          # il l'a renvoyé à son tour
-			c.subir(degats * 2.0, v.normalized() * 6.0 + Vector3.UP * 2.0, global_position)
+			c.subir(degats * 2.0 + part * c.pv_max, v.normalized() * 6.0 + Vector3.UP * 2.0, global_position)
 			_finir()
 
 	func _ready() -> void:

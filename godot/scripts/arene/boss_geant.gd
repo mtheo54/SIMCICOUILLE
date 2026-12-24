@@ -1,26 +1,49 @@
 class_name BossGeant
 extends Boss
-## Les deux dragons à leur vraie taille : plus d'un kilomètre de long, soixante-dix mètres de large. On les combat dans leur
-## arène (ArenaCiel pour Kokuryū, ArenaTour pour Tetsuryū).
-##   il tourne au loin et attaque l'île ; puis il vient se ranger le long du bord : on lui saute sur le dos ;
-##   sa peau brûle et boit la vie de celui qui s'y tient ; ses écailles qui luisent, elles, sont fragiles ;
-##   il s'envole avec le héros sur le dos, se secoue, crache des flammes entre ses écailles, puis repasse près du bord.
-## Le corps suit exactement le chemin de la tête. Il est dessiné d'une pièce (shaders/geant*) et porté par des capsules ;
-## le héros est transporté avec lui (_transporter), sans quoi il glisserait à cinquante mètres par seconde.
+## Les deux dragons à leur vraie taille : plus d'un kilomètre de corps (N anneaux espacés de ECART mètres, GROS de rayon). Toute la
+## peau est un seul tube, placé par un shader (geant.gdshaderinc) à partir de la ligne d'anneaux ; seize capsules portent les pas.
+##
+## LE COMBAT : un bouclier couvre tout son corps. Il attaque l'île ; puis on monte sur son dos (Kokuryū vient longer le bord ;
+## Tetsuryū, lui, ne se laisse prendre qu'épuisé, une fois par minute environ, au grappin). Là-haut, deux verrous (EcailleGeant) :
+## brisés tous les deux, le bouclier éclate, il nous projette jusque sur l'île, et c'est le duel : quelques dizaines de secondes où
+## il se débat en zigzags, crache, lance ses propres écailles, et où nos tirs portent enfin. Puis le bouclier se referme.
+## Sa peau brûle et boit la vie. Tetsuryū ouvre des failles : son corps passe d'un bout du ciel à l'autre (_sauter, _coupe).
 
-const N := 30                            # anneaux
-const ECART := 42.0                      # mètres entre deux anneaux
-const GROS := 34.0                       # rayon du corps au plus large
-const PAS := 3.0                         # précision du chemin
-const DRAIN := 0.011                     # part de vie perdue par seconde sur sa peau, au début
-const ANGLES := 26                       # découpe du tour
+const N := 30
+const ECART := 42.0
+const GROS := 34.0
+const PAS := 3.0
+const DRAIN := 0.011
+const ANGLES := 26
+const PART_DUEL := 0.24                  # ce qu'un duel peut lui prendre au plus : même le héros le plus fort devra remonter trois ou quatre fois
+const NU := 24.0                         # durée du duel, en secondes
 
 var ile := Vector3.ZERO                  # centre du dessus de l'île
 var bord := 28.0                         # son rayon
 var cote := Vector3.RIGHT                # de quel côté il se range
 var haut_piste := 0.4                    # hauteur de son dos au-dessus de l'île quand il se range
 var porte_h := false                     # le héros est sur son dos
-var toujours := false                    # dernier tableau : il ne se pose plus, on reste sur son dos
+var bouclier := true
+var nu_t := 0.0                          # secondes de duel restantes
+var _duel_t := 0.0
+var _duel_pv := 0.0                      # sa vie au début du duel
+var _zig := Vector3.ZERO                 # où il file pendant le duel
+var _zig_n := 0
+var _zig_t := 0.0
+var _duel_n := 0
+var _volee := []                         # le héros projeté : [d'où, vers où, temps, durée]
+var _dit_t := 0.0
+var _armure := 1.0
+var _q := PackedVector3Array()           # à travers une faille : la ligne de ce qui n'est pas encore passé ; _q0 : à l'image d'avant
+var _q0 := PackedVector3Array()
+var _coupe := 1000.0                     # l'anneau où le corps est coupé
+var _js := -1                            # rang dans _piste du dernier point d'avant la faille
+var _passage := {}                          # faille en vue : a, da (entrée, sens), b, db (sortie, sens)
+var _portes: Array = []
+var _saut_t := 4.0
+var _sauts := 0
+var _fatigue := 0.0
+var _net := false
 var ecailles: Array[EcailleGeant] = []
 var cassees := 0
 var _u := 0.0                            # où est le héros sur le corps
@@ -73,11 +96,14 @@ func _monter() -> void:
 		_r.append(GROS * lerpf(0.66, 1.0, smoothstep(0.0, 0.2, u)) * lerpf(1.0, 0.3, smoothstep(0.55, 1.0, u)))
 		_c.append(Vector3(0, 0, i * ECART))
 	_c0 = _c.duplicate()
+	_q = _c.duplicate()
+	_q0 = _c.duplicate()
 	var noir := espece == "ryu"
 	_peau = ShaderMaterial.new()
 	_peau.shader = load("res://shaders/geant_peau.gdshader")
 	_peau.set_shader_parameter("acier", 0.0 if noir else 1.0)
 	_peau.set_shader_parameter("feu", fiche.couleur)
+	_peau.set_shader_parameter("armure_c", Color(1.0, 0.55, 0.16) if noir else Color(0.55, 0.45, 1.0))
 	if not noir:
 		_peau.set_shader_parameter("fond", Color(0.13, 0.14, 0.18))
 		_peau.set_shader_parameter("bord", Color(0.36, 0.38, 0.46))
@@ -279,7 +305,12 @@ func _repere(l: PackedVector3Array, u: float) -> Transform3D:
 
 ## Un point du dos : u anneau, a angle en travers (0 : tout en haut)
 func dos(u: float, a := 0.0, au_dessus := 0.0) -> Vector3:
-	return _repere(_c, u) * (Vector3(sin(a), cos(a), 0) * (_rayon_en(u) + au_dessus))
+	return _repere(_ligne(u), u) * (Vector3(sin(a), cos(a), 0) * (_rayon_en(u) + au_dessus))
+
+
+## La ligne où se trouve l'anneau u (il y en a deux quand il passe dans une faille)
+func _ligne(u: float) -> PackedVector3Array:
+	return _c if u < _coupe else _q
 
 
 ## [anneau, distance à l'axe] du corps au plus près de p
@@ -287,8 +318,9 @@ func _pres(p: Vector3) -> Array:
 	var best := INF
 	var bu := 0.0
 	for i in N - 1:
-		var a := _c[i]
-		var ab := _c[i + 1] - a
+		var l := _ligne(i + 0.5)
+		var a := l[i]
+		var ab := l[i + 1] - a
 		var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
 		var d := (a + ab * t).distance_squared_to(p)
 		if d < best:
@@ -300,9 +332,9 @@ func _pres(p: Vector3) -> Array:
 ## Hauteur du dos à la verticale de (x, z), ou -INF
 func hauteur_dos(x: float, z: float, y: float) -> float:
 	var p: Array = _pres(Vector3(x, y - GROS, z))
-	var c := _centre(_c, p[0])
+	var c := _centre(_ligne(p[0]), p[0])
 	var r := _rayon_en(p[0])
-	var t := _repere(_c, p[0])
+	var t := _repere(_ligne(p[0]), p[0])
 	var lat := Vector2(x - c.x, z - c.z).dot(Vector2(t.basis.x.x, t.basis.x.z).normalized())
 	if absf(lat) >= r or Vector2(x - c.x, z - c.z).length() > r + 6.0:
 		return -INF
@@ -318,8 +350,14 @@ func milieu() -> Vector3:
 
 func point_proche(p: Vector3) -> Vector3:
 	var q: Array = _pres(p)
-	var c := _centre(_c, q[0])
+	var c := _centre(_ligne(q[0]), q[0])
 	return c + (p - c).limit_length(_rayon_en(q[0]))
+
+
+## Là où le grappin s'accroche : le haut du dos, au plus près
+func prise(p: Vector3) -> Vector3:
+	var q: Array = _pres(p)
+	return dos(q[0], 0.0, 1.0)
 
 
 func _rayon() -> float:
@@ -327,14 +365,38 @@ func _rayon() -> float:
 
 
 func _fragilite() -> float:
-	return 0.3 * (2.0 if action == "sonne" else 1.0)      # la peau est épaisse : ce sont les écailles qu'il faut viser
+	return 0.02 if bouclier else 1.0
+
+
+func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
+	if etat == "combat" and degats > 0.0:
+		if bouclier:
+			if _dit_t <= 0.0:
+				_dit_t = 9.0
+				_message("Son bouclier tient ! Il faut briser les deux verrous, sur son dos")
+			if point != Vector3.INF and _flash < 0.2:
+				Vfx.onde(get_parent(), point_proche(point), Color(1.0, 0.6, 0.25) if espece == "ryu" else Color(0.6, 0.5, 1.0), 7.0, 0.35)
+		elif point != Vector3.INF and point.distance_to(tete.global_position) < GROS * 1.7:
+			degats *= 1.7                      # en pleine tête
+	var avant := pv
+	super(degats, impulsion, point)
+	if not bouclier and not mort and etat == "combat" and _duel_pv - pv > pv_max * PART_DUEL:
+		pv = minf(avant, maxf(pv, _duel_pv - pv_max * PART_DUEL))
+		nu_t = minf(nu_t, 0.0)               # il en a assez pris : le bouclier revient
+
+
+## Une parade nette ne fait pas chanceler un dragon : elle lui coûte un peu de vie, et il rugit
+func etre_pare() -> void:
+	_perdre(pv_max * 0.004)
+	_flash = 1.0
+	_cri_boss(1.3)
 
 
 func _clignoter() -> void:
 	_flash = 1.0
 
 
-## Une écaille brisée : un gros morceau de sa vie s'en va, et le héros respire
+## Un verrou brisé : le héros respire ; au second, le bouclier éclate et le dragon l'envoie sur l'île
 func briser(e: EcailleGeant) -> void:
 	cassees += 1
 	_collees = _collees.filter(func(z: Array) -> bool: return is_instance_valid(z[0]))
@@ -348,7 +410,81 @@ func briser(e: EcailleGeant) -> void:
 	if porte_h and "combat" in joueur:
 		joueur.combat.pv = minf(joueur.combat.pv + joueur.combat.pv_max * 0.16, joueur.combat.pv_max)
 		_brule = 0.0
-	_perdre(pv_max * 0.055)
+	_perdre(pv_max * 0.015)
+	if mort:
+		return
+	if ecailles.any(func(x) -> bool: return is_instance_valid(x) and x.vive()):
+		_message("Un verrou de moins ! L'autre est un peu plus loin sur son dos")
+	else:
+		_eclater()
+
+
+## Plus de bouclier
+func _eclater() -> void:
+	bouclier = false
+	nu_t = NU
+	_duel_pv = pv
+	_duel_n = 0
+	_duel_t = 1.6
+	_message("Son bouclier éclate !")
+	for k in 9:
+		Vfx.onde(get_parent(), dos(k * 1.4), Color(1.0, 0.75, 0.4) if espece == "ryu" else Color(0.7, 0.6, 1.0), 60.0, 0.8)
+	Bruits.jouer(self, "boum", joueur.global_position, 0.6, 10.0)
+	_vider_menaces()
+	if porte_h:
+		_projeter_heros()
+	_nouvelle("duel")
+
+
+func _vider_menaces() -> void:
+	for n in get_tree().get_nodes_in_group("menace"):
+		(n as Node).queue_free()
+	_collees.clear()
+
+
+## Un coup de reins : le héros traverse le ciel et retombe sur l'île
+func _projeter_heros() -> void:
+	var h := joueur as Heros
+	if h == null:
+		return
+	h.arreter_tout()
+	h.fige = true
+	porte_h = false
+	var de := h.global_position
+	var vers := ile + (de - ile).slide(Vector3.UP).normalized() * bord * 0.35 + Vector3.UP * 0.4
+	vers.y = Danger.sol(vers.x, vers.z) + 0.4 if Danger.sol(vers.x, vers.z) > ile.y - 20.0 else ile.y + 0.4
+	_volee = [de, vers, 0.0, clampf(de.distance_to(vers) / 150.0, 1.1, 2.3)]
+	h.combat._invuln = float(_volee[3]) + 1.2
+	h.pitch_cam = -0.25
+	Bruits.jouer(self, "dash", de, 0.5, 8.0)
+
+
+func en_l_air() -> bool:
+	return not _volee.is_empty()
+
+
+func _porter_volee(dt: float) -> void:
+	var h := joueur as Heros
+	_volee[2] += dt
+	var u := clampf(float(_volee[2]) / float(_volee[3]), 0.0, 1.0)
+	var a: Vector3 = _volee[0]
+	var b: Vector3 = _volee[1]
+	var p := a.lerp(b, u) + Vector3.UP * sin(u * PI) * (18.0 + a.distance_to(b) * 0.16)
+	var d := p - h.global_position
+	h.global_position = p
+	h.pivot_cam.global_position += d
+	var w := _tete_p - p                    # la caméra garde le dragon dans l'image
+	h.yaw_cam = lerp_angle(h.yaw_cam, atan2(-w.x, -w.z), 1.0 - exp(-dt * 3.0))
+	h._cap = atan2(d.x, d.z)
+	if u >= 1.0:
+		_volee = []
+		h.fige = false
+		h.velocity = Vector3.ZERO
+		h.pitch_cam = 0.12
+		_choc_sol(b, 7.0)
+		Vfx.gerbe(get_parent(), b, "poussiere", 60, 3.0)
+		h.secouer(0.9)
+		_message("Tire-lui dessus !")
 
 
 ## Des dégâts qui ne passent pas par la peau
@@ -373,25 +509,41 @@ func enrager() -> void:
 
 
 func succomber() -> void:
+	if not _volee.is_empty():                # il meurt pendant qu'on vole : on se pose quand même
+		(joueur as Heros).global_position = _volee[1]
+		(joueur as Heros).fige = false
+		_volee = []
 	super()
+	_fermer_failles()
 	_lacher_feu()
 	for e in ecailles:
 		if is_instance_valid(e):
 			e.eteindre()
 
 
+## Les deux verrous qui tiennent le bouclier
 func _semer() -> void:
 	for e in ecailles:
 		if is_instance_valid(e):
 			e.queue_free()
 	ecailles.clear()
-	var n := 4 if fureur else 3
-	for i in n:
+	for i in 2:
 		var e := EcailleGeant.new()
 		e.boss = self
 		add_child(e)
-		e.placer(8.6 + i * 1.7, [0.0, 0.2, -0.2, 0.1][i])
+		e.placer([9.5, 11.3][i], [0.14, -0.14][i])
 		ecailles.append(e)
+
+
+func _refermer() -> void:
+	bouclier = true
+	nu_t = 0.0
+	_fatigue = 0.0
+	_sauts = 0
+	_suite = 0
+	_message("Son bouclier se referme")
+	Bruits.jouer(self, "charge", joueur.global_position, 0.6, 8.0)
+	_nouvelle("ronde")
 
 
 # ---------------------------------------------------------------- la chaîne
@@ -419,10 +571,15 @@ func poser_sur(points: PackedVector3Array) -> void:
 
 ## La tête va vers « but », sans tourner plus vite que « virage » (radians par seconde) ni piquer trop fort
 func _vers(dt: float, but: Vector3, vitesse: float, virage: float, pente := 0.42) -> void:
-	_allure = move_toward(_allure, vitesse, dt * 34.0)
+	_allure = move_toward(_allure, vitesse, dt * 110.0)
+	if not _passage.is_empty():                 # il file droit dans la faille
+		_avancer(_tete_p + _cap * maxf(_allure, 90.0) * dt)
+		if (_tete_p - (_passage.a as Vector3)).dot(_passage.da) >= 0.0:
+			_traverser()
+		return
 	var d := but - _tete_p
 	# son corps suivra ce chemin : il contourne l'île, sauf quand il vient exprès
-	if not (action in ["pose", "dessous", "croc", "sonne"] or (action == "approche" and _marques.has("ligne"))) and etat != "scene" and not toujours:
+	if not (action in ["pose", "dessous", "croc", "bout"] or (action == "approche" and _marques.has("ligne"))) and etat != "scene":
 		var o := _tete_p - ile
 		var plat := Vector2(o.x, o.z).length()
 		var large := bord + GROS + 62.0
@@ -445,25 +602,70 @@ func _avancer(p: Vector3) -> void:
 	_tete_p = p
 	while _piste[0].distance_to(p) >= PAS:
 		_piste.insert(0, _piste[0].move_toward(p, PAS))
+		if _js >= 0:
+			_js += 1
 	var maxi_ := int(N * ECART / PAS) + 12
 	if _piste.size() > maxi_:
 		_piste.resize(maxi_)
 
 
+## Tetsuryū déchire le ciel devant lui, et sort ailleurs : en b, dans le sens db
+func _sauter(b: Vector3, db: Vector3) -> bool:
+	if _js >= 0 or not _passage.is_empty() or porte_h:
+		return false
+	db = db.normalized()
+	_passage = {"a": _tete_p + _cap * maxf(_allure * 0.5, 75.0), "da": _cap, "b": b, "db": db}
+	for x in [[_passage.a, _cap], [b, db]]:
+		_portes.append(FailleGeante.ouvrir(get_parent(), (x[0] as Vector3) - Vector3.UP * GROS * 0.7, x[1], 62.0))
+	Bruits.jouer(self, "charge", joueur.global_position, 0.45, 8.0)
+	_sauts += 1
+	return true
+
+
+func _traverser() -> void:
+	_q0 = _c.duplicate()
+	_piste.insert(0, _passage.b)
+	_js = 1
+	_tete_p = _passage.b
+	_cap = _passage.db
+	_net = true
+	Bruits.jouer(self, "tonnerre", _tete_p, 0.7, 10.0)
+	_trembler(0.5, joueur.global_position)
+	tete.global_position = _tete_p
+	_faille = _passage
+	_passage = {}
+
+var _faille := {}
+
+
+func _fermer_failles() -> void:
+	for f in _portes:
+		if is_instance_valid(f):
+			(f as FailleGeante).fermer()
+	_portes.clear()
+	_passage = {}
+	_js = -1
+	_coupe = 1000.0
+
+
 func _enfiler() -> void:
 	var d0 := _tete_p.distance_to(_piste[0])
+	if _js >= 0:
+		_coupe = ((_js - 0.5) * PAS + d0) / ECART
+		if _coupe > N - 1.0:
+			_fermer_failles()
 	for i in N:
 		var s := maxf(i * ECART - d0, 0.0) / PAS
-		var k := mini(int(s), _piste.size() - 2)
-		var p := _piste[k].lerp(_piste[k + 1], s - k) if i > 0 else _tete_p
-		if _onde > 0.01 and i > 0:
-			var av := _piste[k] - _piste[k + 1]
-			var x := Vector3.UP.cross(av).normalized()
-			p += (x * sin(i * 0.62 - _t * 0.9) * 15.0 + Vector3.UP * cos(i * 0.5 - _t * 0.7) * 7.0) * _onde * smoothstep(0.0, 5.0, float(i))
-		_c[i] = p - Vector3.UP * _r[i]
+		_c[i] = _anneau(i, s, false)
+		if _js >= 0:
+			_q[i] = _anneau(i, s, true)
+	if _net:                                 # il vient de sortir : pas de glissade d'un bout à l'autre du ciel
+		_net = false
+		_c0 = _c.duplicate()
 	for i in _corps.size():
-		var a := _centre(_c, i * 0.5)
-		var b := _centre(_c, i * 0.5 + 0.5)
+		var l := _ligne(i * 0.5 + 0.25)
+		var a := _centre(l, i * 0.5)
+		var b := _centre(l, i * 0.5 + 0.5)
 		var y := (a - b).normalized()
 		var x := Vector3.UP.cross(y).normalized()
 		_corps[i].global_transform = Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5)
@@ -471,6 +673,28 @@ func _enfiler() -> void:
 	for e in ecailles:
 		if is_instance_valid(e):
 			e.suivre()
+
+
+## Où est l'anneau i, à s pas de la tête ; suite : du côté de la faille où il entre encore. De part et d'autre, la ligne se prolonge tout droit.
+func _anneau(i: int, s: float, suite: bool) -> Vector3:
+	var p: Vector3
+	var av: Vector3
+	var k := mini(int(s), _piste.size() - 2)
+	if _js >= 0 and not suite and k >= _js - 1:
+		av = _faille.db
+		p = (_faille.b as Vector3) - av * (s - (_js - 1)) * PAS
+	elif _js >= 0 and suite and k < _js:
+		av = _faille.da
+		p = (_faille.a as Vector3) + av * (_js - s) * PAS
+	else:
+		p = _piste[k].lerp(_piste[k + 1], s - k)
+		av = _piste[k] - _piste[k + 1]
+	if i == 0 and not suite:
+		p = _tete_p
+	elif _onde > 0.01:
+		var x := Vector3.UP.cross(av).normalized()
+		p += (x * sin(i * 0.62 - _t * 0.9) * 15.0 + Vector3.UP * cos(i * 0.5 - _t * 0.7) * 7.0) * _onde * smoothstep(0.0, 5.0, float(i))
+	return p - Vector3.UP * _r[i]
 
 
 ## Tout ce qui est sur son dos avance avec lui
@@ -505,7 +729,7 @@ func _transporter() -> void:
 ## Est-il sur le dos ? À quel endroit ? (après son propre mouvement)
 func _sentir(dt: float) -> void:
 	var h := joueur as Heros
-	if h == null or etat == "dort" or h.fige:
+	if h == null or etat == "dort" or h.fige or not _volee.is_empty():
 		return
 	var q: Array = _pres(h.global_position)
 	var haut_ := float(q[1]) - _rayon_en(q[0])
@@ -513,6 +737,11 @@ func _sentir(dt: float) -> void:
 	var dessus := (h.global_position - t.origin).normalized().dot(Vector3.UP) > 0.45
 	var touche_ := haut_ < 1.0 and dessus and h.is_on_floor()
 	var avant := porte_h
+	if touche_ and not porte_h and espece != "ryu" and action != "pose":      # tant qu'il a des forces, il ne se laisse pas monter dessus
+		var d := (ile - h.global_position).slide(Vector3.UP)
+		h.velocity = d.normalized() * minf(d.length() * 0.9, 34.0) + Vector3.UP * 15.0
+		Vfx.onde(get_parent(), h.global_position, fiche.couleur, 6.0, 0.3)
+		return
 	if touche_:
 		porte_h = true
 	elif porte_h and (haut_ > 26.0 or not dessus or (h.is_on_floor() and haut_ > 1.6) or etat == "agonie"):
@@ -537,10 +766,10 @@ func _sentir(dt: float) -> void:
 	var co: Combat = h.combat
 	if co.invincible or co._invuln > 1.0:
 		return
-	var v := co.pv_max * DRAIN * 0.25 * (1.0 + minf(_brule / 14.0, 1.4)) * (0.6 if toujours else 1.0)
+	var v := co.pv_max * DRAIN * 0.25 * (1.0 + minf(_brule / 14.0, 1.4))
 	co.pv = maxf(co.pv - v, 0.0)
 	co._sans_coup = 0.0
-	pv = minf(pv + v * 1.5, pv_max * (0.33 if toujours else 1.0))
+	pv = minf(pv + v * 1.5, pv_max)
 	Vfx.gerbe(get_parent(), ou + Vector3.UP * 0.2, "magie", 5, 0.8, fiche.couleur)
 	if co.pv <= 0.0:
 		h.subir(co.pv_max, Vector3.ZERO, true)
@@ -563,21 +792,33 @@ func _process(_dt: float) -> void:
 
 
 func _afficher(f: float) -> void:
-	var l := PackedVector3Array()
+	var l1 := PackedVector3Array()
+	var l2 := PackedVector3Array()
 	var v := PackedVector4Array()
+	var v2 := PackedVector4Array()
 	for i in N:
 		var p := _c0[i].lerp(_c[i], f)
-		l.append(p)
+		l1.append(p)
 		v.append(Vector4(p.x, p.y, p.z, _r[i]))
+		if _js >= 0:
+			p = _q0[i].lerp(_q[i], f)
+			v2.append(Vector4(p.x, p.y, p.z, _r[i]))
+		l2.append(p)
 	for m in [_peau] + _epines:
 		(m as ShaderMaterial).set_shader_parameter("anneaux_", v)
+		(m as ShaderMaterial).set_shader_parameter("coupe", _coupe)
+		if _js >= 0:
+			(m as ShaderMaterial).set_shader_parameter("suite_", v2)
+	_armure = lerpf(_armure, (1.0 if bouclier else 0.0) if etat != "agonie" else 0.0, 0.08)
+	_peau.set_shader_parameter("armure", _armure * (0.35 if action in ["pose", "bout"] and espece != "ryu" else 1.0) + _flash * 0.8 * float(bouclier))
+	_peau.set_shader_parameter("nu", 1.0 - _armure)
 	_rage = lerpf(_rage, 1.0 if fureur else 0.0, 0.02)
 	_flash = maxf(_flash - 0.08, 0.0)
-	_peau.set_shader_parameter("rage", _rage + _flash * 0.6)
+	_peau.set_shader_parameter("rage", _rage + _flash * 0.6 * float(not bouclier))
 	for m in _epines:
 		m.set_shader_parameter("lueur", 0.4 + _rage + _flash)
 	# la tête, la mâchoire
-	var t := _repere(l, 0.0)
+	var t := _repere(l1, 0.0)
 	var av := t.basis.z
 	if _regard != Vector3.INF:
 		av = (_regard - t.origin).normalized()
@@ -587,18 +828,18 @@ func _afficher(f: float) -> void:
 	tete.global_transform = Transform3D(Basis(tete.global_basis.get_rotation_quaternion().slerp(vise.get_rotation_quaternion(), 0.06)).scaled(Vector3.ONE * s), t.origin + t.basis.z * GROS * 0.4)
 	_mach.transform = _m0 * Transform3D(Basis(Vector3.RIGHT, 0.08 + _gueule * 0.6), Vector3.ZERO)
 	for p in _pattes:
-		var r := _repere(l, p[1])
+		var r := _repere(l1 if p[1] < _coupe else l2, p[1])
 		var k := _rayon_en(p[1])
 		var bat := sin(_t * 1.1 + p[2]) * 0.3
 		(p[0] as Node3D).global_transform = Transform3D((r.basis * Basis(Vector3.RIGHT, bat) * Basis(Vector3.BACK, p[3] * -0.25)).scaled(Vector3.ONE * float(p[4])), r * Vector3(p[3] * 0.75 * k, -0.35 * k, 0))
 	if _perle:
 		_perle.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * GROS * (0.9 + sin(_t * 3.0) * 0.05)), (_pattes[0][0] as Node3D).global_transform * Vector3(-0.95, -1.75, 0.6))
 	for a in _ailes:
-		var r2 := _repere(l, 3.4)
+		var r2 := _repere(l1 if 3.4 < _coupe else l2, 3.4)
 		var c: float = a[1]
 		var bat2 := sin(_t * 1.3) * 0.3 + 0.25
 		(a[0] as Node3D).global_transform = Transform3D((r2.basis * Basis(Vector3.BACK, c * bat2)).scaled(Vector3.ONE * GROS * 1.15), r2 * Vector3(c * 0.8 * GROS, 0.1 * GROS, 0))
-	var q := _repere(l, N - 1.2)
+	var q := _repere(l1 if N - 1.2 < _coupe else l2, N - 1.2)
 	_queue.global_transform = Transform3D(q.basis.scaled(Vector3.ONE * _r[N - 1] * 1.5), q.origin)
 
 
@@ -614,20 +855,24 @@ func _physics_process(dt: float) -> void:
 	if _gel > 0.0:
 		_gel -= dt
 		dt *= 0.6
+	_dit_t -= dt
 	_sentir(dt)
 	for i in N:
 		_c0[i] = _c[i]
+		_q0[i] = _q[i]
 	_onde = move_toward(_onde, _onde_but, dt * 0.35)
 	match etat:
 		"dort":
 			_sommeil(dt)
 		"combat":
-			_at += dt * (1.12 if fureur else 1.0)
+			_at += dt * (1.3 if fureur else 1.15)
 			_agir(dt)
 		"agonie":
 			_agonie(dt)
 	_enfiler()
 	_transporter()
+	if not _volee.is_empty():
+		_porter_volee(dt)
 
 
 func _sommeil(_dt: float) -> void:
@@ -651,13 +896,14 @@ func _nouvelle(a: String) -> void:
 	_marques.clear()
 	_regard = Vector3.INF
 	_gueule = 0.0
-	_onde_but = 0.0 if a in ["approche", "pose"] else (0.45 if porte_h else 1.0)
+	_onde_but = 0.0 if a in ["approche", "pose", "bout"] else (0.45 if porte_h or a == "duel" else 1.0)
 
 
 ## Le point du bord où il se range, et la direction de son passage
 func _quai() -> Array:
 	var d := cote.normalized()
-	return [ile + d * (bord + 7.0) + Vector3.UP * haut_piste, Vector3.UP.cross(d).normalized()]
+	# Tetsuryū reste hors de portée d'un saut : il faut le grappin
+	return [ile + d * (bord + (7.0 if espece == "ryu" else 36.0)) + Vector3.UP * (haut_piste if espece == "ryu" else 5.0), Vector3.UP.cross(d).normalized()]
 
 
 func _message(t: String) -> void:
@@ -670,6 +916,16 @@ func _agir(dt: float) -> void:
 	if fmod(_t, 0.25) < dt and espece == "ryu":
 		var u := randf() * (14.0 if not porte_h else 5.0)
 		Vfx.gerbe(get_parent(), dos(u, randf_range(-0.8, 0.8)), "fumee", 2, 9.0, Color(0.02, 0.02, 0.03))
+	if bouclier:
+		_fatigue += dt
+	elif _volee.is_empty():
+		nu_t -= dt
+	_vivre_brasier(dt)
+	if espece != "ryu":
+		_saut_t -= dt * (1.4 if fureur else 1.0)
+		if _saut_t <= 0.0 and _js < 0 and _volee.is_empty() and action in ["ronde", "duel"] and not (bouclier and _fatigue > 36.0 and _sauts >= 3):
+			_saut_t = 6.5
+			_faille_au_hasard()
 	match action:
 		"ronde", "vol":
 			_tourner(dt, h)
@@ -677,17 +933,16 @@ func _agir(dt: float) -> void:
 			_approcher(dt)
 		"pose":
 			_ranger(dt)
-		"sonne":
-			_vers(dt, _tete_p + _cap * 200.0, 16.0, 0.3)
-			_gueule = 0.7 + 0.3 * sin(_t * 5.0)
-			if _at > 5.0:
-				_nouvelle("vol" if porte_h else "ronde")
+		"duel":
+			_se_debattre(dt, h)
+		"bout":
+			_a_bout_de_souffle(dt)
 		_:
 			if has_method("_a_" + action):
 				call("_a_" + action, dt, h)
 			else:
 				_nouvelle("ronde")
-	if porte_h and etat == "combat" and action in ["vol", "approche", "pose", "sonne"]:
+	if porte_h and etat == "combat" and action in ["vol", "approche", "pose"]:
 		_attaquer_le_dos(dt)
 
 
@@ -695,28 +950,39 @@ func _agir(dt: float) -> void:
 func _tourner(dt: float, _h: Vector3) -> void:
 	var o := _tete_p - ile
 	var a := atan2(o.z, o.x) + 0.75 * _sens
-	var r := 300.0 if porte_h else 235.0
-	var y := (30.0 if porte_h else 55.0) + sin(_t * 0.23) * (55.0 if porte_h else 45.0)
-	_vers(dt, ile + Vector3(cos(a) * r, y, sin(a) * r), 46.0 if porte_h else 82.0, 0.55, 0.3)
+	var r := 290.0 if porte_h else 225.0
+	var y := (40.0 if porte_h else 62.0) + sin(_t * 0.4) * (55.0 if porte_h else 45.0)
+	if Arene.dedans and Arene.dedans.en_ville():
+		y = 105.0 + sin(_t * 0.4) * 28.0       # au-dessus des gratte-ciel
+	_vers(dt, ile + Vector3(cos(a) * r, y, sin(a) * r), 78.0 if porte_h else 150.0, 0.6 if porte_h else 1.0, 0.4)
 	_gueule = maxf(sin(_t * 0.8), 0.0) * 0.4
-	if toujours:
-		return
 	if action == "ronde":
 		if porte_h:
 			_nouvelle("vol")
 			return
-		if _at > (2.0 if fureur else 3.0):
-			if _demande or _suite >= 3:
+		if _at > (1.0 if fureur else 1.7) and _passage.is_empty():
+			if espece == "ryu" and (_demande or _suite >= 2):
 				_suite = 0
 				_demande = false
 				_nouvelle("approche")
 				return
+			if espece != "ryu" and (_demande or _fatigue > 36.0 and _sauts >= 3) and _js < 0:
+				_demande = false
+				_nouvelle("bout")
+				return
 			_suite += 1
-			var l := ["souffle", "foudre", "croc", "dessous"] if espece == "ryu" else ["rayon", "foudre", "croc", "dessous", "salve"]
+			var l := ["souffle", "foudre", "croc", "dessous", "pics"] if espece == "ryu" else ["rayon", "failles", "failles", "croc", "salve"]
 			_nouvelle(_ordre.pop_front() if not _ordre.is_empty() else _choisir(l))
 			_derniere = action
-	elif _at > 24.0 or not porte_h:
-		_nouvelle("approche" if porte_h else "ronde")
+	elif not porte_h:
+		_nouvelle("ronde")
+	elif _at > 24.0 and espece == "ryu":
+		_nouvelle("approche")
+
+
+## Fin d'une attaque : le duel reprend, ou la ronde
+func _souffler() -> void:
+	_nouvelle("duel" if nu_t > 0.0 else "ronde")
 
 
 ## Il se met dans l'axe du bord, de loin, puis longe l'île
@@ -728,17 +994,17 @@ func _approcher(dt: float) -> void:
 	var ecart := ((_tete_p - p) - d * s).length()
 	if not _marques.has("ligne"):
 		# d'abord revenir assez loin en amont
-		_vers(dt, p - d * 520.0 + cote * 60.0 + Vector3.UP * 25.0, 95.0 if not porte_h else 62.0, 0.75, 0.35)
+		_vers(dt, p - d * 520.0 + cote * 60.0 + Vector3.UP * 25.0, 185.0 if not porte_h else 85.0, 1.15 if not porte_h else 0.75, 0.4)
 		if s < -330.0 and _tete_p.distance_to(p - d * 520.0) < 260.0:
 			_marques["ligne"] = true
 			if not porte_h:
 				_semer()
-				_message("Il vient se ranger le long du bord : saute sur son dos !")
+				_message("Il vient longer le bord : saute sur son dos !")
 				_cri_boss(0.9)
 			else:
 				_message("Il repasse près du bord")
 		return
-	_vers(dt, p + d * (s + clampf(ecart * 2.2, 60.0, 170.0)), clampf(95.0 - maxf(s + 40.0, 0.0) * 0.16, 30.0, 95.0) if not porte_h else clampf(62.0 - maxf(s - 100.0, 0.0) * 0.1, 26.0, 62.0), 1.1, 0.5)
+	_vers(dt, p + d * (s + clampf(ecart * 2.2, 60.0, 170.0)), clampf(180.0 - maxf(s + 40.0, 0.0) * 0.44, 28.0, 180.0) if not porte_h else clampf(80.0 - maxf(s - 100.0, 0.0) * 0.2, 28.0, 80.0), 1.6, 0.5)
 	if s > -230.0:                                # pile dans l'axe et à la bonne hauteur : c'est là-dessus qu'on va marcher
 		var e := (_tete_p - p) - d * (_tete_p - p).dot(d)
 		_tete_p -= e * (1.0 - exp(-dt * 3.0))
@@ -759,11 +1025,20 @@ func _ranger(dt: float) -> void:
 		_mont_t += dt
 	else:
 		_mont_t = 0.0
-	if _mont_t > 3.5 or _at > 15.0:
+	if espece != "ryu" and not porte_h:      # à bout : la tête pend, ça fume de partout
+		_gueule = 0.5 + 0.3 * sin(_t * 6.0)
+		if _passe(0.1):
+			_message("Il est à bout ! GRAPPIN (%s) : accroche-toi à son dos" % Touches.nom("grappin"))
+			_cri_boss(0.6)
+		if fmod(_t, 0.12) < dt:
+			Vfx.gerbe(get_parent(), dos(randf_range(5.0, 13.0), randf_range(-1.0, 1.0)), "fumee" if randf() < 0.7 else "etincelles", 8, 3.0, Color(0.6, 0.5, 1.0) if randf() < 0.3 else Color(0.1, 0.1, 0.12))
+	if _mont_t > 2.6 or _at > (12.0 if espece == "ryu" else 18.0):
+		if not porte_h:
+			_fatigue = 12.0                  # occasion manquée : il ne reviendra pas tout de suite
 		_mont_t = 0.0
 		_nouvelle("vol" if porte_h else "ronde")
 		if porte_h:
-			_message("Il s'envole ! Brise ses écailles qui luisent")
+			_message("Il s'envole ! Brise les deux verrous, là où montent les lumières")
 			_cri_boss(1.1)
 
 var _mont_t := 0.0
@@ -782,7 +1057,7 @@ func _planer(dt: float, h: Vector3, loin: float, haut_: float) -> void:
 		_dir = o if o != Vector3.ZERO else Vector3.RIGHT
 	var but := ile + _dir * loin + Vector3.UP * haut_
 	var d := _tete_p.distance_to(but)
-	_vers(dt, but, clampf(d * 0.7, 6.0, 110.0), 1.3, 0.8)
+	_vers(dt, but, clampf(d * 1.1, 6.0, 190.0), 1.9, 0.9)
 	_regard = h + Vector3.UP
 
 
@@ -814,10 +1089,11 @@ func _a_souffle(dt: float, h: Vector3) -> void:
 		_balai = ile + _dir * lerpf(bord, -bord, clampf((_at - 2.4) / (8 * 0.32), 0.0, 1.0))
 		_feu.viser(b, _balai)
 	if _at > fin + 1.0:
-		_nouvelle("ronde")
+		_souffler()
 
 
 func _lacher_feu() -> void:
+	_brasier = []
 	if is_instance_valid(_feu):
 		_feu.couper()
 	_feu = null
@@ -836,13 +1112,13 @@ func _a_foudre(dt: float, h: Vector3) -> void:
 			for i in 3:
 				_eclair(h + Vector3(randf_range(-13, 13), 0, randf_range(-13, 13)))
 	if _at > (5.4 if fureur else 4.6):
-		_nouvelle("ronde")
+		_souffler()
 
 
 func _tourner_vite(dt: float) -> void:
 	var o := _tete_p - ile
 	var a := atan2(o.z, o.x) + 0.8 * _sens
-	_vers(dt, ile + Vector3(cos(a) * 210.0, 95.0, sin(a) * 210.0), 80.0, 0.6)
+	_vers(dt, ile + Vector3(cos(a) * 210.0, 95.0, sin(a) * 210.0), 150.0, 1.0)
 	_gueule = 0.6
 
 
@@ -873,7 +1149,7 @@ func _a_croc(dt: float, h: Vector3) -> void:
 	var bout := ile + _dir * (bord * 0.62)
 	var pres := smoothstep(1.4, 2.3, _at)
 	var but := bout + _dir * lerpf(250.0, GROS * 2.9, pres) + Vector3.UP * lerpf(70.0, 26.0, pres)
-	_vers(dt, but, clampf(_tete_p.distance_to(but) * 2.0, 8.0, 160.0), 2.4, 1.2)
+	_vers(dt, but, clampf(_tete_p.distance_to(but) * 2.6, 8.0, 230.0), 3.0, 1.3)
 	_regard = bout
 	_gueule = 1.25 if _at < 2.65 else 0.0
 	if _passe(0.9):
@@ -884,14 +1160,14 @@ func _a_croc(dt: float, h: Vector3) -> void:
 			if Arene.dedans is ArenaReve:
 				(Arene.dedans as ArenaReve).effondrer_sous(q + _dir * 8.0, 0.25, 9.0), 3.0)
 	if _at > 3.8:
-		_nouvelle("ronde")
+		_souffler()
 
 
 ## Il passe sous l'île et la heurte du dos : on saute, ou l'on pare
 func _a_dessous(dt: float, _h: Vector3) -> void:
 	if _passe(0.0):
 		_dir = (ile - _tete_p).slide(Vector3.UP).normalized()
-	_vers(dt, ile + _dir * (260.0 if (_tete_p - ile).dot(_dir) > -60.0 else -20.0) + Vector3.DOWN * 34.0, 150.0, 1.0, 0.8)
+	_vers(dt, ile + _dir * (260.0 if (_tete_p - ile).dot(_dir) > -60.0 else -20.0) + Vector3.DOWN * 34.0, 215.0, 1.5, 0.9)
 	if _passe(1.0):
 		_message("Il passe dessous !")
 		_zone(ile, bord + 4.0, 2.0, 0.9, func(q: Vector3) -> void:
@@ -904,7 +1180,7 @@ func _a_dessous(dt: float, _h: Vector3) -> void:
 					if is_instance_valid(s):
 						s.agite = 0.0))
 	if _at > 4.4:
-		_nouvelle("ronde")
+		_souffler()
 
 
 ## Tetsuryū : un rayon continu laboure le toit et poursuit le héros
@@ -920,7 +1196,7 @@ func _a_rayon(dt: float, h: Vector3) -> void:
 		return
 	if _passe(2.0) or _passe(3.6):
 		Bruits.jouer(self, "laser", h, 0.25, 8.0)
-	_balai = _balai.move_toward(_dans_l_ile(h), dt * (9.4 if fureur else 7.8))
+	_balai = _balai.move_toward(_dans_l_ile(h), dt * (11.5 if fureur else 9.6))
 	_regard = _balai
 	var d := _balai - bouche
 	var gros := (3.4 + sin(_t * 50.0) * 0.4) * clampf((_at - 2.0) * 5.0, 0.05, 1.0)
@@ -934,7 +1210,7 @@ func _a_rayon(dt: float, h: Vector3) -> void:
 		_trembler(0.15, _balai)
 		_zone(_balai, 3.0, 0.32, 0.5, func(q: Vector3) -> void: Vfx.gerbe(get_parent(), q, "feu", 10, 1.8))
 	if _at > 6.0:
-		_nouvelle("ronde")
+		_souffler()
 
 
 ## Tetsuryū : des missiles sortent de ses flancs
@@ -949,12 +1225,263 @@ func _a_salve(dt: float, h: Vector3) -> void:
 			Danger.tir(get_parent(), de, (Vector3.UP * 0.8 - d.normalized() * 0.5 + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))).normalized() * 24.0, _degats * 0.42, joueur, Color(1.0, 0.45, 0.15) if k % 2 else fiche.couleur, {"guide": 1.8, "vie": 6.0, "taille": 0.42, "rayon": 1.0, "force": 5.0, "fin": _eclate})
 			Bruits.jouer(self, "dash", de, 0.7, 5.0)
 	if _at > 4.6:
-		_nouvelle("ronde")
+		_souffler()
 
 
 func _eclate(p: Vector3) -> void:
 	Vfx.boule(get_parent(), p, Color(1.0, 0.5, 0.2), 2.2, 0.3)
 	Bruits.jouer(self, "impact", p, 1.1, -2.0)
+
+
+# ---------------------------------------------------------------- le duel : il n'a plus de bouclier
+
+## Il se débat : de haut en bas, de droite à gauche, sans jamais filer droit
+func _se_debattre(dt: float, h: Vector3) -> void:
+	_zig_t -= dt
+	if _zig_t <= 0.0 or _tete_p.distance_to(_zig) < 50.0:
+		_zig_n += 1
+		_zig_t = 1.7
+		if _zig_n % 5 == 0:
+			_sens = -_sens
+		var o := _tete_p - ile
+		var a := atan2(o.z, o.x) + _sens * randf_range(0.45, 0.95)
+		var bas := 96.0 if Arene.dedans and Arene.dedans.en_ville() else -8.0
+		var y := bas + randf_range(118.0, 160.0) * (0.75 if bas > 0.0 else 1.0) if _zig_n % 2 else randf_range(bas, bas + 22.0)
+		var r := bord + randf_range(95.0, 135.0)
+		_zig = ile + Vector3(cos(a) * r, y, sin(a) * r)
+	_vers(dt, _zig, 215.0 if fureur else 190.0, 2.5, 1.7)
+	_gueule = 0.35 + 0.35 * sin(_t * 4.0)
+	if _volee.is_empty():
+		_duel_t -= dt
+	if nu_t <= 0.0:
+		_refermer()
+		return
+	if _duel_t > 0.0:
+		return
+	_duel_n += 1
+	_duel_t = 1.75 if fureur else 2.35
+	var l := ["ecaille", "flammes", "ecaille", "pics", "croc"] if espece == "ryu" else ["failles", "ecaille", "orbes", "failles", "croc"]
+	var a2: String = _ordre.pop_front() if not _ordre.is_empty() else l[_duel_n % l.size()]
+	match a2:
+		"ecaille":
+			for k in (3 if fureur else 2):
+				_lancer_ecaille(h, k * 0.42)
+		"flammes":
+			_embraser(h)
+		"pics":
+			_pics(h)
+		"orbes":
+			_orbes_magiques(h)
+		"failles":
+			_petites_failles(h)
+		"croc":
+			_nouvelle("croc")
+
+
+static var _ecaille_m: ArrayMesh
+
+
+## Une écaille de dragon, à sa taille à lui : sept mètres de haut
+static func ecaille_mesh() -> ArrayMesh:
+	if _ecaille_m:
+		return _ecaille_m
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var c := [Vector2(0, -3.8), Vector2(1.9, -1.8), Vector2(2.4, 0.6), Vector2(1.7, 2.4), Vector2(0, 3.2), Vector2(-1.7, 2.4), Vector2(-2.4, 0.6), Vector2(-1.9, -1.8)]
+	for k in 8:
+		var a: Vector2 = c[k]
+		var b: Vector2 = c[(k + 1) % 8]
+		for q in [Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3(0, 0.2, 0.85), Vector3(b.x, b.y, 0), Vector3(a.x, a.y, 0), Vector3(0, 0.2, 0.15)]:
+			st.add_vertex(q)
+	st.generate_normals()
+	_ecaille_m = st.commit()
+	return _ecaille_m
+
+
+func _matiere_ecaille() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.09, 0.09, 0.14) if espece == "ryu" else Color(0.32, 0.34, 0.44)
+	m.metallic = 0.1 if espece == "ryu" else 0.8
+	m.roughness = 0.35
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.rim_enabled = true
+	m.rim = 1.0
+	m.emission_enabled = true
+	m.emission = fiche.couleur
+	m.emission_energy_multiplier = 0.35
+	return m
+
+
+## Il arrache une de ses écailles et la lance. Parée au bon moment, elle lui revient en pleine face ; sinon elle se plante dans le sol
+func _lancer_ecaille(h: Vector3, retard: float) -> void:
+	await get_tree().create_timer(0.02 + retard).timeout
+	if not is_inside_tree() or etat != "combat" or porte_h or not _volee.is_empty():
+		return
+	h = joueur.global_position
+	var de := dos(randf_range(0.6, 2.4), randf_range(-1.2, 1.2), 3.0)
+	for k in 9:                              # s'il passe sous l'île, elle part de la partie du corps qui nous voit
+		if de.y > h.y + 14.0:
+			break
+		de = dos(1.0 + k * 1.2, 0.0, 3.0)
+	de.y = maxf(de.y, h.y + 14.0)
+	var but := h + Vector3.UP * 0.9 + (Vector3(joueur.velocity.x, 0, joueur.velocity.z) * 0.55 if joueur is CharacterBody3D else Vector3.ZERO) * randf()
+	var t := 1.25 if fureur else 1.45
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	mi.mesh = ecaille_mesh()
+	mi.material_override = _matiere_ecaille()
+	n.add_child(mi)
+	var x := Danger.tir(get_parent(), de, (but - de) / t, _degats * 1.25, joueur, fiche.couleur, {"vie": t + 0.6, "taille": 0.7, "rayon": 2.8, "force": 9.0, "modele": n, "tourne": 5.0, "guide": 0.3, "part": 0.012, "fin": _planter})
+	x.trainee = true
+	Danger.zone(get_parent(), but, 4.2, t, 0.0, joueur)
+	Bruits.jouer(self, "lame", h, 0.4, 8.0)
+
+
+## Plantée, elle barre le passage un moment (et l'on peut se cacher derrière)
+func _planter(p: Vector3) -> void:
+	_choc_sol(p, 4.5)
+	Bruits.jouer(self, "choc", p, 0.5, 6.0)
+	var sol_y := Danger.sol(p.x, p.z)
+	if absf(p.y - sol_y) > 4.0:
+		return
+	var b := StaticBody3D.new()
+	b.collision_layer = 1
+	b.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var f := BoxShape3D.new()
+	f.size = Vector3(3.6, 5.0, 0.8)
+	cs.shape = f
+	b.add_child(cs)
+	var mi := MeshInstance3D.new()
+	mi.mesh = ecaille_mesh()
+	mi.material_override = _matiere_ecaille()
+	b.add_child(mi)
+	get_parent().add_child(b)
+	b.global_transform = Transform3D(Basis.from_euler(Vector3(randf_range(-0.3, 0.3), randf() * TAU, randf_range(-0.25, 0.25))), Vector3(p.x, sol_y + 1.6, p.z))
+	if joueur.global_position.distance_to(b.global_position) < 3.2:       # jamais dans le héros
+		cs.disabled = true
+	var tw := b.create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_property(b, "scale", Vector3.ONE * 0.05, 0.25)
+	tw.tween_callback(b.queue_free)
+
+
+## Il crache en passant : une langue de feu traverse l'île, droit sur le héros
+func _embraser(h: Vector3) -> void:
+	var o := (h - _tete_p).slide(Vector3.UP).normalized().rotated(Vector3.UP, randf_range(-0.5, 0.5))
+	_cri_boss(1.15)
+	for k in 9:
+		var p := h + o * (k - 4) * 6.4
+		_zone(p, 4.2, 0.95 + k * 0.07, 1.1, func(c: Vector3) -> void: Flammes.trainee(get_parent(), c, 3.0, Color(1.0, 0.36, 0.05)))
+	_brasier = [h - o * 26.0, h + o * 26.0, 0.0]
+
+var _brasier := []
+
+
+func _vivre_brasier(dt: float) -> void:
+	if _brasier.is_empty():
+		return
+	_brasier[2] += dt
+	var t: float = _brasier[2]
+	if t > 0.45 and _feu == null:
+		_feu = Flammes.Souffle.new()
+		add_child(_feu)
+		_feu.monter(Color(1.0, 0.36, 0.05), 9.0)
+		Bruits.jouer(self, "souffle_feu", joueur.global_position, 0.5, 10.0)
+	var but := (_brasier[0] as Vector3).lerp(_brasier[1], clampf((t - 0.8) / 0.7, 0.0, 1.0))
+	_regard = but
+	_gueule = 1.0
+	if _feu:
+		_feu.viser(tete.global_position + tete.global_basis.z.normalized() * GROS * 2.0 - tete.global_basis.y.normalized() * GROS * 0.7, but)
+	if t > 1.7:
+		_brasier = []
+		_regard = Vector3.INF
+		_lacher_feu()
+
+
+## Une pluie de ses épines
+func _a_pics(dt: float, h: Vector3) -> void:
+	_tourner_vite(dt)
+	for k in 3:
+		if _passe(0.5 + k * 0.9):
+			_pics(h)
+	if _at > 3.8:
+		_souffler()
+
+
+func _pics(h: Vector3) -> void:
+	Bruits.jouer(self, "lame", h, 0.35, 9.0)
+	for k in (13 if fureur else 10):
+		var p := h + (Vector3.ZERO if k == 0 else Vector3(randf_range(-15, 15), 0, randf_range(-15, 15)))
+		var t := 1.05 + k * 0.035
+		_zone(p, 2.3, t, 0.9, func(q: Vector3) -> void:
+			_piques(q, 1.5, Color(0.1, 0.09, 0.14), 4, 4.5, 1.6)
+			Vfx.gerbe(get_parent(), q, "etincelles", 10, 1.6, fiche.couleur)
+			Bruits.jouer(self, "craque", q, 0.8, 0.0), 2.2)
+
+
+## Tetsuryū : des orbes de magie qui cherchent le héros
+func _orbes_magiques(h: Vector3) -> void:
+	for k in (9 if fureur else 7):
+		var de := dos(0.4 + k * 0.35, randf_range(-1.0, 1.0), 4.0)
+		var d := (h - de).normalized()
+		Danger.tir(get_parent(), h - d * 62.0 + Vector3.UP * 6.0, (d + Vector3(randf_range(-0.35, 0.35), randf_range(-0.1, 0.35), randf_range(-0.35, 0.35))).normalized() * 30.0, _degats * 0.5, joueur, Color(0.66, 0.4, 1.0) if k % 2 else Color(0.35, 0.6, 1.0), {"guide": 1.7, "vie": 4.5, "taille": 0.6, "rayon": 1.0, "force": 6.0, "part": 0.003, "fin": _eclate})
+	Bruits.jouer(self, "laser", h, 0.5, 6.0)
+
+
+func _a_failles(dt: float, h: Vector3) -> void:
+	_tourner_vite(dt)
+	for k in 3:
+		if _passe(0.4 + k * 1.15):
+			_petites_failles(h)
+	if _at > 4.6:
+		_souffler()
+
+
+## Des failles s'ouvrent autour du toit ; un rayon sort de chacune et le traverse de part en part
+func _petites_failles(h: Vector3) -> void:
+	var a0 := randf() * TAU
+	var n := 4 if fureur else 3
+	Bruits.jouer(self, "charge", h, 0.8, 7.0)
+	for k in n:
+		var a := a0 + k * PI / n + randf_range(-0.15, 0.15)
+		var d := Vector3(cos(a), 0, sin(a))
+		var de := _dans_l_ile(h + d.cross(Vector3.UP) * (0.0 if k == 0 else randf_range(-6.0, 6.0))) - d * (bord * 1.6)
+		var l := bord * 3.2
+		FailleGeante.ouvrir(get_parent(), de + Vector3.UP * 2.6, d, 4.6, 1.3, Color(0.62, 0.32, 1.0) if k % 2 else Color(0.35, 0.55, 1.0))
+		Danger.bande(get_parent(), de, d, l, 1.7, (1.05 + k * 0.12) / (1.1 if fureur else 1.0), _degats * 1.1, joueur, func(_q3: Vector3) -> void:
+			if magie:
+				magie.faisceau(de + Vector3.UP * 2.0, de + d * l + Vector3.UP * 2.0, 0.85, Color(0.7, 0.45, 1.0), 0.22, 2.2)
+			Bruits.jouer(self, "laser", h, 0.4, 7.0)
+			_trembler(0.35, h), 4.0)
+
+
+## Une faille devant lui, une autre n'importe où autour de l'île : il en sort en rasant le toit
+func _faille_au_hasard() -> void:
+	var a := randf() * TAU
+	var o := Vector3(cos(a), 0, sin(a))
+	var b := ile + o * randf_range(190.0, 250.0) + Vector3.UP * randf_range(95.0, 140.0)
+	_sauter(b, o.cross(Vector3.UP) * [1.0, -1.0][randi() % 2] - o * 0.35 + Vector3.UP * randf_range(-0.25, 0.15))
+	_zig = b
+
+
+## Trop d'attaques, trop de failles : la dernière le recrache contre le bord du toit, vidé
+func _a_bout_de_souffle(dt: float) -> void:
+	var q := _quai()
+	var d: Vector3 = q[1]
+	if _passe(0.0):
+		_message("Ses failles vacillent…")
+		_cri_boss(0.7)
+		_sauter((q[0] as Vector3) - d * 340.0 + Vector3.UP * 4.0, d)
+		_marques[0.0] = true
+	_vers(dt, _tete_p + _cap * 100.0, 170.0, 1.0)
+	if _passage.is_empty() and _js >= 0:
+		_nouvelle("approche")
+		_marques["ligne"] = true
+		_semer()
+	elif _passage.is_empty() and _at > 4.0:     # la faille ne s'est pas ouverte
+		_nouvelle("ronde")
 
 
 # ---------------------------------------------------------------- sur son dos
@@ -972,7 +1499,7 @@ func _attaquer_le_dos(dt: float) -> void:
 	var h := joueur.global_position
 	var l := ["jets", "secoue", "jets", "foudre"] if espece == "ryu" else ["decharge", "secoue", "salve", "decharge"]
 	var a: String = _ordre.pop_front() if not _ordre.is_empty() else l[_dos_a % 4]
-	_dos_t = 4.2 if fureur else 5.2
+	_dos_t = 3.2 if fureur else 4.2
 	match a:
 		"secoue":
 			_message("Il se secoue !")
@@ -983,7 +1510,7 @@ func _attaquer_le_dos(dt: float) -> void:
 				_onde_but = 0.45
 				# pas paré, pas sauté : éjecté
 				var c: Combat = (joueur as Heros).combat
-				if porte_h and c._sans_coup < 0.1 and not c.invincible:
+				if porte_h and _volee.is_empty() and c._sans_coup < 0.1 and not c.invincible:
 					var t := _repere(_c, _u)
 					porte_h = false
 					joueur.velocity = t.basis.x * (30.0 if _local.x >= 0.0 else -30.0) + Vector3.UP * 16.0)
