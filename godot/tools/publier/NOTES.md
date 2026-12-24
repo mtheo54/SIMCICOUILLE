@@ -3,6 +3,7 @@
 - Plus de grosse distorsion de l'image quand le terrain change : le décor pousse petit à petit.
 - Tout se charge à l'ouverture de la partie, pour éviter les gels en jouant.
 - La qualité de départ s'adapte aux cartes graphiques anciennes.
+- Le portrait du héros ne reste plus vide sur certaines cartes graphiques.
 - Un boss se défie d'un bouton, avec le niveau et les missions qu'il faut. La progression est plus longue.
 - Les dragons contournent les bâtiments, et leurs combats sont adaptés aux armes de mêlée.
 

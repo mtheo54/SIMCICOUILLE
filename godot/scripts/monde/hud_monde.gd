@@ -42,6 +42,7 @@ var _gonfle: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # agrandissement de
 var _elan: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _portrait: SubViewport
 var _portrait_de := ""
+var _portrait_t := 0.0                    # avant de reprendre la photo
 
 
 func _ready() -> void:
@@ -54,6 +55,7 @@ func _ready() -> void:
 ## Le portrait : la tête du vrai héros, photographiée une seule fois à chaque changement de classe
 func _photographier(c: String) -> void:
 	_portrait_de = c
+	_portrait_t = 0.5
 	if _portrait:
 		_portrait.queue_free()
 	_portrait = SubViewport.new()
@@ -107,6 +109,10 @@ func _process(dt: float) -> void:
 	if combat:
 		if heros.classe != _portrait_de:
 			_photographier(heros.classe)
+		_portrait_t -= dt
+		if _portrait_t <= 0.0 and visible:      # une photo ratée (carte lente ou mémoire pleine) laissait le cadre vide pour toujours
+			_portrait_t = 2.0
+			_portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
 		for i in 6:                     # ressort : la carte choisie dépasse puis revient
 			var voulu := 1.0 if i == combat.choix else 0.0
 			_elan[i] += ((voulu - _gonfle[i]) * 520.0 - _elan[i] * 26.0) * minf(dt, 0.03)
