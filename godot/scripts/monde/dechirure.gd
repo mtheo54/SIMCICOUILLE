@@ -85,6 +85,9 @@ func _decouper(coupes: int) -> void:
 		var g := Geometry2D.offset_polygon(local, 7.0)      # le papier dépasse de l'image, tout autour
 		if not g.is_empty():
 			papier = Decoupe.froisser(g[0], _h.randi() % 999, 4.0)
+			for essai: PackedVector2Array in [g[0], local]:      # froissé, un bord très fin peut se croiser : on le garde alors lisse
+				if Geometry2D.triangulate_polygon(papier).is_empty():
+					papier = essai
 		_l.append([local, papier, m, dehors * _h.randf_range(500, 1100) + Vector2(0, _h.randf_range(-260, 60)), _h.randf_range(-1.6, 1.6), _h.randf_range(0.0, 0.22)])
 
 
