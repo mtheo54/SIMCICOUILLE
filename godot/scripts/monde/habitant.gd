@@ -50,6 +50,11 @@ func preparer(nom: String, f: Dictionary, g: GenMonde, dessous := false) -> Habi
 		_passant = Passant.new().monter(absi(hash(nom)) % 900)
 		_passant.vif = 0.0
 		_corps.add_child(_passant)
+		# ceux qui ne dorment pas portent un manteau de leur couleur : les autres sont presque noirs
+		for mi in _passant.find_children("*", "MeshInstance3D", true, false):
+			var mt := (mi as MeshInstance3D).material_override as StandardMaterial3D
+			if mt and not mt.emission_enabled and mt.albedo_color.v > 0.009 and mt.albedo_color.v < 0.3:
+				mt.albedo_color = Color((f.couleur as Color) * 0.17 + Color(0.03, 0.03, 0.035), 1.0)
 		_lanterne(f.couleur)
 		add_to_group("gens_du_bas")
 	else:
