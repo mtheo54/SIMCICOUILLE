@@ -156,10 +156,15 @@ func _ready() -> void:
 		_captures(dossier)
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if Prechauffe.utile(self):
+			await Prechauffe.new().jouer(self)
+			if not Eveil.a_jouer(self) and (Partie.dev or not envers.chez_soi()):
+				envers.voile.aller(2.0, 0.8)
 		if Eveil.a_jouer(self):
 			var ev := Eveil.new()
 			add_child(ev)
 			ev.jouer(self)
+			envers.voile.k = 2.0
 		elif envers.chez_soi() and not Partie.dev:
 			trame.commencer_en_bas()
 		elif Partie.dev:

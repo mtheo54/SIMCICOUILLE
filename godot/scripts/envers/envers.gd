@@ -263,20 +263,20 @@ func avancer(ms: float) -> void:
 
 ## La première descente : la ville se construit derrière le rideau, avec une barre qui avance (un écran noir muet passait
 ## pour un plantage). Le monde du dessus n'est pas dessiné pendant ce temps : la construction va deux fois plus vite.
-func batir() -> void:
+func batir(de := 0.0, a := 1.0, mot := "LA VILLE DU DESSOUS SE CONSTRUIT") -> void:
 	if construit:
 		return
-	voile.mot = "LA VILLE DU DESSOUS SE CONSTRUIT"
-	voile.avance = 0.0
+	voile.mot = mot
+	voile.avance = de
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var vp := get_viewport()
 	vp.disable_3d = true
 	var total := 0
 	while not construit:
-		avancer(28.0)
+		avancer(70.0)
 		total = maxi(total, _etapes.size())
-		voile.avance = maxf(voile.avance, 1.0 - float(_etapes.size()) / maxf(total, 1.0))
+		voile.avance = maxf(voile.avance, lerpf(a, de, float(_etapes.size()) / maxf(total, 1.0)))
 		await get_tree().process_frame
 	vp.disable_3d = false
 	voile.mot = ""

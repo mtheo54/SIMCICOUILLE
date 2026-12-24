@@ -1,6 +1,6 @@
 extends "arenes.gd"
 # Les à-coups : tout ce qui fige l'image plus de SEUIL ms, avec le nombre de pipelines (shaders) compilés pendant ce temps.
-# À lancer seul, avec --image (vraie fenêtre, dossier de cache vide, comme à la première installation). PART=haut|bas|sorts|arenes
+# À lancer seul, avec --image (vraie fenêtre, dossier de cache vide, comme à la première installation). PART=haut|bas|sorts|arenes, PRECHAUFFE=1 pour passer d'abord par l'écran de chargement (scripts/monde/prechauffe.gd)
 var _n0 := 0; var _t0 := 0; var _quoi := "départ"; var _l := []; var _suivi := false; var _tot := {}
 const M := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]
 var _av := [0, 0, 0, 0, 0]
@@ -11,7 +11,7 @@ func _process(_dt):
 	if not _suivi: return
 	var x = _tot.get_or_add(_quoi, [0, 0.0, 0.0, 0]); x[3] += d[1] + d[2] + d[3] + d[0]
 	if ms > 45.0: x[0] += 1; x[1] += ms; x[2] = maxf(x[2], ms)
-	if ms > 90.0: print("  gel %5d ms  %-26s  pipelines toile %d maillage %d surface %d DESSIN %d spécial %d" % [ms, _quoi, d[0], d[1], d[2], d[3], d[4]])
+	if ms > 90.0: print("  gel %5d ms  %-26s  pipelines toile %d maillage %d surface %d DESSIN %d spécial %d   (à %.1f s ; script %d ms, physique %d ms)" % [ms, _quoi, d[0], d[1], d[2], d[3], d[4], t / 1e6, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
 func quoi(s): _quoi = s; _suivi = true
 func bilan(): _suivi = false; for k in _tot: print("BILAN %-26s %3d à-coups, %6d ms en tout, pire %5d ms, %4d pipelines" % [k, _tot[k][0], _tot[k][1], _tot[k][2], _tot[k][3]])
 func marcher(s, yaw):
@@ -19,7 +19,15 @@ func marcher(s, yaw):
 func scenario():
 	Engine.max_fps = 0; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); monter(); Arene.actives = true
 	print("carte : ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_driver_name())
+	if m.envers.occupe: quoi("PRÉCHAUFFAGE")
+	var vues = [0.3, 0.62, 0.8, 0.95]
+	while m.envers.occupe:
+		if OS.has_environment("IMAGE") and not vues.is_empty() and m.envers.voile.avance >= vues[0]: await photo("chargement_%d" % (vues.pop_front() * 100))
+		await get_tree().process_frame
+	if OS.has_environment("IMAGE"): await att(1.5); await photo("chargement_fini")
+	h.fige = false; await att(1.0)
 	match OS.get_environment("PART"):
+		"rien": quoi("sans bouger"); await att(25.0); quoi("en marchant"); for k in 6: await marcher(4.0, k * 1.0)
 		"haut":
 			quoi("village"); for k in 4: await marcher(2.0, k * 1.57)
 			for q in m.repaires.lieux:
@@ -29,7 +37,7 @@ func scenario():
 		"sorts":
 			for r in R.RECETTES: quoi("sort " + r.nom); sort(r.nom); c.mana = c.mana_max; c.lancer(); await att(1.2)
 		"bas":
-			quoi("construction de la ville"); await m.envers.batir(); quoi("entrée en ville"); m.envers.entrer(); m.envers.arriver(m.envers.cab_depart); await att(3.0)
+			quoi("construction de la ville"); await m.envers.batir(); await att(0.3); quoi("entrée en ville"); m.envers.entrer(); m.envers.arriver(m.envers.cab_depart); await att(3.0)
 			quoi("marche en ville"); for k in 4: await marcher(2.5, k * 1.57)
 			for z in 13:
 				var p2 = null

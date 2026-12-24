@@ -172,6 +172,7 @@ class Voile extends Control:
 	var k := 0.0                         # 0 ouvert, 1 fermé, 2 ouvert de l'autre côté
 	var mot := ""                        # chargement : ce qu'on prépare, et où on en est
 	var avance := 0.0
+	var petit := ""                      # la ligne du dessous
 
 	func _ready() -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -218,4 +219,4 @@ class Voile extends Control:
 			draw_string(ThemeOnirique.gras(), o - Vector2(0, 26), mot, HORIZONTAL_ALIGNMENT_CENTER, L, 34, Color.WHITE)
 			draw_rect(Rect2(o, Vector2(L, 10)), Color(1, 1, 1, 0.14))
 			draw_rect(Rect2(o, Vector2(L * clampf(avance, 0.0, 1.0), 10)), cs[0])
-			draw_string(ThemeOnirique.normal(), o + Vector2(0, 46), "%d %%   ·   une seule fois par partie" % int(avance * 100.0), HORIZONTAL_ALIGNMENT_CENTER, L, 20, Color(1, 1, 1, 0.7))
+			draw_string(ThemeOnirique.normal(), o + Vector2(0, 46), "%d %%   ·   %s" % [int(avance * 100.0), petit if petit != "" else "une seule fois par partie"], HORIZONTAL_ALIGNMENT_CENTER, L, 20, Color(1, 1, 1, 0.7))

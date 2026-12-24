@@ -200,6 +200,15 @@ func assombrir(niveau: float, transition: float, duree: float) -> void:
 	_tw_ombre.tween_property(env, "background_energy_multiplier", _base.ciel, 1.5)
 
 
+## La lumière du jour revient tout de suite
+func eclaircir() -> void:
+	if _tw_ombre:
+		_tw_ombre.kill()
+	soleil.light_energy = _base.soleil
+	env.ambient_light_energy = _base.ambiance
+	env.background_energy_multiplier = _base.ciel
+
+
 func _process(dt: float) -> void:
 	_prevenir()
 	var reel := dt / maxf(Engine.time_scale, 0.001)
