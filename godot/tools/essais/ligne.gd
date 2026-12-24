@@ -77,7 +77,7 @@ func scenario():
 	# un boss
 	var id = Boss.FICHES.keys()[0]; for k in Boss.FICHES: if Boss.creer(k) is Boss and not Boss.creer(k) is BossChaine and k != "lune": id = k; break
 	var b = m.repaires.appeler(id); b.global_position = h.global_position + Vector3(0, 0.5, 14); b.maison = b.global_position; await att(0.2)
-	v("un boss tient plus à deux", b.pv_max > 1.5 * c_pv(id, b)); fil.dire("boss", b.get_meta("numero")); await att(0.5); v("il se réveille", b.etat == "combat")
+	v("un boss tient plus à deux", b.pv_max > 1.5 * c_pv(id, b)); fil.dire("boss", b.get_meta("numero")); await att(0.5); v("il dort tant qu'on ne le frappe pas", b.etat == "dort"); b.subir(1.0, Vector3.ZERO); await att(0.3); v("il se réveille", b.etat == "combat")
 	var act = {}; var fin = Time.get_ticks_msec() + 9000
 	while Time.get_ticks_msec() < fin:
 		c.pv = c.pv_max

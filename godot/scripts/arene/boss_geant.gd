@@ -346,7 +346,15 @@ func hauteur_dos(x: float, z: float, y: float) -> float:
 	var lat := Vector2(x - c.x, z - c.z).dot(Vector2(t.basis.x.x, t.basis.x.z).normalized())
 	if absf(lat) >= r or Vector2(x - c.x, z - c.z).length() > r + 6.0:
 		return -INF
-	return c.y + sqrt(r * r - lat * lat)
+	# le dessus d'un cylindre penché : en pente, la peau est plus haut que le rayon au-dessus de l'axe
+	var f := t.basis.z.normalized()
+	var d := Vector2(x - c.x, z - c.z)
+	var a := d.x * f.x + d.y * f.z
+	var n := 1.0 - f.y * f.y
+	var k := a * a * f.y * f.y + n * (r * r + a * a - d.length_squared())
+	if n < 0.25 or k < 0.0:
+		return c.y + sqrt(r * r - lat * lat)
+	return c.y + (a * f.y + sqrt(k)) / n
 
 
 func milieu() -> Vector3:

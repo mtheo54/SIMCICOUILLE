@@ -125,6 +125,28 @@ L'équilibre ne vient pas d'interdictions, mais de quatre choses :
 ### Arènes
 Les Fosses ont **leurs propres règles** : chaque division fixe un niveau maximum de pouvoirs (de 2 à 6) et l'arène se répare après chaque combat.
 
+## Rythme de la progression (24/12/2026 au soir)
+Le créateur a atteint le premier dragon en 15 à 20 minutes : beaucoup trop vite. Il veut qu'on soit obligé de prendre des niveaux et de faire des missions.
+
+- Passer du niveau n au suivant demande `140 × n^1,65` points par classe (avant : `60 × n^1,4`), et les gemmes des monstres rapportent trois fois moins (`Specialites.xp_requise`, `Menaces.gemme`).
+- Une mission rapporte environ un quart de niveau dans chaque classe (`Missions._xp`) : c'est le chemin le plus rapide.
+- Chaque grand boss demande son niveau et des missions rendues (`Arene.MISSIONS`) :
+
+| Boss | Niveau | Missions |
+|---|---|---|
+| Grosh | 4 | 2 |
+| Le Vieux Chêne | 6 | 4 |
+| L'Hydre | 8 | 6 |
+| Le Ver | 10 | 7 |
+| Le Yéti | 12 | 8 |
+| Kaitaï-09 | 13 | 9 |
+| Kitsune | 14 | 10 |
+| Kokuryū | 18 | 12 |
+| Tetsuryū | 20 | 14 |
+| Le Réveil | 22 | 16 |
+
+Temps estimé par calcul (2 à 5 monstres par minute, 4 à 6 minutes par mission, en suivant l'histoire), **pas encore vérifié par un vrai joueur** : Grosh vers 17 à 33 min, l'Hydre vers 50 à 65 min, Kokuryū vers 1 h 45 à 2 h 30, le Réveil vers 2 h 10 à 3 h 10.
+
 ## Mesures du 24/12/2026 (boss de duel, héros 26 + 26, 526 PV)
 Un pilote automatique frappe sans arrêt, pare une attaque sur deux et n'esquive jamais. Un vrai joueur frappe moins et esquive plus.
 
