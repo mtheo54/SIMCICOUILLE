@@ -161,8 +161,8 @@ func recompenser(id: String) -> void:
 	c.pv = c.pv_max
 	c.mana = c.mana_max
 	c.sauver()
-	if id == "lune":
-		return                              # on ne l'a pas battu, on l'a endormi : pas de fanfare (Envers.lune_vaincue)
+	if id in ["lune", "soleil"]:
+		return                              # on ne les a pas battus, on les a couchés : pas de fanfare (Envers.lune_vaincue, ArenaSoleil)
 	monde.ecran.hitstop(0.25)
 	monde.ecran.flash_ecran(0.4)
 	monde.interface.annoncer("BOSS VAINCU", f.couleur, String(f.nom).to_upper())

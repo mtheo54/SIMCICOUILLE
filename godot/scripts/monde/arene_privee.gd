@@ -25,7 +25,7 @@ var _fermee := false
 static func entrer(m: Node, nom: String) -> void:
 	if dedans or m.envers.occupe:
 		return
-	var a: Arene = ArenaReveil.new()
+	var a: Arene = ArenaSoleil.new() if nom == "soleil" else ArenaReveil.new()
 	a.id = nom
 	a.monde = m
 	a.heros = m.heros

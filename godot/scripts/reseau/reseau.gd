@@ -493,8 +493,11 @@ func niveau(z: int, defaut: int) -> int:
 
 
 ## Les coups d'un monstre se jugent chez chacun, pour son propre héros
-func victime(j: Node3D) -> Node3D:
-	return monde.heros if actif and j != null and monde else j
+## j sans type : un coup encore en l'air peut désigner quelqu'un qui vient de partir
+func victime(j) -> Node3D:
+	if not is_instance_valid(j):
+		return monde.heros if j != null and is_instance_valid(monde) else null
+	return monde.heros if actif and monde else j
 
 
 # ================================================================ monstres

@@ -304,6 +304,11 @@ func _places_dessin(vp: Vector2) -> void:
 		_zones_emplacements.append([r, i])
 
 
+## Un cœur secret n'apparaît que chez celui qui l'a gagné
+func _connu(id: String) -> bool:
+	return id != "soleil" or joueur.boss_vaincus.has("soleil")
+
+
 func _palette_armes(vp: Vector2) -> void:
 	_zones_runes.clear()
 	var r := Rect2(24, 150, 330, vp.y - 210)
@@ -314,6 +319,8 @@ func _palette_armes(vp: Vector2) -> void:
 		y += 10
 		var i := 0
 		for id in groupe[1]:
+			if (groupe[1][id] as Dictionary).has("secret") and not _connu(id):
+				continue
 			var cell := Rect2(r.position.x + 12 + (i % 3) * 104, y + int(i / 3) * PAS_RUNE, 100, 47)
 			var choisi: bool = id == rune_choisie
 			if choisi or id == _survol_rune:

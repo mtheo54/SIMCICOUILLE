@@ -1,14 +1,14 @@
 class_name BossDuel
 extends Boss
 ## Un boss qui se bat comme on se bat : un corps, une arme, des enchaînements. Il vit dans une arène à part (Arene), ne s'endort
-## pas et ne renonce pas. Tous ses coups sont annoncés (Coups) et parables ; GARDE parades nettes brisent sa garde : il s'arrête,
+## pas et ne renonce pas. Tous ses coups sont annoncés (Coups) et parables ; garde_max parades nettes brisent sa garde : il s'arrête,
 ## et tout ce qu'on lui met compte davantage. Sous-classes : BossReveil, BossSoleil.
 ## Une action = une fonction _a_<nom>(dt, vers, plat), rythmée par _passe(t) ; DUREES donne sa longueur.
 
-const GARDE := 4
 const DUREES := {"fente": 1.25, "triple": 2.35, "saut": 1.75, "derriere": 1.55, "lames": 1.9, "pluie": 3.2, "couronne": 2.3, "ombre": 2.1, "repos": 3.4}
 
 var corps: Acteur
+var garde_max := 4
 var garde := 0                           # parades nettes encaissées
 var rayon_arene := 24.0
 var tempo := 1.0                         # tout va plus vite quand il monte
@@ -84,7 +84,7 @@ func etre_paree() -> void:
 		return
 	garde += 1
 	_coup = 0.2
-	if garde >= GARDE:
+	if garde >= garde_max:
 		briser()
 
 

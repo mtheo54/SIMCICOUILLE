@@ -125,6 +125,17 @@ L'équilibre ne vient pas d'interdictions, mais de quatre choses :
 ### Arènes
 Les Fosses ont **leurs propres règles** : chaque division fixe un niveau maximum de pouvoirs (de 2 à 6) et l'arène se répare après chaque combat.
 
+## Mesures du 24/12/2026 (boss de duel, héros 26 + 26, 526 PV)
+Un pilote automatique frappe sans arrêt, pare une attaque sur deux et n'esquive jamais. Un vrai joueur frappe moins et esquive plus.
+
+| Combat | Classe | Temps pour le battre | Vies perdues par minute |
+|---|---|---|---|
+| Le Réveil | Samouraï (20 + 20) | 2,9 min | 2,4 |
+| Monsieur Soleil, l'aube | Samouraï | 2,8 min | 6,0 |
+| Monsieur Soleil, l'aube | Magicien | 1,6 min | 3,4 |
+| Monsieur Soleil, le matin | Ingénieur | 3,0 min | 4,5 |
+| Monsieur Soleil, minuit | Athlète, 85 % de parades | 2,4 min | 2,3 |
+
 ## 6. Combats équitables
 
 - **Indice de puissance** : un chiffre calculé à partir des niveaux et de l'équipement. Il sert à classer les joueurs en **divisions** dans les arènes.

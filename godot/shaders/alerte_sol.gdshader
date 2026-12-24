@@ -10,6 +10,9 @@ uniform float vif = 0.0;          // 1 : c'est le moment de parer
 uniform float taille = 3.0;       // rayon du cercle, ou longueur du couloir
 uniform float large = 1.0;        // demi-largeur du couloir
 uniform bool couloir = false;
+uniform vec3 abris[6];              // (x, z, rayon) depuis le centre : derrière eux, sur « ombre » mètres, rien ne brûle
+uniform int n_abris = 0;
+uniform float ombre = 0.0;
 uniform float trou = 0.0;         // part du rayon laissée libre au milieu (une couronne)
 uniform vec3 centre;
 uniform vec2 sens = vec2(0.0, 1.0);
@@ -32,6 +35,12 @@ void fragment() {
 		r = length(d) / taille;
 		t = atan(d.y, d.x) / 6.2832;
 		if (r > 1.0 || r < trou) discard;
+		for (int i = 0; i < n_abris; i++) {
+			float l = length(abris[i].xy);
+			vec2 u = abris[i].xy / l;
+			float x = dot(d, u);
+			if (x > l && x < l + ombre && abs(dot(d, vec2(-u.y, u.x))) < abris[i].z * x / l) discard;
+		}
 	}
 	m = 0.03 / taille;
 	float limite = smoothstep(1.0 - 0.09 / taille - m, 1.0 - 0.09 / taille, r);

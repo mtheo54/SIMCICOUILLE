@@ -1,6 +1,6 @@
 # ONIRIQUE : l'histoire (validée)
 
-> Ce qui est **déjà dans le jeu** : l'introduction (le mythe : la ville, le Réveil, les rêves tombés, la Nuit blanche), la tournée de Monsieur Lune et son combat. Le reste de l'histoire est validé et reste à construire.
+> Ce qui est **déjà dans le jeu** : l'introduction, la quête principale en seize chapitres (le fil d'or), le combat final contre le Réveil et la Nuit blanche, les trois fins, la tournée de Monsieur Lune, et Monsieur Soleil. Les textes de la quête principale attendent l'avis du créateur.
 
 ## En une phrase
 En bas, une ville a décidé de ne plus jamais dormir. En haut, il y a tous les rêves qu'elle ne fait plus. Et entre les deux, un type gentil essayait de tenir tout seul.
@@ -34,6 +34,16 @@ Aux gens qui avaient peur, il disait : « Donne-la-moi, je la garde jusqu'au mat
 
 Tout ce qui fait peur chez lui a une raison : l'œil sans paupière (il n'a plus dormi), la bouche décousue (il a fini par crier), les clous (il l'a demandé), les petits yeux (chaque personne qu'il a veillée), les statues (ceux qui sont montés le chercher).
 
+## Monsieur Soleil (dans le jeu, secret)
+Le grand frère. Un monsieur très poli, en costume clair, une aiguille de cadran pour canne. Il ne s'est jamais couché, pas une fois, et il en est plutôt fier. La Nuit blanche n'a pas eu besoin d'entrer chez lui : il ne sait pas ce qu'est une nuit.
+
+Dans un coin du village, un vieux cadran solaire sans aiguille à qui il manque quatre heures. Rien ne le signale. Chaque heure a sa devinette, gravée : **l'aube** au plus haut endroit où l'on tienne debout, **midi** au-dessus de l'eau la plus profonde, **le soir** dans le sable, **minuit** devant la porte bleue, pour celui-là seulement qui a endormi Monsieur Lune. L'aiguille redressée, on monte.
+
+Le combat dure une journée : l'aube, le matin, midi, le soir, et une éclipse. C'est le plus dur du jeu. Il ne meurt pas : il se couche. « C'est joli, la nuit. Réveillez-moi demain. » On y gagne le **cœur de Soleil**, un noyau d'arme que personne ne voit à l'atelier avant de l'avoir gagné.
+
+## Le fil d'or (dans le jeu)
+Un fil d'or sort de ta poitrine. C'est lui qu'on suit, par terre, d'un bout à l'autre de l'histoire : Maud, Zélie, Grosh, le Vieux Chêne, le Père Odilon, l'Hydre, Berthe, la descente, Hana, **la chambre où tu dors**, Irène, puis les trois pièces du Réveil (Kaitaï-09, Kokuryū, Tetsuryū), et la machine. On peut partir se promener quand on veut : il attend.
+
 ## Les grands rêves gâtés (proposition)
 Chaque boss d'en haut serait un rêve que quelqu'un a laissé tomber. Le vaincre le rend à la personne, en bas, qu'on peut ensuite retrouver dans la ville.
 
@@ -49,13 +59,13 @@ Chaque boss d'en haut serait un rêve que quelqu'un a laissé tomber. Le vaincre
 | Kaitaï-09 | Un ouvrier qui a démoli son propre quartier | obéir |
 | Tetsuryū | Le premier rêve qu'on a mis en machine | tout optimiser |
 
-## Le déroulé (proposition)
+## Le déroulé
 1. **Le pays qu'on rêve.** Tu arrives, tu aides les gens du marché, tu bats les premiers grands rêves. Des détails clochent : une boulangère qui n'a jamais été petite, un moulin que personne n'a construit.
 2. **La ville qui ne dort pas.** Tu descends. Tu reconnais des visages. Tu trouves un lit avec quelqu'un dedans : **toi**, qui dors.
 3. **La tournée.** Secret, jamais indiqué. Celui qui frappe à la porte bleue apprend la vérité bien avant les autres.
 4. **Le Réveil.** La grande machine, tout en bas. Le vrai boss final : une horloge haute comme un quartier, et la Nuit blanche dedans.
 
-## Trois fins (proposition)
+## Trois fins (dans le jeu)
 - **Éteindre le rêve** : la ville se réveille pour de bon, le monde du dessus s'efface. Les gens du marché viennent te dire au revoir.
 - **Rester endormi** : tu restes en haut. C'est beau. En bas, ton lit prend la poussière.
 - **La vraie fin**, seulement si Monsieur Lune dort : il se réveille reposé, reprend sa lanterne, et cette fois il n'est pas tout seul. La ville réapprend à dormir la nuit, le monde du dessus vit pendant ce temps-là. Dernière image : une deuxième enseigne sur la porte bleue, avec ton nom.

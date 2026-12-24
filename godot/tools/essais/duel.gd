@@ -1,63 +1,70 @@
 extends "base.gd"
-# Les boss de duel (Réveil, Soleil) dans leur arène. PART=reveil|reveil_vues|esquive  BOSS=
-var bon := 0; var faux := 0
-func v(t, k):
-	if k: bon += 1; print("OK   ", t)
-	else: faux += 1; print("FAUX ", t)
-func monter(niv := 26):
-	c.niveaux_spe = [niv, niv]; c.calculer_stats(); c.pv = c.pv_max; c.mana = c.mana_max
-func entrer(id):
-	Arene.entrer(m, id)
-	for k in 200:
-		await att(0.1); m.envers._passer = true
-		if Arene.dedans and not m.envers.occupe and not h.fige: break
-	return Arene.dedans
-func combattre(a):
-	h.global_position = a.centre() + Vector3(0, 0.3, 13); await att(0.3)
-	return a.boss
+# équilibre des classes : un pilote automatique toujours pareil joue chaque duo 40 s contre une bande de quatre monstres sans cesse remplacés.
+# GRANDS=1 : vrais sorts ; TIR=1 : jamais au corps à corps
+# CLASSES=a,b  AVEC=magicien,combattant  NIV=8 (niveau de chaque classe)  SECS=40 ; donne dégâts et vaincus par minute, et vies perdues par minute
+var inflige := 0.0; var recu := 0.0; var morts := 0
+var bilan := {"sorts": 0, "techniques": 0, "coups": 0, "sans_mana": 0, "attend": 0}
 func scenario():
-	var part = OS.get_environment("PART"); monter()
-	print("  vie ", c.pv_max); match part:
-		"reveil": await reveil()
-		"reveil_vues": await reveil_vues(true)
-		"reveil_vues2": await reveil_vues(false)
-func calme(b): b._cri = 0.0; b.action = ""; b.suite.clear(); b._attente = 99.0; b._balayer_menaces()
-func reveil():
-	var t = m.trame; t.n = t._rang("reveil"); var avant = h.global_position
-	var a = await entrer("reveil"); v("on entre au pied du Réveil", a is ArenaReveil and h.cam.current and a.etat == "attente")
-	v("rien ne commence à l'entrée", a.boss.etat == "dort"); await att(0.3); v("on peut renoncer", m.interface.invite.contains("RENONCER"))
-	var b = await combattre(a); v("le combat commence", a.etat == "combat" and b.etat == "combat" and h.face_boss)
-	c.invincible = true; c.pv = c.pv_max
-	for x in ["balancier", "aiguilles", "heures", "engrenages", "sonnerie"]:
-		calme(b); await att(0.3); b._attente = 0.0; b.suite = [x]; var ann = false; var coups = [0]; var f = func(_n): pass
-		var pv0 = c._invuln; var touche = 0; var t0 = 0.0
-		h.global_position = a.centre() + Vector3(0, 0.1, 13)
-		while t0 < 8.0 and (t0 < 0.5 or b.action != ""):
-			await att(0.1); t0 += 0.1; c._invuln = 0.0 if touche == 0 else c._invuln
-			if not Alerte.menaces(h).is_empty(): ann = true
-			if c._sans_coup < 0.11: touche += 1
-			b._attente = 9.0
-		v("%s : annoncé, et touche qui ne bouge pas" % x, ann and touche > 0)
-	calme(b); await att(0.5); c.invincible = false; c.pv = 5.0; h.subir(500.0, Vector3.ZERO, true); await att(2.6)
-	v("tombé : on se relève à l'entrée, boss neuf", a.etat == "attente" and a.essais == 1 and c.pv == c.pv_max and a.boss.pv == a.boss.pv_max and not h.fige and h.global_position.distance_to(a.depart()) < 1.5)
-	b = await combattre(a); c.invincible = true; calme(b); b.lancer("repos"); await att(1.2); var pv = b.pv; b.subir(100.0, Vector3.ZERO, b.milieu()); v("arrêté, il prend davantage", pv - b.pv > 150.0)
-	b.subir(b.pv - b.pv_max * 0.45, Vector3.ZERO, b.milieu()); await att(0.3); v("à mi-vie le balancier casse", b.phase == 0); b.subir(1000.0, Vector3.ZERO); v("intouchable pendant la chute", absf(b.pv - b.pv_max * 0.5) < 1.0)
-	for k in 90: if b.phase != 2: await att(0.1)
-	v("la Nuit blanche se lève", b.phase == 2 and b.corps.visible and b.fiche.nom == "La Nuit blanche")
-	calme(b); h.global_position = a.centre() + Vector3(0, 0.1, 4); await att(0.3); c.invincible = true
-	b._vitesse = 0.0; b.global_position = a.centre(); var g0 = b.garde; var n0 = c.parades_nettes; b.lame(0, 0.5, 6.0, 1.0); await att(0.35); c._invuln = 0.0; c.parer(); await att(0.4); c.parade = false; v("un coup paré net entame sa garde", c.parades_nettes == n0 + 1 and b.garde == g0 + 1)
-	b.garde = 3; await att(1.0); b.global_position = a.centre(); h.global_position = a.centre() + Vector3(0, 0.1, 4); b.lame(0, 0.5, 6.0, 1.0); await att(0.35); c._invuln = 0.0; c.parer(); await att(0.4); c.parade = false; v("la quatrième la brise", b.action == "repos")
-	calme(b); b.pv = b.pv_max * 0.3; b._attente = 0.0; b._derniere = ""; await att(3.0); v("le cadran se remet à tourner", b._cadrans == 1); print("  tempo ", b.tempo)
-	b.subir(b.pv + 10.0, Vector3.ZERO, b.milieu()); await att(0.4); v("elle tombe", b.mort and c.boss_vaincus.has("reveil")); await att(4.5)
-	var f = m.find_children("*", "EcranFin", true, false); f = f if not f.is_empty() else get_tree().root.find_children("*", "EcranFin", true, false)
-	v("on choisit la fin (deux portes, pas trois)", not f.is_empty() and f[0]._portes.size() == 2)
-	f[0].prendre(0); for k in 40: if is_instance_valid(f[0]): f[0]._avancer(); f[0]._avancer(); await get_tree().create_timer(0.12, true, false, true).timeout
-	await att(2.5); v("histoire finie, retour au monde", t.finie() and t.fin == "eteindre" and Arene.dedans == null and not h.fige and h.global_position.distance_to(avant) < 3.0 and h.cam.current and not get_tree().paused)
-func reveil_vues(un):
-	var a = await entrer("reveil"); await att(0.5); await photo("reveil_entree")
-	var b = await combattre(a); c.invincible = true; c.pv = c.pv_max; await att(2.2)
-	if un: for x in [["balancier", 1.0, "1"], ["balancier", 1.45, "2"], ["aiguilles", 2.8, "3"], ["heures", 1.9, "4"], ["engrenages", 1.8, "5"], ["sonnerie", 2.6, "6"], ["repos", 1.5, "7"]]:
-		calme(b); await att(0.4); h.global_position = a.centre() + Vector3(1, 0.1, 15); h.velocity = Vector3.ZERO; h.yaw_cam = 0.0; h.pitch_cam = -0.08; b.suite = [x[0]]; b._attente = 0.0; await att(x[1]); await photo("reveil_" + x[2])
-	calme(b); b.pv = b.pv_max * 0.501; b.subir(200.0, Vector3.ZERO, b.milieu()); await att(1.35); await photo("reveil_8"); await att(1.5); h.global_position = a.centre() + Vector3(1, 0.1, 9); await att(0.5); await photo("reveil_9"); await att(3.0)
-	if not un: for x in [["fente", 0.55, "a"], ["triple", 0.75, "b"], ["triple", 1.95, "c"], ["saut", 0.6, "d"], ["saut", 1.25, "e"], ["lames", 0.95, "f"], ["couronne", 0.75, "g"], ["pluie", 1.6, "h"], ["cadran", 3.2, "i"]]:
-		calme(b); b._elan_d = []; await att(0.3); h.global_position = a.centre() + Vector3(1.5, 0.1, 12); h.velocity = Vector3.ZERO; b.global_position = a.centre() + Vector3(0, 0, 4); h.yaw_cam = 0.0; h.pitch_cam = -0.05; b.suite = [x[0]]; b._attente = 0.0; await att(x[1]); await photo("reveil_" + x[2])
+	m.repaires.process_mode = 4; Qualite.o.difficulte = 1; seed(7)
+	var niv = int(OS.get_environment("NIV")) if OS.has_environment("NIV") else 8; var secs = float(OS.get_environment("SECS")) if OS.has_environment("SECS") else 40.0
+	if OS.has_environment("GRANDS"):                   # des sorts de rang moyen au lieu de ceux du départ
+		c.maitrise.tout_debloque = true; var g = ["Grosse boule de feu", "Cristaux", "Pilier de roche", "Tapis de feu", "Rayon écarlate", "Jugement"]
+		for i in 6: c.grilles[i] = R.grille_de(g[i])
+		c.recompiler()
+	for id in OS.get_environment("CLASSES").split(","):
+		for av in OS.get_environment("AVEC").split(","):
+			var autre = av if av != id else "medecin"
+			for cl in [id, autre]: c.maitrise.sorts[Combat.cle_arme(cl)] = {"niv": clampi(niv / 2 + 1, 1, 10), "xp": 0.0}
+			for rc in c.recettes: c.maitrise.sorts[String(rc.nom)] = {"niv": clampi(niv / 2 + 1, 1, 10), "xp": 0.0}      # autant de métier que pour les armes
+			c.repos.clear()
+			c.duo = [id, autre]; c.niveaux_spe = [niv, niv]; c.talents.jauges.clear(); c.usure.clear(); c.calculer_stats(true); c.recompiler(); c.xp = [0.0, 0.0]
+			for x in get_tree().get_nodes_in_group("monstres"): x.queue_free()
+			place(); await att(0.3); inflige = 0.0; recu = 0.0; morts = 0; var t = 0.0; var bande = []; var k = 0; var garde = 0.0; var esp = 0; var pv = c.pv; var sort_t = 0.0; var tal = 0
+			while t < secs:
+				await get_tree().physics_frame; t += 1.0 / 60.0
+				bande = bande.filter(func(x): return is_instance_valid(x) and not x.mort)
+				while bande.size() < 4:
+					var a = esp * 2.4; var q = h.global_position + Vector3(sin(a), 0, cos(a)) * 11.0
+					var x = m.menaces.apparaitre(["gobelin", "loup", "sanglier", "squelette", "crapaud"][esp % 5], q, niv); esp += 1; x.alerte = true
+					x.touche.connect(func(_c, d): inflige += d); x.vaincu.disconnect(c.ennemi_vaincu); x.vaincu.connect(func(_c): morts += 1); bande.append(x)
+				if c.pv < pv: recu += pv - c.pv
+				if c.pv < c.pv_max * 0.3: c.pv = c.pv_max * 0.7
+				pv = c.pv
+				for i in 2: if int(c.niveaux_spe[i]) != niv: c.niveaux_spe[i] = niv
+				var pres = null; var d = 99.0
+				for x in bande:
+					var e = x.global_position.distance_to(h.global_position)
+					if e < d: d = e; pres = x
+				if pres == null: continue
+				var v = pres.milieu() - h.cam.get_camera_transform().origin; c.vise_force = pres.milieu()
+				var w = pres.global_position - h.global_position; h.yaw_cam = atan2(-w.x, -w.z)
+				# une parade sur deux au bon moment
+				garde -= 1.0 / 60.0
+				var l = Alerte.menaces(h)
+				if garde < -0.6 and not l.is_empty() and l[0][2] < 0.2: k += 1; garde = 0.35 if k % 2 else -0.3; if k % 2: c.parer()
+				if c.parade:
+					if garde <= 0.0: c.parade = false
+					continue
+				if c.talents.pret(id) and d < 9.0 and c.talents.lancer(0): tal += 1
+				sort_t -= 1.0 / 60.0
+				if not c.avec_magie():             # sans magicien : coups, techniques, et il change d'arme quand la sienne se recharge
+					var loin = {"tir": 40.0, "obus": 40.0, "arc": 40.0}.get(c.arme().genre, c.arme().portee + 0.6)
+					if d > loin and w.length() > 1.5: h.velocity += w.normalized() * 1.6
+					if sort_t <= 0.0 and c._coup_t <= 0.0 and d < maxf(loin, 7.0):
+						sort_t = 0.6
+						for q in 6:
+							if c.attente(c.cle_technique(q)) <= 0.0 and c.manque_arme(c.fiche_arme(c.emplacement_arme(q)[0], c.emplacement_arme(q)[1])) == "": c.choisir(q); c.technique(); break
+					if d < loin: c.frapper()
+				elif c.charge < 0.0 and c.incante <= 0.0 and sort_t <= 0.0:      # avec un magicien : le premier sort prêt, sinon la technique, sinon un coup
+					var pret := -1
+					for q in 6:
+						var n = (c.choix + 1 + q) % 6
+						if c.attente(String(c.recettes[n].nom)) <= 0.0 and c.mana >= c.cout_sort(c.recettes[n]): pret = n; break
+					if pret < 0: bilan["sans_mana" if range(6).any(func(q): return c.attente(String(c.recettes[q].nom)) <= 0.0) else "attend"] += 1
+					if pret >= 0: sort_t = 0.35; c.choisir(pret); c.lancer(); bilan.sorts += 1
+					elif d < 7.0 and c.attente(c.cle_technique()) <= 0.0 and c._coup_t <= 0.0: sort_t = 0.6; c.technique(); bilan.techniques += 1
+					elif d < c.arme().portee + 0.6: c.frapper()
+				elif c.charge >= 0.0: c.relacher()
+			c.vise_force = Vector3.INF
+			print("BILAN ", id, " ", autre, " ", bilan, " mana ", int(c.mana), "/", int(c.mana_max), " sorts ", c.recettes.map(func(r): return "%s p%.1f n%d" % [r.nom, r.puissance, c.maitrise.niveau(r.nom)])); for q in bilan: bilan[q] = 0
+			print("DUEL %s %s %d %d %.2f %d %d" % [id, autre, inflige * 60.0 / secs, morts * 60.0 / secs, recu / c.pv_max * 60.0 / secs, c.pv_max, tal])

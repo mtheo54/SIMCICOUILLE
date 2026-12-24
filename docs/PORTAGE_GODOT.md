@@ -553,6 +553,25 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 
 **Réglages de fin de nuit (24/12/2026)** : le magicien est la classe des sorts à distance. Ses petits sorts sont doublés au rang 1 et l'avantage redescend à ×1,3 au rang 5 (`combat.gd`) ; sa Concentration repousse aussi les ennemis proches. Le dôme du médecin soigne davantage et revient plus vite. `tools/essais/duel.gd` compare les classes : à relancer en mêlée, avec `TIR=1`, puis avec `GRANDS=1 TIR=1`, car le classement change du tout au tout selon les sorts. Une gelée de mission qui se divise ajoute ses moitiés à la troupe (`missions.gd`, `renfort`).
 
+## Armes et atelier (`scripts/arene/armes.gd`, `atelier.gd`, `scripts/monde/modele_arme.gd`, `maniement.gd`)
+- `Armes.FAMILLES` (une par classe, cinq formes), `COEURS`, `ARTS` (techniques), `PIECES` ; `Armes.compiler(famille, grille, maîtrise, savant)` rend la fiche. Un cœur marqué `secret` n'apparaît à l'atelier que chez celui qui l'a gagné (`Atelier._connu`).
+- `Combat.avec_magie()` : vrai si le magicien est dans le duo. Sinon les emplacements 1 à 6 sont des armes. Recharges : `Combat.attente(nom)`.
+
+## Histoire principale (`scripts/monde/trame.gd`, `fil_or.gd`, `scripts/ui/ecran_fin.gd`)
+- `Trame.CHAPITRES` : une ligne par chapitre ; `genre` décide de la règle (parler, boss, descendre, lit, reveil, fin). Tout le texte est là. L'état tient en `{n, fin, cadran}` dans la sauvegarde du héros.
+- `Trame.scene(titre, base, plans, phrases)` : une petite scène à la caméra, qu'on peut passer.
+- `FilOr` : le ruban d'or. Il suit les chemins, passe par les portes, contourne murs et troncs, et ne se montre que près du héros. Réglage pour l'éteindre dans les options.
+- `Cadran` : la deuxième quête secrète. Il choisit ses quatre lieux dans chaque monde, toujours là où l'on va à pied (`_a_pied`). **Rien ne doit en parler** : ni carte, ni journal, ni menu, ni mode développeur, ni habitant.
+
+## Boss de duel (`scripts/arene/boss_duel.gd`, `coups.gd`, `acteur.gd`, `scripts/monde/arene_privee.gd`)
+- `Arene.entrer(monde, id)` emmène dans une arène à part, avec son ciel, et ramène au même endroit. On perd : on recommence tout de suite. `ArenaReveil`, `ArenaSoleil`.
+- `BossDuel` : un corps de héros (`Acteur`) qui joue des actions `_a_<nom>`. `_choix(distance)` rend un enchaînement, `lancer(nom)` en joue une. `garde_max` parades nettes appellent `briser()`.
+- `Coups` : les zones annoncées et parables. `Couloir`, `Cercle` (avec trou), `Onde` (se saute), `Balai` (bras qui tournent), `Roule`, `Fournaise` (tout brûle sauf l'ombre des abris).
+- `BossSoleil` : cinq heures (`PHASES`), une vie qui s'arrête à chaque passage, et une retenue (`RETENUE`) : au-delà d'une certaine quantité de dégâts d'affilée il encaisse, sauf garde brisée. Sans elle, un magicien le finissait en 25 secondes.
+- Contrôles : `reveil soleil cadran trame_haut trame_bas`. Images : scène `arenes` (`PART=soleil_vues`, `soleil_vues2`, `reveil_vues`, `cadran_vues`). Film : scène `filmduel` (`PART=fil|armes|reveil|soleil`). Mesurer la difficulté : scène `arenes`, `PART=mesure BOSS=soleil CLASSE=samourai AVEC=combattant NIV=26 PARE=50 HEURE=0 SECS=50` (un pilote qui frappe et pare une fois sur deux, sans jamais esquiver).
+
+**Skate (24/12/2026)** : `Piste.proche` affine la position sur l'axe lissé. Avant, à moins de 10 m/s à l'extérieur d'un virage serré, la planche restait collée sur place.
+
 ## Mode développeur
 Accueil, « MODE DÉVELOPPEUR » : le monde de la partie en cours (ou un nouveau), avec accès à tout. `Partie.dev` est vrai ; `Partie.ecrire` ne fait alors rien,
 la sauvegarde ne change pas d'un octet. Le jeu en ligne n'y est pas proposé. Démarrage direct : `godot --path godot -- --dev`.

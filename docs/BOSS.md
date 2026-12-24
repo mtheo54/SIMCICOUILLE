@@ -1,5 +1,9 @@
 # Boss et armes légendaires
 
+> **Dans le jeu aujourd'hui** (fiches dans `godot/scripts/arene/boss.gd`) : Grosh, Vieux Chêne, Hydre, Gueule-des-sables, Yéti, Kitsune, Kokuryū en haut ; Kaitaï-09 et Tetsuryū en bas ; **le Réveil**, boss final de l'histoire ; et deux boss secrets, Monsieur Lune et Monsieur Soleil. Le reste de ce document est le projet d'origine.
+>
+> Le Réveil et Monsieur Soleil sont des **duels** : ils enchaînent, se rapprochent, disparaissent. Des pastilles sous leur barre de vie comptent les parades nettes (4 pour le Réveil, 6 pour Monsieur Soleil) ; la dernière brise leur garde, et c'est le moment de tout donner.
+
 Chaque biome des Terres profondes a son **boss** et son **arme légendaire**. S'y ajoutent les boss de la Ceinture, de la Bibliothèque infinie et du Noyau, et les armes des easter eggs.
 
 ---

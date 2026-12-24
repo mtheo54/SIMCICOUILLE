@@ -368,7 +368,15 @@ func proche(p: Vector3, depuis := -1.0) -> float:
 			d2 = d
 			j = i
 	var s := (j + clampf((p - pos[j]).dot(avant[j]) / PAS, -0.5 if not ferme or j > 0 else -0.99, 0.5)) * PAS
-	return fposmod(s, longueur) if ferme else clampf(s, 0.0, longueur)
+	# entre deux points, l'extérieur d'un virage a un angle mort où s ne bouge plus (à faible allure, la planche y restait
+	# collée) : on affine sur l'axe lissé
+	var s0 := s
+	for k in 3:
+		var r := repere(s)
+		s = clampf(s + (p - (r[0] as Vector3)).dot(r[1]) * 0.8, s0 - PAS, s0 + PAS)
+		if not ferme:
+			s = clampf(s, 0.0, longueur)
+	return fposmod(s, longueur) if ferme else s
 
 
 ## Vrai si le point p (vu de dessus) est à moins de r mètres de la route

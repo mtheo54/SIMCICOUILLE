@@ -111,14 +111,20 @@ func guider(u):
 	if h.skate.sur and h.skate.etat == "sol": h.skate.cap = lerp_angle(h.skate.cap, atan2(d.x, d.z), 0.25); h.skate.vit = maxf(h.skate.vit, 9.0)
 ## La course entière au pilote automatique ; relève l'heure du départ, puis où l'on voit l'autre à mi-course
 func rouler(u, autre, mi):
-	var dit = {"depart": 0.0, "places": {}, "trace": []}; var t = 0.0; var dep = false
-	while t < 100.0 and not (dep and r.phase != "course"):
+	var dit = {"depart": 0.0, "places": {}, "trace": []}; var t = 0.0; var dep = false; var la = 0.0; var fige = 0.0
+	while t < 180.0 and not (dep and r.phase != "course"):
 		guider(u); await get_tree().physics_frame; t += 1.0 / 60.0
 		if r.phase == "course" and not dep: dep = true; dit.depart = Time.get_unix_time_from_system()
 		if dep: dit.places[r.place] = 1
+		if dep and r.avance > la + 0.5: la = r.avance; fige = 0.0
+		elif dep and r.phase == "course":
+			fige += 1.0 / 60.0
+			if fige > 4.0:
+				fige = -999.0; var q = PhysicsShapeQueryParameters3D.new(); q.shape = SphereShape3D.new(); q.shape.radius = 1.6; q.transform.origin = h.global_position + Vector3.UP; q.exclude = [h.get_rid()]
+				print("  COINCÉ (s %.1f côté %.1f) à %.0f m en %s : %s ; skate %s %s, au sol %s" % [r.s, (e.to_local(h.global_position) - r.piste.repere(r.s)[0]).dot(r.piste.repere(r.s)[2]), r.avance, h.global_position, h.get_world_3d().direct_space_state.intersect_shape(q).map(func(x): return [x.collider.get_parent().get_script().resource_path if x.collider.get_parent().get_script() else x.collider.get_parent().name, x.collider.global_position, x.collider.shape_owner_get_owner(x.collider.shape_find_owner(x.shape)).global_position, x.collider.shape_owner_get_owner(x.collider.shape_find_owner(x.shape)).shape]), h.skate.etat, h.skate.vit, h.skate.sur])
 		if dep and r.phase == "course" and Engine.get_physics_frames() % 6 == 0: dit.trace.append([Time.get_unix_time_from_system(), r.avance, Reseau.course.ou_en_est(autre), r.place])
 		if r.avance > mi and not dit.has("mi"): dit.mi = [r.avance, Reseau.course.avances.get(autre), Time.get_unix_time_from_system()]
-	return dit
+	print("  fin de course : phase %s, avance %.0f / %.0f en %.0f s" % [r.phase, r.avance, r.piste.longueur, t]); return dit
 func h_course(a, autre):
 	await en_bas(); await fil.lire("bas"); await au_depart(); v("on propose la course aux amis", r.invite(e.to_local(h.global_position)).contains("AMIS"))
 	e.agir(); v("sur la grille, on attend", r.phase == "grille" and h.fige and Reseau.course.etat == "appel"); fil.dire("appel")
@@ -221,7 +227,8 @@ func i_serpents(ici):
 		fil.dire(id + "_vu"); v(id + " tombe", await jusque(func(): return not is_instance_valid(b) or b.mort)); fil.dire(id + "_mort"); await att(0.3)
 	await i_fin()
 func i_monde(o):
-	await fil.lire("tire"); c.choisir(0); c.vise_force = h.global_position + Vector3(0, 1, -12); c.lancer(); await fil.lire("tir_vu"); c.vise_force = Vector3.INF
+	# les sorts sont réservés au magicien : il le prend en deuxième classe
+	await fil.lire("tire"); c.duo[1] = "magicien"; c.calculer_stats(true); c.recompiler(); c.mana = c.mana_max; c.choisir(0);c.vise_force = h.global_position + Vector3(0, 1, -12); c.lancer(); await fil.lire("tir_vu"); c.vise_force = Vector3.INF
 	c.niveaux_spe = [8, 8]; m.quetes.accepter(1); v("la quête prise ici vaut pour tous", await jusque(func(): return m.quetes.acceptee(1))); fil.dire("quete", 1)
 	await fil.lire("sanctuaire"); m.sanctuaires[0].reveler(); h.global_position = m.sanctuaires[0].global_position + Vector3(0, 1.2, 0); h.velocity = Vector3.ZERO; fil.dire("devant"); await fil.lire("vague"); v("l'épreuve commence ici aussi", m.sanctuaires[0].etat == "epreuve"); v("avec ses monstres", await jusque(func(): return betes().any(func(x): return x.has_meta("sanctuaire")))); fil.dire("vague_vue")
 	# en bas

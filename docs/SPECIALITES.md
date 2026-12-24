@@ -1,6 +1,6 @@
 # Spécialités
 
-À sa **première connexion**, chaque joueur choisit **deux spécialités différentes** parmi les 13. Ce duo lui donne un **titre** (par exemple Magicien + Scientifique = Technomancien) et un **bonus de duo**.
+À sa **première connexion**, chaque joueur choisit **deux spécialités différentes** parmi les 14. Ce duo lui donne un **titre** (par exemple Magicien + Scientifique = Technomancien) et un **bonus de duo**.
 
 Tout le monde peut conduire, tirer, construire un peu et utiliser des objets magiques ou scientifiques simples. Les spécialités donnent :
 - des **bonus** ;
@@ -35,12 +35,19 @@ Chaque niveau de chaque spécialité ajoute de la vie (PV) et de la mana :
 | Survivaliste | +9 | +3 | |
 | Artiste | +4 | +8 | |
 | Athlète | +8 | +2 | +25 % de vitesse |
+| Samouraï | +7 | +3 | son katana tranche l'air à chaque coup |
 
 - **Vie maximale** = 100 + somme des (PV par niveau × niveau) des deux spécialités, puis le bonus.
 - **Mana maximale** = 40 + somme des (mana par niveau × niveau), puis le bonus ; elle remonte de 4 + 2,5 % du maximum par seconde.
 - **Coût d'un sort** = 8 × niveau^1,25 (8 au niveau 1, 75 au niveau 6, 142 au niveau 10), 30 % de moins si son élément est une affinité.
 - Exemples au niveau 10 + 10 : Magicien + Scientifique (Technomancien) ≈ 170 PV et 375 mana ; Combattant + Athlète (Gladiateur) ≈ 336 PV et 80 mana.
 - L'expérience gagnée en battant des adversaires est partagée entre les deux spécialités ; chaque montée de niveau remplit la vie.
+
+### Sorts et armes (dans le jeu depuis le 24/12/2026)
+- **Les sorts sont réservés au magicien.** Un duo qui a le magicien (en première ou en deuxième classe) lance des sorts ; les autres se battent avec leurs armes, trois par classe, et leurs techniques.
+- Chaque classe a **une famille d'armes qui évolue** en s'en servant, en cinq formes : l'athlète passe des gants de boxe aux gantelets divins, le samouraï du sabre de bois au Tranche-monde.
+- **L'atelier d'armes** marche comme la Forge, avec le noyau au centre : un cœur (l'élément), une technique, puis des pièces autour. Le **scientifique** fabrique des armes légendaires sans parchemin.
+- Sorts, techniques et talents ont tous un **temps de recharge**. Le mode développeur peut l'enlever.
 
 ### Changer de spécialité
 - **Gratuit une fois** pendant la première semaine.

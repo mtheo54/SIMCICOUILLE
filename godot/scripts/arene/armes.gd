@@ -42,6 +42,7 @@ const COEURS := {
 	"prisme": {"nom": "Prisme", "element": "lumiere", "couleur": Color(1.0, 0.88, 0.5), "desc": "Des colonnes de lumière.", "suite": "de lumière"},
 	"pesanteur": {"nom": "Pesanteur", "element": "vide", "couleur": Color(0.58, 0.25, 1.0), "desc": "Le coup fort aspire tout.", "suite": "du vide"},
 	"rubis": {"nom": "Rubis", "element": "sang", "couleur": Color(1.0, 0.1, 0.16), "desc": "Le coup fort te rend de la vie.", "suite": "de sang"},
+	"soleil": {"nom": "Soleil", "element": "lumiere", "couleur": Color(1.0, 0.78, 0.25), "desc": "La lumière, et 20 % de dégâts en plus.", "suite": "du dernier jour", "secret": true},
 }
 const ARTS := {
 	"croissant": {"nom": "Lame d'air", "desc": "Tranche l'air : des croissants filent et traversent tout.", "force": 3.2, "repos": 5.0},
@@ -208,7 +209,7 @@ static func compiler(famille: String, g: Dictionary, maitrise := 1, savant := fa
 	return {
 		"famille": famille, "nom": nom, "forme": forme, "genre": f.genre, "coeur": coeur, "element": COEURS[coeur].element, "couleur": COEURS[coeur].couleur,
 		"art": art, "rang": rang, "legende": legende, "equilibre": equilibre, "pieces": n, "maitrise": maitrise,
-		"degats": float(f.degats) * float(FORCE_FORME[forme]) * (1.2 if coeur == "acier" else 1.0) * (1.0 + 0.14 * k * n.tranchant) * (1.0 + 0.06 * equilibre) * (1.12 if legende else 1.0),
+		"degats": float(f.degats) * float(FORCE_FORME[forme]) * (1.2 if coeur in ["acier", "soleil"] else 1.0) * (1.0 + 0.14 * k * n.tranchant) * (1.0 + 0.06 * equilibre) * (1.12 if legende else 1.0),
 		"portee": float(f.portee) * (1.0 + (0.15 if f.genre in ["lame", "masse", "poings"] else 0.0) * k * n.allonge),
 		"zone": 1.0 + 0.15 * k * n.allonge + (0.25 if legende else 0.0),
 		"duree": float(f.duree) * pow(0.9, k * n.ressort),

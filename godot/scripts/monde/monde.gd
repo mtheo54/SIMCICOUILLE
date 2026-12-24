@@ -1626,7 +1626,7 @@ func _process(dt: float) -> void:
 			_suivre_sol(heros.global_position)
 			_faune(dt)
 			if not envers.occupe:
-				interface.invite = "%s : DESCENDRE" % Touches.nom("agir") if _poste.pret() else (habitants.invite() if tournee.invite() == "" else tournee.invite())
+				interface.invite = "%s : DESCENDRE" % Touches.nom("agir") if _poste.pret() else (tournee.invite() if tournee.invite() != "" else (trame.invite() if trame.invite() != "" else habitants.invite()))
 		_ambiance_musique(dt)
 		hud.text = ""
 		return

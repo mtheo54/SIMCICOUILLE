@@ -59,6 +59,7 @@ var _lit: Node3D
 var _lit_ou := Vector3.INF
 var _remontoir: Node3D
 var _occupe := false
+var cadran: Cadran                       # le deuxième secret
 
 
 func preparer_partie(m: Node, d: Dictionary) -> void:
@@ -69,16 +70,21 @@ func preparer_partie(m: Node, d: Dictionary) -> void:
 	fil = FilOr.new()
 	fil.monde = m
 	add_child(fil)
+	cadran = Cadran.new()
+	add_child(cadran)
+	cadran.preparer(m, d.get("cadran", {}))
 
 
 func etat() -> Dictionary:
-	return {"n": n, "fin": fin}
+	return {"n": n, "fin": fin, "cadran": cadran.etat() if cadran else {}}
 
 
 ## Nouveau monde : les chemins changent
 func preparer() -> void:
 	if fil:
 		fil.oublier()
+	if cadran:
+		cadran.poser()
 
 
 func finie() -> bool:
@@ -263,7 +269,7 @@ func invite() -> String:
 			return "%s : SOULEVER LE VOILE" % Touches.nom("agir") if chapitre().get("genre", "") == "lit" else "%s : SE REGARDER DORMIR" % Touches.nom("agir")
 		"reveil":
 			return "%s : REMONTER LE RÉVEIL" % Touches.nom("agir")
-	return ""
+	return cadran.invite()
 
 
 func agir() -> bool:
@@ -276,7 +282,7 @@ func agir() -> bool:
 		"reveil":
 			entrer_reveil()
 			return true
-	return false
+	return cadran.agir()
 
 
 func entrer_reveil() -> void:

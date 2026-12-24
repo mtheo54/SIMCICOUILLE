@@ -11,10 +11,10 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 - S'inspirer d'un genre, jamais recopier un jeu, un personnage ou un style d'artiste précis.
 
 ## Le jeu en bref
-- Troisième personne, sorts lancés à la main, double classe. Rangs 1 à 8 à la Forge, 9 et 10 par parchemins. Pas de course « ninja ».
+- Troisième personne, double classe parmi quatorze. **Seul un duo avec le magicien lance des sorts** ; les autres ont des armes qui évoluent, à assembler à l'atelier (noyau au centre ; le scientifique fait les légendaires). Tout a un temps de recharge. Rangs 1 à 8 à la Forge, 9 et 10 par parchemins. Pas de course « ninja ».
 - Monde du dessus : médiéval, généré, dessin animé low poly. Monde du dessous : **monde ouvert** futuriste réaliste, sombre, tout en pente, sept quartiers et six biomes où l'on va à gauche comme à droite (jamais une simple descente toute droite), robots dans la nature, atteint par un ascenseur d'immeuble ordinaire. Pas de petites planètes.
 - Boss massifs. Le feu de couleur n'existe que pour l'élément feu ; la boule de feu grossit et change de couleur en chargeant.
-- Un boss est secret (voir `docs/HISTOIRE.md`) : ne jamais le montrer dans l'intro, les menus ou le pourcentage de complétion.
+- Deux boss sont secrets (Monsieur Lune et Monsieur Soleil, voir `docs/HISTOIRE.md`) : ne jamais les montrer dans l'intro, les menus ou le pourcentage de complétion.
 - Mini-jeux à étoiles dans la ville du dessous : chaque défi réussi donne une étoile. Deux circuits de skate, « La Vrille » et « Le Tour des Toits », qui passent entre les immeubles, avec courses contre trois adversaires. Pas de skatepark dans la ville du dessous (abandonné par le créateur). Courses entre amis en ligne, départ commun (`reseau/course_amis.gd`).
 - Jeu en ligne : on rejoint le monde de celui qui héberge, par Steam (module installé à part, numéro d'essai 480 en attendant celui d'Onirique) ou par adresse IP. Lire « Jeu en ligne » dans `docs/PORTAGE_GODOT.md` avant de toucher à un monstre, un sort ou une pause.
 - Tout le jeu se joue aussi à la manette.
@@ -41,11 +41,12 @@ La version refaite sur sa carte graphique (1920 × 864) attend son avis.
 **Tout se fait sur l'ordinateur du créateur : la session en ligne est à l'arrêt.** Ne rien télécharger sur le disque système (C:), tout va sur D:.
 
 ## Mode développeur
-Accueil, « MODE DÉVELOPPEUR » : F2 panneau, F3 voler, F1 caméra libre. Accès à tout, sauvegarde jamais modifiée. Ne pas y faire figurer le boss secret.
+Accueil, « MODE DÉVELOPPEUR » : F2 panneau, F3 voler, F1 caméra libre. Accès à tout, sauvegarde jamais modifiée. Ne pas y faire figurer les boss secrets.
 Voir « Mode développeur » dans `docs/PORTAGE_GODOT.md`.
 
 ## Ensuite (décidé par le créateur le 23/12/2026)
 1. Il teste le jeu lui-même en mode développeur : ville du dessous ouverte, combats, réactions des créatures. Corriger ce qu'il relève.
 2. PNJ, missions, renommée, talents de classe, difficultés et élites : faits dans la nuit du 24/12/2026, en attente de son avis. Textes dans `godot/scripts/monde/paroles.gd`.
-3. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
+3. Demandé le 24/12/2026 au matin, fait dans la journée, en attente de son avis : recharges, sorts réservés au magicien, atelier d'armes, samouraï, quête principale avec fil d'or, combat final contre le Réveil, trois fins, quête secrète et Monsieur Soleil. **Il veut reparler des classes et des sorts.**
+4. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
 Pas de nouveaux essais du multijoueur sauf demande de sa part.

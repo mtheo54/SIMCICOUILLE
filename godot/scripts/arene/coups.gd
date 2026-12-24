@@ -314,3 +314,35 @@ class Roule extends Coup:
 			if modele:
 				modele.visible = false
 			effacer()
+
+
+## Tout le sol brûle, sauf derrière les abris ([position, rayon]) : l'ombre portée par une lumière au centre
+class Fournaise extends Cercle:
+	const OMBRE := 9.0                     # longueur de l'ombre
+	var abris: Array = []
+
+	func _peindre() -> void:
+		super()
+		haut = 99.0
+		var l := PackedVector3Array()
+		for a in abris:
+			var p := (a[0] as Vector3) - global_position
+			l.append(Vector3(p.x, p.z, float(a[1])))
+		l.resize(6)
+		var m: ShaderMaterial = _peints[0][1]
+		m.set_shader_parameter("abris", l)
+		m.set_shader_parameter("n_abris", abris.size())
+		m.set_shader_parameter("ombre", OMBRE)
+
+	func a_l_abri(p: Vector3) -> bool:
+		var e := (p - global_position).slide(Vector3.UP)
+		for a in abris:
+			var c := ((a[0] as Vector3) - global_position).slide(Vector3.UP)
+			var u := c.normalized()
+			var x := e.dot(u) - c.length()
+			if x > 0.0 and x < OMBRE and absf(e.dot(u.cross(Vector3.UP))) < float(a[1]) * (e.dot(u) / c.length()) + 0.15:
+				return true
+		return false
+
+	func dessus(h: Node3D) -> bool:
+		return super(h) and not a_l_abri(h.global_position)

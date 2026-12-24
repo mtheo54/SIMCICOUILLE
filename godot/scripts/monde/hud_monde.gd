@@ -564,7 +564,7 @@ func _barre_boss(vp: Vector2, b: Boss) -> void:
 	if b is BossLune and (b as BossLune).berce > 0.0:
 		Decoupe.etiquette(self, Vector2(w * 0.5, 62), "IL S'ASSOUPIT : FRAPPE !", 26, NOIR, OR, 0.5, 58, _pas)
 	if b is BossDuel:                        # sa garde : une pastille s'éteint à chaque parade nette
-		for i in BossDuel.GARDE:
+		for i in (b as BossDuel).garde_max:
 			var o := Vector2(w - 14 - i * 26, 60)
 			var plein := i >= (b as BossDuel).garde
 			draw_colored_polygon(PackedVector2Array([o + Vector2(0, -11), o + Vector2(11, 0), o + Vector2(0, 11), o + Vector2(-11, 0)]), NOIR)
