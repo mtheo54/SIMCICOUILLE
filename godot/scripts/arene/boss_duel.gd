@@ -25,6 +25,9 @@ var _seau := 0.0                         # dégâts récents, qui s'écoulent (v
 var _brut := 0.0
 var _y := 0.0
 var _y_su := false
+var esquives := 0                        # ses propres coups qui l'ont blessé
+var _dash_vu := 9.0                      # secondes depuis la dernière esquive du héros
+var _retour_r := 0.0
 var _absent := false                     # disparu un instant : on ne peut pas le toucher
 
 
@@ -69,6 +72,10 @@ func _eclat() -> Color:
 # ---------------------------------------------------------------- donner et prendre des coups
 
 func frapper(k: float, d: Vector3) -> void:
+	_porter(k, d)
+
+
+func _porter(k: float, d: Vector3) -> void:
 	var j := victime()
 	if j == null or mort:
 		return
@@ -84,9 +91,54 @@ func etre_pare() -> void:
 	pass
 
 
-## Un de ses coups vient de tomber à côté du héros
-func esquivee(_h: Node3D, _p: Vector3) -> void:
+## Part de sa vie que lui coûte un de ses coups, esquivé au dernier moment (0 : rien)
+func retour() -> float:
+	return 0.0
+
+
+## Il change de partie : rien ne l'atteint
+func protege() -> bool:
+	return false
+
+
+## Un de ses coups vient de tomber à côté du héros : si c'était de justesse, il se blesse avec
+func esquivee(h: Node3D, p: Vector3) -> void:
+	if retour() <= 0.0 or h != joueur or _dash_vu > 0.5 or _retour_r > 0.0 or (h.global_position - p).slide(Vector3.UP).length() > 16.0:
+		return
+	_retour_r = 0.3
+	if magie:
+		magie.faisceau(h.global_position + Vector3.UP, milieu(), 0.35, _eclat(), 0.3)
+	se_blesser(retour())
+
+
+func se_blesser(part: float) -> void:
+	if mort or etat != "combat" or protege():
+		return
+	esquives += 1
+	pv = maxf(pv - pv_max * part, 1.0)
+	_coup = 0.2
+	Vfx.nombre(get_parent(), milieu() + Vector3.UP * 2.0, pv_max * part, Color(1.0, 0.75, 0.3))
+	Vfx.onde(get_parent(), milieu(), _eclat(), 4.5, 0.25)
+	Vfx.gerbe(get_parent(), milieu(), "etincelles", 24, 1.4)
+	Bruits.jouer(self, "metal", milieu(), 1.6, 4.0)
+	_voir_la_vie()
+
+
+## Sa vie a baissé : faut-il changer de partie ?
+func _voir_la_vie() -> void:
 	pass
+
+
+## Un boss final : un grand coup laisse à peine debout (en Cauchemar il tue), le reste fait très mal aussi
+func _frapper_fort(k: float, d: Vector3) -> void:
+	if joueur is Heros and (joueur as Heros).intouchable():      # il est passé au travers, sur l'élan
+		_dash_vu = 0.0
+		esquivee(joueur, joueur.global_position)
+		return
+	var avant := _degats
+	_degats = _cruaute(k)
+	_porter(k, d)
+	_degats = avant
 
 
 func etre_paree() -> void:
@@ -254,6 +306,8 @@ func _sommeil(_dt: float) -> void:
 
 
 func _deplacer(dt: float) -> void:
+	_retour_r -= dt
+	_dash_vu = 0.0 if joueur is Heros and (joueur as Heros).intouchable() else _dash_vu + dt
 	_seau = maxf(_seau - debit() * dt, 0.0)
 	var c := Arene.courant() * dt
 	var p := global_position + c

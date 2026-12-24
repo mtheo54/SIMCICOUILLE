@@ -367,8 +367,16 @@ class Tir extends Node3D:
 			Danger.tireur = null
 			if not _renvoye:
 				_finir()
-		elif vie <= 0.0 or global_position.y < Danger.sol(global_position.x, global_position.z) + taille * 0.5:
+		elif vie <= 0.0 or _au_sol():
 			_finir()
+
+	## Au ras du sol ? L'écaille d'un dragon géant ne s'écrase que sur le sol où l'on se bat : lui aussi compte comme un sol
+	## quand il passe au-dessus d'elle, et renvoyée, elle le suit jusque sous l'île
+	func _au_sol() -> bool:
+		var s := Danger.sol(global_position.x, global_position.z) + taille * 0.5
+		if global_position.y >= s:
+			return false
+		return part <= 0.0 or (not _renvoye and is_instance_valid(joueur) and s < joueur.global_position.y + 4.0)
 
 	func _finir() -> void:
 		set_physics_process(false)

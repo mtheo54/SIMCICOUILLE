@@ -163,7 +163,7 @@ func _physics_process(_dt: float) -> void:
 	_n += 1
 	if _n == 6:
 		_installer()
-	if not _bas_pret and monde.en_bas and monde.envers.construit and not monde.envers.occupe and _n > 6:
+	if not _bas_pret and monde.en_bas and monde.envers.construit and not monde.envers.occupe and Arene.dedans == null and _n > 6:
 		_bas_pret = true
 		_installer_bas()
 

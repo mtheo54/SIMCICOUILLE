@@ -13,13 +13,21 @@
 > | Yéti | La boule à neige |
 > | Kitsune | Le bal des neuf feux |
 > | Kokuryū | Une île-sanctuaire en plein ciel, où il nous emporte ; puis l'orage sous la lune rouge ; puis son propre dos |
-> | Kaitaï-09 | Le chantier sans fond |
-> | Tetsuryū | Le toit d'une tour, où il nous dépose par le col ; puis son dos, sous une ville à l'envers |
+> | Kaitaï-09 | Un chantier, en pleine ville du dessous : la vraie, avec tout ce qui y vit autour |
+> | Tetsuryū | Le toit d'une vraie tour de la ville, où il nous dépose par le col |
 > | Le Réveil, Monsieur Lune, Monsieur Soleil | La leur |
 >
-> **Les deux dragons** mesurent plus d'un kilomètre. On monte dessus en marchant quand ils accostent. Leur peau brûle et boit la vie, de plus en plus vite ; il faut casser les grosses écailles qui poussent sur leur dos : chacune rend de la vie et leur en arrache un bon morceau.
+> **Tomber de l'arène coûte la moitié de la vie** (sans jamais tuer), partout.
 >
-> Le Réveil et Monsieur Soleil sont des **duels** : ils enchaînent, se rapprochent, disparaissent. Des pastilles sous leur barre de vie comptent les parades nettes (4 pour le Réveil, 6 pour Monsieur Soleil) ; la dernière brise leur garde, et c'est le moment de tout donner.
+> **Les deux dragons** mesurent plus d'un kilomètre et filent. Un bouclier les protège : il faut monter sur leur dos et casser deux verrous. Le dragon nous rejette alors sur l'arène, et c'est le duel de loin : il zigzague de haut en bas et de droite à gauche, crache, envoie des écailles à sa taille. Au bout d'un moment le bouclier revient. Tetsuryū, lui, ouvre des failles et change d'endroit ; on ne peut monter dessus, au grappin, que lorsqu'il s'épuise, environ une fois par minute. Leur peau brûle et boit la vie.
+>
+> **Monsieur Soleil** : cinq parties et quinze tableaux. L'aube sur le cadran ; midi sur l'Avenue qui défile devant un mur de lumière, puis de toit en toit, puis dans les galeries ; le soir en îles ; la nuit dans la Tour à escalader avant la lumière qui monte ; minuit. Ses propres coups, esquivés au dernier moment, le blessent.
+>
+> **Monsieur Lune** : un combat calme. Deux ou trois gestes lents, puis il vient poser son menton au bord du cratère : c'est là qu'on le frappe. Le reste du temps il a la peau dure, et le frapper ne fait que l'énerver.
+>
+> **Le Réveil** : d'abord le balancier (une barre sur cinq), puis **la Nuit blanche**, aussi dure que Monsieur Soleil, en quatre parties. Le cadran s'abîme : entier, puis les heures tombent une à une, puis des îles à toutes les hauteurs, puis les heures en orbite, et à la fin un dernier carré. Elle passe par des failles, fend le sol, change de place quand tu clignes des yeux, et fait sonner minuit (tout y passe, sauf un rond de lumière). Quand elle charge, l'esquiver au tout dernier moment la fait tomber dans sa propre faille.
+>
+> Les boss finaux sont des **duels** : des pastilles sous leur barre de vie comptent les parades nettes (4 pour le balancier, 6 pour la Nuit blanche, 8 pour Monsieur Soleil) ; la dernière brise leur garde, et c'est le moment de tout donner. Un grand coup laisse à peine debout ; en Cauchemar, il tue.
 
 Chaque biome des Terres profondes a son **boss** et son **arme légendaire**. S'y ajoutent les boss de la Ceinture, de la Bibliothèque infinie et du Noyau, et les armes des easter eggs.
 

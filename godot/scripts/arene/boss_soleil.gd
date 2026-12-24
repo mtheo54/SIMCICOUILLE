@@ -53,11 +53,8 @@ var _coup_vu := 0.0
 var _art_vu := ""
 var _incante_vu := 0.0
 var _contre_t := 0.0                     # à contre-jour : tes coups le traversent, les siens se retournent contre lui
-var _dash_vu := 9.0                      # secondes depuis la dernière esquive du héros
-var _retour_r := 0.0
 var _depuis_contre := 0
 var _noirs: Array = []                   # ses soleils noirs, qui suivent le héros
-var esquives := 0
 var _disque: MeshInstance3D
 var _doubles: Array = []                 # ses reflets : [acteur, matière du visage, position, cap, geste]
 var pares := 0
@@ -196,11 +193,11 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	if mort:
 		return
 	_dissiper()
-	_voir_l_heure()
+	_voir_la_vie()
 
 
 ## Sa vie a baissé : est-il temps de changer de tableau, ou de partie ?
-func _voir_l_heure() -> void:
+func _voir_la_vie() -> void:
 	var k := pv / pv_max
 	if heure < 4 and k <= PART * (4 - heure):
 		pv = pv_max * PART * (4 - heure)
@@ -277,8 +274,6 @@ func _surveiller(dt: float) -> void:
 	_riposte_r -= dt
 	_ouvert_t = maxf(_ouvert_t - dt, 0.0)
 	_contre_t = maxf(_contre_t - dt, 0.0)
-	_retour_r -= dt
-	_dash_vu = 0.0 if joueur is Heros and (joueur as Heros).intouchable() else _dash_vu + dt
 	if _avale_t > 0.0:
 		_avale_t -= dt
 		if _avale_t <= 0.0:
@@ -445,39 +440,16 @@ func briser() -> void:
 
 
 ## Un de ses coups se retourne contre lui : ça ne passe pas par le compte-gouttes, c'est ta réussite
-func se_blesser(part: float) -> void:
-	if mort or etat != "combat" or _passage_t > 0.0:
-		return
-	esquives += 1
-	pv = maxf(pv - pv_max * part, 1.0)
-	_coup = 0.2
-	Vfx.nombre(get_parent(), milieu() + Vector3.UP * 2.0, pv_max * part, Color(1.0, 0.75, 0.3))
-	Vfx.onde(get_parent(), milieu(), OR, 4.5, 0.25)
-	Vfx.gerbe(get_parent(), milieu(), "etincelles", 24, 1.4)
-	Bruits.jouer(self, "metal", milieu(), 1.6, 4.0)
-	_voir_l_heure()
+func retour() -> float:
+	return RETOUR * (1.0 if _contre_t > 0.0 else 0.5)
 
 
-## Esquivé de justesse : la lumière le traverse, lui
-func esquivee(h: Node3D, p: Vector3) -> void:
-	if h != joueur or _dash_vu > 0.5 or _retour_r > 0.0 or (h.global_position - p).slide(Vector3.UP).length() > 16.0:
-		return
-	_retour_r = 0.3
-	if magie:
-		magie.faisceau(h.global_position + Vector3.UP, milieu(), 0.35, OR, 0.3)
-	se_blesser(RETOUR * (1.0 if _contre_t > 0.0 else 0.5))
+func protege() -> bool:
+	return _passage_t > 0.0
 
 
-## Un grand coup laisse à peine debout ; en Cauchemar, il tue. Le reste fait très mal aussi.
 func frapper(k: float, d: Vector3) -> void:
-	var avant := _degats
-	if joueur is Heros and (joueur as Heros).intouchable():      # il est passé au travers, sur l'élan
-		_dash_vu = 0.0
-		esquivee(joueur, joueur.global_position)
-		return
-	_degats = _cruaute(k)
-	super(k, d)
-	_degats = avant
+	_frapper_fort(k, d)
 
 
 # ---------------------------------------------------------------- choisir

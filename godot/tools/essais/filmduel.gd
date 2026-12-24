@@ -16,7 +16,9 @@ func piloter(b, coups):
 	if c.parade:
 		if garde <= 0.0: c.parade = false
 		return
-	if d > c.arme().portee + 1.0: h.velocity += w.normalized() * 2.2
+	var so = Arene.dedans.sol_ if Arene.dedans else null; var ferme = so == null or so.sous(h.global_position + w.normalized() * 1.2 + Vector3.UP) != null
+	if not ferme and h.is_on_floor(): h.velocity.x *= 0.2; h.velocity.z *= 0.2
+	if d > c.arme().portee + 1.0 and ferme: h.velocity += w.normalized() * 2.2
 	if not coups: return
 	if st <= 0.0 and d < 9.0 and c.attente(c.cle_technique()) <= 0.0: st = 1.3; c.technique(); tour += 1; c.choisir(tour % 6); return
 	if d < c.arme().portee + 1.0: c.frapper()
@@ -76,6 +78,44 @@ func scenario():
 					if is_instance_valid(x) and not x.mort and x.global_position.distance_to(h.global_position) < mieux: mieux = x.global_position.distance_to(h.global_position); pr = x
 				if pr: var w = pr.global_position - h.global_position; h.yaw_cam = lerp_angle(h.yaw_cam, atan2(-w.x, -w.z), 0.08); h.force_entree = Vector2(0, 1) if w.length() > 5.0 else Vector2.ZERO; c.vise_force = pr.global_position; if w.length() < 7.0: c.frapper()
 				h.pitch_cam = -0.14; await image()
+		"nuit":                                # les quatre parties de la Nuit blanche, puis le dernier carré
+			equiper("samourai", "combattant", 24); var a = await entrer("reveil"); var b = await combattre(a)
+			for x in [[1, ["failles", "piege"]], [2, ["tranche", "clin"]], [3, ["minuit", "failles"]], [4, ["failles", "clin"]]]:
+				b.reprendre_a(x[0]); await att(2.6); h.global_position = a.centre() + Vector3(0, 0.3, 6); h.velocity = Vector3.ZERO; b.suite = x[1]; b.action = ""; b._attente = 0.2; await film(8.0, b)
+			b._dernier_carre(); await film(7.0, b)
+		"soleil5":                             # l'Avenue, les toits, la Tour, le ciel à l'envers, minuit
+			c.boss_vaincus.lune = 1; equiper("samourai", "combattant"); var a = await entrer("soleil"); var b = await combattre(a)
+			for x in [[3, 8.0], [4, 6.0], [9, 9.0], [11, 5.0], [13, 6.0]]:
+				b._elan_d = []; b._dissiper(); b.pv = b.pv_max * (1.0 - x[0] / 15.0) - 1.0; b._changer(x[0]); await att(2.4); b._attente = 0.2
+				if x[0] == 9: await grimper(a, b, x[1]); continue
+				h.global_position = a._refuge(h.global_position) if x[0] in [3, 4] else a.centre() + Vector3(0, 0.4, 8); h.velocity = Vector3.ZERO; await film(x[1], b)
+		"lune":                                # il s'agite, puis il se pose
+			equiper("samourai", "combattant"); var e = m.envers; c.boss_vaincus.clear(); e.entrer(); e.arriver(e.cab_depart); await att(0.2); e.rondes.actif = false; m.tournee.n = 5; m.tournee._donner(4); e.lune.progres = e.progres(); e.entrer_face(); await att(8.2)
+			var b = e.rondes.boss.get("lune"); b._attente = 99.0; var o = b.maison
+			for x in [["mains", 5.0], ["maree", 5.0], ["pose", 10.0]]:
+				b.action = ""; var w = (b._pos - o).slide(Vector3.UP).normalized(); h.global_position = Danger.au_sol(o + w * (6.0 if x[0] != "pose" else 24.0)) + Vector3.UP * 0.2; b._pose_pv = b.pv; b._poses = 1; b._commencer(x[0], BossLune.DUREE[x[0]])
+				for i in int(x[1] * 30):
+					await get_tree().process_frame; w = (b._pos - h.global_position).slide(Vector3.UP).normalized(); h.yaw_cam = lerp_angle(h.yaw_cam, atan2(-w.x, -w.z), 0.1); h.pitch_cam = 0.16; b._attente = 99.0; c.vise_force = b.point_proche(h.global_position)
+					if x[0] == "pose" and b._coince: c.frapper(); if h.global_position.distance_to(b.point_proche(h.global_position)) > 4.0: h.velocity += w * 1.4
+					await image()
+		"duel":                                # BOSS=ryu|dragon : sur le dos, les verrous, projeté, puis le duel de loin
+			var id = OS.get_environment("BOSS"); equiper("magicien", "combattant"); var a = await entrer(id); var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4)
+			var suis = func(q, k): h.yaw_cam = lerp_angle(h.yaw_cam, atan2(h.global_position.x - q.x, h.global_position.z - q.z), k); h.pitch_cam = lerpf(h.pitch_cam, 0.12, k)
+			if id == "dragon":
+				b._nouvelle("ronde"); b._saut_t = 0.4
+				for i in 130: await get_tree().process_frame; suis.call(b._tete_p, 0.12); await image()
+				b._saut_t = 99.0; b._nouvelle("bout")
+			else: b._nouvelle("approche")
+			await regler(a, func(): return b.action == "pose", 25.0); h.global_position = b.dos(9.0, 0.0, 1.0); await att(0.5); h.yaw_cam = atan2(-b._repere(b._c, 9.0).basis.z.x, -b._repere(b._c, 9.0).basis.z.z) + PI; b._dos_t = 99.0
+			await regler(a, func(): return b.action == "vol", 8.0); await film(3.0); b.ecailles[0].subir(1e6, Vector3.ZERO); await film(0.7); b.ecailles[1].subir(1e6, Vector3.ZERO); await film(2.6); await regler(a, func(): return not b.en_l_air(), 5.0)
+			b._ordre = ["ecaille", "ecaille", "flammes" if id == "ryu" else "failles"]
+			for i in 330:
+				await get_tree().process_frame; b.nu_t = 20.0; suis.call(b.point_proche(h.global_position), 0.14); c.vise_force = b.point_proche(h.global_position); c.mana = c.mana_max
+				if c.charge >= 0.0: c.relacher()
+				elif i % 16 == 0: c.choisir([0, 2, 4][(i / 16) % 3]); c.lancer()
+				await image()
+		"chantier":
+			equiper("samourai", "combattant"); var a = await entrer("colosse"); var b = a.boss; h.global_position = a.centre() + Vector3(0, 1.5, 22); await att(1.0); await film(5.0, b); b.pv = b.pv_max * 0.6; await film(6.0, b); b.pv = b.pv_max * 0.3; await film(5.0, b)
 		"soleil":
 			c.boss_vaincus.lune = 1; equiper("samourai", "combattant"); Arene.entrer(m, "soleil"); var k = 0
 			while (Arene.dedans == null or m.envers.occupe or h.fige) and k < 1100:
@@ -84,3 +124,16 @@ func scenario():
 			var a = Arene.dedans; var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.4, 12); await film(6.0, b)
 			for i in [1, 2, 3]: b.reprendre_a(i); await film(9.0, b)
 	get_tree().quit()
+func grimper(a, b, dur):                # de plaque en plaque, comme le contrôle « grimpe »
+	var so = a.sol_.solides().filter(func(q): return q.n.global_position.y - a.centre().y > 2.0); so.sort_custom(func(x, y): return x.n.global_position.y < y.n.global_position.y)
+	h.global_position = so[0].n.global_position + Vector3.UP * 0.4; h.velocity = Vector3.ZERO; a._course = 4.0; var but = null; var t0 = 0
+	for k in int(dur * 60):
+		await get_tree().physics_frame; var y = h.global_position.y
+		if but == null or not but.solide() or (h.is_on_floor() and y > but.n.global_position.y - 0.4 and (but.n.global_position - h.global_position).slide(Vector3.UP).length() < 4.0) or k - t0 > 150:
+			var l = a.sol_.solides().filter(func(q): return q.n.global_position.y > y + 0.9 and q.n.global_position.y < y + 4.2); l.sort_custom(func(p, q): return p.n.global_position.distance_to(h.global_position) < q.n.global_position.distance_to(h.global_position)); but = l[0] if l.size() else null; t0 = k
+		if but:
+			var e = (but.n.global_position - h.global_position).slide(Vector3.UP); var d = e.normalized() * minf(e.length() * 4.0, 11.0); h.velocity.x = d.x; h.velocity.z = d.z; if e.length() > 1.0: h.yaw_cam = lerp_angle(h.yaw_cam, atan2(-e.x, -e.z), 0.05)
+			var ss = a.sol_.sous(h.global_position + d * 0.12 + Vector3.UP * 0.3); h.pitch_cam = 0.02
+			if h.is_on_floor(): if ss == null or ss.n.global_position.y < y - 1.0: h._tampon = 0.1
+			elif h.velocity.y < 2.0 and y < but.n.global_position.y + 0.5: h._tampon = 0.1
+		if k % 2 == 0: await image()

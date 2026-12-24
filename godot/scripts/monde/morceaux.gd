@@ -226,7 +226,7 @@ func proche(p: Vector3) -> Morceau:
 	var best: Morceau = null
 	var d := INF
 	for m in l:
-		if m.etat == "la" and m.la:
+		if m.etat == "la" and m.la and m.chute < 1.0:      # pas celui qui remonte encore de la brume
 			var e := (m.n.global_position - p).slide(Vector3.UP).length() - m.r * 0.6
 			if e < d:
 				d = e

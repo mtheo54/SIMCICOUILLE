@@ -22,7 +22,11 @@ var ile := Vector3.ZERO                  # centre du dessus de l'île
 var bord := 28.0                         # son rayon
 var cote := Vector3.RIGHT                # de quel côté il se range
 var haut_piste := 0.4                    # hauteur de son dos au-dessus de l'île quand il se range
-var porte_h := false                     # le héros est sur son dos
+var porte_h := false:                    # le héros est sur son dos : plus rien d'autre ne l'arrête (il frôle les gratte-ciel)
+	set(x):
+		porte_h = x
+		if joueur is Heros:
+			(joueur as Heros).collision_mask = COUCHE if x else 1
 var bouclier := true
 var nu_t := 0.0                          # secondes de duel restantes
 var _duel_t := 0.0
@@ -313,11 +317,13 @@ func _ligne(u: float) -> PackedVector3Array:
 	return _c if u < _coupe else _q
 
 
-## [anneau, distance à l'axe] du corps au plus près de p
-func _pres(p: Vector3) -> Array:
+## [anneau, distance à l'axe] du corps au plus près de p ; « autour » : seulement près de cet anneau
+func _pres(p: Vector3, autour := -1.0) -> Array:
 	var best := INF
 	var bu := 0.0
 	for i in N - 1:
+		if autour >= 0.0 and absf(i + 0.5 - autour) > 2.0:
+			continue
 		var l := _ligne(i + 0.5)
 		var a := l[i]
 		var ab := l[i + 1] - a
@@ -703,10 +709,10 @@ func _transporter() -> void:
 	if h == null:
 		return
 	if porte_h:
-		var t := _repere(_c, _u)
+		var t := _repere(_ligne(_u), _u)
 		var p := t * _local
 		var b0 := _repere(_c0, _u).basis
-		var lacet := wrapf(atan2(t.basis.z.x, t.basis.z.z) - atan2(b0.z.x, b0.z.z), -PI, PI)
+		var lacet := wrapf(atan2(t.basis.z.x, t.basis.z.z) - atan2(b0.z.x, b0.z.z), -PI, PI) if _u < _coupe else 0.0
 		var d := p - h.global_position
 		if d.length() < 60.0:
 			h.global_position = p
@@ -726,14 +732,19 @@ func _transporter() -> void:
 	_collees = _collees.filter(func(z: Array) -> bool: return is_instance_valid(z[0]))
 
 
+func _exit_tree() -> void:
+	porte_h = false                          # il s'en va avec le héros sur le dos : la ville l'arrête de nouveau
+
+
 ## Est-il sur le dos ? À quel endroit ? (après son propre mouvement)
 func _sentir(dt: float) -> void:
 	var h := joueur as Heros
 	if h == null or etat == "dort" or h.fige or not _volee.is_empty():
 		return
-	var q: Array = _pres(h.global_position)
+	# déjà dessus : on y reste, même si sa queue ressort d'une faille juste à côté
+	var q: Array = _pres(h.global_position, _u if porte_h else -1.0)
 	var haut_ := float(q[1]) - _rayon_en(q[0])
-	var t := _repere(_c, q[0])
+	var t := _repere(_ligne(q[0]), q[0])
 	var dessus := (h.global_position - t.origin).normalized().dot(Vector3.UP) > 0.45
 	var touche_ := haut_ < 1.0 and dessus and h.is_on_floor()
 	var avant := porte_h
@@ -768,7 +779,7 @@ func _sentir(dt: float) -> void:
 		return
 	var v := co.pv_max * DRAIN * 0.25 * (1.0 + minf(_brule / 14.0, 1.4))
 	co.pv = maxf(co.pv - v, 0.0)
-	co._sans_coup = 0.0
+	co._sans_coup = minf(co._sans_coup, 0.3)      # pas un vrai coup : « secoue » n'éjecte que s'il a touché
 	pv = minf(pv + v * 1.5, pv_max)
 	Vfx.gerbe(get_parent(), ou + Vector3.UP * 0.2, "magie", 5, 0.8, fiche.couleur)
 	if co.pv <= 0.0:
@@ -946,6 +957,14 @@ func _agir(dt: float) -> void:
 		_attaquer_le_dos(dt)
 
 
+## Tout son corps est loin de l'île : il peut ressortir d'une faille le long du bord sans que sa queue y traîne encore
+func _degage() -> bool:
+	for p in _c:
+		if (p - ile).length() < 130.0:
+			return false
+	return true
+
+
 ## Il tourne autour de l'île (le héros sur le dos ou non)
 func _tourner(dt: float, _h: Vector3) -> void:
 	var o := _tete_p - ile
@@ -960,13 +979,15 @@ func _tourner(dt: float, _h: Vector3) -> void:
 		if porte_h:
 			_nouvelle("vol")
 			return
+		if espece != "ryu" and _js < 0 and _at < 12.0 and (_demande or _fatigue > 36.0 and _sauts >= 3) and not _degage():
+			return                           # à bout : il s'éloigne d'abord
 		if _at > (1.0 if fureur else 1.7) and _passage.is_empty():
 			if espece == "ryu" and (_demande or _suite >= 2):
 				_suite = 0
 				_demande = false
 				_nouvelle("approche")
 				return
-			if espece != "ryu" and (_demande or _fatigue > 36.0 and _sauts >= 3) and _js < 0:
+			if espece != "ryu" and (_demande or _fatigue > 36.0 and _sauts >= 3) and _js < 0 and (_degage() or _at > 12.0):
 				_demande = false
 				_nouvelle("bout")
 				return

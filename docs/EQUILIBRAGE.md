@@ -132,17 +132,16 @@ Un pilote automatique frappe sans arrêt, pare une attaque sur deux et n'esquive
 |---|---|---|---|
 | Le Réveil | Samouraï (20 + 20) | 2,9 min | 2,4 |
 
-**Monsieur Soleil, version longue** : le combat entier, estimé à partir de sa perte de vie pendant 50 secondes de jeu automatique (héros au niveau maximum, une attaque sur deux parée, aucune esquive).
+**Boss finaux** : combat entier, estimé à partir de leur perte de vie pendant 45 secondes de jeu automatique (héros au niveau maximum, 92 % des attaques parées, aucune esquive, aucun saut). Aucun humain ne les a encore joués jusqu'au bout.
 
-| Situation | Durée du combat entier |
-|---|---|
-| Samouraï, à l'aube | environ 35 min |
-| Samouraï, dégâts multipliés par mille (triche) | environ 37 min |
-| Samouraï, à midi | environ 62 min |
-| Samouraï, dernière phase | environ 37 min |
-| Magicien et scientifique | environ 76 min |
+| Combat | Durée estimée du combat entier | Durée au plus vite |
+|---|---|---|
+| Monsieur Soleil (samouraï) | 30 à 55 min selon la partie | 30 min |
+| Le Réveil et la Nuit blanche (samouraï) | 10 à 25 min selon la partie | 13 min 30 |
+| Le Réveil et la Nuit blanche (magicien) | environ 10 min | 13 min 30 |
 
-Sa vie ne peut pas descendre plus vite que `DUREE` (27 minutes) quoi qu'on lui inflige ; ses soins à chaque coup porté s'y ajoutent. Aucun humain n'a encore joué ce combat jusqu'au bout.
+Certaines estimations passent sous le minimum : la mesure est courte, et une garde brisée laisse passer 1,7 fois plus. Leur vie ne peut pas descendre plus vite que `DUREE`, quoi qu'on leur inflige (`BossDuel.debit`).
+Un grand coup enlève 55, 88, 97 ou 108 % de la vie selon la difficulté ; un petit, 18, 30, 40 ou 50 % (`BossDuel.GRAND`, `PETIT`). Le pilote perd environ 3 à 5 vies par minute contre la Nuit blanche. On reprend au début de la partie atteinte, sauf en Cauchemar.
 
 ## 6. Combats équitables
 
