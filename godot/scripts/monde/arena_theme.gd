@@ -46,7 +46,8 @@ const THEMES := {
 }
 
 var th := {}
-var _groupes: Array = [[], [], []]       # décor, par tableau d'apparition : [nœud, axe de rotation, vitesse, départ]
+var _groupes: Array = [[], [], []]       # décor, par tableau d'apparition : [nœud, vitesse de rotation, hauteur, angle, sorti (0 à 1, négatif : pas encore), échelle, à l'envers]
+var _houle := 0.0
 var _neige: GPUParticles3D
 
 
@@ -84,7 +85,7 @@ func _construire() -> void:
 		tableaux.append({"ciel": {"haut": t[0], "bas": t[1], "nuit": t[2], "astre": Vector3(-0.4, 0.3 + 0.15 * i, -1.0), "astre_c": t[3], "astre_r": t[4], "anneaux": t[5]},
 			"lum": [Vector3(-0.75 - 0.15 * i, 0.6 - 0.3 * i, 0), t[6], t[7], t[8], 0.75, (t[1] as Color).darkened(0.25)],
 			"folie": [0.0, 0.3, 0.75][i], "pesanteur": [1.0, 1.0, 0.82][i], "agite": [0.0, 0.3, 0.3][i], "allure": 1.5,
-			"fond": [{}, {"couleurs": 0.12}, {"onde": 0.08, "couleurs": 0.3}][i]})
+			"fond": {}})
 		if i > 0:
 			tableaux[i]["alors"] = monde.ecran.message.bind(th.mots[i - 1], (Boss.fiche_de(id).couleur as Color).lightened(0.2))
 
@@ -113,8 +114,8 @@ func _semer_decor(d: Array, h: RandomNumberGenerator) -> void:
 			for k in 7:
 				c.append(Vector2.from_angle(k * TAU / 7.0) * h.randf_range(1.6, 2.4) * minf(ech, 7.0))
 			var roc := _poser(Morceaux.roche(c, 2.2 * minf(ech, 7.0), i), _roche, n.position)
-			_groupes[int(d[4])].append([roc, 0.0, n.position.y, a])
-		_groupes[int(d[4])].append([n, h.randf_range(-0.12, 0.12) if d[5] else 0.0, n.position.y, a])
+			_groupes[int(d[4])].append([roc, 0.0, n.position.y, a, 1.0, Vector3.ONE, false])
+		_groupes[int(d[4])].append([n, h.randf_range(-0.12, 0.12) if d[5] else 0.0, n.position.y, a, 1.0, n.scale, d[5]])
 
 
 func _grue() -> Node3D:
@@ -189,10 +190,13 @@ func _forme(m: Morceaux.Morceau, t: float, i: int) -> Array:
 
 
 func tableau(i: int) -> void:
+	var avant := num
 	super(i)
 	for g in 3:
 		for x in _groupes[g]:
-			(x[0] as Node3D).visible = g <= i
+			# le nouveau décor sort de la brume l'un après l'autre, en faisant le tour de l'arène
+			x[4] = 1.0 if g != i or i == 0 or i == avant else -float(x[3]) / TAU * 2.6
+			(x[0] as Node3D).visible = g <= i and x[4] >= 1.0
 
 
 func _poser_boss() -> void:
@@ -205,10 +209,17 @@ func _poser_boss() -> void:
 func _vivre(dt: float) -> void:
 	super(dt)
 	var t := Time.get_ticks_msec() * 0.001
+	_houle = move_toward(_houle, 0.0 if num < 2 else 1.0, dt * 0.12)
 	for g in num + 1:
 		for x in _groupes[g]:
 			var n := x[0] as Node3D
-			n.position.y = float(x[2]) + sin(t * 0.4 + float(x[3]) * 7.0) * 2.5 + (0.0 if num < 2 else sin(t * 0.17 + float(x[3])) * 12.0)
+			n.position.y = float(x[2]) + sin(t * 0.4 + float(x[3]) * 7.0) * 2.5 + sin(t * 0.17 + float(x[3])) * 12.0 * _houle
+			if x[4] < 1.0:
+				x[4] = minf(float(x[4]) + dt / 4.0, 1.0)
+				var e := smoothstep(0.0, 1.0, float(x[4]))
+				n.visible = x[4] > 0.0
+				n.scale = (x[5] as Vector3) * maxf(e, 0.01)
+				n.position.y += (1.0 - e) * (45.0 if x[6] else -45.0)
 			if x[1] != 0.0:
 				n.rotate_y(float(x[1]) * dt)
 	# il ne quitte pas le milieu, qui seul le porte

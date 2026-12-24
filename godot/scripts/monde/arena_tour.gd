@@ -104,31 +104,51 @@ func _construire() -> void:
 			sol_.l[-1].n.add_child(o)
 	_pluie = _pleuvoir()
 	tableaux = [{},
-		{"pesanteur": 0.72, "agite": 0.5, "fond": {"couleurs": 0.2}, "allure": 1.2, "alors": _decapiter},
-		{"pesanteur": 0.7, "fond": {"onde": 0.08, "couleurs": 0.3}, "alors": _dechirer}]
+		{"pesanteur": 0.72, "agite": 0.5, "allure": 1.2, "alors": _decapiter},
+		{"pesanteur": 0.7, "alors": _dechirer}]
 
 
 ## Il emporte le sommet de la tour : il ne reste que les dalles du toit, qui flottent
 func _decapiter() -> void:
 	monde.ecran.message("Il arrache le sommet de la tour !", Color(0.7, 0.5, 1.0))
+	var t: StaticBody3D = monde.envers.cite.tour_haut
+	t.visible = true                         # il s'enfonce et penche, dans la fumée ; il ne disparaît pas d'un coup
+	_chute = create_tween()
+	_chute.tween_method(func(u: float) -> void:
+		t.position = _haut0 + Vector3(-60.0 * u * u, -190.0 * u * u, 0)
+		t.rotation = Vector3(0, 0, 0.5 * u * u), 0.0, 1.0, 5.0)
+	_chute.tween_callback(func() -> void: t.visible = false)
 	for k in 14:
-		var p := centre() + Vector3(randf_range(-22, 22), randf_range(-55, -6), randf_range(-22, 22))
-		Vfx.boule(self, p, Color(1.0, 0.55, 0.2), randf_range(6.0, 13.0), 0.6)
-		Vfx.gerbe(self, p, "fumee", 24, 6.0)
-	Bruits.jouer(self, "boum", centre(), 0.4, 12.0)
+		var tw := create_tween()
+		tw.tween_interval(k * 0.22)
+		tw.tween_callback(func() -> void:
+			var p := centre() + Vector3(randf_range(-22, 22), randf_range(-55, -8) - k * 5.0, randf_range(-22, 22))
+			Vfx.boule(self, p, Color(1.0, 0.55, 0.2), randf_range(5.0, 9.0), 0.6)
+			Vfx.gerbe(self, p, "fumee", 24, 6.0))
+	Bruits.jouer(self, "boum", centre(), 0.4, 9.0)
+
+var _chute: Tween
+var _haut0 := Vector3.INF
 
 
 func _dechirer() -> void:
 	monde.ecran.message("Le ciel de la ville se déchire", Color(0.7, 0.5, 1.0))
 	for k in 7:
+		if k > 0:
+			await _attendre(1.2)               # une déchirure après l'autre
+		if num != 2 or _fermee or not is_inside_tree():
+			return
 		var a := k * TAU / 7.0 + 0.3
 		var d := Vector3(cos(a), 0, sin(a))
 		_dechirures.append(FailleGeante.ouvrir(self, centre() + d * 420.0 + Vector3.UP * (120.0 + 70.0 * sin(k * 2.1)), -d, 95.0, 0.0, Color(0.62, 0.32, 1.0) if k % 2 else Color(0.3, 0.5, 1.0)))
 
 
 func tableau(i: int) -> void:
-	super(i)
+	var t: StaticBody3D = monde.envers.cite.tour_haut
+	if _haut0 == Vector3.INF:
+		_haut0 = t.position
 	_sommet(i == 0)
+	super(i)
 	if i < 2:
 		for f in _dechirures:
 			f.queue_free()
@@ -137,7 +157,13 @@ func tableau(i: int) -> void:
 
 func _sommet(la: bool) -> void:
 	var t: StaticBody3D = monde.envers.cite.tour_haut
-	t.visible = la
+	if la:
+		if _chute:
+			_chute.kill()
+		if _haut0 != Vector3.INF:
+			t.position = _haut0
+			t.rotation = Vector3.ZERO
+	t.visible = la or (_chute != null and _chute.is_running())
 	t.collision_layer = 1 if la else 0
 
 

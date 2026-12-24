@@ -80,6 +80,5 @@ func grappin_prete() -> bool:
 
 
 func _finir() -> void:
-	reve.bascule(1.0)
 	await _attendre(1.6)
 	sortir()

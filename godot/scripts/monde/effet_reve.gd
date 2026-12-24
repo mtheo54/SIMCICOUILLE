@@ -1,13 +1,14 @@
 class_name EffetReve
 extends CanvasLayer
 ## Le rêve se dérègle à l'écran (shaders/reve_ecran.gdshader). fond : ce qui dure (léger, on doit pouvoir se battre) ;
-## coup : une secousse brève qui retombe toute seule, quand le décor change.
+## coup : une secousse brève qui retombe toute seule. Décision du créateur : jamais chez un boss ordinaire (là, le décor pousse petit
+## à petit) ; seulement chez Monsieur Soleil, Monsieur Lune et la Nuit blanche, et doucement : ni bandes, ni négatif, ni miroir.
 
 const NOMS := ["tranches", "couleurs", "onde", "miroir", "inverse", "tourne", "delave"]
 
 var fond := {}
 var _v := {}
-var _coups: Array = []                   # [valeurs, durée, temps]
+var _coups: Array = []                   # [valeurs, durée, temps, en douceur]
 var _mat: ShaderMaterial
 var _r: ColorRect
 var _t := 0.0
@@ -31,15 +32,13 @@ func _ready() -> void:
 	visible = false
 
 
-func coup(valeurs: Dictionary, duree := 0.6) -> void:
-	_coups.append([valeurs, duree, 0.0])
+func coup(valeurs: Dictionary, duree := 0.6, doux := false) -> void:
+	_coups.append([valeurs, duree, 0.0, doux])
 
 
-## Le décor bascule d'un tableau à l'autre
+## Le rêve change : l'image ondule comme sous l'eau, monte et retombe lentement
 func bascule(force := 1.0) -> void:
-	coup({"tranches": 1.0 * force, "couleurs": 2.5 * force}, 0.9)
-	coup({"inverse": 0.85 * force}, 0.16)
-	coup({"tourne": 1.4 * force * [-1.0, 1.0][randi() % 2]}, 1.3)
+	coup({"onde": 1.5 * force, "couleurs": 0.35 * force}, 2.4, true)
 
 
 func _process(dt: float) -> void:
@@ -50,7 +49,7 @@ func _process(dt: float) -> void:
 		var x := float(_v[n])
 		for c in _coups:
 			var u := float(c[2]) / float(c[1])
-			x += float((c[0] as Dictionary).get(n, 0.0)) * (1.0 - u) * (1.0 - u)
+			x += float((c[0] as Dictionary).get(n, 0.0)) * (pow(sin(u * PI), 2.0) if c[3] else (1.0 - u) * (1.0 - u))
 		if n == "inverse" or n == "miroir":
 			x = clampf(x, 0.0, 1.0)
 		actif = actif or absf(x) > 0.004

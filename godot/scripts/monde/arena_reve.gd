@@ -14,6 +14,7 @@ var _so_: DirectionalLight3D
 var _folie := 0.0
 var _bascule := 0.0
 var _u := 1.0                            # fondu du ciel et de la lumière
+var _fondu := 7.0                        # sa durée, en secondes
 var _de := {}
 var _vers := {}
 var _dessus: StandardMaterial3D
@@ -178,15 +179,13 @@ func tableau(i: int) -> void:
 	_de = _vers if not _vers.is_empty() else x
 	_vers = x
 	_u = 0.0 if i != avant else 1.0
-	sol_.changer(_forme.bind(i), float(x.get("allure", 2.0)))
+	sol_.changer(_forme.bind(i), float(x.get("allure", 2.0)), 0.14 if i != avant and i > 0 else 0.0)
 	sol_.agite = float(x.get("agite", 0.0))
 	heros.pesanteur = float(x.get("pesanteur", 1.0))
 	reve.fond = x.get("fond", {})
 	if i != avant:
-		reve.bascule(1.0)
-		reve.coup({"miroir": 1.0}, 1.0)
-		monde.ecran.secousse(0.9)
-		Bruits.jouer(heros, "boum", heros.global_position, 0.45, 6.0)
+		monde.ecran.secousse(0.35)           # rien ne saute à l'écran : le sol, le ciel et le décor changent sous nos yeux, morceau par morceau
+		Bruits.jouer(heros, "roule", heros.global_position, 0.5, 4.0)
 	if x.has("alors") and i != avant:
 		(x.alors as Callable).call()
 	_teinter()
@@ -224,7 +223,7 @@ func _rang_du_boss() -> int:
 
 func _vivre(dt: float) -> void:
 	if _u < 1.0:
-		_u = minf(_u + dt / 2.5, 1.0)
+		_u = minf(_u + dt / _fondu, 1.0)
 		_teinter()
 	var x := _vers
 	_folie = lerpf(_folie, float(x.get("folie", 0.0)), 1.0 - exp(-dt * 0.8))
@@ -263,5 +262,4 @@ func _creer_boss() -> Boss:
 
 ## Vaincu : le rêve se referme
 func _finir() -> void:
-	reve.bascule(1.0)
 	sortir()

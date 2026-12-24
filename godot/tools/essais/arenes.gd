@@ -48,6 +48,7 @@ func scenario():
 		"eveil_vues": await eveil(true)
 		"geant_b": await geant_b()
 		"murs": await murs()
+		"change": await change()
 		"relief": await relief_()
 		"geant_vues": await geant_vues()
 		"entree": await entree()
@@ -331,6 +332,10 @@ func geant():                          # BOSS=ryu|dragon : l'arène, le bouclier
 	b._eclater(); await att(0.2)
 	for x in (["ecaille", "flammes", "pics"] if id == "ryu" else ["ecaille", "orbes", "failles"]):
 		h.global_position = a.centre() + Vector3(0, 0.3, 8); h.velocity = Vector3.ZERO; b.nu_t = 20.0; b._nouvelle("duel"); b._ordre = [x, x]; b._duel_t = 0.0; var r = await menacer(b, 4.0); print("  ", x, r, b.action, b.bouclier, b.porte_h, (h.global_position - a.centre()).round()); v("duel, %s : annoncé, et touche" % x, r[0] and r[1])
+func change():                         # le terrain qui change, image par image. BOSS=… TAB=1|2
+	var id = env("BOSS", "kitsune"); var a = await entrer(id); var b = a.boss; c.invincible = true; h.global_position = a.centre() + Vector3(0, 0.4, 10); await att(0.6); h.pitch_cam = 0.12
+	var n = int(env("TAB", "2")); a.tableau(n)
+	for k in [0.3, 1.5, 2.0, 3.0, 4.0]: await att(k); await photo("chg_%s_%d_%s" % [id, n, str(k).replace(".", "_")])
 func relief_():                        # la carte des toits autour de la Tour Zéro, par rapport au toit (une case : 40 m)
 	var a = await entrer("dragon"); var r = Relief.new(); var t0 = Time.get_ticks_msec(); var hors: Array[RID] = []; hors.assign(a.boss._corps.map(func(x): return x.get_rid())); r.sonder(h.get_world_3d(), a.centre(), 51.0, 78.0, 32.0, hors); print("  sondé en %d ms" % (Time.get_ticks_msec() - t0))
 	var x0 = int(env("X0", "-560")); var x1 = int(env("X1", "560")); var z0 = int(env("Z0", "-560")); var z1 = int(env("Z1", "560")); var pas = int(env("PAS", "40"))

@@ -166,15 +166,13 @@ func tableau(n: int) -> void:
 	num = n
 	rayon = 24.0 if n < 2 else 60.0         # le bord n'arrête plus : on peut tomber
 	Alerte.etage = 0.0 if n < 2 else 9.0
-	sol_.changer(_forme.bind(n), 2.4)
+	sol_.changer(_forme.bind(n), 2.4, 0.09 if n > 1 and n != avant else 0.0)
 	sol_.agite = [0.0, 0.0, 0.3, 0.3, 0.5, 0.8][n]
-	reve.fond = [{}, {}, {"couleurs": 0.12}, {"couleurs": 0.2, "onde": 0.12}, {"couleurs": 0.3, "delave": 0.3}, {"delave": 0.7}][n]
+	reve.fond = [{}, {}, {}, {}, {"delave": 0.25}, {"delave": 0.55}][n]
 	if is_instance_valid(boss):
 		(boss as BossReveil).rayon_arene = [24.0, 24.0, 25.0, 28.0, 24.0, 15.4][n]
 	if n > 1 and n != avant:
-		reve.bascule(0.8)
-		reve.coup({"miroir": 1.0}, 0.9)
-		monde.ecran.secousse(0.8)
+		monde.ecran.secousse(0.35)
 		Bruits.jouer(heros, "boum", centre(), 0.45, 6.0)
 
 

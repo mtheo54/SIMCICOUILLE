@@ -40,8 +40,8 @@ func _construire() -> void:
 	_torii(self, Vector3(0, 0, 25.5), 0.0, 1.0)
 	_torii(self, Vector3(25.5, 0, 0), PI * 0.5, 1.15)
 	for i in 8:                              # les grandes portes du dernier tableau
-		var a := i * TAU / 8.0
-		var t := _torii(self, Vector3(cos(a) * 300.0, -95.0, sin(a) * 300.0), -a, 20.0)
+		var a := (i + 0.5) * TAU / 8.0        # assez loin, et jamais dans l'axe où il vient se ranger : il passe entre elles
+		var t := _torii(self, Vector3(cos(a) * 430.0, -120.0, sin(a) * 430.0), -a, 27.0)
 		t.visible = false
 		_portes.append(t)
 	# des îlots au loin
@@ -49,7 +49,7 @@ func _construire() -> void:
 	h.seed = 4
 	for i in 16:
 		var a := h.randf() * TAU
-		var r := h.randf_range(420, 900)
+		var r := h.randf_range(620, 1050)
 		var c := PackedVector2Array()
 		var n := h.randi_range(6, 9)
 		var g := h.randf_range(14, 46)
@@ -65,9 +65,9 @@ func _construire() -> void:
 	tableaux = [
 		{"ciel": jour, "lum": [Vector3(-0.42, 0.6, 0), Color(1.0, 0.78, 0.58), 1.7, Color(0.5, 0.5, 0.75), 0.6, Color(0.95, 0.62, 0.5)]},
 		{"ciel": orage, "lum": [Vector3(-0.75, 0.46, 0), Color(1.0, 0.66, 0.6), 1.3, Color(0.34, 0.34, 0.6), 0.9, Color(0.16, 0.05, 0.1)],
-			"folie": 0.4, "pesanteur": 0.85, "agite": 0.4, "fond": {"couleurs": 0.2}, "allure": 1.4, "alors": func() -> void: _message("L'île se brise")},
+			"folie": 0.4, "pesanteur": 0.85, "agite": 0.4, "allure": 1.4, "alors": func() -> void: _message("L'île se brise")},
 		{"ciel": fin, "lum": [Vector3(-1.2, 0.2, 0), Color(1.0, 0.86, 0.78), 1.7, Color(0.45, 0.4, 0.62), 0.9, Color(0.45, 0.12, 0.14)],
-			"folie": 0.75, "pesanteur": 0.8, "fond": {"onde": 0.1, "couleurs": 0.35}, "alors": _derniere_course}]
+			"folie": 0.75, "pesanteur": 0.8, "alors": _derniere_course}]
 
 
 func _message(t: String) -> void:
@@ -80,8 +80,11 @@ func _derniere_course() -> void:
 
 func tableau(i: int) -> void:
 	super(i)
+	_monte = 0.0
 	for p in _portes:
-		p.visible = i == 2
+		p.visible = false
+
+var _monte := 0.0                        # au dernier tableau, les grandes portes sortent des nuages, l'une après l'autre
 
 
 func _sur(m: Morceaux.Morceau, me: Mesh, mat: Material, p: Vector3) -> MeshInstance3D:
@@ -189,8 +192,14 @@ func _vivre(dt: float) -> void:
 	if _lui:
 		_lui.vivre(dt, Vector3.ZERO, 0.9, true)
 	if num == 2:                             # on passe dans les portes, jamais au travers d'un pilier : celle qui nous barrerait la vue s'efface
+		_monte += dt
 		var o := get_viewport().get_camera_3d().global_position
-		for p in _portes:
+		for i in _portes.size():
+			var p := _portes[i]
+			var e := smoothstep(0.0, 1.0, (_monte - i * 1.1) / 5.0)
+			p.position.y = -120.0 - 260.0 * (1.0 - e)
+			if e <= 0.0:
+				continue
 			var q := p.to_local(o)
 			var dans := absf(q.x) < 2.9 and q.y < 4.9
 			p.visible = absf(q.z) > (1.0 if p.visible else 1.8) or dans or absf(q.x) > 7.5 or q.y > 9.0

@@ -123,8 +123,8 @@ func aller(n: String) -> void:
 	_sous_les_pieds()
 	Bruits.jouer(heros, "crisse", heros.global_position, 0.7, 6.0)
 	Bruits.jouer(heros, "boum", heros.global_position, 0.5, 4.0)
-	monde.ecran.secousse(0.7)
-	reve.coup({"couleurs": 2.0, "tranches": 0.4}, 0.4)
+	monde.ecran.secousse(0.4)
+	reve.bascule(0.4)
 	if d:
 		d.ceder(VITE)
 	if not _connus.has(n) and etat == "combat":
@@ -296,7 +296,7 @@ func _presenter() -> void:
 				if b._absent or not b.corps.visible:
 					b.corps.visible = true
 				b.corps.art("titan", 1.8, "lame")
-			reve.bascule(0.8)
+			reve.bascule(0.7)
 			monde.ecran.secousse(1.0)
 			Bruits.jouer(heros, "hurle", centre(), 0.35, 9.0), 1.4]],
 		["Il n'y avait pas de fête. Il n'y avait pas de village. Il n'y avait qu'une image, et tu étais devant.",

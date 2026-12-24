@@ -31,6 +31,7 @@ var forme := Callable()                  # (Morceau, t) -> [Vector3, float, bool
 var t := 0.0
 var vite := 3.0                          # à quelle allure ils rejoignent leur place
 var agite := 0.0                         # tremblement de tout le sol
+var etale := 0.0                         # les morceaux partent l'un après l'autre : secondes entre deux
 var arrive := 30.0                       # d'où ils arrivent : de la brume, dessous (négatif : du ciel)
 var _rouge: StandardMaterial3D
 
@@ -251,9 +252,10 @@ func effondrer(m: Morceau, delai := 1.2, retour := 7.0) -> void:
 	Bruits.jouer(m.n, "craque", m.n.global_position, 0.6, 5.0)
 
 
-func changer(f: Callable, allure := 3.0) -> void:
+func changer(f: Callable, allure := 3.0, un_par_un := 0.0) -> void:
 	forme = f
 	vite = allure
+	etale = un_par_un
 	t = 0.0
 	for m in l:
 		if m.etat == "loin":
@@ -284,10 +286,13 @@ func _physics_process(dt: float) -> void:
 	if not forme.is_valid():
 		return
 	t += dt
-	var k := 1.0 - exp(-dt * vite)
 	for m in l:
 		var f: Array = forme.call(m, t)
 		var la: bool = f[2]
+		var parti := t - m.i * etale          # son tour n'est pas venu : il ne bouge pas encore
+		if parti < 0.0 and m.etat != "chute":
+			la = m.la
+		var k := (1.0 - exp(-dt * vite)) * (clampf(parti / 1.5, 0.0, 1.0) if etale > 0.0 else 1.0)
 		var dec := Vector3.ZERO
 		match m.etat:
 			"la":

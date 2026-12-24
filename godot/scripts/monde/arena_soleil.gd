@@ -637,7 +637,6 @@ func _defiler(dt: float) -> void:
 			if _court:
 				monde.ecran.message("GRIMPE !" if num == TOUR else "COURS !", Color(1.0, 0.55, 0.2))
 				Bruits.jouer(heros, "sirene", heros.global_position, 1.5, 2.0)
-				reve.coup({"couleurs": 0.4}, 0.6)
 	var but: float = 0.0
 	if etat == "combat" and is_instance_valid(boss) and not boss.mort:
 		but = {3: [2.6, 7.6], 4: [1.8, 4.6], 5: [3.2, 8.2], 9: [0.55, 1.15]}[num][int(_court)]
@@ -786,7 +785,7 @@ func tableau(i: int) -> void:
 	(_poussieres.material_override as ShaderMaterial).set_shader_parameter("part", 0.4 if f < 0 else [0.15, 0.3, 0.4, 0.4, 0.55, 0.35, 0.6, 0.7, 0.8, 0.6, 1.0, 1.0, 0.3][f])
 	heros.pesanteur = 1.0 if f < 0 else [1.0, 1.0, 1.0, 1.0, 0.9, 0.9, 1.0, 0.55, 0.9, 1.0, 0.6, 1.0, 1.0][f]
 	_vent = Vector3(-1.0, 0, 0) if f == 6 else Vector3.ZERO
-	reve.fond = {"couleurs": 0.12} if f < 0 else [{}, {}, {}, {}, {"onde": 0.12}, {"onde": 0.2, "couleurs": 0.25}, {}, {"onde": 0.15, "couleurs": 0.3}, {"couleurs": 0.4}, {"couleurs": 0.25, "delave": 0.35}, {"couleurs": 0.7, "onde": 0.2}, {"delave": 0.75}, {}][f]
+	reve.fond = {} if f < 0 else [{}, {}, {}, {}, {"onde": 0.08}, {"onde": 0.14}, {}, {"onde": 0.12}, {"couleurs": 0.1}, {"delave": 0.3}, {"couleurs": 0.15, "onde": 0.15}, {"delave": 0.6}, {}][f]
 	_theiere.visible = i == 0
 	_course = 7.0
 	_court = false
@@ -804,10 +803,8 @@ func tableau(i: int) -> void:
 	else:
 		_mur.transform = Transform3D(Basis.IDENTITY, Vector3(0, 20.0, MUR + 1.0))
 	if i != avant and i < FIN:
-		reve.bascule(0.55 + 0.45 * float(i % 3 == 0))
-		monde.ecran.secousse(0.8)
-		if i % 3 == 0 or i in [4, 7, 11, 13]:
-			reve.coup({"miroir": 1.0}, 1.1)
+		reve.bascule(0.5 + 0.4 * float(i % 3 == 0))
+		monde.ecran.secousse(0.45)
 		Bruits.jouer(heros, "boum", centre(), 0.45, 6.0)
 		if av or i == TOUR:
 			monde.ecran.message({3: "L'Avenue avance. Ne te laisse pas rattraper", 4: "La route tombe : saute de toit en toit", 5: "À midi pile, cache-toi sous un toit", 9: "La lumière monte : grimpe !"}[i], Color(1.0, 0.85, 0.45))
@@ -937,7 +934,6 @@ func _presenter() -> void:
 		[Vector3(0, 9, 22), Vector3(0, 12, 30), Vector3(0, 3, 0), func() -> void:
 			b.corps.art("seisme", 1.6, "lame")
 			reve.bascule(1.0)
-			reve.coup({"miroir": 1.0}, 1.4)
 			sol_.agite = 2.0
 			Vfx.onde(self, centre() + Vector3.UP, Color(1.0, 0.85, 0.4), 40.0, 1.2)
 			Bruits.jouer(heros, "boum", centre(), 0.4, 9.0), 1.6],

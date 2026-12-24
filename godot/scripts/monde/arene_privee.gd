@@ -295,8 +295,6 @@ func _ramener(p: Vector3) -> void:
 		monde.combat.pv = maxf(monde.combat.pv - monde.combat.pv_max * CHUTE, 1.0)
 		monde.combat._sans_coup = 1.0
 	monde.combat._invuln = 1.6
-	if reve:
-		reve.coup({"inverse": 0.7, "tranches": 0.6}, 0.35)
 	Bruits.jouer(heros, "sonnette", p, 0.6, 0.0)
 
 
