@@ -31,6 +31,7 @@ var forme := Callable()                  # (Morceau, t) -> [Vector3, float, bool
 var t := 0.0
 var vite := 3.0                          # à quelle allure ils rejoignent leur place
 var agite := 0.0                         # tremblement de tout le sol
+var arrive := 30.0                       # d'où ils arrivent : de la brume, dessous (négatif : du ciel)
 var _rouge: StandardMaterial3D
 
 
@@ -275,6 +276,7 @@ func _placer(m: Morceau, dec: Vector3) -> void:
 	var loin := m.etat == "loin"
 	m.n.visible = not loin
 	m.forme_col.set_deferred("disabled", not m.solide())
+	m.n.collision_layer = 1 if m.solide() else 0      # ses murs aussi : absent, il ne doit rien arrêter
 	m.n.transform = Transform3D(Basis(Vector3.UP, m.lacet), m.pos + dec + Vector3.DOWN * m.chute)
 
 
@@ -292,7 +294,7 @@ func _physics_process(dt: float) -> void:
 				m.pos = m.pos.lerp(f[0], k)
 				m.lacet = lerp_angle(m.lacet, f[1], k)
 				m.chute = lerpf(m.chute, 0.0, 1.0 - exp(-dt * 4.0))
-				if m.chute < 0.01:
+				if absf(m.chute) < 0.01:
 					m.chute = 0.0
 				if not la:
 					m.etat = "tremble"
@@ -323,7 +325,7 @@ func _physics_process(dt: float) -> void:
 					m.etat = "la"
 					m.pos = f[0]
 					m.lacet = f[1]
-					m.chute = 30.0
+					m.chute = arrive
 					Bruits.jouer(self, "roule", m.n.global_position, 0.7, -4.0)
 		m.la = la
 		_placer(m, dec)

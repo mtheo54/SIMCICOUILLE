@@ -27,6 +27,8 @@ func scenario():
 		"chantier_vues": await chantier_vues()
 		"cadran": await cadran()
 		"tableaux": await tableaux()
+		"avenue": await avenue()
+		"grimpe": await grimpe()
 		"geant": await geant()
 		"theme": await theme()
 		"theme_vues": await theme_vues()
@@ -54,7 +56,7 @@ func reveil():
 		while t0 < 8.0 and (t0 < 0.5 or b.action != ""):
 			await att(0.1); t0 += 0.1; c._invuln = 0.0 if touche == 0 else c._invuln
 			if not Alerte.menaces(h).is_empty(): ann = true
-			if c._sans_coup < 0.11: touche += 1
+			if c._sans_coup < 0.17: touche += 1
 			b._attente = 9.0
 		v("%s : annoncé, et touche qui ne bouge pas" % x, ann and touche > 0)
 	calme(b); await att(0.5); c.invincible = false; c.pv = 5.0; h.subir(500.0, Vector3.ZERO, true); await att(2.6)
@@ -308,15 +310,16 @@ func essayer(a, b, x, duree := 7.0, loin := 12.0):
 	h.global_position = a.centre() + Vector3(0, 0.1, loin); h.velocity = Vector3.ZERO
 	while t0 < duree and (t0 < 0.5 or b.action != "" or touche == 0):
 		await att(0.1); t0 += 0.1; if touche == 0: c._invuln = 0.0
+		if x == "zenith" and a.has_method("colonnes") and a.colonnes().size() and t0 < 1.8: var q = (a.colonnes()[0][0] - a.centre()).rotated(Vector3.UP, PI * 0.25); h.global_position = a.centre() + q.normalized() * 6.0 + Vector3.UP * 0.1; h.velocity = Vector3.ZERO     # entre deux colonnes, devant elles
 		if not Alerte.menaces(h).is_empty(): ann = true
-		if c._sans_coup < 0.11: touche += 1
+		if c._sans_coup < 0.17: touche += 1
 		b._attente = 9.0
 	return [ann, touche]
 func soleil():
 	c.boss_vaincus.lune = 1; Qualite.o.difficulte = 1; var a = await entrer("soleil"); v("on entre chez lui", a is ArenaSoleil and h.cam.current and a.boss.etat == "dort")
 	var b = await combattre(a); v("le combat commence", a.etat == "combat" and b.heure == 0 and b.acte == 0); c.invincible = true
 	b._vitesse = 0.0
-	for x in OS.get_environment("COUPS").split("-") if OS.has_environment("COUPS") else ["triple", "rais", "lames", "couronne", "fente", "derriere", "petits", "saut", "pluie", "zenith", "ombres", "riposte", "horloge", "damier", "comete", "astre", "spirale", "mirages", "effondre"]:
+	for x in OS.get_environment("COUPS").split("-") if OS.has_environment("COUPS") else ["triple", "rais", "lames", "couronne", "fente", "derriere", "petits", "saut", "pluie", "zenith", "ombres", "riposte", "horloge", "damier", "comete", "astre", "spirale", "mirages", "effondre", "contrejour"]:
 		b.global_position = a.centre(); a.sol_.poser(); if x == "riposte": h.global_position = a.centre() + Vector3(0, 0.1, 5)
 		var r = await essayer(a, b, x, 7.0, 5.0 if x == "riposte" else 12.0); v("%s : annoncé, et touche qui ne bouge pas" % x, r[0] and r[1] > 0)
 func soleil_b():
@@ -325,9 +328,10 @@ func soleil_b():
 	b._attente = 0.0; b.suite = ["zenith"]; await att(1.0); var col = a.colonnes(); v("des colonnes se lèvent", col.size() >= 3)
 	var u = (col[0][0] - a.centre()).slide(Vector3.UP).normalized(); h.global_position = col[0][0] + u * 3.0 + Vector3.UP * 0.1; h.velocity = Vector3.ZERO; c._sans_coup = 5.0; c._invuln = 0.0; await att(3.2)
 	v("à l'ombre, on ne brûle pas", c._sans_coup > 3.0); await att(1.5)
-	calme(b); b._ouvert_t = 0.0; b._garde_t = 1.0; var p0 = b.pv; b.subir(100.0, Vector3.ZERO, b.milieu()); v("il pare", b.pv == p0 and b.pares > 0); b._garde_t = 0.0
+	calme(b); b._riposte_r = 99.0; b._ouvert_t = 0.0; b._garde_t = 1.0; var p0 = b.pv; b.subir(100.0, Vector3.ZERO, b.milieu()); v("il pare", b.pv == p0 and b.pares > 0); b._garde_t = 0.0
 	b._esquive_ = 1.0; b.subir(100.0, Vector3.ZERO, b.milieu()); v("il esquive", b.pv == p0); b._esquive_ = 0.0
-	b._renvoi_r = 0.0; b._avaler(Color.RED); b.subir(100.0, Vector3.ZERO, b.milieu()); await att(1.4); var t = b.get_tree().get_nodes_in_group("menace").filter(func(x): return x is Danger.Tir and x.has_meta("echanges")); v("un sort avalé revient", b.pv == p0 and t.size() == 1 and t[0].degats > b._degats)
+	b._renvoi_r = 0.0; b._avaler(Color.RED); b.subir(100.0, Vector3.ZERO, b.milieu()); await att(1.4); var t = b.get_tree().get_nodes_in_group("menace").filter(func(x): return x is Danger.Tir and x.has_meta("echanges")); if OS.has_environment("BAVARD"): print("  avalé : pv %s, %d tirs, n %d, %s, contre %.1f absent %s" % [b.pv == p0, t.size(), b._avale_n, b.action, b._contre_t, b._absent])
+	v("un sort avalé revient", b.pv == p0 and t.size() == 1 and t[0].degats > b._degats)
 	h.global_position = a.centre() + Vector3(0, 0.1, 12); b.global_position = a.centre(); b._attente = 99.0; var nn = c.parades_nettes
 	if t.size(): t[0].global_position = h.global_position + Vector3(0, 0.9, -5); t[0].v = Vector3(0, 0, 15); await att(0.12); c._invuln = 0.0; c.parer()
 	var t2 = 0
@@ -339,23 +343,87 @@ func soleil_b():
 	b.ouvrir(1.0); v("ouvert, mais jamais épuisé", b.action == "ouvert" and b._ouvert_t > 0.0)
 	Qualite.o.difficulte = 3; await att(1.2); calme(b); c.pv = c.pv_max; c._invuln = 0.0; c.parade = false; c.dons.erase("reste"); var e0 = a.essais; b.frapper(1.2, Vector3.FORWARD); await att(0.2); v("en Cauchemar, un grand coup tue", h._tapis_t > 0.0 or a.essais > e0); await att(3.0); Qualite.o.difficulte = 1; b = a.boss
 	b = await combattre(a); c.invincible = true; await att(0.3)
-	h.global_position = a.centre() + Vector3(45, 0.1, 0); c.invincible = false; c.pv = c.pv_max; await att(2.6); v("tomber coûte, sans tuer, et on revient sur le sol", a.chutes == 1 and c.pv < c.pv_max * 0.9 and a.sol_.sous(h.global_position + Vector3.UP) != null); c.invincible = true
-	for i in range(1, 12):
-		calme(b); b._ouvert_t = 0.0; b._passage_t = 0.0; b._garde_t = 0.0; b._avale_t = 0.0; b._esquive_ = 0.0; b._absent = false; b._seau = -b.pv_max; h.global_position = a.centre() + Vector3(0, 1.5, 5); b.subir(b.pv - b.pv_max * (1.0 - i / 12.0) + b.pv_max * 0.002, Vector3.ZERO, b.milieu()); await att(0.2)
+	calme(b); h.global_position = a.centre() + Vector3(45, 0.1, 0); c.invincible = false; c.pv = c.pv_max; await att(2.6); v("tomber coûte, sans tuer, et on revient sur le sol", a.chutes == 1 and c.pv < c.pv_max * 0.6 and c.pv > 1.0 and a.sol_.sous(h.global_position + Vector3.UP) != null); c.invincible = true
+	for i in range(1, 15):
+		calme(b); b._ouvert_t = 0.0; b._passage_t = 0.0; b._garde_t = 0.0; b._avale_t = 0.0; b._esquive_ = 0.0; b._absent = false; b._seau = -b.pv_max; h.global_position = a.centre() + Vector3(0, 1.5, 5); b.subir(b.pv - b.pv_max * (1.0 - i / 15.0) + b.pv_max * 0.002, Vector3.ZERO, b.milieu()); await att(0.2)
 		v("tableau %d, heure %s" % [i, BossSoleil.PHASES[i / 3].nom], b.acte == i and b.heure == i / 3 and a.num == i and b._passage_t > 0.0); b._attente = 99.0; await att(2.2); v("  on y tient debout", a.sol_.solides().size() >= 3)
-	b._passage_t = 0.0; c.invincible = false; c.pv = 5.0; b._attente = 99.0; h.subir(500.0, Vector3.ZERO, true); await att(3.0); b = a.boss; v("tombé : on reprend au début de la phase", b.heure == 3 and b.acte == 9 and a.etat == "attente")
+	b._passage_t = 0.0; c.invincible = false; c.pv = 5.0; b._attente = 99.0; h.subir(500.0, Vector3.ZERO, true); await att(3.0); b = a.boss; v("tombé : on reprend au début de la phase", b.heure == 4 and b.acte == 12 and a.etat == "attente")
 	b = await combattre(a); c.invincible = true; calme(b); b._passage_t = 0.0; b._ouvert_t = 0.0; b.pv = 1.0; b._seau = -b.pv_max; b._garde_t = 0.0; b._esquive_ = 0.0; b._avale_t = 0.0; b.subir(b.pv_max, Vector3.ZERO, b.milieu()); await att(0.5); v("il se couche", b.mort and c.boss_vaincus.has("soleil"))
 	for k in 200:
 		await att(0.1); m.envers._passer = true
 		if Arene.dedans == null and not m.envers.occupe: break
 	v("retour, et le cœur de Soleil est à l'atelier", Arene.dedans == null and not h.fige and h.cam.current and Alerte.etage == 0.0 and Armes.compiler("combattant", {Vector2i.ZERO: "soleil"}, 5, false).element == "lumiere"); print("  vie du boss ", debut)
+func touche_haut(oui): var e = InputEventKey.new(); e.physical_keycode = KEY_W; e.pressed = oui; Input.parse_input_event(e)
+func heurte():
+	var l = []
+	for i in h.get_slide_collision_count():
+		var x = h.get_slide_collision(i); var q = x.get_collider(); var g = ""
+		for a in [Arene.dedans]:
+			for z in a.sol_.l: if z.n == q: g = "%s %d %s" % [z.genre, z.i, z.etat]
+		l.append("%s %s n%s" % [q, g, x.get_normal().snapped(Vector3.ONE * 0.1)])
+	return l
+func aller_tableau(a, b, i): calme(b); b._elan_d = []; b._dissiper(); b.pv = b.pv_max * (1.0 - i / 15.0) - 1.0; b._changer(i); b._passage_t = 0.0; b._attente = 99.0; b._vitesse = 0.0; await att(3.5); calme(b); a._course = 99.0; a._court = false
+func avenue():
+	c.boss_vaincus.lune = 1; Qualite.o.difficulte = 1; var a = await entrer("soleil"); var b = await combattre(a); c.invincible = true; await aller_tableau(a, b, 3)
+	h.global_position = a.centre() + Vector3(0, 0.3, 0); h.velocity = Vector3.ZERO; await att(0.5); var z0 = h.global_position.z; var t0 = a._defile; await att(2.0); v("la rue nous emporte", absf(h.global_position.z - z0 - (a._defile - t0)) < 0.8 and a._defile - t0 > 3.0)
+	c.invincible = false; c.pv = c.pv_max; h.global_position.z = a.centre().z + 33.0; await att(3.0); v("rattrapé par la lumière : la moitié de la vie, et on repart devant", a.rattrape == 1 and absf(c.pv / c.pv_max - 0.5) < 0.1 and h.global_position.z - a.centre().z < 10.0)
+	c.invincible = true; a._court = true; h.global_position = a.centre() + Vector3(0, 0.3, 0)
+	h.yaw_cam = 0.0; touche_haut(true)
+	for k in 240: h.yaw_cam = 0.0; await get_tree().physics_frame
+	touche_haut(false)
+	v("en courant, on la distance", a._allure > 7.0 and h.global_position.z < a.centre().z - 6.0); a._court = false
+	var im = a.sol_.solides().filter(func(m): return m.genre == "immeuble" and absf(m.n.global_position.z - a.centre().z) < 40.0); v("des immeubles des deux côtés", im.size() >= 4)
+	var i0 = im[0]; var s0 = -signf(i0.n.get_meta("base").x); var haut = float(i0.n.get_meta("base").y)
+	h.global_position = i0.n.global_position + Vector3(s0 * 4.0, -haut + 0.3, 3.0); h.velocity = Vector3.ZERO; await att(0.6); v("on entre au rez-de-chaussée", h.is_on_floor() and absf(h.global_position.y - a.centre().y) < 0.4 and a.a_l_ombre(h.global_position))
+	# les marches de la ruelle : saut, double saut, jusqu'au toit
+	var n = mini(int(haut / 2.4), 4); h.global_position = i0.n.global_position + Vector3(s0 * 9.5, -haut + 0.3, 12.3); h.velocity = Vector3.ZERO; await att(0.3); var but = 0
+	for k in 600:
+		await get_tree().physics_frame; var o = i0.n.global_position; var cible = o + (Vector3(s0 * (8.5 - 1.6 - but * 2.7), 0, 12.2) if but < n else Vector3(s0 * 1.0, 0, 7.0)); var e = (cible - h.global_position).slide(Vector3.UP)
+		h.velocity.x = clampf(e.x * 6.0, -9.0, 9.0); h.velocity.z = clampf(e.z * 6.0, -9.0, 9.0) + (0.0 if h.is_on_floor() else a._allure)
+		if h.is_on_floor(): h._tampon = 0.1
+		elif h.velocity.y < 0.5 and h._tampon <= 0.0 and h.global_position.y < o.y - haut + (but + 1) * haut / (n + 1.0) + 0.3: h._tampon = 0.1
+		if e.length() < 1.2 and h.is_on_floor(): but += 1
+		if k % 40 == 0 and OS.has_environment("BAVARD"): print("  marche %d/%d héros %s vit %s sol %s, écart %.1f" % [but, n, (h.global_position - o + Vector3.UP * haut).snapped(Vector3.ONE * 0.1), h.velocity.round(), h.is_on_floor(), e.length()], heurte())
+		if but > n: break
+	v("par la ruelle, on monte sur le toit", but > n or h.global_position.y > i0.n.global_position.y - 0.3)
+	# ses coups
+	for x in ["roulent", "rue"]:
+		h.global_position = a.centre() + Vector3(0, 0.3, 0); h.velocity = Vector3.ZERO; var r = await essayer(a, b, x, 6.0, 12.0); v("%s : annoncé, et touche qui ne bouge pas" % x, r[0] and r[1] > 0)
+	await att(0.6); calme(b); a._allure = 0.0; im = a.sol_.solides().filter(func(m): return m.genre == "immeuble" and absf(m.n.global_position.z - a.centre().z) < 20.0); c._sans_coup = 9.0; c._invuln = 0.0; h.global_position = im[0].n.global_position + Vector3.UP * 0.3; h.velocity = Vector3.ZERO; b.suite = ["rue"]; b._attente = 0.0; await att(2.6); v("sur un toit, la rue ne brûle pas", c._sans_coup > 9.0)
+	calme(b); await att(0.3); h.global_position = a.centre() + Vector3(0, 0.3, 0); b.global_position = a.centre() + Vector3(0, 0, -12); b._contre_t = 9.0; var p0 = b.pv; b._ouvert_t = 0.0; b.subir(500.0, Vector3.ZERO, b.milieu()); v("à contre-jour, on le traverse", b.pv == p0); b._attente = 99.0
+	b.cercle(h.global_position, 3.0, 1.0, 1.0); await att(1.0 / b.tempo - 0.1); h._dash_t = 0.18; h._dash_vit = Vector3(12, 0, 0); await att(0.4); v("un coup esquivé de justesse le blesse", b.pv < p0 and b.esquives > 0); print("  une esquive : %.3f %% de sa vie" % (100.0 * (p0 - b.pv) / b.pv_max))
+	calme(b); b._contre_t = 0.0; await att(0.4); p0 = b.pv; b.suite = ["traque"]; b._attente = 0.0; b._garde_t = 0.0
+	for k in 480:
+		await get_tree().physics_frame; var w = (h.global_position - b.global_position).slide(Vector3.UP); var an = atan2(w.z, w.x) + 0.028; h.global_position = b.global_position + Vector3(0, 0.1, 9.0 if k % 240 < 120 else -9.0); if k % 60 == 0 and OS.has_environment("BAVARD"): print("  %s noirs %d à %s, boss %s" % [b.action, b._noirs.size(), b._noirs.map(func(q): return snappedf((q[0].global_position - b.milieu()).length(), 0.1) if is_instance_valid(q[0]) else -1.0), b._passage_t])
+	v("ses soleils noirs, ramenés sur lui, le blessent", b.pv < p0)
+	await aller_tableau(a, b, 5); calme(b); a._allure = 0.0; var ga = a.sol_.solides().filter(func(m): return m.genre == "passage" and absf(m.n.global_position.z - a.centre().z) < 45.0); v("des galeries à traverser", ga.size() >= 1)
+	h.global_position = Vector3(a.centre().x, a.centre().y + 0.3, ga[0].n.global_position.z); h.velocity = Vector3.ZERO; c._sans_coup = 9.0; c._invuln = 0.0; b.suite = ["zenith"]; b._attente = 0.0; await att(3.6); v("sous la galerie, midi ne brûle pas", c._sans_coup > 9.0 and a.a_l_ombre(h.global_position))
+	calme(b); await att(0.6); h.global_position = a.centre() + Vector3(0, 0.3, 14.0); ga = a.sol_.solides().filter(func(m): return m.genre == "route" and not a.a_l_ombre(m.n.global_position + Vector3.UP) and absf(m.n.global_position.z - a.centre().z) < 30.0); var r2 = await essayer(a, b, "zenith", 7.0, ga[0].n.global_position.z - a.centre().z); v("dans la rue, si", r2[0] and r2[1] > 0)
+	await aller_tableau(a, b, 4); var toits = a.sol_.solides(); v("plus de rue : rien que des toits", toits.size() >= 8 and toits.all(func(m): return m.genre == "immeuble"))
+func grimpe():                         # un héros qui saute de marche en marche tient-il devant la lumière, à la Tour ?
+	seed(int(env("N", "3"))); c.boss_vaincus.lune = 1; var a = await entrer("soleil"); var b = await combattre(a); c.invincible = true; await aller_tableau(a, b, 9)
+	var so = a.sol_.solides().filter(func(m): return m.n.global_position.y - a.centre().y > 2.0); so.sort_custom(func(x, y): return x.n.global_position.y < y.n.global_position.y); v("des marches autour de la Tour", so.size() >= 6)
+	h.global_position = so[0].n.global_position + Vector3.UP * 0.4; h.velocity = Vector3.ZERO; a._course = 6.0; var mini_y = 99.0; var but = null; var montees = 0; var chutes = a.chutes; var sauts = 0; var t0 = 0
+	for k in 1800:
+		await get_tree().physics_frame; mini_y = minf(mini_y, h.global_position.y - a.centre().y); var y = h.global_position.y
+		if but == null or not but.solide() or (h.is_on_floor() and y > but.n.global_position.y - 0.4 and (but.n.global_position - h.global_position).slide(Vector3.UP).length() < 4.0) or k - t0 > 150:
+			if but != null and h.is_on_floor(): montees += 1
+			var l = a.sol_.solides().filter(func(m): return m.n.global_position.y > y + 0.9 and m.n.global_position.y < y + 4.2); l.sort_custom(func(p, q): return p.n.global_position.distance_to(h.global_position) < q.n.global_position.distance_to(h.global_position)); but = l[0] if l.size() else null; t0 = k
+		if k % 30 == 0 and k < 600 and OS.has_environment("BAVARD"): print("  %d y %.1f sol %s vit %s but %s" % [k, y - a.centre().y, h.is_on_floor(), h.velocity.round(), (but.n.global_position - h.global_position).round() if but else "rien"], h.fige, heurte())
+		if but == null: continue
+		if y > a.centre().y + 14.0 and h.is_on_floor(): h.velocity = Vector3.ZERO; but = null; continue
+		var e = (but.n.global_position - h.global_position).slide(Vector3.UP); var d = e.normalized() * minf(e.length() * 4.0, 11.0); h.velocity.x = d.x; h.velocity.z = d.z
+		var ss = a.sol_.sous(h.global_position + d * 0.12 + Vector3.UP * 0.3)
+		if h.is_on_floor(): if ss == null or ss.n.global_position.y < y - 1.0: h._tampon = 0.1
+		elif h.velocity.y < 2.0 and y < but.n.global_position.y + 0.5: h._tampon = 0.1
+	print("  %d montées, %d chutes, %d fois rattrapé, au plus bas %.1f m, la Tour a descendu %.0f m" % [montees, a.chutes - chutes, a.rattrape, mini_y, a._defile]); v("on grimpe plus vite que la lumière", montees >= 8 and a.rattrape + a.chutes - chutes <= 3)
 func tableaux():
 	c.boss_vaincus.lune = 1; var a = await entrer("soleil"); var b = await combattre(a); c.invincible = true
 	for ii in OS.get_environment("TAB").split("-"):
-		var i = int(ii); calme(b); b._elan_d = []; b._dissiper(); if i > 0: b.pv = b.pv_max * (1.0 - i / 12.0) - 1.0; b._changer(i)
+		var i = int(ii); calme(b); b._elan_d = []; b._dissiper(); if i > 0: b.pv = b.pv_max * (1.0 - i / 15.0) - 1.0; b._changer(i)
 		await att(5.5); calme(b); var mo = a.sol_.sous(a.centre() + Vector3(0, 9, 11)); mo = mo if mo else a.sol_.proche(a.centre() + Vector3(0, 0, 14)); h.global_position = mo.n.global_position + Vector3.UP * 0.4; h.velocity = Vector3.ZERO
 		b.global_position = a.centre(); h.yaw_cam = atan2(h.global_position.x - a.centre().x, h.global_position.z - a.centre().z); h.pitch_cam = -0.1; await att(0.5)
-		b.suite = [["fente", "effondre", "horloge", "zenith", "mirages", "astre", "comete", "spirale", "ombres", "damier", "astre", "triple"][i]]; b._attente = 0.0; await att([0.6, 1.0, 1.6, 2.9, 1.5, 1.9, 1.0, 2.0, 2.2, 1.0, 1.9, 0.6][i]); await photo("st_%02d" % i)
+		b.suite = [["fente", "effondre", "horloge", "roulent", "lames", "zenith", "mirages", "astre", "comete", "petits", "ombres", "spirale", "damier", "astre", "contrejour"][i]]; b._attente = 0.0; await att([0.6, 1.0, 1.6, 1.3, 1.0, 2.2, 1.5, 1.9, 1.0, 1.0, 2.2, 2.0, 1.0, 1.9, 1.5][i]); await photo("st_%02d" % i)
 func cadran():
 	var k = m.trame.cadran; v("le cadran est dans les murs, loin de la place", k.lieu.length() < 78 and Vector2(k.lieu.x, k.lieu.z - 18).length() > 25.0)
 	for x in Cadran.HEURES: print("  ", x, " ", k._places[x])

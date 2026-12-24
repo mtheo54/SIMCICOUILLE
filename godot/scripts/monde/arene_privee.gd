@@ -100,6 +100,20 @@ static func porte_loin() -> float:
 	return dedans.elan() if dedans else 1.0
 
 
+## Vitesse du décor lui-même, quand l'arène défile (l'Avenue de Monsieur Soleil) : boss, alertes et tirs suivent le sol
+func derive() -> Vector3:
+	return Vector3.ZERO
+
+
+static func courant() -> Vector3:
+	return dedans.derive() if dedans else Vector3.ZERO
+
+
+## Le boss ne peut pas se tenir là (dans un mur, dans une tour) : où le mettre
+func hors_des_murs(p: Vector3) -> Vector3:
+	return p
+
+
 func grappin_prete() -> bool:
 	return false
 

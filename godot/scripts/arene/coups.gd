@@ -56,17 +56,30 @@ class Coup extends Node3D:
 		if _perdu():
 			return
 		_t += dt
+		_suivre(dt)
 		for l in _peints:
 			(l[1] as ShaderMaterial).set_shader_parameter("k", minf(_t / delai, 1.0))
 			(l[1] as ShaderMaterial).set_shader_parameter("vif", 1.0 if delai - _t < Alerte.SIGNAL else 0.0)
 		if _t >= delai:
 			_partir()
 
+	## Le sol défile : l'alerte reste posée dessus
+	func _suivre(dt: float) -> void:
+		var c := Arene.courant()
+		if c != Vector3.ZERO:
+			global_position += c * dt
+			_poser_peinture()
+
+	func _poser_peinture() -> void:
+		pass
+
 	func _partir() -> void:
 		_parti = true
 		var h: Node3D = qui.victime()
 		if h and dessus(h) and _haut_de(h) < haut:
 			qui.frapper(k, sens(h))
+		elif h:
+			qui.esquivee(h, global_position)
 		if fin.is_valid():
 			fin.call(global_position)
 		effacer()
@@ -91,8 +104,11 @@ class Couloir extends Coup:
 	var large := 1.6                       # demi-largeur
 
 	func _peindre() -> void:
-		var l := _peinture(longueur, large)
-		Alerte.placer(l[0], l[1], global_position, longueur, d, large)
+		_peinture(longueur, large)
+		_poser_peinture()
+
+	func _poser_peinture() -> void:
+		Alerte.placer(_peints[0][0], _peints[0][1], global_position, longueur, d, large)
 
 	func dessus(h: Node3D) -> bool:
 		var e := h.global_position - global_position
@@ -111,7 +127,10 @@ class Cercle extends Coup:
 	func _peindre() -> void:
 		var l := _peinture(rayon)
 		(l[1] as ShaderMaterial).set_shader_parameter("trou", trou / rayon)
-		Alerte.placer(l[0], l[1], global_position, rayon)
+		_poser_peinture()
+
+	func _poser_peinture() -> void:
+		Alerte.placer(_peints[0][0], _peints[0][1], global_position, rayon)
 
 	func dessus(h: Node3D) -> bool:
 		var r := (h.global_position - global_position).slide(Vector3.UP).length()
@@ -298,6 +317,7 @@ class Roule extends Coup:
 		if _perdu():
 			return
 		_t += dt
+		_suivre(dt)
 		var x := _x()
 		if modele:
 			modele.position = d * x + Vector3.UP * (rayon - (1.0 - smoothstep(0.0, delai * 0.6, _t)) * rayon * 2.0)
@@ -334,7 +354,11 @@ class Fournaise extends Cercle:
 		m.set_shader_parameter("n_abris", abris.size())
 		m.set_shader_parameter("ombre", OMBRE)
 
+	var toits := Callable()                # vrai s'il y a un toit au-dessus de ce point
+
 	func a_l_abri(p: Vector3) -> bool:
+		if toits.is_valid() and toits.call(p):
+			return true
 		var e := (p - global_position).slide(Vector3.UP)
 		for a in abris:
 			var c := ((a[0] as Vector3) - global_position).slide(Vector3.UP)

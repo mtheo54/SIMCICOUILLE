@@ -1,8 +1,13 @@
 class_name ArenaSoleil
 extends Arene
 ## Chez Monsieur Soleil : un cadran solaire de marbre posé sur la mer de nuages… qui ne tient que parce qu'il y pense.
-## Douze tableaux (tableau(i), appelé par BossSoleil) : le cadran se casse, tourne, devient un archipel, une chambre d'enfant géante,
-## un tapis roulant vers le couchant, un ciel à l'envers, puis presque plus rien. Le sol est fait de Morceaux ; tomber coûte de la vie.
+## Cinq parties de trois tableaux (tableau(i), appelé par BossSoleil) :
+##   aube    le cadran, qui se casse et tourne
+##   midi    l'Avenue : une route sans fin qui défile, un mur de lumière derrière soi ; puis les toits ; puis les galeries à traverser
+##   soir    l'archipel, la chambre d'enfant géante, le tapis roulant vers le couchant
+##   nuit    la Tour, qu'on escalade pendant que la lumière monte ; son sommet ; le ciel à l'envers
+##   minuit  le sol clignote, tout tombe, presque plus rien
+## Le sol est fait de Morceaux. Tomber, ou se faire rattraper par la lumière, coûte la moitié de la vie.
 
 const LUMIERES := [                       # [angle du soleil, couleur, force, ambiance, force de l'ambiance, brume]
 	[Vector3(-0.22, 0.6, 0), Color(1.0, 0.68, 0.52), 1.5, Color(0.62, 0.52, 0.72), 0.55, Color(0.9, 0.55, 0.5)],
@@ -13,7 +18,17 @@ const LUMIERES := [                       # [angle du soleil, couleur, force, am
 	[Vector3(-0.9, 0.5, 0), Color(0.62, 0.72, 1.0), 0.7, Color(0.3, 0.36, 0.6), 0.6, Color(0.08, 0.11, 0.25)],
 ]
 
-const JOURS := [0.0, 0.3, 0.8, 2.0, 1.6, 1.2, 2.7, 3.0, 3.2, 4.0, 4.0, 4.0, 5.0]
+const JOURS := [0.0, 0.3, 0.8, 1.7, 2.0, 2.2, 2.6, 2.9, 3.0, 3.3, 3.5, 3.8, 4.0, 4.0, 4.0, 5.0]
+## tableau -> réglages du cadran d'origine (forme, folie, poussières…) ; -1 : l'Avenue et la Tour ont les leurs
+const FORMES := [0, 1, 2, -1, -1, -1, 4, 5, 6, -1, 8, 7, 9, 10, 11, 12]
+const FIN := 15
+const AVENUE := [3, 4, 5]
+const TOUR := 9
+const LONG := 28.0                       # longueur d'un pâté de maisons ; il y en a douze, qui reviennent sans fin
+const PATES := 12
+const MUR := 37.0                        # où se tient le mur de lumière, derrière soi
+const MER := -9.0                        # à la Tour, la lumière monte jusque-là
+const HAUTEURS := [5.0, 8.0, 11.0, 7.0, 9.0, 5.0, 12.0, 8.0, 5.0, 10.0, 7.0, 11.0]
 const R0 := 6.8                          # le moyeu, la couronne du milieu, celle du bord
 const R1 := 17.0
 const R2 := 27.0
@@ -41,6 +56,19 @@ var _bascule_but := 0.0
 var _bascule := 0.0
 var _vent := Vector3.ZERO
 var _theiere: Node3D
+var _debris: Array = []
+var rattrape := 0                        # combien de fois la lumière l'a rattrapé
+var _defile := 0.0                       # de combien l'avenue a défilé (ou la Tour descendu)
+var _allure := 0.0
+var _course := 8.0                       # avant la prochaine course
+var _court := false
+var _mur: MeshInstance3D
+var _mur_mat: ShaderMaterial
+var _ville: MultiMeshInstance3D
+var _fut: StaticBody3D
+var _bagues: Array = []
+var _vitres: StandardMaterial3D
+var _drap: StandardMaterial3D
 
 
 func centre() -> Vector3:
@@ -100,7 +128,9 @@ func _batir() -> void:
 	add_child(sol_)
 	_cadran()
 	_meubler()
+	_avenue()
 	_decor()
+	_alentours()
 	for i in 5:
 		_cols.append(_colonne(_marbre, _or))
 	reve = EffetReve.new()
@@ -233,11 +263,13 @@ func _decor() -> void:
 	p.size = Vector3(13.0, 8.0, 0.9)
 	p.left_to_right = 0.0
 	var g := _poser(p, _or, Vector3(0, 3.6, -R2 - 22.0))
+	_debris.append(g)
 	g.rotation.y = PI * 0.5
 	for i in 9:
 		var a := lerpf(0.7, TAU - 0.7, i / 8.0)
 		var f := _poser(Reveil._tube(1.6 + (i % 3) * 0.7, 9.0 + (i * 5) % 7, 1.3), _marbre if i % 2 else _sombre, Vector3(sin(a), 0, -cos(a)) * (R2 + 22.0 + (i * 7) % 17) + Vector3(0, -3.0 - (i * 3) % 6, 0))
 		f.rotation = Vector3(0.18 * sin(i * 2.3), i, 0.2 * cos(i * 1.7))
+		_debris.append(f)
 	# des éclats de marbre qui dérivent tout autour ; ils se multiplient et s'affolent avec les tableaux
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -353,6 +385,302 @@ func coucher_colonnes() -> void:
 			tw.tween_callback(c.set_visible.bind(false))
 
 
+# ---------------------------------------------------------------- l'Avenue et la Tour
+
+## Plusieurs maillages en un seul, pour une même matière
+static func _fondre(l: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for x in l:
+		st.append_from(x[0], 0, x[1])
+	return st.commit()
+
+
+## Douze pâtés de maisons qui reviennent sans fin : la route, un immeuble de chaque côté, et des galeries qui l'enjambent
+func _avenue() -> void:
+	_vitres = StandardMaterial3D.new()
+	_vitres.albedo_color = Color(0.55, 0.42, 0.24)
+	_vitres.metallic = 0.6
+	_vitres.roughness = 0.15
+	_vitres.emission_enabled = true
+	_vitres.emission = Color(1.0, 0.72, 0.32)
+	_vitres.emission_energy_multiplier = 0.7
+	_drap = StandardMaterial3D.new()
+	_drap.albedo_color = Color(0.72, 0.13, 0.1)
+	_drap.roughness = 0.95
+	for q in PATES:
+		var m := _route(q)
+		_rang(m, q, 0.0, 0.0)
+		for c in [-1.0, 1.0]:
+			var h: float = HAUTEURS[(q + (5 if c > 0.0 else 0)) % PATES]
+			_rang(_immeuble(h, c, q * 2 + int(c > 0.0)), q, c, h)
+		if q % 2 == 1:
+			_rang(_passage(q), q, 0.0, 13.0)
+
+
+func _rang(m: Morceaux.Morceau, q: int, cote: float, h: float) -> void:
+	m.etat = "loin"
+	m.n.set_meta("angle", 0.0)
+	m.n.set_meta("base", Vector3(cote * 20.0, h, 0))
+	m.n.set_meta("rang", q)
+
+
+func _route(q: int) -> Morceaux.Morceau:
+	var poly := Morceaux.rectangle(58.0, LONG - 0.1)
+	var or_ := []
+	var tirets := []
+	for k in 4:
+		tirets.append([Reveil._boite(0.3, 0.03, 3.4), Transform3D(Basis.IDENTITY, Vector3(0, 0.05, (k - 1.5) * 7.0))])
+	for x in [-9.6, 9.6]:
+		tirets.append([Reveil._boite(0.16, 0.03, LONG - 0.1), Transform3D(Basis.IDENTITY, Vector3(x, 0.05, 0))])
+	for x in [-10.6, 10.6]:                  # les réverbères de laiton
+		var z := 7.0 if (q % 2 == 0) == (x > 0.0) else -7.0
+		or_.append([Reveil._tube(0.14, 5.0, 0.08, 8), Transform3D(Basis.IDENTITY, Vector3(x, 2.5, z))])
+		or_.append([Reveil._tube(0.34, 0.4, 0.2, 8), Transform3D(Basis.IDENTITY, Vector3(x, 0.2, z))])
+		tirets.append([Reveil._tube(0.38, 0.75, 0.24, 8), Transform3D(Basis.IDENTITY, Vector3(x, 5.3, z))])
+	return sol_.ajouter("route", [[Morceaux.roche(poly, 8.0, q + 40), _marbre], [Reveil._boite(19.0, 0.06, LONG - 0.1), _sombre, Transform3D(Basis.IDENTITY, Vector3(0, 0.005, 0))],
+		[_fondre(tirets), _lignes], [_fondre(or_), _or]], poly)
+
+
+## Le dessus est à zéro, le trottoir à -h : un rez-de-chaussée ouvert sur la rue, des étages pleins, et des marches pour monter
+func _immeuble(h: float, c: float, graine: int) -> Morceaux.Morceau:
+	var w := 17.0
+	var l := 21.0
+	var poly := Morceaux.rectangle(w, l)
+	var murs := []
+	var clair := []
+	var fonce := []
+	var or_ := []
+	var vitres := []
+	var plein := func(liste: Array, t: Vector3, p: Vector3) -> void:
+		liste.append([Reveil._boite(t.x, t.y, t.z), Transform3D(Basis.IDENTITY, p)])
+		murs.append([t, p])
+	var corps := maxf(h - 4.6, 0.9)          # épaisseur des étages
+	plein.call(clair, Vector3(w, corps, l), Vector3(0, -corps * 0.5 - 0.01, 0))
+	plein.call(fonce, Vector3(w, 0.5, l), Vector3(0, -h - 0.27, 0))
+	plein.call(clair, Vector3(0.7, h, l), Vector3(c * (w * 0.5 - 0.35), -h * 0.5 - 0.02, 0))
+	for k in 5:
+		var z := (k - 2) * (l - 1.6) / 4.0
+		clair.append([Reveil._tube(0.6, h - corps, 0.5, 12), Transform3D(Basis.IDENTITY, Vector3(-c * (w * 0.5 - 0.8), -h + (h - corps) * 0.5, z))])
+		or_.append([Reveil._tube(0.75, 0.35, 0.75, 12), Transform3D(Basis.IDENTITY, Vector3(-c * (w * 0.5 - 0.8), -h + 0.17, z))])
+		if k % 2 == 0:
+			murs.append([Vector3(1.0, h - corps, 1.0), Vector3(-c * (w * 0.5 - 0.8), -h + (h - corps) * 0.5, z)])
+	for y in [-0.12, -corps + 0.15]:         # deux cordons dorés
+		or_.append([Reveil._boite(w + 0.5, 0.24, l + 0.5), Transform3D(Basis.IDENTITY, Vector3(0, y - 0.03, 0))])
+	var et := int((corps - 0.8) / 2.9)
+	for e in et:
+		for k in 6:
+			var z := (k - 2.5) * 3.3
+			var y := -1.9 - e * 2.9
+			if (k * 7 + e * 3 + graine) % 5 > 0:
+				vitres.append([Reveil._boite(0.12, 1.9, 1.7), Transform3D(Basis.IDENTITY, Vector3(-c * (w * 0.5 + 0.02), y, z))])
+		for k in 4:
+			for s2 in [-1.0, 1.0]:
+				vitres.append([Reveil._boite(1.8, 1.9, 0.12), Transform3D(Basis.IDENTITY, Vector3((k - 1.5) * 4.0, -1.9 - e * 2.9, s2 * (l * 0.5 + 0.02)))])
+	var drap := []                           # de longues bannières entre les fenêtres
+	for z in [-5.0, 5.0]:
+		drap.append([Reveil._boite(0.1, minf(corps + 1.6, h - 2.6), 1.5), Transform3D(Basis.IDENTITY, Vector3(-c * (w * 0.5 + 0.14), -minf(corps + 1.6, h - 2.6) * 0.5 - 0.3, z))])
+	# les marches, dans la ruelle
+	var n := int(h / 2.4)
+	for k in mini(n, 4):
+		var haut := (k + 1) * h / (n + 1.0)
+		plein.call(fonce, Vector3(2.6, haut, 3.0), Vector3(-c * (w * 0.5 - 1.6 - k * 2.7), -h + haut * 0.5, l * 0.5 + 1.7))
+	var st := [[_fondre(clair), _marbre], [_fondre(fonce), _sombre], [_fondre(or_), _or], [Morceaux.roche(poly, 5.0, graine + 60), _sombre, Transform3D(Basis.IDENTITY, Vector3(0, -h - 0.5, 0))]]
+	st.append([_fondre(drap), _drap])
+	if not vitres.is_empty():
+		st.append([_fondre(vitres), _vitres])
+	return sol_.ajouter("immeuble", st, poly, murs)
+
+
+## Une galerie : l'avenue passe dedans, sous onze mètres de voûte ; à midi, c'est là qu'il y a de l'ombre
+func _passage(q: int) -> Morceaux.Morceau:
+	var h := 13.0
+	var l := 21.0
+	var poly := Morceaux.rectangle(58.0, l)
+	var murs := []
+	var clair := []
+	var or_ := []
+	var lum := []
+	var vitres := []
+	for c in [-1.0, 1.0]:
+		clair.append([Reveil._boite(17.0, h - 0.02, l), Transform3D(Basis.IDENTITY, Vector3(c * 20.5, -h * 0.5 - 0.02, 0))])
+		murs.append([Vector3(17.0, h - 0.02, l), Vector3(c * 20.5, -h * 0.5 - 0.02, 0)])
+		for k in 4:
+			var z := (k - 1.5) * 5.6
+			clair.append([Reveil._tube(0.8, h - 2.4, 0.65, 14), Transform3D(Basis.IDENTITY, Vector3(c * 10.4, -h + (h - 2.4) * 0.5, z))])
+			or_.append([Reveil._tube(1.05, 0.5, 1.05, 14), Transform3D(Basis.IDENTITY, Vector3(c * 10.4, -h + 0.25, z))])
+			or_.append([Reveil._tube(0.8, 0.6, 1.15, 14), Transform3D(Basis.IDENTITY, Vector3(c * 10.4, -2.7, z))])
+			murs.append([Vector3(1.4, h - 2.4, 1.4), Vector3(c * 10.4, -h + (h - 2.4) * 0.5, z)])
+			lum.append([Reveil._tube(0.5, 0.9, 0.3, 10), Transform3D(Basis.IDENTITY, Vector3(c * 5.0, -4.6, z))])
+			or_.append([Reveil._tube(0.04, 1.9, 0.04, 6), Transform3D(Basis.IDENTITY, Vector3(c * 5.0, -3.3, z))])
+		for e in 3:
+			for k in 4:
+				for s2 in [-1.0, 1.0]:
+					vitres.append([Reveil._boite(1.9, 2.2, 0.14), Transform3D(Basis.IDENTITY, Vector3(c * (14.6 + k * 3.7), -2.6 - e * 3.5, s2 * (l * 0.5 + 0.03)))])
+	clair.append([Reveil._boite(24.0, 2.4, l), Transform3D(Basis.IDENTITY, Vector3(0, -1.22, 0))])
+	murs.append([Vector3(24.0, 2.4, l), Vector3(0, -1.22, 0)])
+	for s2 in [-1.0, 1.0]:                   # une horloge au-dessus de chaque entrée
+		var z: float = s2 * (l * 0.5 + 0.25)
+		or_.append([Reveil._tore(2.5, 2.9), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, -1.0, z))])
+		clair.append([Reveil._tube(2.6, 0.3, 2.6, 28), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, -1.0, z))])
+		or_.append([Reveil._boite(0.16, 2.1, 0.1), Transform3D(Basis(Vector3.BACK, q * 0.9), Vector3(0, -1.0, z + s2 * 0.22))])
+		or_.append([Reveil._boite(0.2, 1.4, 0.1), Transform3D(Basis(Vector3.BACK, q * 0.9 + 2.0), Vector3(0, -1.0, z + s2 * 0.22))])
+	or_.append([Reveil._boite(58.5, 0.3, l + 0.5), Transform3D(Basis.IDENTITY, Vector3(0, -0.2, 0))])
+	return sol_.ajouter("passage", [[_fondre(clair), _marbre], [_fondre(or_), _or], [_fondre(lum), _lignes], [_fondre(vitres), _vitres]], poly, murs)
+
+
+## La ville au loin, le mur de lumière, le fût de la Tour
+func _alentours() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var tour := []
+	tour.append([Reveil._boite(1.0, 1.0, 1.0), Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0))])
+	tour.append([Reveil._boite(0.7, 0.3, 0.7), Transform3D(Basis.IDENTITY, Vector3(0, 1.15, 0))])
+	tour.append([Reveil._tube(0.3, 0.35, 0.0, 4), Transform3D(Basis.IDENTITY, Vector3(0, 1.47, 0))])
+	mm.mesh = _fondre(tour)
+	var g := RandomNumberGenerator.new()
+	g.seed = 21
+	var ts := []
+	for k in 26:                             # un motif de cent vingt mètres, répété quatre fois
+		var x := g.randf_range(52, 210) * (1.0 if k % 2 else -1.0)
+		var t := Vector3(g.randf_range(12, 26), g.randf_range(40, 120), g.randf_range(12, 26))
+		var y := g.randf_range(-70, -20)
+		var z := g.randf_range(0, 120)
+		for r2 in 4:
+			ts.append(Transform3D(Basis.from_scale(t), Vector3(x, y, z - r2 * 120.0)))
+	mm.instance_count = ts.size()
+	for k in ts.size():
+		mm.set_instance_transform(k, ts[k])
+	_ville = MultiMeshInstance3D.new()
+	_ville.multimesh = mm
+	_ville.material_override = _marbre
+	_ville.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ville.visible = false
+	add_child(_ville)
+	_mur = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(150, 80)
+	_mur.mesh = q
+	_mur_mat = ShaderMaterial.new()
+	_mur_mat.shader = load("res://shaders/mur_lumiere.gdshader")
+	_mur.material_override = _mur_mat
+	_mur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mur.visible = false
+	add_child(_mur)
+	_fut = StaticBody3D.new()
+	_fut.collision_layer = 0
+	_fut.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var cy := CylinderShape3D.new()
+	cy.radius = 6.4
+	cy.height = 120.0
+	cs.shape = cy
+	_fut.add_child(cs)
+	var mi := MeshInstance3D.new()
+	mi.mesh = Reveil._tube(6.4, 160.0, 6.4, 40)
+	mi.material_override = _marbre
+	_fut.add_child(mi)
+	for k in 9:                              # des étages qui descendent : c'est eux qui donnent l'impression de monter
+		var n := Node3D.new()
+		var vit := []
+		for j in 10:
+			var a := j * TAU / 10.0
+			vit.append([Reveil._boite(1.7, 3.4, 0.3), Transform3D(Basis(Vector3.UP, a), Vector3(sin(a), 0, cos(a)) * 6.35 + Vector3.UP * 3.6)])
+		for x in [[Reveil._tube(7.0, 0.7, 7.0, 40), _or], [_fondre(vit), _vitres]]:
+			var m2 := MeshInstance3D.new()
+			m2.mesh = x[0]
+			m2.material_override = x[1]
+			n.add_child(m2)
+		_fut.add_child(n)
+		_bagues.append(n)
+	_fut.visible = false
+	add_child(_fut)
+
+
+func _forme_avenue(m: Morceaux.Morceau, t: float, i: int) -> Array:
+	var b: Vector3 = m.n.get_meta("base")
+	var q: int = m.n.get_meta("rang")
+	if not i in AVENUE:
+		return [b, 0.0, false]
+	var tour := PATES * LONG
+	var z := fposmod(q * LONG + _defile, tour) - tour + 60.0
+	var la := z > -tour + 90.0 and z < 50.0
+	var galerie := q % 6 == 3 if i == 3 else (i == 5 and q % 2 == 1)      # ce pâté est-il une galerie ?
+	match m.genre:
+		"route":
+			return [Vector3(0, 0, z), 0.0, la and i != 4]
+		"passage":
+			return [Vector3(0, b.y, z), 0.0, la and galerie]
+	if i == 4:                                 # les toits, rapprochés, chacun à sa hauteur
+		var s2 := signf(b.x)
+		return [Vector3(b.x - s2 * (4.5 + 2.5 * sin(q * 2.3)), b.y * 0.55 - 2.0 + sin(t * 0.5 + q * 1.9 + s2) * 0.5, z + s2 * 4.0), 0.0, la]
+	return [Vector3(b.x, b.y, z), 0.0, la and not galerie]
+
+
+## Les morceaux du cadran font un escalier en vis autour du fût, qui descend sans fin
+func _forme_tour(m: Morceaux.Morceau, b: Vector3, an: float) -> Array:
+	var k := m.i
+	if k == 0 or k > 20:
+		return [b, 0.0, false]
+	var y := fposmod((k - 1) * 1.9 - _defile, 38.0) - 13.0
+	var a := (k - 1) * TAU * 3.0 / 20.0
+	return [Vector3(sin(a), 0, -cos(a)) * 13.0 + Vector3.UP * y, an - a, y > MER - 0.8 and y < 23.0]
+
+
+## L'avenue avance, la Tour descend : doucement, puis par à-coups annoncés
+func _defiler(dt: float) -> void:
+	if not (num in AVENUE or num == TOUR):
+		return
+	var h := heros.global_position - centre()
+	if etat == "combat":
+		_course -= dt
+		if _course <= 0.0:
+			_court = not _court
+			_course = 7.0 if _court else [13.0, 15.0, 10.0][num % 3]
+			if _court:
+				monde.ecran.message("GRIMPE !" if num == TOUR else "COURS !", Color(1.0, 0.55, 0.2))
+				Bruits.jouer(heros, "sirene", heros.global_position, 1.5, 2.0)
+				reve.coup({"couleurs": 0.4}, 0.6)
+	var but: float = 0.0
+	if etat == "combat" and is_instance_valid(boss) and not boss.mort:
+		but = {3: [2.6, 7.6], 4: [1.8, 4.6], 5: [3.2, 8.2], 9: [0.55, 1.15]}[num][int(_court)]
+	_allure = move_toward(_allure, but, dt * (4.0 if num != TOUR else 0.8))
+	_defile += _allure * dt
+	_ville.position.z = fposmod(_defile * 0.8, 120.0)
+	for k in _bagues.size():
+		(_bagues[k] as Node3D).position.y = fposmod(k * 12.0 - _defile, 108.0) - 40.0
+	var danger := 0.0
+	if num == TOUR:
+		danger = 1.0 - clampf((h.y - MER) / 16.0, 0.0, 1.0)
+	else:
+		danger = 1.0 - clampf((MUR - h.z) / 26.0, 0.0, 1.0)
+	_mur_mat.set_shader_parameter("pres", danger)
+	if etat == "combat" and not heros.fige and (h.y < MER if num == TOUR else h.z > MUR):
+		rattrape += 1
+		monde.ecran.flash_ecran(0.6)
+		_ramener(_refuge(heros.global_position))
+
+
+func derive() -> Vector3:
+	return Vector3.ZERO if num != TOUR and not num in AVENUE else (Vector3.DOWN if num == TOUR else Vector3.BACK) * _allure
+
+
+func hors_des_murs(p: Vector3) -> Vector3:
+	if num != TOUR:
+		return p
+	var e := (p - centre()).slide(Vector3.UP)
+	return p if e.length() > 10.5 else Vector3(centre().x, p.y, centre().z) + (e.normalized() if e.length() > 0.1 else Vector3.BACK) * 10.5
+
+
+func niveau() -> float:
+	return heros.global_position.y if num == TOUR and heros else centre().y
+
+
+## Vrai s'il y a un toit au-dessus de cette tête
+func a_l_ombre(p: Vector3) -> bool:
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2, p + Vector3.UP * 40.0, 1)).is_empty()
+
+
 # ---------------------------------------------------------------- les tableaux
 
 ## Où va le morceau m au temps t, dans le tableau i : [position, lacet, présent]
@@ -361,6 +689,13 @@ func _forme(m: Morceaux.Morceau, t: float, i: int) -> Array:
 	var an: float = m.n.get_meta("angle")
 	var k := m.i
 	var meuble := k > 20
+	if m.genre in ["route", "immeuble", "passage"]:
+		return _forme_avenue(m, t, i)
+	if i in AVENUE:
+		return [b, 0.0, false]
+	if i == TOUR:
+		return _forme_tour(m, b, an)
+	i = FORMES[i]
 	match i:
 		0, 3, 12:                              # entier (à midi, le bord a déjà des trous)
 			return [b, 0.0, not meuble and not (i == 3 and k > 8 and k % 3 == 0)]
@@ -442,54 +777,100 @@ func tableau(i: int) -> void:
 	var avant := num
 	num = i
 	_but = JOURS[i]
-	if i != 3:
-		coucher_colonnes()
-	sol_.changer(_forme.bind(i), 2.2)
-	sol_.agite = [0.0, 0.3, 0.2, 0.0, 0.3, 0.0, 0.2, 0.2, 0.4, 0.6, 1.4, 0.8, 0.0][i]
-	_folie_but = [0.0, 0.05, 0.1, 0.0, 0.25, 0.35, 0.15, 0.5, 0.6, 0.35, 1.0, 0.7, 0.0][i]
-	_bascule_but = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, PI, 0.0, 0.0, 0.5, 0.0, 0.0][i]
-	_poussieres_v = [0.4, 0.8, 1.0, 0.5, 1.2, 0.8, 1.5, 3.0, 4.0, 2.0, 46.0, 6.0, 0.4][i]
-	(_poussieres.material_override as ShaderMaterial).set_shader_parameter("part", [0.15, 0.3, 0.4, 0.4, 0.55, 0.35, 0.6, 0.7, 0.8, 0.6, 1.0, 1.0, 0.3][i])
-	heros.pesanteur = [1.0, 1.0, 1.0, 1.0, 0.9, 0.9, 1.0, 0.55, 0.9, 1.0, 0.6, 1.0, 1.0][i]
-	_vent = Vector3(-1.0, 0, 0) if i == 6 else Vector3.ZERO
-	reve.fond = [{}, {}, {}, {}, {"onde": 0.12}, {"onde": 0.2, "couleurs": 0.25}, {}, {"onde": 0.15, "couleurs": 0.3}, {"couleurs": 0.4}, {"couleurs": 0.25, "delave": 0.35}, {"couleurs": 0.7, "onde": 0.2}, {"delave": 0.6}, {}][i]
+	var f: int = FORMES[i]
+	var av := i in AVENUE
+	coucher_colonnes()
+	sol_.arrive = -26.0 if i == TOUR else 30.0
+	sol_.changer(_forme.bind(i), 6.0 if av or i == TOUR else 2.2)
+	sol_.agite = 0.0 if f < 0 else [0.0, 0.3, 0.2, 0.0, 0.3, 0.0, 0.2, 0.2, 0.4, 0.6, 1.4, 0.8, 0.0][f]
+	_folie_but = 0.12 if f < 0 else [0.0, 0.05, 0.1, 0.0, 0.25, 0.35, 0.15, 0.5, 0.6, 0.35, 1.0, 0.7, 0.0][f]
+	_bascule_but = 0.0 if f < 0 else [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, PI, 0.0, 0.0, 0.5, 0.0, 0.0][f]
+	_poussieres_v = 2.0 if f < 0 else [0.4, 0.8, 1.0, 0.5, 1.2, 0.8, 1.5, 3.0, 4.0, 2.0, 46.0, 6.0, 0.4][f]
+	(_poussieres.material_override as ShaderMaterial).set_shader_parameter("part", 0.4 if f < 0 else [0.15, 0.3, 0.4, 0.4, 0.55, 0.35, 0.6, 0.7, 0.8, 0.6, 1.0, 1.0, 0.3][f])
+	heros.pesanteur = 1.0 if f < 0 else [1.0, 1.0, 1.0, 1.0, 0.9, 0.9, 1.0, 0.55, 0.9, 1.0, 0.6, 1.0, 1.0][f]
+	_vent = Vector3(-1.0, 0, 0) if f == 6 else Vector3.ZERO
+	reve.fond = {"couleurs": 0.12} if f < 0 else [{}, {}, {}, {}, {"onde": 0.12}, {"onde": 0.2, "couleurs": 0.25}, {}, {"onde": 0.15, "couleurs": 0.3}, {"couleurs": 0.4}, {"couleurs": 0.25, "delave": 0.35}, {"couleurs": 0.7, "onde": 0.2}, {"delave": 0.75}, {}][f]
 	_theiere.visible = i == 0
-	if i != avant and i < 12:
+	_course = 7.0
+	_court = false
+	_allure = 0.0
+	_mur.visible = av or i == TOUR
+	_ville.visible = av
+	_fut.visible = i == TOUR
+	_fut.collision_layer = 1 if i == TOUR else 0
+	for x in _debris:
+		x.visible = not av and i != TOUR
+	if is_instance_valid(boss):
+		(boss as BossSoleil).rayon_arene = 46.0 if av else (26.0 if i == TOUR else 34.0)
+	if i == TOUR:
+		_mur.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, MER - 1.0, 0))
+	else:
+		_mur.transform = Transform3D(Basis.IDENTITY, Vector3(0, 20.0, MUR + 1.0))
+	if i != avant and i < FIN:
 		reve.bascule(0.55 + 0.45 * float(i % 3 == 0))
 		monde.ecran.secousse(0.8)
-		if i % 3 == 0 or i in [4, 5, 7, 10]:
+		if i % 3 == 0 or i in [4, 7, 11, 13]:
 			reve.coup({"miroir": 1.0}, 1.1)
 		Bruits.jouer(heros, "boum", centre(), 0.45, 6.0)
+		if av or i == TOUR:
+			monde.ecran.message({3: "L'Avenue avance. Ne te laisse pas rattraper", 4: "La route tombe : saute de toit en toit", 5: "À midi pile, cache-toi sous un toit", 9: "La lumière monte : grimpe !"}[i], Color(1.0, 0.85, 0.45))
 
 
 ## Demandé par le boss : le morceau sous ce point s'en va
 func effondrer_sous(p: Vector3, delai: float) -> void:
 	var m := sol_.sous(p + Vector3.UP * 2.0)
 	if m and sol_.solides().size() > 3:
-		sol_.effondrer(m, delai, 6.0 if num < 9 else 9.0)
+		sol_.effondrer(m, delai, 6.0 if num < 12 else 9.0)
 
 
 func places() -> Array:
 	return sol_.solides().map(func(m: Morceaux.Morceau) -> Array: return [m.n.global_position, m.r])
 
 
-## Tomber coûte un sixième de sa vie (sans jamais tuer) et l'on revient sur le sol le plus proche
+## Tomber coûte la moitié de sa vie (sans jamais tuer) et l'on revient sur le sol le plus proche
 func _repecher(h: Vector3) -> void:
 	chutes += 1
-	var m := sol_.proche(h)
-	var p := m.n.global_position if m else centre() + Vector3.UP * 2.0
-	heros.global_position = p + Vector3.UP * 1.2
+	_ramener(_refuge(h))
+
+
+## Où remettre le héros : sur l'avenue, assez loin devant le mur ; à la Tour, au-dessus de la lumière
+func _refuge(h: Vector3) -> Vector3:
+	var m: Morceaux.Morceau
+	if num in AVENUE or num == TOUR:
+		var vise := centre() + (Vector3(0, 0, -16) if num != TOUR else Vector3.UP * 8.0)
+		var d := INF
+		for x: Morceaux.Morceau in sol_.solides():
+			var e := x.n.global_position - vise
+			if x.chute > 1.0 or x.genre == "passage" or (num == TOUR and x.n.global_position.y < centre().y + 4.0):
+				continue
+			var l := absf(e.y) if num == TOUR else e.slide(Vector3.UP).length()
+			if l < d:
+				d = l
+				m = x
+	else:
+		m = sol_.proche(h)
+	return (m.n.global_position if m else centre() + Vector3.UP * 2.0) + Vector3.UP * 1.2
+
+
+func _ramener(p: Vector3) -> void:
+	heros.global_position = p
 	heros.velocity = Vector3.ZERO
 	heros.arreter_tout()
 	heros.sans_lissage()
+	heros.pivot_cam.global_position = p + Vector3.UP * 1.55
 	if etat == "combat" and not monde.combat.invincible:
-		monde.combat.pv = maxf(monde.combat.pv - monde.combat.pv_max / 6.0, 1.0)
+		monde.combat.pv = maxf(monde.combat.pv - monde.combat.pv_max * ArenaReve.CHUTE, 1.0)
 		monde.combat._sans_coup = 1.0
 		if is_instance_valid(boss):
 			(boss as BossSoleil)._pv_vu = monde.combat.pv
-	monde.combat._invuln = 1.4
+	monde.combat._invuln = 1.6
 	reve.coup({"inverse": 0.7, "tranches": 0.6}, 0.35)
 	Bruits.jouer(heros, "sonnette", p, 0.6, 0.0)
+
+
+## Le grappin est prêté par le combat : les toits et la Tour en ont besoin
+func grappin_prete() -> bool:
+	return true
 
 
 func _eclairer(so: DirectionalLight3D) -> void:
@@ -533,6 +914,7 @@ func recommencer() -> void:
 
 
 func _vivre(dt: float) -> void:
+	_defiler(dt)
 	if absf(_jour - _but) > 0.001:
 		_jour = move_toward(_jour, _but, dt * (0.55 if _but < 5.0 else 0.3))
 		_teinter(_jour)
@@ -543,12 +925,12 @@ func _vivre(dt: float) -> void:
 	var m := _poussieres.material_override as ShaderMaterial
 	var x = m.get_shader_parameter("monte")
 	m.set_shader_parameter("monte", fposmod((float(x) if x != null else 0.0) + _poussieres_v * dt, 12000.0))
-	if num == 10 and Engine.get_physics_frames() % 5 == 0:
+	if num == 13 and Engine.get_physics_frames() % 5 == 0:
 		Vfx.gerbe(self, heros.global_position + Vector3(randf_range(-14, 14), -9, randf_range(-14, 14)), "poussiere", 5, 1.2)
 
 
 func _recul() -> float:
-	return 4.2
+	return 5.5 if num in AVENUE or num == TOUR else 4.2
 
 
 ## Son entrée. Il attendait : la table est mise pour deux.

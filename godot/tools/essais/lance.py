@@ -24,7 +24,7 @@ T = {
     "talents_d": ("talents", {"CLASSES": "entrepreneur,survivaliste,artiste,athlete,samourai"}, 5, False), "talents_regles": ("talents", {"CLASSES": "regles"}, 13, False),
     "armes_regles": ("armes", {"PART": "regles"}, 26, False), "armes_a": ("armes", {"PART": "coups", "CLASSES": "magicien,scientifique,ingenieur,batisseur,combattant"}, 5, False),
     "armes_b": ("armes", {"PART": "coups", "CLASSES": "pilote,medecin,hors_la_loi,policier,entrepreneur"}, 5, False), "armes_c": ("armes", {"PART": "coups", "CLASSES": "survivaliste,artiste,athlete,samourai"}, 4, False),
-    "reveil": ("arenes", {"PART": "reveil"}, 20, False), "soleil": ("arenes", {"PART": "soleil"}, 21, False), "soleil_b": ("arenes", {"PART": "soleil_b"}, 36, False), "cadran": ("arenes", {"PART": "cadran"}, 14, False),
+    "reveil": ("arenes", {"PART": "reveil"}, 20, False), "soleil": ("arenes", {"PART": "soleil"}, 22, False), "soleil_b": ("arenes", {"PART": "soleil_b"}, 42, False), "cadran": ("arenes", {"PART": "cadran"}, 14, False),
     "eveil": ("arenes", {"PART": "eveil"}, 9, False),
     "theme_a": ("arenes", {"PART": "theme", "BOSS": "roi_gobelin"}, 9, False),
     "theme_b": ("arenes", {"PART": "theme", "BOSS": "chene"}, 9, False),
@@ -37,6 +37,7 @@ T = {
     "seuil_bas": ("arenes", {"PART": "seuil", "ZONE": "bas"}, 10, False),
     "ryu_ile": ("arenes", {"PART": "geant", "BOSS": "ryu"}, 12, False), "ryu_dos": ("arenes", {"PART": "geant_b", "BOSS": "ryu"}, 21, False),
     "tetsu_toit": ("arenes", {"PART": "geant", "BOSS": "dragon"}, 12, False), "tetsu_dos": ("arenes", {"PART": "geant_b", "BOSS": "dragon"}, 22, False),
+    "avenue": ("arenes", {"PART": "avenue"}, 16, False), "grimpe": ("arenes", {"PART": "grimpe"}, 2, False),
     "ryu_tirs": ("arenes", {"PART": "tirs", "BOSS": "ryu"}, 7, False), "tetsu_tirs": ("arenes", {"PART": "tirs", "BOSS": "dragon"}, 7, False),
     "trame_haut": ("trame", {"PART": "haut"}, 19, False), "trame_bas": ("trame", {"PART": "bas"}, 12, False),
     # deux jeux ouverts en même temps, en temps réel

@@ -79,6 +79,11 @@ func etre_pare() -> void:
 	pass
 
 
+## Un de ses coups vient de tomber à côté du héros
+func esquivee(_h: Node3D, _p: Vector3) -> void:
+	pass
+
+
 func etre_paree() -> void:
 	if action == "repos" or etat != "combat":
 		return
@@ -212,8 +217,11 @@ func _sommeil(_dt: float) -> void:
 
 
 func _deplacer(dt: float) -> void:
-	var p := global_position
+	var c := Arene.courant() * dt
+	var p := global_position + c
 	if not _elan_d.is_empty():
+		_elan_d[0] += c
+		_elan_d[1] += c
 		_elan_d[4] += dt
 		var u := clampf(float(_elan_d[4]) / float(_elan_d[2]), 0.0, 1.0)
 		var q := (_elan_d[0] as Vector3).lerp(_elan_d[1], u)
@@ -226,6 +234,8 @@ func _deplacer(dt: float) -> void:
 		p += _v * dt
 	var r := (p - maison).slide(Vector3.UP).limit_length(rayon_arene - _rayon() - 0.5)
 	p = maison + r
+	if Arene.dedans:
+		p = Arene.dedans.hors_des_murs(p)
 	p.y = _appui(p, dt) + _haut
 	velocity = (p - global_position) / maxf(dt, 0.001)
 	global_position = p
@@ -324,7 +334,9 @@ func lame(i: int, delai: float, r: float, k: float) -> void:
 		var j := victime()
 		var e := j.global_position - global_position
 		if e.slide(Vector3.UP).length() < r + 0.2 and absf(e.y) < _g * 1.2:
-			frapper(k, e.slide(Vector3.UP).normalized()))
+			frapper(k, e.slide(Vector3.UP).normalized())
+		else:
+			esquivee(j, global_position))
 
 
 # ---------------------------------------------------------------- les coups communs
@@ -344,8 +356,8 @@ func _a_fente(_dt: float, vers: Vector3, plat: float) -> void:
 		var l := clampf(plat + 7.0, 12.0, 26.0)
 		var a := global_position
 		var b := maison + (a + _dir * l - maison).slide(Vector3.UP).limit_length(rayon_arene - _rayon() - 0.5)
-		couloir(a, _dir, l, 0.7 * _g + 0.3, 0.6, 1.1, func(_p: Vector3) -> void:
-			elan(b, 0.13)
+		couloir(a, _dir, l, 0.7 * _g + 0.3, 0.6, 1.1, func(q: Vector3) -> void:
+			elan(b + (q - a).slide(Vector3.UP), 0.13)
 			Bruits.jouer(self, "dash", a, 0.8, 4.0)
 			Bruits.jouer(self, "lame", b, 0.6, 5.0)
 			if magie:

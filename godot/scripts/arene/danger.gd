@@ -227,6 +227,7 @@ class Tir extends Node3D:
 	var taille := 0.22
 	var vie := 5.0
 	var guide := 0.0
+	var tenace := false                    # il fait demi-tour quand on lui échappe
 	var but: Node3D                        # celui qu'il suit (à plusieurs, pas forcément notre héros)
 	var force := 4.0
 	var modele: Node3D                     # sinon une bille lumineuse
@@ -341,7 +342,7 @@ class Tir extends Node3D:
 		if guide > 0.0 and is_instance_valid(but):
 			var d := (but.global_position + Vector3.UP * 0.9 - global_position).normalized()
 			var u := v.normalized()
-			if u.dot(d) > -0.2:
+			if tenace or u.dot(d) > -0.2:
 				v = u.slerp(d, minf(guide * dt / maxf(u.angle_to(d), 0.01), 1.0)) * v.length()
 		v.y -= gravite * dt
 		if not _renvoye:
@@ -349,7 +350,7 @@ class Tir extends Node3D:
 				if (r as Talents.Rempart).arrete(global_position, global_position + v * dt):
 					_finir()
 					return
-		global_position += v * dt
+		global_position += (v + Arene.courant()) * dt
 		if _renvoye:
 			_revenir(dt)
 			if not is_physics_processing():
