@@ -22,11 +22,10 @@ var ile := Vector3.ZERO                  # centre du dessus de l'île
 var bord := 28.0                         # son rayon
 var cote := Vector3.RIGHT                # de quel côté il se range
 var haut_piste := 0.4                    # hauteur de son dos au-dessus de l'île quand il se range
-var porte_h := false:                    # le héros est sur son dos : plus rien d'autre ne l'arrête (il frôle les gratte-ciel)
+var porte_h := false:                    # le héros est sur son dos
 	set(x):
 		porte_h = x
-		if joueur is Heros:
-			(joueur as Heros).collision_mask = COUCHE if x else 1
+		_aerien()
 var bouclier := true
 var nu_t := 0.0                          # secondes de duel restantes
 var _duel_t := 0.0
@@ -732,6 +731,30 @@ func _transporter() -> void:
 	_collees = _collees.filter(func(z: Array) -> bool: return is_instance_valid(z[0]))
 
 
+## Son corps arrête-t-il le héros ? (Les tirs, eux, le touchent toujours)
+func _solide(oui: bool) -> void:
+	var c := (1 if oui else 0) | COUCHE
+	if _corps.is_empty() or _corps[0].collision_layer == c:
+		return
+	for b in _corps:
+		b.collision_layer = c
+
+
+## Le héros est-il debout sur lui, et pas sur l'arène à côté de lui ?
+func _pieds_dessus(h: Heros) -> bool:
+	for k in h.get_slide_collision_count():
+		var x := h.get_slide_collision(k)
+		if x.get_normal().y > 0.5 and x.get_collider() in _corps:
+			return true
+	return false
+
+
+## En vol sur son dos, plus rien d'autre ne l'arrête (il frôle les gratte-ciel). Sur l'arène, le sol reste le sol
+func _aerien() -> void:
+	if joueur is Heros:
+		(joueur as Heros).collision_mask = COUCHE if porte_h and action == "vol" and is_inside_tree() else 1
+
+
 func _exit_tree() -> void:
 	porte_h = false                          # il s'en va avec le héros sur le dos : la ville l'arrête de nouveau
 
@@ -746,17 +769,18 @@ func _sentir(dt: float) -> void:
 	var haut_ := float(q[1]) - _rayon_en(q[0])
 	var t := _repere(_ligne(q[0]), q[0])
 	var dessus := (h.global_position - t.origin).normalized().dot(Vector3.UP) > 0.45
-	var touche_ := haut_ < 1.0 and dessus and h.is_on_floor()
+	var touche_ := haut_ < 1.0 and dessus and h.is_on_floor() and (porte_h or _pieds_dessus(h))
 	var avant := porte_h
 	if touche_ and not porte_h and espece != "ryu" and action != "pose":      # tant qu'il a des forces, il ne se laisse pas monter dessus
 		var d := (ile - h.global_position).slide(Vector3.UP)
 		h.velocity = d.normalized() * minf(d.length() * 0.9, 34.0) + Vector3.UP * 15.0
 		Vfx.onde(get_parent(), h.global_position, fiche.couleur, 6.0, 0.3)
 		return
-	if touche_:
+	if touche_ and (porte_h or action in ["ronde", "vol", "approche", "pose"]):      # en pleine attaque, il nous bouscule sans nous emporter
 		porte_h = true
 	elif porte_h and (haut_ > 26.0 or not dessus or (h.is_on_floor() and haut_ > 1.6) or etat == "agonie"):
 		porte_h = false
+	_aerien()
 	if porte_h:
 		_u = q[0]
 		_local = t.affine_inverse() * h.global_position
@@ -901,6 +925,7 @@ func _dormir() -> void:
 
 
 func _nouvelle(a: String) -> void:
+	_solide(true)
 	_lacher_feu()
 	action = a
 	_at = 0.0
@@ -1167,6 +1192,9 @@ func _a_croc(dt: float, h: Vector3) -> void:
 		var o := (h - ile).slide(Vector3.UP)
 		_dir = o.normalized() if o.length() > 3.0 else Vector3.RIGHT
 		_marques[0.0] = true
+		_solide(false)                       # sa tête arrive de l'autre bord : elle ne nous pousse pas hors de sa morsure
+	if _at > 3.0 and _marques.has(0.9):
+		_solide(true)
 	var bout := ile + _dir * (bord * 0.62)
 	var pres := smoothstep(1.4, 2.3, _at)
 	var but := bout + _dir * lerpf(250.0, GROS * 2.9, pres) + Vector3.UP * lerpf(70.0, 26.0, pres)
@@ -1378,6 +1406,7 @@ func _planter(p: Vector3) -> void:
 	mi.mesh = ecaille_mesh()
 	mi.material_override = _matiere_ecaille()
 	b.add_child(mi)
+	EcranClair.poser(mi, 3.4, joueur)
 	get_parent().add_child(b)
 	b.global_transform = Transform3D(Basis.from_euler(Vector3(randf_range(-0.3, 0.3), randf() * TAU, randf_range(-0.25, 0.25))), Vector3(p.x, sol_y + 1.6, p.z))
 	if joueur.global_position.distance_to(b.global_position) < 3.2:       # jamais dans le héros

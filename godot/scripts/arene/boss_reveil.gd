@@ -601,7 +601,8 @@ func _borne(p: Vector3) -> Vector3:
 
 
 func _faille(p: Vector3, d: Vector3, duree := 0.9) -> void:
-	FailleGeante.ouvrir(get_parent(), p + Vector3.UP * 0.95 * _g, d, 1.5 * _g, duree, VIOLET)
+	var f := FailleGeante.ouvrir(get_parent(), p + Vector3.UP * 0.95 * _g, d, 1.5 * _g, duree, VIOLET)
+	EcranClair.poser(f.get_child(0) as GeometryInstance3D, 1.8 * _g, joueur)
 
 
 ## Des failles s'ouvrent autour de toi, l'une après l'autre ; elle sort de chacune, lame en avant, et rentre dans la suivante
