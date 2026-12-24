@@ -104,6 +104,8 @@ func _montrer(n: String) -> void:
 		_so_.light_color = ici.lum[1]
 		_so_.light_energy = ici.lum[2]
 		_so_.shadow_enabled = n != "blanc"
+	if is_instance_valid(boss) and boss is BossNuit:
+		(boss as BossNuit).encrer(n == "blanc")
 
 
 ## Au milieu du combat : l'image se déchire, on est ailleurs

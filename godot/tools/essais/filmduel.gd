@@ -27,7 +27,7 @@ func equiper(id, av, niv := 26):
 	for cl in [id, av]: c.maitrise.sorts[Combat.cle_arme(cl)] = {"niv": 10, "xp": 0.0}
 	c.duo = [id, av]; c.niveaux_spe = [niv, niv]; c.calculer_stats(true); c.recompiler(); c.pv = c.pv_max; h.changer_classe(id)
 func scenario():
-	part = OS.get_environment("PART") + ("_" + OS.get_environment("BOSS") if OS.has_environment("BOSS") else ""); monter(); c.invincible = true; seed(3)
+	part = OS.get_environment("PART") + OS.get_environment("PRISE") + ("_" + OS.get_environment("BOSS") if OS.has_environment("BOSS") else ""); monter(); c.invincible = true; seed(3)
 	match OS.get_environment("PART"):
 		"fil":
 			var t = m.trame; t.n = 2; await att(0.4); var a = 0.0

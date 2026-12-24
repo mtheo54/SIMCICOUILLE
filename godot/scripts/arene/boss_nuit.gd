@@ -67,6 +67,16 @@ func _exit_tree() -> void:
 			(r[0] as Node).queue_free()
 
 
+## Blanche sur une page blanche, on ne la verrait plus : là, elle et ses reflets sont cernés d'un gros trait d'encre
+func encrer(oui: bool) -> void:
+	for a in [corps] + _reflets.map(func(r: Array) -> Node: return r[0]):
+		for mi in (a as Node).find_children("*", "MeshInstance3D", true, false):
+			for i in (mi as MeshInstance3D).get_surface_override_material_count():
+				var m := (mi as MeshInstance3D).get_surface_override_material(i)
+				if m and m.next_pass is StandardMaterial3D:
+					(m.next_pass as StandardMaterial3D).grow_amount = 0.055 if oui else 0.014
+
+
 ## Ce qui passe entre la caméra et le héros s'efface : on ne se bat pas contre un chapeau
 static func degager(n: Node, pres: float) -> void:
 	for g in n.find_children("*", "GeometryInstance3D", true, false):
