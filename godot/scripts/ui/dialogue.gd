@@ -81,7 +81,7 @@ func _cadrer() -> void:
 		_jour.position = Vector3(0.7, 0.5, 0.2)
 		_cam.add_child(_jour)
 	_jour.visible = true
-	_jour.light_energy = 1.7 if qui.bas else 0.35
+	_jour.light_energy = 3.0 if qui.bas else 0.35
 	var cv := get_viewport().get_camera_3d()
 	if cv != _cam:
 		_cam_avant = cv
