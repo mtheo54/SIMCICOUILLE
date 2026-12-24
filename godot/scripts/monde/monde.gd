@@ -156,6 +156,11 @@ func _ready() -> void:
 		_captures(dossier)
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if Eveil.a_jouer(self):
+			var ev := Eveil.new()
+			add_child(ev)
+			ev.jouer(self)
+	Partie.nouvelle = false
 
 
 # ---------------------------------------------------------------------------------------------- construction
@@ -1575,6 +1580,11 @@ func _ambiance_musique(dt: float) -> void:
 			air = "sanctuaire"
 	if en_bas:
 		air = "envers"
+	if Arene.dedans:                        # le morceau du boss s'il existe (boss_soleil, boss_ryu…), sinon celui des boss, sinon celui du combat
+		for x in ["boss_" + Arene.dedans.id, "boss", "combat"]:
+			if Musique.trouver(x):
+				air = x
+				break
 	if air != "monde" and Musique.trouver(air) == null:
 		air = "monde"
 	_t_musique = 6.0 if air != "monde" else 0.7

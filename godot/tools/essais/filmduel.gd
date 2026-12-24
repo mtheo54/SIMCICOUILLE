@@ -1,5 +1,5 @@
 extends "arenes.gd"
-# film des nouveautés, 30 images par seconde (à lancer avec --image) : PART=fil|armes|reveil|soleil
+# film des nouveautés, 30 images par seconde (à lancer avec --image) : PART=fil|armes|reveil|soleil|eveil|entree|dos
 var n := 0; var part := ""; var garde := 0.0; var st := 0.0; var tour := 0
 func image():
 	await RenderingServer.frame_post_draw
@@ -25,8 +25,8 @@ func equiper(id, av, niv := 26):
 	for cl in [id, av]: c.maitrise.sorts[Combat.cle_arme(cl)] = {"niv": 10, "xp": 0.0}
 	c.duo = [id, av]; c.niveaux_spe = [niv, niv]; c.calculer_stats(true); c.recompiler(); c.pv = c.pv_max; h.changer_classe(id)
 func scenario():
-	part = OS.get_environment("PART"); monter(); c.invincible = true; seed(3)
-	match part:
+	part = OS.get_environment("PART") + ("_" + OS.get_environment("BOSS") if OS.has_environment("BOSS") else ""); monter(); c.invincible = true; seed(3)
+	match OS.get_environment("PART"):
 		"fil":
 			var t = m.trame; t.n = 2; await att(0.4); var a = 0.0
 			while a < 25.0 and (t.fil._tache >= 0 or t.fil.chemin.is_empty()): await att(0.1); a += 0.1
@@ -49,12 +49,38 @@ func scenario():
 		"reveil":
 			equiper("samourai", "combattant", 24); var a = await entrer("reveil"); var b = await combattre(a); await att(0.6); await film(8.0, b)
 			b.pv = b.pv_max * 0.51; b.subir(b.pv_max * 0.03, Vector3.ZERO, b.milieu()); await att(5.0); await film(9.0, b)
+		"eveil":
+			Partie.dev = true; h.global_position = Vector3(0, m.gen.hauteur(0, 32) + 1.0, 32); var e = Eveil.new(); m.add_child(e); e.jouer(m); var k = 0
+			while is_instance_valid(e) and k < 1500:
+				k += 1; await get_tree().process_frame
+				if k > 50: m.envers._passer = m.envers._passer or (is_instance_valid(e) and e._touche and k % 40 == 0); await image()
+			await film(1.0)
+		"entree", "colbac":                    # BOSS : l'entrée filmée en entier, puis le combat
+			var id = OS.get_environment("BOSS"); equiper("samourai", "combattant"); Arene.entrer(m, id); var k = 0
+			while (Arene.dedans == null or m.envers.occupe or h.fige) and k < 1100:
+				k += 1; await get_tree().process_frame
+				if Arene.dedans and k > 10: await image()
+			var a = Arene.dedans; var b = a.boss
+			if b is BossGeant: await film(0.6); get_tree().quit(); return
+			h.global_position = a.centre() + Vector3(0, 0.4, 24); await film(4.0, b); b.pv = b.pv_max * 0.6; await film(4.0, b); b.pv = b.pv_max * 0.3; await film(5.0, b)
+		"dos":                                 # BOSS=ryu|dragon : le dernier tableau, sur le dos
+			var id = OS.get_environment("BOSS"); equiper("samourai", "combattant"); var a = await entrer(id); var b = a.boss
+			h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.6); b._nouvelle("approche"); await regler(a, func(): return b.action == "pose", 40.0)
+			h.global_position = a.centre() + Vector3(b.bord - 9.0, 0.4, 0); h.yaw_cam = -PI / 2; h.pitch_cam = -0.05; h.force_entree = Vector2(0, 1); b._dos_t = 9.0
+			for k in 45: await get_tree().process_frame; await image()
+			for k in 660:
+				await get_tree().process_frame; c.pv = maxf(c.pv, c.pv_max * 0.4)
+				if k == 300: b.pv = b.pv_max * 0.31; a.tableau(2)
+				var pr = null; var mieux = 1e9
+				for x in b.ecailles:
+					if is_instance_valid(x) and not x.mort and x.global_position.distance_to(h.global_position) < mieux: mieux = x.global_position.distance_to(h.global_position); pr = x
+				if pr: var w = pr.global_position - h.global_position; h.yaw_cam = lerp_angle(h.yaw_cam, atan2(-w.x, -w.z), 0.08); h.force_entree = Vector2(0, 1) if w.length() > 5.0 else Vector2.ZERO; c.vise_force = pr.global_position; if w.length() < 7.0: c.frapper()
+				h.pitch_cam = -0.14; await image()
 		"soleil":
-			c.boss_vaincus.lune = 1; equiper("samourai", "combattant"); var a = await entrer("soleil"); await film(0.8); var b = await combattre(a); await film(5.5, b)
-			for x in [[1, 7.0], [2, 8.5], [3, 7.0], [4, 9.0]]:
-				b._passage_t = 0.0; b._pression = 0.0; b.pv = b.pv_max * float(BossSoleil.PHASES[x[0]].sous) + 5.0; b.subir(60.0, Vector3.ZERO, b.milieu())
-				if x[0] == 2: b._attente = 1.6; b.suite = ["zenith", "saut"]
-				if x[0] == 3: b._attente = 1.6; b.suite = ["ombres", "triple", "fente"]
-				await film(x[1], b)
-			b.pv = 5.0; b._passage_t = 0.0; b._pression = 0.0; b.subir(500.0, Vector3.ZERO, b.milieu()); await film(13.0)
+			c.boss_vaincus.lune = 1; equiper("samourai", "combattant"); Arene.entrer(m, "soleil"); var k = 0
+			while (Arene.dedans == null or m.envers.occupe or h.fige) and k < 1100:
+				k += 1; await get_tree().process_frame
+				if Arene.dedans and k > 10: await image()
+			var a = Arene.dedans; var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.4, 12); await film(6.0, b)
+			for i in [1, 2, 3]: b.reprendre_a(i); await film(9.0, b)
 	get_tree().quit()

@@ -420,7 +420,7 @@ func _carte_arme(i: int, c: Vector2) -> void:
 	var cle := combat.cle_technique(i)
 	var u := combat.part_attente(cle)
 	if u > 0.0:
-		var h := 86.0 * u
+		var h := maxf(86.0 * u, 6.0)             # en dessous, le polygone se croise
 		draw_colored_polygon(PackedVector2Array([Vector2(-38, 42 - h), Vector2(37, 40 - h), Vector2(35, 43), Vector2(-39, 40)]), Color(NOIR, 0.78))
 		Decoupe.gros(self, Vector2(-40, 14), ("%.1f" if combat.attente(cle) < 1.0 else "%.0f") % combat.attente(cle), 34, BLANC, NOIR, 10, HORIZONTAL_ALIGNMENT_CENTER, 80)
 	if not libre:

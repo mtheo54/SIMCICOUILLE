@@ -2,6 +2,23 @@
 
 > **Dans le jeu aujourd'hui** (fiches dans `godot/scripts/arene/boss.gd`) : Grosh, Vieux Chêne, Hydre, Gueule-des-sables, Yéti, Kitsune, Kokuryū en haut ; Kaitaï-09 et Tetsuryū en bas ; **le Réveil**, boss final de l'histoire ; et deux boss secrets, Monsieur Lune et Monsieur Soleil. Le reste de ce document est le projet d'origine.
 >
+> **Chacun a son arène de rêve et son entrée.** Dans le monde, le boss dort chez lui ; un message prévient de loin, et c'est en s'approchant (ou en le frappant) qu'on est emmené. On peut renoncer (E) tant que le combat n'a pas commencé. À deux tiers puis à un tiers de sa vie, l'arène change : le bord du sol monte, tourne, ondule ou disparaît, le ciel se transforme, le décor passe au plafond.
+>
+> | Boss | Arène |
+> |---|---|
+> | Grosh | Le tas de butin |
+> | Vieux Chêne | Sous l'écorce |
+> | Hydre | L'eau qui dort |
+> | Gueule-des-sables | Le sablier |
+> | Yéti | La boule à neige |
+> | Kitsune | Le bal des neuf feux |
+> | Kokuryū | Une île-sanctuaire en plein ciel, où il nous emporte ; puis l'orage sous la lune rouge ; puis son propre dos |
+> | Kaitaï-09 | Le chantier sans fond |
+> | Tetsuryū | Le toit d'une tour, où il nous dépose par le col ; puis son dos, sous une ville à l'envers |
+> | Le Réveil, Monsieur Lune, Monsieur Soleil | La leur |
+>
+> **Les deux dragons** mesurent plus d'un kilomètre. On monte dessus en marchant quand ils accostent. Leur peau brûle et boit la vie, de plus en plus vite ; il faut casser les grosses écailles qui poussent sur leur dos : chacune rend de la vie et leur en arrache un bon morceau.
+>
 > Le Réveil et Monsieur Soleil sont des **duels** : ils enchaînent, se rapprochent, disparaissent. Des pastilles sous leur barre de vie comptent les parades nettes (4 pour le Réveil, 6 pour Monsieur Soleil) ; la dernière brise leur garde, et c'est le moment de tout donner.
 
 Chaque biome des Terres profondes a son **boss** et son **arme légendaire**. S'y ajoutent les boss de la Ceinture, de la Bibliothèque infinie et du Noyau, et les armes des easter eggs.

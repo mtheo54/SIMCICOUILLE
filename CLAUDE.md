@@ -48,5 +48,6 @@ Voir « Mode développeur » dans `docs/PORTAGE_GODOT.md`.
 1. Il teste le jeu lui-même en mode développeur : ville du dessous ouverte, combats, réactions des créatures. Corriger ce qu'il relève.
 2. PNJ, missions, renommée, talents de classe, difficultés et élites : faits dans la nuit du 24/12/2026, en attente de son avis. Textes dans `godot/scripts/monde/paroles.gd`.
 3. Demandé le 24/12/2026 au matin, fait dans la journée, en attente de son avis : recharges, sorts réservés au magicien, atelier d'armes, samouraï, quête principale avec fil d'or, combat final contre le Réveil, trois fins, quête secrète et Monsieur Soleil. **Il veut reparler des classes et des sorts.**
-4. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
+4. Demandé le 24/12/2026 dans la journée, fait, en attente de son avis : Monsieur Soleil en quatre phases d'une demi-heure, dragons dix fois plus gros à escalader, une arène de rêve et une entrée pour chaque boss, le premier réveil du héros. Personne n'a encore joué ces combats à la main.
+5. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
 Pas de nouveaux essais du multijoueur sauf demande de sa part.

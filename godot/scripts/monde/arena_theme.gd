@@ -37,7 +37,7 @@ const THEMES := {
 		"tab": [[Color(0.2, 0.4, 0.72), Color(0.86, 0.94, 1.0), 0.0, Color(1.0, 1.0, 1.0), 0.05, 0.0, Color(0.95, 0.97, 1.0), 1.5, Color(0.55, 0.64, 0.82)],
 			[Color(0.1, 0.13, 0.24), Color(0.52, 0.62, 0.8), 0.2, Color(0.8, 0.95, 1.0), 0.14, 0.0, Color(0.75, 0.85, 1.0), 1.3, Color(0.46, 0.56, 0.78)],
 			[Color(0.01, 0.03, 0.1), Color(0.12, 0.5, 0.5), 1.0, Color(0.85, 0.98, 1.0), 0.32, 0.8, Color(0.75, 1.0, 0.98), 1.4, Color(0.36, 0.52, 0.7)]], "neige": true},
-	"kitsune": {"lieu": "LE BAL DES NEUF FEUX", "phrases": ["Neuf lanternes s'allument. Tu en comptes dix.", "« Lequel de nous deux rêve de l'autre ? »"],
+	"kitsune": {"recul": 1.45, "tete": Vector3(3, 0, 11), "lieu": "LE BAL DES NEUF FEUX", "phrases": ["Neuf lanternes s'allument. Tu en comptes dix.", "« Lequel de nous deux rêve de l'autre ? »"],
 		"sol": [Color(0.4, 0.5, 0.55), Color(0.24, 0.2, 0.36), Color(0.3, 0.95, 0.85)], "bords": ["", "archipel", "tourne"], "mots": ["Les portes s'ouvrent toutes à la fois", "Le bal commence"],
 		"decor": [["torii_rouge", 10, 3.0, 6.0, 0, false], ["cerisier", 14, 3.0, 6.0, 0, false], ["lanterne", 34, 5.0, 11.0, 1, false], ["torii_rouge", 14, 5.0, 11.0, 2, true]],
 		"tab": [[Color(0.2, 0.2, 0.52), Color(0.98, 0.66, 0.74), 0.0, Color(1.0, 0.9, 0.9), 0.08, 0.0, Color(1.0, 0.86, 0.86), 1.5, Color(0.56, 0.52, 0.76)],
@@ -233,10 +233,12 @@ func _presenter() -> void:
 	var h: float = clampf(float(f.taille[1]) * float(f.geant), 9.0, 24.0)
 	var b := boss
 	var vu := Vector3(0, h * 0.5, 0)
+	var rec: float = th.get("recul", 1.0)      # les corps longs se regardent de plus loin, et du côté de la tête
+	var te: Vector3 = th.get("tete", Vector3.ZERO)
 	await Entree.jouer(monde, id, th.lieu, global_transform, [
 		[Vector3(48, 30, 70), Vector3(34, 22, 58), Vector3(0, h * 0.3, 0)],
-		[Vector3(-h * 1.1, 1.6, h * 1.5), Vector3(-h * 0.7, 2.2, h * 1.35), vu],
-		[Vector3(h * 0.35, h * 0.35, h * 2.1), Vector3(h * 0.2, h * 0.4, h * 1.75), vu, func() -> void:
+		[te + Vector3(-h * 1.1, 1.6 * rec, h * 1.5) * rec, te + Vector3(-h * 0.7, 2.2 * rec, h * 1.35) * rec, vu * (0.55 if rec > 1.0 else 1.0) + te],
+		[te + Vector3(h * 0.35, h * 0.35, h * 2.1) * rec, te + Vector3(h * 0.2, h * 0.4, h * 1.75) * rec, vu * (0.55 if rec > 1.0 else 1.0) + te, func() -> void:
 			if is_instance_valid(b):
 				if b is BossChaine:             # il sort la tête
 					b._piste.clear()

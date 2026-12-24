@@ -515,6 +515,7 @@ func _heberger(mode: String) -> void:
 
 func _jouer() -> void:
 	Partie.reprise = {}
+	Partie.nouvelle = true
 	Partie.en_visite = false
 	var g := _graine.text.strip_edges()
 	Partie.graine = int(g) if g.is_valid_int() else (hash(g) % 100000 if g != "" else -1)

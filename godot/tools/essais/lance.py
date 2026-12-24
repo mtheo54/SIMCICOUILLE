@@ -25,6 +25,7 @@ T = {
     "armes_regles": ("armes", {"PART": "regles"}, 26, False), "armes_a": ("armes", {"PART": "coups", "CLASSES": "magicien,scientifique,ingenieur,batisseur,combattant"}, 5, False),
     "armes_b": ("armes", {"PART": "coups", "CLASSES": "pilote,medecin,hors_la_loi,policier,entrepreneur"}, 5, False), "armes_c": ("armes", {"PART": "coups", "CLASSES": "survivaliste,artiste,athlete,samourai"}, 4, False),
     "reveil": ("arenes", {"PART": "reveil"}, 20, False), "soleil": ("arenes", {"PART": "soleil"}, 21, False), "soleil_b": ("arenes", {"PART": "soleil_b"}, 36, False), "cadran": ("arenes", {"PART": "cadran"}, 14, False),
+    "eveil": ("arenes", {"PART": "eveil"}, 9, False),
     "theme_a": ("arenes", {"PART": "theme", "BOSS": "roi_gobelin"}, 9, False),
     "theme_b": ("arenes", {"PART": "theme", "BOSS": "chene"}, 9, False),
     "theme_c": ("arenes", {"PART": "theme", "BOSS": "hydre"}, 9, False),

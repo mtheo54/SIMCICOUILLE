@@ -564,13 +564,22 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 - `Cadran` : la deuxième quête secrète. Il choisit ses quatre lieux dans chaque monde, toujours là où l'on va à pied (`_a_pied`). **Rien ne doit en parler** : ni carte, ni journal, ni menu, ni mode développeur, ni habitant.
 
 ## Boss de duel (`scripts/arene/boss_duel.gd`, `coups.gd`, `acteur.gd`, `scripts/monde/arene_privee.gd`)
-- `Arene.entrer(monde, id)` emmène dans une arène à part, avec son ciel, et ramène au même endroit. On perd : on recommence tout de suite. `ArenaReveil`, `ArenaSoleil`.
+- `Arene.entrer(monde, id)` emmène dans une arène à part, avec son ciel, et ramène au même endroit. On perd : on recommence tout de suite. `ArenaReveil`, `ArenaSoleil`, `ArenaCiel` (Kokuryū), `ArenaTour` (Tetsuryū), `ArenaTheme` (tous les autres).
 - `BossDuel` : un corps de héros (`Acteur`) qui joue des actions `_a_<nom>`. `_choix(distance)` rend un enchaînement, `lancer(nom)` en joue une. `garde_max` parades nettes appellent `briser()`.
 - `Coups` : les zones annoncées et parables. `Couloir`, `Cercle` (avec trou), `Onde` (se saute), `Balai` (bras qui tournent), `Roule`, `Fournaise` (tout brûle sauf l'ombre des abris).
-- `BossSoleil` : cinq heures (`PHASES`), une vie qui s'arrête à chaque passage, et une retenue (`RETENUE`) : au-delà d'une certaine quantité de dégâts d'affilée il encaisse, sauf garde brisée. Sans elle, un magicien le finissait en 25 secondes.
+- `BossSoleil` : quatre phases (`PHASES`), soins à chaque coup porté (`SOIN`), parades, esquives, renvois plus forts que l'aller, doubles, et une vie qui ne peut pas descendre plus vite que `DUREE`. On reprend au début de la phase atteinte, sauf en Cauchemar, où un coup suffit à nous tuer. `ArenaSoleil` a douze tableaux ; ses dalles sont des `Morceaux`, l'écran se dérègle avec `EffetReve`.
 - Contrôles : `reveil soleil cadran trame_haut trame_bas`. Images : scène `arenes` (`PART=soleil_vues`, `soleil_vues2`, `reveil_vues`, `cadran_vues`). Film : scène `filmduel` (`PART=fil|armes|reveil|soleil`). Mesurer la difficulté : scène `arenes`, `PART=mesure BOSS=soleil CLASSE=samourai AVEC=combattant NIV=26 PARE=50 HEURE=0 SECS=50` (un pilote qui frappe et pare une fois sur deux, sans jamais esquiver).
 
 **Skate (24/12/2026)** : `Piste.proche` affine la position sur l'axe lissé. Avant, à moins de 10 m/s à l'extérieur d'un virage serré, la planche restait collée sur place.
+
+## Arènes de rêve et dragons géants (`arena_reve.gd`, `arena_theme.gd`, `arena_dragon.gd`, `boss_geant.gd`)
+- **Du monde à l'arène** : `Repaires.appeler` et `Rondes.appeler` donnent au boss un `porte` (`Arene.seuil`) quand on joue seul. Il prévient, puis emmène quand on approche ou qu'on le frappe. Après avoir renoncé, il faut s'éloigner et revenir. À plusieurs, ou si `Arene.actives` est faux (les anciens bancs d'essai), le boss se bat sur place, à son ancienne taille.
+- `ArenaReve` : base commune. `tableaux` décrit le ciel, la lumière, l'agitation et la pesanteur à chaque tiers de vie ; `_forme` dit où va chaque morceau de sol ; `effondrer_sous` le fait tomber. Tomber coûte un sixième de vie et ramène au bord.
+- `ArenaTheme.THEMES` : une fiche par boss (sol, décor, ciels, phrases, ce que fait le bord). **Le milieu ne bouge jamais**, car lui seul porte le boss.
+- `BossGeant` : 30 anneaux de 42 m, 34 m de rayon, qui suivent un chemin. Ses collisions sont des corps fixes déplacés à chaque pas ; le héros posé dessus est transporté par le même déplacement (`_transporter`), zones et projectiles du dos compris. `_sentir` draine la vie, `EcailleGeant` sont les points à casser. Actions du quai `_a_*`, attaques sur le dos `_attaquer_le_dos`.
+- `Entree.jouer(...)` : la petite scène puis le nom en grand. Vue une fois en entier, ensuite seulement le dernier plan (`trame.vus`).
+- `Eveil` : le premier matin, au tout début d'une nouvelle partie (`Partie.nouvelle`). Jamais à plusieurs ni en mode développeur.
+- Contrôles : `soleil_b ryu_ile ryu_dos tetsu_toit tetsu_dos theme_a … theme_g seuil_haut seuil_bas eveil`. Images : `PART=theme_vues BOSS=…`, `geant_vues`, `tableaux`, `entree`, `eveil_vues`.
 
 ## Mode développeur
 Accueil, « MODE DÉVELOPPEUR » : le monde de la partie en cours (ou un nouveau), avec accès à tout. `Partie.dev` est vrai ; `Partie.ecrire` ne fait alors rien,

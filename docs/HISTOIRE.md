@@ -15,6 +15,8 @@ En bas, une ville a décidé de ne plus jamais dormir. En haut, il y a tous les 
 ## Toi
 Tu n'as aucun souvenir d'avant la place du marché. C'est normal : **tu es la première personne d'en bas à s'être endormie depuis cent ans.** Ta double classe, c'est toi deux fois : ce que tu fais en bas, et ce que tu rêvais d'être.
 
+**Le premier matin (dans le jeu).** Du noir, des voix : « Ça respire ? » « Oui. Ça dort. » « Personne ne dort, ici. » C'est au joueur d'ouvrir les yeux. Le ciel, un fil d'or qui sort de la poitrine, on se relève sur la place du marché.
+
 ## Ce qui ronge tout : la Nuit blanche
 Une nuit sans sommeil ni rêve, ça laisse un trou. Cent ans de trous, ça finit par avoir faim. **La Nuit blanche** n'est pas une méchante avec un plan : c'est un manque. Elle entre chez ceux qui n'arrivent plus à s'arrêter. Elle a gâté les grands rêves (les boss d'en haut), elle fait tourner les machines d'en bas, et elle est entrée chez Monsieur Lune par l'œil qu'il ne fermait plus.
 
@@ -39,7 +41,9 @@ Le grand frère. Un monsieur très poli, en costume clair, une aiguille de cadra
 
 Dans un coin du village, un vieux cadran solaire sans aiguille à qui il manque quatre heures. Rien ne le signale. Chaque heure a sa devinette, gravée : **l'aube** au plus haut endroit où l'on tienne debout, **midi** au-dessus de l'eau la plus profonde, **le soir** dans le sable, **minuit** devant la porte bleue, pour celui-là seulement qui a endormi Monsieur Lune. L'aiguille redressée, on monte.
 
-Le combat dure une journée : l'aube, le matin, midi, le soir, et une éclipse. C'est le plus dur du jeu. Il ne meurt pas : il se couche. « C'est joli, la nuit. Réveillez-moi demain. » On y gagne le **cœur de Soleil**, un noyau d'arme que personne ne voit à l'atelier avant de l'avoir gagné.
+On l'aperçoit une seule fois avant, sans qu'il se présente : il prend le thé sur un nuage, pendant que Kokuryū nous emporte.
+
+Le combat a quatre phases et dure une bonne demi-heure, même en trichant : il se soigne à chaque coup porté, pare, esquive et renvoie les sorts plus forts. Son cadran se défait morceau par morceau, et le rêve avec. C'est le plus dur du jeu. Il ne meurt pas : il se couche. « C'est joli, la nuit. Réveillez-moi demain. » On y gagne le **cœur de Soleil**, un noyau d'arme que personne ne voit à l'atelier avant de l'avoir gagné.
 
 ## Le fil d'or (dans le jeu)
 Un fil d'or sort de ta poitrine. C'est lui qu'on suit, par terre, d'un bout à l'autre de l'histoire : Maud, Zélie, Grosh, le Vieux Chêne, le Père Odilon, l'Hydre, Berthe, la descente, Hana, **la chambre où tu dors**, Irène, puis les trois pièces du Réveil (Kaitaï-09, Kokuryū, Tetsuryū), et la machine. On peut partir se promener quand on veut : il attend.

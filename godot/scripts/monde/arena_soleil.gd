@@ -564,7 +564,7 @@ func _presenter() -> void:
 			b._cap = 0.0
 			b._dir = Vector3(0, 0, 1)
 			Bruits.jouer(heros, "sonnette", centre(), 0.7, 6.0)],
-		[Vector3(1.4, 6.2, 6.2), Vector3(0.9, 6.3, 5.0), Vector3(0, 6.1, 0)],
+		[Vector3(1.4, 4.0, 7.6), Vector3(0.9, 4.2, 6.2), Vector3(0, 4.3, 0)],
 		[Vector3(0, 9, 22), Vector3(0, 12, 30), Vector3(0, 3, 0), func() -> void:
 			b.corps.art("seisme", 1.6, "lame")
 			reve.bascule(1.0)

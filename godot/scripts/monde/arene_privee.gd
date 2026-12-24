@@ -50,7 +50,7 @@ static func seuil(m: Node, nom: String, b: Boss, force := false) -> void:
 	if t - int(x[0]) > 2500:                # il revient de loin
 		x = [t, false]
 		m.ecran.message("%s dort ici. Prépare-toi avant d'approcher." % b.fiche.nom, b.fiche.couleur)
-	x[0] = t
+	x[0] = maxi(t, int(x[0]))
 	_seuils[nom] = x
 	var d := ((m.heros.global_position as Vector3) - b.maison).slide(Vector3.UP).length()
 	if not force and (x[1] or d > (34.0 if b is BossGeant else maxf(float(b.fiche.taille[0]) + 17.0, 24.0))):
@@ -253,6 +253,7 @@ func sortir() -> void:
 func ranger() -> void:
 	var e: Envers = monde.envers
 	dedans = null
+	_seuils[id] = [Time.get_ticks_msec() + 5000, true]      # il ne nous reprend pas à peine revenus chez lui
 	Alerte.etage = 0.0
 	heros.face_boss = false
 	heros.recul_boss = 6.0

@@ -1355,6 +1355,24 @@ var _foulee := 0.0                          # avancement de la foulée (0 à 1),
 var _poids_bassin := 0.0
 
 
+var _couche_t := 2.4
+var _couche_genou := 0.0
+var _couche_debout := 0.0
+
+
+## Allongé (instant du mouvement de chute), plus ou moins remonté sur un genou, puis debout
+func coucher(t: float, genou := 0.0, debout := 0.0) -> void:
+	_anim = "couche"
+	_couche_t = t
+	_couche_genou = genou
+	_couche_debout = debout
+
+
+func lever() -> void:
+	if _anim == "couche":
+		_anim = ""
+
+
 ## Pose capturée pour cet état ({} : tout est fait à la main)
 func _pose_capturee(etat: String, vit: float, dt: float) -> Dictionary:
 	if _mouv == null:
@@ -1377,6 +1395,10 @@ func _pose_capturee(etat: String, vit: float, dt: float) -> Dictionary:
 		"tapis":
 			var m := _mouv.pose("Death01", _anim_t * 1.5, false)
 			return m
+		"couche":                              # à terre, un genou au sol, puis debout (le premier réveil)
+			var a := _mouv.pose("Death01", _couche_t, false)
+			a = Mouvements.meler(a, _mouv.pose("Fixing_Kneeling", 1.2 + _t * 0.25), _couche_genou)
+			return Mouvements.meler(a, _mouv.pose("Idle", _t), _couche_debout)
 		"course":
 			var avant := _foulee
 			_foulee = fposmod(_foulee + dt * clampf(0.55 + vit * 0.14, 0.7, 2.1), 1.0)
@@ -1457,7 +1479,7 @@ func _capturer(etat: String, vit: float, dt: float) -> void:
 	_fondu = minf(_fondu + dt / (0.07 if cle in ["roulade", "tapis"] else 0.16), 1.0)
 	var p := _pose_capturee(etat, vit, dt)
 	var actif := not p.is_empty()
-	if actif and not nage and etat not in ["roulade", "tapis"]:
+	if actif and not nage and etat not in ["roulade", "tapis", "couche"]:
 		p = _coups_captures(p, dt)
 	else:
 		_coup_poids = 0.0

@@ -131,10 +131,18 @@ Un pilote automatique frappe sans arrêt, pare une attaque sur deux et n'esquive
 | Combat | Classe | Temps pour le battre | Vies perdues par minute |
 |---|---|---|---|
 | Le Réveil | Samouraï (20 + 20) | 2,9 min | 2,4 |
-| Monsieur Soleil, l'aube | Samouraï | 2,8 min | 6,0 |
-| Monsieur Soleil, l'aube | Magicien | 1,6 min | 3,4 |
-| Monsieur Soleil, le matin | Ingénieur | 3,0 min | 4,5 |
-| Monsieur Soleil, minuit | Athlète, 85 % de parades | 2,4 min | 2,3 |
+
+**Monsieur Soleil, version longue** : le combat entier, estimé à partir de sa perte de vie pendant 50 secondes de jeu automatique (héros au niveau maximum, une attaque sur deux parée, aucune esquive).
+
+| Situation | Durée du combat entier |
+|---|---|
+| Samouraï, à l'aube | environ 35 min |
+| Samouraï, dégâts multipliés par mille (triche) | environ 37 min |
+| Samouraï, à midi | environ 62 min |
+| Samouraï, dernière phase | environ 37 min |
+| Magicien et scientifique | environ 76 min |
+
+Sa vie ne peut pas descendre plus vite que `DUREE` (27 minutes) quoi qu'on lui inflige ; ses soins à chaque coup porté s'y ajoutent. Aucun humain n'a encore joué ce combat jusqu'au bout.
 
 ## 6. Combats équitables
 

@@ -27,6 +27,8 @@ func scenario():
 		"theme": await theme()
 		"theme_vues": await theme_vues()
 		"seuil": await seuil()
+		"eveil": await eveil()
+		"eveil_vues": await eveil(true)
 		"geant_b": await geant_b()
 		"geant_vues": await geant_vues()
 		"entree": await entree()
@@ -104,6 +106,17 @@ func theme_vues():
 		m.envers._passer = true; await att(0.1)
 	var a = Arene.dedans; var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.4, 24); c.invincible = true; await att(2.5); await photo("th_%s_0" % id)
 	for i in [1, 2]: b.pv = b.pv_max * (0.6 if i == 1 else 0.3); await att(4.5); h.global_position = a.centre() + Vector3(0, 0.4, 25); h.velocity = Vector3.ZERO; h.yaw_cam = 0.0; h.pitch_cam = 0.02; await att(0.7); await photo("th_%s_%d" % [id, i])
+func eveil(vues := false):              # le premier matin : nouvelle partie seulement, une seule fois, et on rend la main
+	Partie.nouvelle = false; v("pas d'éveil en reprenant une partie", not Eveil.a_jouer(m)); Partie.nouvelle = true; Partie.dev = true; v("ni en mode développeur", not Eveil.a_jouer(m)); Partie.dev = false; v("mais pour une nouvelle partie", Eveil.a_jouer(m))
+	Partie.dev = true; h.global_position = Vector3(0, m.gen.hauteur(0, 32) + 1.0, 32); var so = m._soleil.rotation; var e = Eveil.new(); m.add_child(e); e.jouer(m); await att(0.3)
+	v("le héros est figé, tout est noir", h.fige and m.envers.occupe and not m.interface.visible and e._ouvert == 0.0)
+	var t = 0.0; var ouvert = 0.0; var k = 0; var debout = false; var couche = false
+	while is_instance_valid(e) and t < 60.0:
+		await att(0.1); t += 0.1; if not is_instance_valid(e): break
+		ouvert = maxf(ouvert, e._ouvert); if h.visible and h._anim == "couche": couche = true
+		if vues and k < 26 and t > 8.0 + k * 1.1: await photo("ev_%02d" % k); k += 1
+	v("les yeux s'ouvrent seuls si l'on ne touche à rien", ouvert > 1.0); v("il était couché, il se relève", couche and h._anim != "couche"); v("on reprend la main", not h.fige and not m.envers.occupe and m.interface.visible and h.cam.current and h.visible and not m.trame._occupe)
+	v("le jour est normal", m._soleil.rotation.is_equal_approx(so)); v("il ne rejoue pas", m.trame.vus.has("eveil") and not Eveil.a_jouer(m)); print("  durée ", int(t), " s"); if vues: await att(0.5); await photo("ev_fin")
 func seuil():                          # du repaire à l'arène, et retour en renonçant (ZONE=haut|bas)
 	Arene.actives = true; var bas = env("ZONE", "haut") == "bas"; var r
 	if bas: var e = m.envers; e.entrer(); e.arriver(e.cab_depart); await att(0.2); r = e.rondes
@@ -121,7 +134,8 @@ func seuil():                          # du repaire à l'arène, et retour en re
 			if Arene.dedans and not m.envers.occupe and not h.fige: break
 		v("  s'approcher nous emmène dans son arène", Arene.dedans != null and Arene.dedans.id == id); if Arene.dedans == null: continue
 		await att(0.4); v("  on peut renoncer", Arene.dedans.agir()); for k in 60: if Arene.dedans or m.envers.occupe: await att(0.1)
-		await att(1.5); v("  revenu chez lui, il ne nous reprend pas aussitôt", Arene.dedans == null and not h.fige and h.global_position.distance_to(o) < 40.0 and m.en_bas == bas)
+		var reel = Time.get_ticks_msec(); while Time.get_ticks_msec() - reel < 8000: await att(0.2)      # en temps réel : la mémoire du seuil se compte en vraies secondes
+		v("  revenu chez lui, il ne nous reprend pas aussitôt", Arene.dedans == null and not h.fige and h.global_position.distance_to(o) < 40.0 and m.en_bas == bas)
 func geant():                          # BOSS=ryu|dragon : attaques, montée, transport, écailles, tableaux, fin
 	var id = OS.get_environment("BOSS"); var a = await entrer(id); var b = a.boss
 	v("on entre dans son arène, il attend", a is ArenaDragon and b is BossGeant and a.etat == "attente" and h.cam.current); v("plus d'un kilomètre", b.N * b.ECART > 1200.0)

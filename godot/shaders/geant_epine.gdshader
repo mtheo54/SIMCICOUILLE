@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 // Les épines et plaques du dos : chaque exemplaire connaît sa place sur le corps (INSTANCE_CUSTOM : anneau, angle, taille, hasard)
 #include "res://shaders/geant.gdshaderinc"
+#include "res://shaders/devant.gdshaderinc"
 uniform vec3 couleur : source_color = vec3(0.03, 0.03, 0.05);
 uniform vec3 pointe : source_color = vec3(0.6, 0.05, 0.08);
 uniform float metal = 0.0;
@@ -24,6 +25,8 @@ void vertex() {
 	NORMAL = normalize(b * NORMAL);
 }
 void fragment() {
+	DEVANT
+	if (!IN_SHADOW_PASS && distance(CAMERA_POSITION_WORLD, heros_camera) < 0.6 && length(VERTEX) < 5.0) discard;   // collée à la caméra : on ne verrait qu'elle
 	float b = smoothstep(0.45, 1.0, h);
 	ALBEDO = mix(couleur * (0.8 + 0.5 * k), pointe, b * 0.85);
 	METALLIC = metal;

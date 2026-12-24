@@ -190,6 +190,12 @@ func _vivre(dt: float) -> void:
 	super(dt)
 	if _lui:
 		_lui.vivre(dt, Vector3.ZERO, 0.9, true)
+	if num == 2:                             # on passe dans les portes, jamais au travers d'un pilier : celle qui nous barrerait la vue s'efface
+		var o := get_viewport().get_camera_3d().global_position
+		for p in _portes:
+			var q := p.to_local(o)
+			var dans := absf(q.x) < 2.9 and q.y < 4.9
+			p.visible = absf(q.z) > (1.0 if p.visible else 1.8) or dans or absf(q.x) > 7.5 or q.y > 9.0
 
 
 ## Pendant la petite scène, le dragon suit une route ; à l'attente, il tourne au loin

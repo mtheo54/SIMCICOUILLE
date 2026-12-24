@@ -34,7 +34,7 @@ func haut(t):
 	for k in 12: if m.dialogue.visible: m.dialogue._avancer(); await att(0.3)
 	v("chapitre suivant : Zélie", t.n == 1 and t.attend("zelie") and not m.dialogue.visible)
 	t.entendu("berthe"); v("un autre ne fait rien", t.n == 1); t.entendu("zelie"); v("puis Grosh", t.n == 2 and t.niveau_conseille() == 4)
-	await fil_pret(); r = praticable(false); v("le fil sort par une porte", r[0] <= 3 and t.fil.chemin[-1].distance_to(m.repaires.lieux.roi_gobelin) < 25.0)
+	await att(0.4); await fil_pret(); r = praticable(false); v("le fil sort par une porte", r[0] <= 3 and t.fil.chemin[-1].distance_to(m.repaires.lieux.roi_gobelin) < 25.0)
 	c.boss_vaincus.roi_gobelin = 1; await att(0.5); v("Grosh battu : le Chêne", t.n == 3)
 	c.boss_vaincus.hydre = 1; c.boss_vaincus.chene = 1; await att(0.5); v("le Chêne battu : Odilon", t.attend("odilon"))
 	t.entendu("odilon"); await att(0.5); v("l'Hydre déjà battue compte : Berthe", t.attend("berthe")); t.entendu("berthe")
