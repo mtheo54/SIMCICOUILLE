@@ -5,12 +5,14 @@
 3. Clique sur **INSTALLER** (environ 910 Mo à télécharger, 1,1 Go sur le disque), puis sur **JOUER**.
 
 Le téléchargeur reprend un téléchargement coupé et propose les nouvelles versions tout seul. Il ne demande pas de droits d'administrateur.
-Sans téléchargeur : prends `Onirique-windows.zip`, décompresse-le, lance `onirique.exe`.
+Sans téléchargeur : prends `Onirique-windows.zip`, décompresse-le, lance `onirique.exe` (sans le jeu en ligne par Steam, que seul le téléchargeur installe).
 
 **Il faut** : Windows 10 ou 11 en 64 bits et une carte graphique récente. Si le jeu rame, baisse la qualité dans PARAMÈTRES.
 
 **Commandes** : tout se joue au clavier et à la souris ou à la manette. Pour parer : **R**, ou **LB** à la manette, quand la bordure devient dorée.
 
-C'est une version d'essai : des bruitages manquent, et le jeu en ligne passe par adresse IP. Dis-nous ce qui coince !
+**Jouer entre amis** : ouvre Steam, lance le jeu, puis JOUER EN LIGNE. Il faut être amis sur Steam et avoir la même version du jeu. Steam affichera « Spacewar » : c'est normal, c'est le nom du jeu d'essai de Valve.
+
+C'est une version d'essai : des bruitages manquent. Dis-nous ce qui coince !
 
 **Désinstaller** : supprime le dossier `%LOCALAPPDATA%\Onirique` et le raccourci. Les sauvegardes sont dans `%APPDATA%\Godot\app_userdata\Onirique`.

@@ -24,7 +24,7 @@ using System.Windows.Forms;
 [assembly: AssemblyVersion("1.0.0.0")]
 
 #pragma warning disable 0649
-class Version_ { public string version; public string fichier; public long taille; public string sha256; public long installe; }
+class Version_ { public string version; public string fichier; public long taille; public string sha256; public long installe; public string steam_url; public long steam_taille; public string steam_sha256; public string steam_dll; }
 
 class Souci : Exception { public Souci(string m) : base(m) { } }
 
@@ -52,6 +52,49 @@ class Moteur
         return r;
     }
 
+    // Le module Steam du jeu a besoin de steam_api64.dll. Ce fichier est à Valve : il n'est pas dans notre zip, le téléchargeur
+    // le prend dans l'archive officielle de GodotSteam, dont l'empreinte est dans version.json.
+    const string DLL = "steam_api64.dll";
+
+    static bool SteamVoulu(Version_ v)
+    {
+        if (string.IsNullOrEmpty(v.steam_url) || v.steam_sha256 == null || v.steam_sha256.Length != 64 || v.steam_dll == null || v.steam_dll.Length != 64) return false;
+#if ESSAI
+        return true;
+#else
+        return v.steam_url.StartsWith("https://", StringComparison.Ordinal);
+#endif
+    }
+
+    static bool BonneDll(string chemin, Version_ v)
+    {
+        if (!File.Exists(chemin)) return false;
+        using (SHA256 h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(File.ReadAllBytes(chemin))).Replace("-", "").Equals(v.steam_dll, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool SteamManque(Version_ v) { return SteamVoulu(v) && !BonneDll(Path.Combine(Jeu, DLL), v); }
+
+    // Pose le fichier de Valve dans le dossier donné. Un échec n'empêche jamais de jouer : seul le jeu en ligne par Steam manque.
+    public bool PoserSteam(Version_ v, string ou)
+    {
+        if (!SteamVoulu(v)) return true;
+        try
+        {
+            string but = Path.Combine(ou, DLL), ancien = Path.Combine(Jeu, DLL);
+            if (BonneDll(but, v)) return true;
+            if (BonneDll(ancien, v)) { File.Copy(ancien, but, true); return true; }
+            string part = Path.Combine(Dossier, "module-steam.part");
+            if (File.Exists(part) && new FileInfo(part).Length >= v.steam_taille) File.Delete(part);
+            Telecharger(v.steam_url, v.steam_taille, part, "Module Steam", 2);
+            if (!Empreinte(part).Equals(v.steam_sha256, StringComparison.OrdinalIgnoreCase)) { File.Delete(part); return false; }
+            using (ZipArchive a = ZipFile.OpenRead(part)) a.GetEntry("addons/godotsteam/win64/" + DLL).ExtractToFile(but, true);
+            File.Delete(part);
+            return BonneDll(but, v);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { return false; }
+    }
+
     public static string Installee()
     {
         string v = Path.Combine(Jeu, "version.txt");
@@ -72,7 +115,8 @@ class Moteur
         }
     }
 
-    public void Installer(Version_ v)
+    // Rend faux si le jeu est installé mais sans son module Steam
+    public bool Installer(Version_ v)
     {
         Directory.CreateDirectory(Dossier);
         string part = Path.Combine(Dossier, "telechargement-" + v.sha256.Substring(0, 12) + ".part");
@@ -83,29 +127,30 @@ class Moteur
         long besoin = v.taille - deja + v.installe + 200L * 1024 * 1024;
         if (libre < besoin)
             throw new Souci("Il manque de la place sur le disque : il faut " + Go(besoin) + ", il reste " + Go(libre) + ".");
-        Telecharger(v, part);
+        Telecharger(Source + v.fichier, v.taille, part, "Téléchargement", 6);
         Dire("Vérification", 0, "");
         if (!Empreinte(part).Equals(v.sha256, StringComparison.OrdinalIgnoreCase))
         {
             File.Delete(part);
             throw new Souci("Le fichier reçu est abîmé. Relance le téléchargement.");
         }
-        Deplier(part);
+        bool steam = Deplier(part, v);
         File.Delete(part);
+        return steam;
     }
 
-    void Telecharger(Version_ v, string part)
+    void Telecharger(string url, long taille, string part, string titre, int essais)
     {
         int rates = 0;
         Stopwatch montre = Stopwatch.StartNew();
         while (true)
         {
             long deja = File.Exists(part) ? new FileInfo(part).Length : 0;
-            if (deja > v.taille) { File.Delete(part); deja = 0; }
-            if (deja == v.taille) return;
+            if (deja > taille) { File.Delete(part); deja = 0; }
+            if (deja == taille) return;
             try
             {
-                HttpWebRequest r = Demande(Source + v.fichier);
+                HttpWebRequest r = Demande(url);
                 if (deja > 0) r.AddRange(deja);
                 using (HttpWebResponse w = (HttpWebResponse)r.GetResponse())
                 {
@@ -123,14 +168,14 @@ class Moteur
                             if (Stop) throw new OperationCanceledException();
                             f.Write(b, 0, n);
                             fait += n;
-                            if (fait > v.taille) throw new Souci("Le fichier reçu n'a pas la bonne taille.");
+                            if (fait > taille) throw new Souci("Le fichier reçu n'a pas la bonne taille.");
                             double t = montre.Elapsed.TotalSeconds;
                             if (t - t0 > 0.4)
                             {
                                 double d = (fait - repere) / (t - t0);
                                 debit = debit == 0 ? d : debit * 0.8 + d * 0.2;
                                 t0 = t; repere = fait; rates = 0;
-                                Dire("Téléchargement", (double)fait / v.taille, Go(fait) + " sur " + Go(v.taille) + "   ·   " + (debit / 1048576).ToString("0.0") + " Mo/s   ·   " + Reste((v.taille - fait) / Math.Max(debit, 1)));
+                                Dire(titre, (double)fait / taille, Go(fait) + " sur " + Go(taille) + "   ·   " + (debit / 1048576).ToString("0.0") + " Mo/s   ·   " + Reste((taille - fait) / Math.Max(debit, 1)));
                             }
                         }
                     }
@@ -140,8 +185,8 @@ class Moteur
             {
                 if (e is OperationCanceledException || e is Souci) throw;
                 if (!(e is WebException || e is IOException)) throw;
-                if (++rates > 6) throw new Souci("La connexion a lâché. Relance : le téléchargement reprendra où il en était.");
-                Dire("La connexion a coupé, nouvel essai…", (double)deja / v.taille, "");
+                if (++rates > essais) throw new Souci("La connexion a lâché. Relance : le téléchargement reprendra où il en était.");
+                Dire("La connexion a coupé, nouvel essai…", (double)deja / taille, "");
                 for (int i = 0; i < rates * 10 && !Stop; i++) Thread.Sleep(100);
                 if (Stop) throw new OperationCanceledException();
             }
@@ -169,7 +214,7 @@ class Moteur
     }
 
     // Les seuls dossiers que ce programme efface sont ceux qu'il a créés lui-même, à côté du jeu.
-    void Deplier(string zip)
+    bool Deplier(string zip, Version_ v)
     {
         string neuf = Path.Combine(Dossier, "jeu-nouveau"), vieux = Path.Combine(Dossier, "jeu-ancien");
         Effacer(neuf);
@@ -202,6 +247,7 @@ class Moteur
             }
         }
         if (!File.Exists(Path.Combine(neuf, "onirique.exe"))) throw new Souci("L'archive ne contient pas le jeu.");
+        bool steam = PoserSteam(v, neuf);
         try
         {
             if (Directory.Exists(Jeu)) Directory.Move(Jeu, vieux);
@@ -215,6 +261,7 @@ class Moteur
             throw new Souci("Windows n'a pas laissé ranger le jeu (un antivirus, peut-être). Recommence.");
         }
         try { Effacer(vieux); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        return steam;
     }
 
     static void Effacer(string d) { if (Directory.Exists(d)) Directory.Delete(d, true); }
@@ -231,6 +278,17 @@ class Moteur
         tl.InvokeMember("TargetPath", BindingFlags.SetProperty, null, l, new object[] { moi });
         tl.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, l, new object[] { Dossier });
         tl.InvokeMember("Save", BindingFlags.InvokeMethod, null, l, null);
+    }
+
+    // Un téléchargeur plus récent, reçu à part, remplace celui que lance le raccourci
+    public static void SeRanger()
+    {
+        try
+        {
+            string moi = Path.Combine(Dossier, "Onirique.exe"), ici = Application.ExecutablePath;
+            if (File.Exists(moi) && !string.Equals(ici, moi, StringComparison.OrdinalIgnoreCase)) File.Copy(ici, moi, true);
+        }
+        catch (Exception) { }
     }
 
     public static void Jouer()
@@ -295,6 +353,8 @@ class Fenetre : Form
         };
     }
 
+    const string SansSteam = "   ·   sans Steam pour cette fois : je réessaierai au prochain lancement";
+
     bool CaseVisible() { return _bouton == "INSTALLER"; }
 
     void Etat(string etape, double k, string detail, string bouton)
@@ -319,7 +379,16 @@ class Fenetre : Form
             try
             {
                 _v = Moteur.Derniere();
-                if (ici == _v.version) Etat("Le jeu est prêt.", 1, "Version " + ici, "JOUER");
+                if (ici == _v.version && Moteur.SteamManque(_v))
+                {
+                    Moteur m = new Moteur();
+                    _m = m;
+                    m.Dire = delegate(string e, double k, string d) { Etat(e, k, d, "ARRÊTER"); };
+                    bool ok = false;
+                    try { ok = m.PoserSteam(_v, Moteur.Jeu); } catch (OperationCanceledException) { }
+                    Etat("Le jeu est prêt.", 1, "Version " + ici + (ok ? "" : SansSteam), "JOUER");
+                }
+                else if (ici == _v.version) Etat("Le jeu est prêt.", 1, "Version " + ici, "JOUER");
                 else if (ici == "") Etat("Le jeu n'est pas encore installé.", 0, Moteur.Go(_v.taille) + " à télécharger, " + Moteur.Go(_v.installe) + " sur le disque", "INSTALLER");
                 else Etat("Une nouvelle version est arrivée !", 0, "Tu as la " + ici + ", voici la " + _v.version + "   ·   " + Moteur.Go(_v.taille), "METTRE À JOUR");
             }
@@ -358,8 +427,7 @@ class Fenetre : Form
         {
             try
             {
-                m.Installer(v);
-                string mot = "Version " + v.version;
+                string mot = "Version " + v.version + (m.Installer(v) ? "" : SansSteam);
                 if (raccourci) try { Moteur.Raccourci(); mot += "   ·   raccourci posé sur le Bureau"; } catch (Exception) { mot += "   ·   le raccourci n'a pas pu être posé"; }
                 Etat("C'est prêt. Bon rêve !", 1, mot, "JOUER");
             }
@@ -431,13 +499,16 @@ class Fenetre : Form
                 Application.Run(f);
                 return 0;
             }
-            double arret = args.Length > 1 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 2;
+            double arret = args.Length > 1 && args[1] != "steam" ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 2;
             List<string> l = new List<string>();
             Moteur m = new Moteur();
             string avant = "";
             m.Dire = delegate(string e, double k, string d) { if (e != avant) { l.Add(e + " " + k.ToString("0.00") + " " + d); avant = e; } if (e == "Téléchargement" && k >= arret) m.Stop = true; };
             int code = 0;
-            try { l.Add("installée : " + Moteur.Installee()); m.Installer(Moteur.Derniere()); l.Add("fini : " + Moteur.Installee()); }
+            try { l.Add("installée : " + Moteur.Installee()); Version_ v = Moteur.Derniere();
+                if (args.Length > 1 && args[1] == "steam") l.Add("manque " + Moteur.SteamManque(v) + ", posé " + m.PoserSteam(v, Moteur.Jeu));
+                else l.Add("steam " + m.Installer(v));
+                l.Add("fini : " + Moteur.Installee()); }
             catch (Exception e) { l.Add(e.GetType().Name + " : " + e.Message); code = 1; }
             Directory.CreateDirectory(args[0]);
             File.AppendAllLines(Path.Combine(args[0], "essai.txt"), l);
@@ -445,6 +516,7 @@ class Fenetre : Form
         }
 #endif
         Application.EnableVisualStyles();
+        Moteur.SeRanger();
         bool seul;
         using (Mutex x = new Mutex(true, "OniriqueTelechargeur", out seul))
         {

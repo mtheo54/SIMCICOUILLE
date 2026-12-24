@@ -27,6 +27,7 @@ jobs:
           mkdir -p travail/modeles travail/envoi travail/essais outil
           curl -fsSL --retry 4 -o outil/g.zip "$GODOT_SITE/Godot_v4.8-stable_win64.exe.zip"
           curl -fsSL --retry 4 -o outil/m.tpz "$GODOT_SITE/Godot_v4.8-stable_export_templates.tpz"
+          curl -fsSL --retry 4 -o travail/modeles/godotsteam.zip https://codeberg.org/godotsteam/godotsteam/releases/download/v4.24-gde/godotsteam-4.24-gdextension-plugin-4.4.zip
           7z e -y -ooutil outil/g.zip > /dev/null
           7z e -y -otravail/modeles outil/m.tpz templates/windows_release_x86_64.exe > /dev/null
           rm outil/m.tpz

@@ -2,9 +2,10 @@
 
     python tools/publier/publier.py D:/dossier/de/travail
 
-Il faut Godot 4.8 (variable GODOT) et, dans <travail>/modeles, windows_release_x86_64.exe tiré des modèles d'export officiels.
-Seuls les fichiers ENREGISTRÉS dans Git partent dans le jeu : ni les sons Cymatics, ni le module Steam (licences non
-redistribuables), ni un essai oublié sur le disque. Le projet lui-même n'est jamais modifié : on travaille sur une copie.
+Il faut Godot 4.8 (variable GODOT) et, dans <travail>/modeles, windows_release_x86_64.exe tiré des modèles d'export officiels et
+godotsteam.zip, l'archive officielle du module Steam (adresse et empreinte dans tools/import_steam.py).
+Seuls les fichiers ENREGISTRÉS dans Git partent dans le jeu, plus le module GodotSteam (libre, MIT). Ni les sons Cymatics, ni
+steam_api64.dll (à Valve, non libre) : le téléchargeur prend ce dernier dans l'archive officielle, chez chaque joueur. Le projet lui-même n'est jamais modifié : on travaille sur une copie.
 """
 import hashlib, io, json, os, re, shutil, subprocess, sys, tarfile, zipfile
 from pathlib import Path
@@ -15,6 +16,9 @@ GODOT = os.environ.get("GODOT", "godot")
 PROJET = Path(__file__).resolve().parents[2]
 TRAVAIL = Path(sys.argv[1]).resolve()
 COPIE, SORTIE, ENVOI = TRAVAIL / "projet", TRAVAIL / "Onirique", TRAVAIL / "envoi"
+STEAM_ZIP = TRAVAIL / "modeles" / "godotsteam.zip"
+STEAM_URL = "https://codeberg.org/godotsteam/godotsteam/releases/download/v4.24-gde/godotsteam-4.24-gdextension-plugin-4.4.zip"
+DLL = "steam_api64.dll"
 INUTILES = ["tools", "README.md", ".gitignore"]
 
 
@@ -42,6 +46,7 @@ def copier():
     haut = Path(git("rev-parse", "--show-toplevel").decode().strip())
     with tarfile.open(fileobj=io.BytesIO(subprocess.run(["git", "-C", str(haut), "archive", "HEAD:godot"], check=True, capture_output=True).stdout)) as t:
         t.extractall(COPIE, filter="data")
+    subprocess.run([sys.executable, str(COPIE / "tools" / "import_steam.py"), str(STEAM_ZIP)], check=True)      # vérifie l'empreinte
     for x in INUTILES:
         x = COPIE / x
         shutil.rmtree(x) if x.is_dir() else x.unlink(missing_ok=True)
@@ -87,6 +92,8 @@ def licences():
     for f in git("ls-files", "--full-name", ".").decode().splitlines():
         if re.search(r"(LICEN[SC]E|OFL)[^/]*\.(txt|md)$", f) and "/tools/" not in f:
             t.append("\n%s\n%s\n\n%s" % (f, "-" * len(f), (PROJET.parent / f).read_text(encoding="utf-8", errors="replace").strip()))
+    t.append("\nGodotSteam\n----------\n\n" + (COPIE / "addons/godotsteam/license.md").read_text(encoding="utf-8").strip())
+    t.append("\nsteam_api64.dll, posé par le téléchargeur, appartient à Valve Corporation.")
     return "\n".join(t) + "\n"
 
 
@@ -103,8 +110,10 @@ def main():
     SORTIE.mkdir(parents=True)
     print("export…", flush=True)
     godot("--export-release", "Windows", str(SORTIE / "onirique.exe"))
-    interdits = [p for p in SORTIE.rglob("*") if re.search("steam|cymatics", p.name, re.I)]
-    if interdits or not (SORTIE / "onirique.pck").exists():
+    empreinte_dll = hashlib.sha256((SORTIE / DLL).read_bytes()).hexdigest()
+    (SORTIE / DLL).unlink()
+    interdits = [p for p in SORTIE.rglob("*") if re.search("steam_api|cymatics", p.name, re.I)]
+    if interdits or not (SORTIE / "onirique.pck").exists() or not list(SORTIE.glob("libgodotsteam*release*.dll")):
         sys.exit("export incomplet ou fichier interdit : %s" % interdits)
     (SORTIE / "LICENCES.txt").write_text(licences(), encoding="utf-8")
     (SORTIE / "version.txt").write_text(version, encoding="utf-8")
@@ -119,7 +128,8 @@ def main():
     with z.open("rb") as f:
         while b := f.read(1 << 22):
             h.update(b)
-    d = {"version": version, "fichier": z.name, "taille": z.stat().st_size, "sha256": h.hexdigest(), "installe": sum(p.stat().st_size for p in SORTIE.rglob("*") if p.is_file())}
+    d = {"version": version, "fichier": z.name, "taille": z.stat().st_size, "sha256": h.hexdigest(), "installe": sum(p.stat().st_size for p in SORTIE.rglob("*") if p.is_file()),
+         "steam_url": STEAM_URL, "steam_taille": STEAM_ZIP.stat().st_size, "steam_sha256": hashlib.sha256(STEAM_ZIP.read_bytes()).hexdigest(), "steam_dll": empreinte_dll}
     (ENVOI / "version.json").write_text(json.dumps(d, indent=1), encoding="utf-8")
     print(json.dumps(d, indent=1))
 
