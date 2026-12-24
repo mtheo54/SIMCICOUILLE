@@ -9,7 +9,7 @@ extends Node3D
 const PALIERS := {5: "recharge 25 % plus courte", 10: "moitié plus fort", 15: "deux charges"}
 ## nom, ce qu'il fait (une phrase), secondes de recharge
 const LISTE := {
-	"magicien": ["Concentration", "Tes trois prochains sorts partent d'un geste, sans mana, et frappent 40 % plus fort.", 22.0],
+	"magicien": ["Concentration", "Tes trois prochains sorts partent d'un geste, sans mana, et frappent deux fois plus fort.", 22.0],
 	"scientifique": ["Bobine", "Pendant 7 s, des arcs électriques sautent de toi vers tout ce qui approche.", 20.0],
 	"ingenieur": ["Tourelle", "Pose une tourelle qui tire toute seule sur les ennemis pendant 16 s.", 20.0],
 	"batisseur": ["Rempart", "Un mur sort de terre, soulève les ennemis et arrête les tirs ; tu gagnes une armure.", 16.0],
@@ -18,7 +18,7 @@ const LISTE := {
 	"medecin": ["Dôme de soin", "Pendant 8 s, une zone te soigne, te protège à moitié et ralentit les ennemis qui y entrent.", 24.0],
 	"hors_la_loi": ["Fumigène", "Tu disparais 5 s : les ennemis te perdent, et ton prochain coup fait le triple.", 18.0],
 	"policier": ["Grenade éblouissante", "Sonne tout le monde 3 s dans un grand rayon ; les ennemis touchés prennent 30 % de dégâts en plus.", 18.0],
-	"entrepreneur": ["Contrat", "Met à prix les trois ennemis les plus forts : 35 % de dégâts en plus sur eux, et le triple d'expérience.", 18.0],
+	"entrepreneur": ["Contrat", "Met à prix les trois ennemis les plus forts : 50 % de dégâts en plus sur eux, et le triple d'expérience.", 18.0],
 	"survivaliste": ["Pièges", "Jette trois pièges à mâchoires : le premier qui marche dessus est cloué sur place et saigne.", 15.0],
 	"artiste": ["Doublure", "Peint un double de toi : les ennemis l'attaquent pendant 6 s, puis il explose en couleurs.", 18.0],
 	"athlete": ["Enchaînement", "Tu bondis d'un ennemi à l'autre, cinq coups de suite, intouchable.", 14.0],
@@ -221,7 +221,7 @@ func consommer() -> float:
 	if concentre <= 0:
 		return 1.0
 	concentre -= 1
-	return 1.4 * (1.5 if niveau("magicien") >= 10 else 1.0)
+	return 2.0 * (1.5 if niveau("magicien") >= 10 else 1.0)
 
 
 func _scientifique(p: float) -> bool:
@@ -302,7 +302,7 @@ func _pilote(p: float) -> bool:
 	var centre := heros.global_position + d * loin
 	var dr := Drone.new()
 	dr.talents = self
-	dr.degats = 42.0 * p
+	dr.degats = 55.0 * p
 	dr.depart = centre - d * 7.5
 	dr.dir = d
 	add_child(dr)
@@ -432,7 +432,7 @@ func _entrepreneur(p: float) -> bool:
 	var or_ := Color(1.0, 0.85, 0.3)
 	for i in mini(l.size(), 3 if niveau("entrepreneur") < 10 else 5):
 		var c: Monstre = l[i]
-		c.affaiblir(1.35, 14.0)
+		c.affaiblir(1.5, 14.0)
 		if not c.prime:
 			c.prime = true
 			c._xp *= 3.0

@@ -462,7 +462,7 @@ func _declencher() -> void:
 	charge = -1.0
 	incante = 0.0
 	var r := maitrise.appliquer(base, dc)
-	if a("hors_la_loi") and randf() < 0.15:
+	if a("hors_la_loi") and randf() < 0.25:
 		r.puissance = float(r.puissance) * 2.0
 		arene.message("Critique !", Color(1, 0.85, 0.3))
 	if _pacte > 0.0:
@@ -472,6 +472,8 @@ func _declencher() -> void:
 		_gratuit = 0.0
 		r.puissance = float(r.puissance) * 1.5
 	r.puissance = float(r.puissance) * talents.consommer() * (1.0 - lassitude(String(base.nom)))
+	if a("magicien"):
+		r.puissance = float(r.puissance) * 1.3
 	if a("scientifique") and (base.elements as Array).size() >= 2:
 		r.puissance = float(r.puissance) * 1.15
 	if a("artiste") and _varie != "" and _varie != String(base.nom):
@@ -613,7 +615,7 @@ func frapper() -> void:
 	var deg: float = float(ar[1]) * Maitrise.mult_maitrise(n) * (1.0 + 0.06 * (niveau_heros() - 1)) * (1.5 if syn("corps+corps") else 1.0) * (1.25 if a("combattant") else 1.0)
 	if a("athlete"):
 		deg *= 1.0 + 0.06 * mini(_serie_coups, 10)
-	if a("hors_la_loi") and randf() < 0.15:
+	if a("hors_la_loi") and randf() < 0.25:
 		deg *= 2.0
 	var v := visee()
 	heros.regarder(v.point)

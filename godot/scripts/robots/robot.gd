@@ -360,7 +360,7 @@ func _deplacer(dt: float, v: Vector3, face: Vector3) -> void:
 		velocity.y = w.y
 	elif action == "bond" and _at < 0.65:
 		velocity.y -= 18.0 * dt
-	elif is_on_floor():
+	elif is_on_floor() and velocity.y <= 0.5:      # (sinon il est en train de bondir)
 		velocity.y = -0.5
 	else:
 		velocity.y -= 24.0 * dt

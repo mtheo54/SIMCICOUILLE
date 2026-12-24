@@ -439,7 +439,7 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 			if u > 0.14 and u < 0.45:
 				v = vers * _vitesse * (1.7 if dist > 0.7 else 0.0)
 			if passe.call(0.48):
-				Alerte.prevenir(self, 0.85, {"rayon": 2.7 * (0.65 if petit else 1.0), "approche": _vitesse * 0.8, "tient": func() -> bool: return _en_numero, "reste": 0.1})
+				Alerte.prevenir(self, 0.92, {"rayon": 2.7 * (0.65 if petit else 1.0), "approche": _vitesse * 0.8, "tient": func() -> bool: return _en_numero, "reste": 0.2})
 				velocity.y = 8.6
 				global_position.y += 0.1
 				_vol_plane = true
@@ -569,10 +569,10 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 		"cactus":
 			if passe.call(0.12) or passe.call(0.3):
 				Bruits.jouer(self, "maracas", global_position, 1.2)
-			if passe.call(0.55) or passe.call(0.78):
+			if passe.call(0.55) or passe.call(0.82):
 				var dec := 0.0 if avant < 0.6 else PI / 10.0
 				if avant < 0.6:
-					Alerte.prevenir(self, 0.23 * _nd, {"rayon": 2.2, "tient": func() -> bool: return _en_numero, "reste": 0.12})
+					Alerte.prevenir(self, 0.27 * _nd, {"rayon": 2.2, "tient": func() -> bool: return _en_numero, "reste": 0.12})
 				Bruits.jouer(self, "lame", global_position, 1.4)
 				pantin.impact(0.4)
 				for i in 10:
@@ -846,7 +846,7 @@ func _physics_process(dt: float) -> void:
 		elif _en_numero:
 			haut = 1.0 if _nt < _nd * 0.33 else (-0.3 if _nt < _nd * 0.75 else 0.0)
 		velocity.y = ((monde.hauteur(global_position.x, global_position.z) if monde else 0.0) + haut - global_position.y) * (6.0 if _en_numero else 4.0)
-	elif is_on_floor():
+	elif is_on_floor() and velocity.y <= 0.5:      # (sinon il est en train de sauter)
 		velocity.y = -0.5
 	else:
 		velocity.y -= 19.0 * dt

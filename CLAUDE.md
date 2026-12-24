@@ -46,6 +46,6 @@ Voir « Mode développeur » dans `docs/PORTAGE_GODOT.md`.
 
 ## Ensuite (décidé par le créateur le 23/12/2026)
 1. Il teste le jeu lui-même en mode développeur : ville du dessous ouverte, combats, réactions des créatures. Corriger ce qu'il relève.
-2. Puis des PNJ à qui parler.
+2. PNJ, missions, renommée, talents de classe, difficultés et élites : faits dans la nuit du 24/12/2026, en attente de son avis. Textes dans `godot/scripts/monde/paroles.gd`.
 3. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
 Pas de nouveaux essais du multijoueur sauf demande de sa part.

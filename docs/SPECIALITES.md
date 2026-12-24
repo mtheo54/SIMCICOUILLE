@@ -22,7 +22,7 @@ Chaque niveau de chaque spécialité ajoute de la vie (PV) et de la mana :
 
 | Spécialité | PV par niveau | Mana par niveau | Bonus |
 |---|---|---|---|
-| Magicien | +3 | +12 | +50 % de mana |
+| Magicien | +3 | +12 | +50 % de mana, sorts 30 % plus puissants |
 | Scientifique | +4 | +9 | |
 | Ingénieur | +5 | +5 | |
 | Bâtisseur | +7 | +3 | |
@@ -74,7 +74,7 @@ Chaque spécialité a des **éléments d'affinité**. Les pouvoirs et attributs 
 
 ### 1. Magicien
 *Maître des éléments magiques.*
-- **Passif** : +50 % de mana ; les fusions magiques se préparent deux fois plus vite.
+- **Passif** : +50 % de mana, sorts 30 % plus puissants ; les fusions magiques se préparent deux fois plus vite.
 - **Niv. 1 · Grimoire** : carnet de recettes avec des indices sur les fusions pas encore découvertes.
 - **Niv. 5 · Enchanteur** : peut incruster des éléments dans l'équipement des autres joueurs, et se faire payer pour ça.
 - **Niv. 10 · Double incantation** : lance deux sorts en même temps.

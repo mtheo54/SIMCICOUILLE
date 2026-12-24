@@ -530,6 +530,27 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 - Restent volontairement traversables : banderoles, plantes, vapeur, autocollants, petits cônes.
 - La ville se construit à la première descente, derrière un écran avec barre d'avancement (`Envers.batir`).
 
+## Talents, difficulté et élites (`scripts/monde/talents.gd`, `difficulte.gd`, `elite.gd`)
+- Chaque classe a **un talent à elle**, et le héros a ceux de ses deux classes : T et G, ou LB maintenu + RB / Y. Recharge de 14 à 24 s. Paliers de niveau dans la classe : 5 (recharge plus courte), 10 (moitié plus fort), 15 (deux charges). Les listes (nom, phrase, recharge) sont dans `Talents.LISTE`, les passifs dans `Specialites.LISTE`.
+- Quatre difficultés (réglages) : Paisible, Normale, Corsée, Cauchemar. Elles changent la vie, les dégâts, le rythme des attaques, la taille des groupes et la chance de croiser une élite.
+- Sept sortes d'élites, à partir du niveau 3. La blindée ne craint presque rien tant qu'on n'a pas paré deux de ses coups.
+- **Lassitude** : répéter le même grand sort le rend jusqu'à 45 % moins puissant ; il se repose tout seul.
+- Après une parade nette, la fenêtre de parade reste ouverte une demi-seconde (`PARADE_SUITE`) : une rafale se pare en entier.
+- Mesurer l'équilibre : le banc `duel` fait jouer chaque classe par le même pilote automatique (`CLASSES`, `AVEC`, `NIV`, `GRANDS=1` pour de vrais sorts, `TIR=1` pour ne jouer qu'à distance). Ses chiffres varient beaucoup d'un essai à l'autre : ne corriger qu'un écart net, vu plusieurs fois.
+
+## Habitants, conversations et missions (`habitant.gd`, `habitants.gd`, `paroles.gd`, `missions.gd`, `ui/dialogue.gd`)
+- **Tout le texte est dans `paroles.gd`** : `GENS` (qui, voix, couleur, bavardages), `MISSIONS`, `REVES`, `CONTRATS`, `PASSANTS`. Ajouter une mission = ajouter une ligne ; `genre` choisit la règle : tuer, parer, talent, ramasser, aller, livrer, tournee, betes, chasse, vagues, escorte.
+- En haut, neuf habitants (modèles de `tools/blender/make_habitants.py`, sur le squelette des héros) et huit passants. Leur poste est cherché six images après la construction, là où rien ne gêne. En bas, douze passants éveillés, reconnaissables à leur lanterne. Aucune patrouille de robots à moins de 32 m d'eux.
+- Un losange au-dessus de la tête : une mission à prendre, un travail à rendre, ou un rêve à rendre. Une seule mission à la fois. Berthe propose des contrats sans fin quand elle n'a plus de mission.
+- **Renommée** (`Missions.RANGS`) : elle monte avec les missions et donne des bonus permanents. **Rêves** : chaque grand boss vaincu a volé le rêve de quelqu'un en bas ; le lui rendre donne 3 % de vie. Les habitants ne parlent jamais du boss secret.
+- Journal : TAB (ou LB / RB) passe des quêtes aux missions et à la renommée.
+- La partie est en pause pendant qu'on parle (sauf en ligne). Un invité en ligne ne se voit pas proposer de mission.
+- Contrôles : `gens_haut`, `gens_chaque` (chaque genre de mission jusqu'au bout), `gens_bas`. Captures : `--image gens PARTIE=images QUI=maud,pip` ou `PARTIE=scenes`.
+
+## Obstacles du monde du dessus (`monde.gd`)
+- Rochers, souches, troncs couchés et cristaux ont l'enveloppe exacte de leur modèle (`EXACTS`) ; les arbres, une capsule de la taille du tronc (`SOLIDES`).
+- Bancs : `murs` (ce qu'on voit contre ce qui bloque, par rayons), `bute` (le héros marche contre chaque genre d'objet), `balade` (vues à hauteur d'homme, au hasard ou aux points donnés par `LIEUX`).
+
 ## Mode développeur
 Accueil, « MODE DÉVELOPPEUR » : le monde de la partie en cours (ou un nouveau), avec accès à tout. `Partie.dev` est vrai ; `Partie.ecrire` ne fait alors rien,
 la sauvegarde ne change pas d'un octet. Le jeu en ligne n'y est pas proposé. Démarrage direct : `godot --path godot -- --dev`.
