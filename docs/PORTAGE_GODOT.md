@@ -594,9 +594,9 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 
 ## Donner le jeu à des amis (`godot/tools/publier/`)
 - `publier.py <travail>` fabrique le jeu Windows : `<travail>/Onirique/` (prêt à lancer) et, dans `<travail>/envoi/`, `Onirique-windows.zip` et `version.json`. Il travaille sur une copie du dernier enregistrement Git : rien de non versé ne part, donc ni les sons Cymatics, ni le module Steam. **Conséquence : cette version n'a pas ces bruitages, et le jeu en ligne n'y passe que par adresse IP.** Il lui faut `<travail>/modeles/windows_release_x86_64.exe` (modèles d'export officiels de Godot 4.8).
-- `telechargeur.py <travail>/envoi` compile `Onirique-Telechargeur.exe` (`Telechargeur.cs`, avec le compilateur fourni avec Windows). C'est le seul fichier à envoyer aux gens : il installe le jeu dans `%LOCALAPPDATA%\\Onirique`, reprend un téléchargement coupé, vérifie l'empreinte, met à jour, lance.
+- `telechargeur.py <travail>/envoi` compile `Onirique-Telechargeur.exe` (`Telechargeur.cs`, avec le compilateur fourni avec Windows). C'est le seul fichier à envoyer aux gens : il installe le jeu dans `%LOCALAPPDATA%\Onirique`, reprend un téléchargement coupé, vérifie l'empreinte, met à jour, lance.
 - `essai.py` l'essaie contre un faux serveur (13 contrôles avec le vrai jeu).
-- **Mettre en ligne** : une « Release » GitHub avec les trois fichiers de `envoi/`. Le téléchargeur lit toujours la dernière. Le numéro de version suit le nombre d'enregistrements Git.
+- **Mettre en ligne** : pousser une étiquette, `git tag v0.1.N && git push origin v0.1.N` (N : `git rev-list --count HEAD`). GitHub Actions (`.github/workflows/publier.yml`) fabrique tout sur ses machines, essaie le téléchargeur, puis publie la « Release » ; le texte affiché est `NOTES.md`. Le téléchargeur lit toujours la dernière. Ne publier que ce que le créateur a validé.
 - Les programmes ne sont pas signés : Windows affiche « Windows a protégé votre ordinateur » au premier lancement (« Informations complémentaires », puis « Exécuter quand même »).
 - La sauvegarde de cette version est à part (`app_userdata/Onirique`), celle du projet reste dans `app_userdata/Simcicouille`.
 

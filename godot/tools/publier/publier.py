@@ -9,6 +9,8 @@ redistribuables), ni un essai oublié sur le disque. Le projet lui-même n'est j
 import hashlib, io, json, os, re, shutil, subprocess, sys, tarfile, zipfile
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")
+
 GODOT = os.environ.get("GODOT", "godot")
 PROJET = Path(__file__).resolve().parents[2]
 TRAVAIL = Path(sys.argv[1]).resolve()
@@ -43,7 +45,7 @@ def copier():
     for x in INUTILES:
         x = COPIE / x
         shutil.rmtree(x) if x.is_dir() else x.unlink(missing_ok=True)
-    if not garde.exists():
+    if not garde.exists() and (PROJET / ".godot" / "imported").exists():
         shutil.copytree(PROJET / ".godot" / "imported", garde / "imported", ignore=lambda d, n: [x for x in n if x.startswith("plan_")])
 
 
@@ -94,6 +96,8 @@ def main():
     copier()
     regler(version)
     print("import…", flush=True)
+    if not (COPIE / ".godot" / "imported").exists():      # projet tout neuf : le premier passage découvre les modules, le second est le bon
+        subprocess.run([GODOT, "--headless", "--path", str(COPIE), "--import"], capture_output=True)
     godot("--import")
     shutil.rmtree(SORTIE, ignore_errors=True)
     SORTIE.mkdir(parents=True)
