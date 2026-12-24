@@ -21,7 +21,9 @@ T = {
     **{"parade_%d" % i: ("parade", {"PART": "haut", "SUR": "4", "MOI": str(i)}, (10, 10, 8, 8)[i], False) for i in range(4)},
     "gens_haut": ("gens", {"PARTIE": "haut"}, 19, False), "gens_chaque": ("gens", {"PARTIE": "chaque"}, 15, False), "gens_bas": ("gens", {"PARTIE": "bas"}, 13, False),
     "talents_a": ("talents", {"CLASSES": "magicien,scientifique,ingenieur"}, 3, False), "talents_b": ("talents", {"CLASSES": "batisseur,combattant,pilote"}, 3, False), "talents_c": ("talents", {"CLASSES": "medecin,hors_la_loi,policier"}, 3, False),
-    "talents_d": ("talents", {"CLASSES": "entrepreneur,survivaliste,artiste,athlete"}, 4, False), "talents_regles": ("talents", {"CLASSES": "regles"}, 13, False),
+    "talents_d": ("talents", {"CLASSES": "entrepreneur,survivaliste,artiste,athlete,samourai"}, 5, False), "talents_regles": ("talents", {"CLASSES": "regles"}, 13, False),
+    "armes_regles": ("armes", {"PART": "regles"}, 26, False), "armes_a": ("armes", {"PART": "coups", "CLASSES": "magicien,scientifique,ingenieur,batisseur,combattant"}, 5, False),
+    "armes_b": ("armes", {"PART": "coups", "CLASSES": "pilote,medecin,hors_la_loi,policier,entrepreneur"}, 5, False), "armes_c": ("armes", {"PART": "coups", "CLASSES": "survivaliste,artiste,athlete,samourai"}, 4, False),
     # deux jeux ouverts en même temps, en temps réel
     "ligne_combat": ("ligne", {"PART": "combat", "ROLE": "hote", "SORT": "Tempête"}, 41, True), "ligne_monde": ("ligne", {"PART": "monde", "ROLE": "hote"}, 34, True), "ligne_serpents": ("ligne", {"PART": "serpents", "ROLE": "hote"}, 31, True),
     "ligne_course": ("ligne", {"PART": "course", "ROLE": "hote"}, 32, True), "ligne_grille": ("ligne", {"PART": "grille", "ROLE": "hote"}, 29, True),

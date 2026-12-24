@@ -3,17 +3,13 @@ extends Node3D
 ## Le combat du héros en troisième personne : vie, mana, double classe, six sorts forgés, maîtrise, arme, sauvegarde.
 ## Mêmes noms que le joueur de l'arène, pour que la Forge et la fiche personnage marchent avec les deux.
 ##
-## Clic gauche : lancer le sort choisi (tenir : charger, dès la maîtrise 3) · clic droit : arme · 1 à 6 : sort.
+## Avec un magicien dans le duo — clic gauche : lancer le sort choisi (tenir : charger, dès la maîtrise 3) · clic droit : arme.
+## Sans magicien, pas de sorts — clic gauche : frapper · clic droit : technique · 1 à 3 : armes de la première classe, 4 à 6 : de la seconde.
+## X : technique de l'arme en main, dans tous les cas (voir arene/armes.gd et maniement.gd).
 ## Rien ne part tout seul. Plus le sort est haut en rang, plus l'incantation est longue et le geste ample.
 ## La répartie reste : surcharge, prix du sang, épuisement, surchauffe.
 
 signal change
-
-## arme de chaque tenue : [nom, dégâts, portée, durée d'un coup]
-const ARMES := {"aventurier": ["Épée", 24.0, 2.3, 0.42], "magicien": ["Bâton", 17.0, 2.6, 0.48], "athlete": ["Poings", 15.0, 1.9, 0.27],
-	"scientifique": ["Mitrailleuses", 7.0, 45.0, 0.1]}
-## paliers de maîtrise d'une arme
-const PALIERS_ARME := {3: "le 3e coup envoie une onde de choc", 5: "coups 25 % plus rapides", 7: "portée +40 %", 10: "le 3e coup lance l'élément du sort choisi"}
 
 var heros: Heros
 var cam: Camera3D
@@ -84,6 +80,13 @@ var _parade_repos := 0.0
 
 
 var talents: Talents
+var maniement: Maniement
+var armes := {}                         # classe -> trois assemblages (grilles de l'atelier)
+var choix_arme := {}                    # classe -> lequel, quand un magicien occupe les six emplacements
+var _fiches := {}                       # [classe, i] -> arme compilée
+var _technique_avant := ""
+var repos := {}                         # sort -> [secondes avant de pouvoir le relancer, durée totale]
+var sans_repos := false                 # mode développeur : sorts et armes sans attente
 var usure := {}                         # sort -> lassitude : le même grand sort en boucle s'affaiblit
 var _varie := ""                       # dernier sort lancé (passif de l'artiste)
 var _serie_coups := 0                   # coups d'arme qui ont porté d'affilée (passif de l'athlète)
@@ -120,6 +123,9 @@ func preparer(h: Heros, camera: Camera3D, s: Sorts, m: Magie, ecran: Node3D) -> 
 	add_child(talents)
 	talents.preparer(self)
 	sorts.amplifie = talents.amplifie
+	maniement = Maniement.new()
+	add_child(maniement)
+	maniement.preparer(heros, sorts, magie, self)
 	calculer_stats(true)
 	_apercu = MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -166,7 +172,7 @@ func etat_partie() -> Dictionary:
 		for c in grille:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
-	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(),
+	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme,
 		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {},
 		"etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
@@ -185,6 +191,7 @@ func _charger_partie(d: Dictionary) -> void:
 		maitrise.sorts[nom] = {"niv": int(d.maitrise[nom].niv), "xp": float(d.maitrise[nom].xp)}
 	for nom in d.parchemins:
 		maitrise.parchemins[nom] = true
+	_reprendre_armes(d)
 	choix = clampi(int(d.get("choix", 0)), 0, 5)
 	if heros and heros.skate:
 		heros.skate.record = int(d.get("skate", 0))
@@ -194,6 +201,31 @@ func _charger_partie(d: Dictionary) -> void:
 	records_skate = d.get("circuits_2", {})
 	for id in d.get("boss", {}):
 		boss_vaincus[id] = int(d.boss[id])
+
+
+func _armes_en_liste() -> Dictionary:
+	var l := {}
+	for id in armes:
+		l[id] = (armes[id] as Array).map(func(g: Dictionary) -> Array: return Armes.en_liste(g))
+	return l
+
+
+func _reprendre_armes(d: Dictionary) -> void:
+	var l: Dictionary = d.get("armes", {})
+	for id in l:
+		if Armes.FAMILLES.has(id) and (l[id] as Array).size() == 3:
+			armes[id] = (l[id] as Array).map(func(g: Array) -> Dictionary: return Armes.de_liste(g))
+	for id in d.get("choix_arme", {}):
+		choix_arme[id] = clampi(int(d.choix_arme[id]), 0, 2)
+	# avant l'atelier, plusieurs classes partageaient la même arme : chacune garde la maîtrise gagnée
+	var vues: Array = duo + memoire.keys()
+	for a_ in [["Épée", ""], ["Bâton", "magicien"], ["Poings", "athlete"], ["Mitrailleuses", "scientifique"]]:
+		var vieux: Variant = maitrise.sorts.get("Arme : " + a_[0])
+		if vieux == null:
+			continue
+		for id in (vues.filter(func(x: String) -> bool: return x not in ["magicien", "athlete", "scientifique"]) if a_[1] == "" else [a_[1]]):
+			maitrise.sorts[cle_arme(id)] = (vieux as Dictionary).duplicate()
+		maitrise.sorts.erase("Arme : " + a_[0])
 
 
 # ---------------------------------------------------------------- niveaux
@@ -242,6 +274,7 @@ func calculer_stats(plein := false) -> void:
 		var t := Partie.tenue(duo[0])
 		if heros.classe != t:
 			heros.changer_classe(t)
+		_equiper()
 		heros.mult_vitesse = Specialites.vitesse(duo)
 		heros.charges_max = 4 if syn("metier+metier") else Heros.DASH_CHARGES
 		heros.recharge_dash = Heros.DASH_RECHARGE * (0.7 if a("pilote") else 1.0)
@@ -286,6 +319,8 @@ func recompiler() -> void:
 	recettes.clear()
 	for g in grilles:
 		recettes.append(Runes.compiler(g))
+	_fiches.clear()
+	_equiper()
 	change.emit()
 
 
@@ -295,6 +330,7 @@ func recette() -> Dictionary:
 
 func choisir(i: int) -> void:
 	choix = clampi(i, 0, recettes.size() - 1)
+	_equiper()
 	change.emit()
 
 
@@ -310,10 +346,15 @@ func entree(e: InputEvent) -> void:
 		return
 	if Touches.appui(e, "sort"):
 		_clic = true
-		lancer()
+		if avec_magie():
+			lancer()
+		else:
+			frapper()
 	elif Touches.relache(e, "sort"):
 		_clic = false
-	if Touches.appui(e, "arme"):
+	if Touches.appui(e, "technique") or (Touches.appui(e, "arme") and (not avec_magie() or parade and e is InputEventJoypadMotion)):
+		technique()                          # à la manette, avec un magicien : garde tenue + gâchette de l'arme
+	elif Touches.appui(e, "arme"):
 		_clic_d = true
 		frapper()
 	elif Touches.relache(e, "arme"):
@@ -393,6 +434,29 @@ func cout_sort(r: Dictionary) -> float:
 	return round(Specialites.cout_sort(int(r.niveau), duo, String(r.element)) * (1.0 - 0.03 * (n - 1)) * (0.7 if syn("arcane+arcane") else 1.0))
 
 
+## Secondes d'attente avant de relancer un sort, selon son rang (la maîtrise en retire jusqu'à 30 %)
+const REPOS_RANG := [0.0, 0.7, 1.6, 2.6, 3.8, 5.2, 7.0, 9.0, 12.0, 17.0, 24.0]
+
+
+func duree_repos(r: Dictionary) -> float:
+	var n := maitrise.niveau(String(r.nom))
+	return float(REPOS_RANG[clampi(int(r.niveau), 1, 10)]) * (1.0 - 0.033 * (n - 1))
+
+
+## 0 : prêt ; sinon ce qu'il reste à attendre
+func attente(nom: String) -> float:
+	return float(repos[nom][0]) if repos.has(nom) and not sans_repos else 0.0
+
+
+## 1 : vient de partir ; 0 : prêt
+func part_attente(nom: String) -> float:
+	return clampf(attente(nom) / maxf(float(repos[nom][1]), 0.01), 0.0, 1.0) if repos.has(nom) else 0.0
+
+
+func reposer(nom: String, t: float) -> void:
+	repos[nom] = [t, t]
+
+
 func duree_incantation(r: Dictionary, e: Dictionary) -> float:
 	# les petits sorts partent vite ; à partir du rang 5 le geste prend toute son ampleur
 	var rang := int(r.niveau)
@@ -401,6 +465,8 @@ func duree_incantation(r: Dictionary, e: Dictionary) -> float:
 
 func lancer() -> void:
 	parade = false
+	if not avec_magie():
+		return
 	if incante > 0.0 or charge >= 0.0 or _etourdi > 0.0 or not heros.actif_combat():
 		return
 	if (grilles[choix] as Dictionary).is_empty():
@@ -413,6 +479,10 @@ func lancer() -> void:
 	var manque := maitrise.manque(r)
 	if not manque.is_empty():
 		arene.message("%s est verrouillé. %s" % [r.nom, Maitrise.texte_manque(manque)], Color(1, 0.6, 0.45))
+		return
+	if attente(String(r.nom)) > 0.0 and talents.concentre <= 0:
+		if attente(String(r.nom)) > 0.6:
+			arene.message("%s : encore %.1f s" % [r.nom, attente(String(r.nom))], Color(r.couleur).lightened(0.4))
 		return
 	var e := maitrise.appliquer(r)
 	var cout := cout_sort(r)
@@ -473,13 +543,15 @@ func _declencher() -> void:
 		r.puissance = float(r.puissance) * 1.5
 	r.puissance = float(r.puissance) * talents.consommer() * (1.0 - lassitude(String(base.nom)))
 	if a("magicien"):
-		# ses petits sorts sont les plus renforcés : ×2 au rang 1, puis de moins en moins, ×1,3 dès le rang 5
-		r.puissance = float(r.puissance) * maxf(2.0 - 0.175 * (int(base.niveau) - 1), 1.3)
+		# ses petits sorts sont les plus renforcés : ×2,7 au rang 1, puis de moins en moins, ×2 dès le rang 5
+		r.puissance = float(r.puissance) * maxf(2.7 - 0.175 * (int(base.niveau) - 1), 2.0)
+	r.puissance = float(r.puissance) * (1.0 + 0.06 * (niveau_heros() - 1))      # comme les armes : la force monte avec le niveau
 	if a("scientifique") and (base.elements as Array).size() >= 2:
 		r.puissance = float(r.puissance) * 1.15
 	if a("artiste") and _varie != "" and _varie != String(base.nom):
 		r.puissance = float(r.puissance) * 1.25
 	_varie = String(base.nom)
+	reposer(_varie, duree_repos(base))
 	if a("batisseur") and String(base.forme) in ["mur", "bouclier", "cercle"]:
 		r.duree = float(r.duree) * 1.4
 	usure[_varie] = float(usure.get(_varie, 0.0)) + 0.16 * int(base.niveau)
@@ -584,17 +656,101 @@ func ennemi_vaincu(c: Cible) -> void:
 
 # ---------------------------------------------------------------- arme
 
-func arme() -> Array:
-	return ARMES[heros.classe]
+## Les sorts sont réservés aux duos qui comptent un magicien
+func avec_magie() -> bool:
+	return duo.has("magicien")
+
+
+static func cle_arme(classe: String) -> String:
+	return "Arme : " + String(Specialites.LISTE[classe].nom)
+
+
+## Les trois assemblages d'une classe (ceux de départ au premier usage)
+func armes_de(classe: String) -> Array:
+	if not armes.has(classe):
+		armes[classe] = Armes.depart(classe)
+	return armes[classe]
+
+
+## Où se trouve l'arme d'un emplacement : [classe, numéro]. Sans argument : celle qu'il tient.
+func emplacement_arme(i := -1) -> Array:
+	if avec_magie():
+		return [duo[0], int(choix_arme.get(duo[0], 0))]
+	i = choix if i < 0 else i
+	@warning_ignore("integer_division")
+	return [duo[i / 3], i % 3]
+
+
+func fiche_arme(classe: String, i: int) -> Dictionary:
+	var k := [classe, i]
+	if not _fiches.has(k):
+		_fiches[k] = Armes.compiler(classe, armes_de(classe)[i], maitrise.niveau(cle_arme(classe)), a("scientifique"))
+	return _fiches[k]
+
+
+func arme() -> Dictionary:
+	var e := emplacement_arme()
+	return fiche_arme(e[0], e[1])
 
 
 func nom_arme() -> String:
-	return "Arme : " + String(arme()[0])
+	return cle_arme(emplacement_arme()[0])
+
+
+func _equiper() -> void:
+	if heros and maniement:
+		var f := arme()
+		heros.armer(f.famille, f.forme, f.coeur, f.legende)
+
+
+## Ce qu'il manque pour se servir d'une arme (vide : rien)
+func manque_arme(f: Dictionary) -> String:
+	if maitrise.tout_debloque:
+		return ""
+	return Armes.manque(int(f.rang), niveau_heros(), a("scientifique"), maitrise.parchemins.size())
+
+
+func cle_technique(i := -1) -> String:
+	var e := emplacement_arme(i)
+	return "@%s%d" % e
+
+
+func repos_technique(f: Dictionary) -> float:
+	return float(f.repos) * (0.8 if a("ingenieur") else 1.0)
+
+
+func cout_technique(f: Dictionary) -> float:
+	return round((8.0 + 1.5 * int(f.rang)) * (0.7 if syn("arcane+arcane") else 1.0))
+
+
+## Dégâts d'un coup simple, tout compris
+func degats_arme(f: Dictionary) -> float:
+	var deg: float = float(f.degats) * Maitrise.mult_maitrise(int(f.maitrise)) * (1.0 + 0.06 * (niveau_heros() - 1)) * (1.5 if syn("corps+corps") else 1.0) * (1.25 if a("combattant") else 1.0)
+	if not avec_magie():
+		deg *= 0.66                          # deux familles d'armes et leurs techniques en continu : mesuré au banc de duel
+	if a("athlete"):
+		deg *= 1.0 + 0.06 * mini(_serie_coups, 10)
+	if a("hors_la_loi") and randf() < 0.25:
+		deg *= 2.0
+	return deg
 
 
 func _xp_arme(q: float) -> void:
+	q *= 1.25 if a("artiste") else 1.0
+	var e := emplacement_arme()
+	var avant: int = fiche_arme(e[0], e[1]).forme
 	for n in maitrise.gagner(nom_arme(), q):
-		_annonce(String(arme()[0]), n, String(PALIERS_ARME.get(n, "")))
+		var forme := Armes.forme_de(n)
+		var nom: String = Armes.FAMILLES[e[0]].noms[forme]
+		if forme > avant:                    # l'arme change de forme dans sa main
+			avant = forme
+			_annonce(nom, n, "ton arme évolue !")
+			arene.flash_ecran(0.35)
+			Bruits.jouer(heros, "niveau", heros.global_position, 0.8, 4.0)
+			Vfx.gerbe(heros.get_parent(), heros.bout_arme(), "magie", 80, 1.2, Color(1.0, 0.85, 0.4))
+			Vfx.onde(sorts, heros.global_position + Vector3.UP, Color(1.0, 0.85, 0.4), 5.0, 0.5)
+		else:
+			_annonce(nom, n)
 
 
 ## L'usage du double saut le fait progresser aussi
@@ -603,63 +759,107 @@ func xp_saut() -> void:
 		_annonce("Double saut", n, "plus puissant")
 
 
+func _peut_frapper() -> bool:
+	return _etourdi <= 0.0 and incante <= 0.0 and charge < 0.0 and heros.actif_combat()
+
+
+func _arme_prete(f: Dictionary) -> bool:
+	var m := manque_arme(f)
+	if m != "":
+		arene.message("%s : il faut %s" % [f.nom, m], Color(1, 0.6, 0.45))
+		_coup_t = 0.5
+	return m == ""
+
+
 func frapper() -> void:
 	parade = false
-	if _coup_t > 0.0 or _etourdi > 0.0 or incante > 0.0 or charge >= 0.0 or not heros.actif_combat():
+	if _coup_t > 0.0 or not _peut_frapper():
 		return
-	var ar := arme()
-	var n := maitrise.niveau(nom_arme())
-	var duree: float = float(ar[3]) * (0.75 if n >= 5 else 1.0)
+	var f := arme()
+	if not _arme_prete(f):
+		return
+	var duree: float = f.duree
 	_coup_t = duree
 	_dernier = nom_arme()
 	_dernier_t = 3.0
-	var deg: float = float(ar[1]) * Maitrise.mult_maitrise(n) * (1.0 + 0.06 * (niveau_heros() - 1)) * (1.5 if syn("corps+corps") else 1.0) * (1.25 if a("combattant") else 1.0)
-	if a("athlete"):
-		deg *= 1.0 + 0.06 * mini(_serie_coups, 10)
-	if a("hors_la_loi") and randf() < 0.25:
-		deg *= 2.0
+	var deg := degats_arme(f)
 	var v := visee()
 	heros.regarder(v.point)
-	if heros.classe == "scientifique":
-		heros.coup(-1, duree)
-		heros.tirer(v.point, deg)
+	if f.genre in ["tir", "obus", "arc"]:
+		_combo = 0
 		Reseau.acte("tirer", [v.point])
-		return
-	_combo = (_combo + 1) % 3 if _combo_t > 0.0 else 0
-	_combo_t = duree + 0.55
-	heros.coup(_combo, duree)
-	Reseau.acte("coup", [_combo, duree, v.point])
-	Bruits.jouer(heros, "lame", heros.global_position + Vector3.UP, 0.75 if _combo == 2 else 1.0)
-	var fort := _combo == 2
-	get_tree().create_timer(duree * 0.4).timeout.connect(_toucher.bind(deg * (1.7 if fort else 1.0), float(ar[2]) * (1.4 if n >= 7 else 1.0), fort, n))
+	else:
+		_combo = (_combo + 1) % 3 if _combo_t > 0.0 else 0
+		_combo_t = duree + 0.55
+		Reseau.acte("coup", [_combo, duree, v.point])
+	maniement.frapper(f, _combo, deg, v.point, duree)
 
 
-func _toucher(deg: float, portee: float, fort: bool, n: int) -> void:
-	var av := heros.avant_monde()
-	var o := heros.global_position + heros.grav.y * 0.9
-	var touches := 0
-	for c in sorts.dans_sphere(o + av * portee * 0.55, portee * 0.75):
-		if c is Cible and not (c as Cible).mort:
-			var p := (c as Cible).point_proche(o + av * portee * 0.5) if c is Boss else (c as Node3D).global_position + Vector3.UP * 0.6
-			sorts.toucher(c, deg, (av + Vector3.UP * 0.3) * (9.0 if fort else 5.0), p)
-			magie.etoile(p, Color(1, 0.85, 0.5), 1.5 if fort else 0.9, 0.2)
-			touches += 1
-			if syn("arcane+corps"):
-				var r := maitrise.appliquer(recette())
-				magie.impact(p, r, 0.25, true)
-				mana = minf(mana + 5.0, mana_max)
-	if touches > 0:
-		_serie_coups += 1
-		_serie_coups_t = 2.2
-		Bruits.jouer(heros, "touche", o + av, 0.75 if fort else 1.0)
+## Un coup d'arme a porté (appelé par le maniement)
+func a_touche(f: Dictionary, fort: bool) -> void:
+	_serie_coups += 1
+	_serie_coups_t = 2.2
+	mana = minf(mana + mana_max * (0.025 if f.genre != "tir" else 0.008), mana_max)
+	if f.genre in ["lame", "masse", "poings"]:
 		arene.hitstop(0.08 if fort else 0.04)
-		heros.secouer(0.3 if fort else 0.15)
-	if fort and n >= 3:
-		var s := sorts.sol(o + av * portee * 0.7)
-		Vfx.onde(sorts, s + Vector3.UP * 0.35, Color(1, 0.8, 0.45), 4.0, 0.35)
-		sorts.souffle(s, 3.2, 7.0, deg * 0.4, false, 0.4, true)
-		if n >= 10:
-			magie.impact(s, maitrise.appliquer(recette()), 0.5)
+	if syn("arcane+corps"):
+		mana = minf(mana + 5.0, mana_max)
+		if avec_magie():
+			magie.impact(heros.global_position + heros.avant_monde() * 1.6 + Vector3.UP * 0.6, maitrise.appliquer(recette()), 0.25, true)
+	if fort:
+		match String(f.famille):
+			"entrepreneur":
+				gagner_xp(1.5)               # chaque grand coup fait tomber la monnaie
+				Vfx.gerbe(sorts, heros.global_position + heros.avant_monde() * 1.5 + Vector3.UP, "etincelles", 14, 0.8, Color(1.0, 0.8, 0.2))
+			"medecin":
+				soigner(pv_max * 0.012)
+			"ingenieur":
+				for k in repos:              # la clé remet les mécaniques en route
+					if String(k).begins_with("@"):
+						repos[k][0] = float(repos[k][0]) - 0.6
+
+
+## La technique de l'arme : puissante, puis il faut attendre qu'elle se recharge
+func technique() -> void:
+	parade = false
+	if not _peut_frapper() or heros._art != "":
+		return
+	var f := arme()
+	if not _arme_prete(f):
+		return
+	var cle := cle_technique()
+	if attente(cle) > 0.0:
+		if attente(cle) > 0.6:
+			arene.message("%s : encore %.1f s" % [Armes.nom_de(f.art), attente(cle)], Color(f.couleur).lightened(0.4))
+		return
+	var cout := cout_technique(f)
+	if not mana_illimitee:
+		if mana < cout:
+			arene.message("Pas assez de mana : tes coups en rendent", Color(0.55, 0.7, 1.0))
+			return
+		mana -= cout
+	reposer(cle, repos_technique(f))
+	_dernier = nom_arme()
+	_dernier_t = 5.0
+	var deg := degats_arme(f) * talents.consommer()
+	if a("artiste") and _technique_avant != "" and _technique_avant != cle:
+		deg *= 1.25
+	if _pacte > 0.0:
+		_pacte = 0.0
+		deg *= 1.6
+	if _gratuit > 0.0:
+		_gratuit = 0.0
+		deg *= 1.5
+	_technique_avant = cle
+	_coup_t = float(Maniement.DUREES[f.art]) * 0.9
+	_combo_t = 0.0
+	var v := visee()
+	if quetes and f.element != "":
+		quetes.compter("lancer", f.element)
+	Reseau.acte("art", [[f.famille, f.forme, f.coeur, f.legende, f.art, f.zone, f.nombre], v.point])
+	maniement.technique(f, deg, v.point)
+	_xp_arme(6.0 + 1.5 * int(f.rang))
+	change.emit()
 
 
 # ---------------------------------------------------------------- vie
@@ -702,6 +902,8 @@ func _parade_nette() -> void:
 	if missions:
 		missions.compter("parer", "")
 	parade_eclat = 1.0
+	if a("samourai"):
+		repos.erase(cle_technique())         # iai : la parade nette ouvre la riposte
 	_invuln = 0.4
 	_sans_coup = 0.0
 	_parade_repos = 0.0                  # réussie : on peut enchaîner
@@ -863,6 +1065,9 @@ func facteur_vitesse() -> float:
 func _montrer_zone() -> void:
 	var r := recette()
 	var g := geste(r)
+	if not avec_magie():
+		_apercu.visible = false
+		return
 	_apercu.visible = Qualite.o.apercu and (g == "ciel" or g == "sol") and heros.actif_combat() and heros.actif and not (grilles[choix] as Dictionary).is_empty() and maitrise.debloque(r)
 	if not _apercu.visible:
 		return
@@ -892,6 +1097,10 @@ func _process(dt: float) -> void:
 	_serie_coups_t -= dt
 	if _serie_coups_t <= 0.0:
 		_serie_coups = 0
+	for nom in repos.keys():
+		repos[nom][0] = float(repos[nom][0]) - dt
+		if float(repos[nom][0]) <= 0.0:
+			repos.erase(nom)
 	for nom in usure.keys():
 		usure[nom] = minf(float(usure[nom]), 3.8) - dt * 0.28
 		if float(usure[nom]) <= 0.0:
@@ -909,7 +1118,7 @@ func _process(dt: float) -> void:
 	reste_t = maxf(reste_t - dt, 0.0)
 	_sans_coup += dt
 	surcharge = maxf(surcharge - dt * 7.0, 0.0)
-	mana = minf(mana + Specialites.regen_mana(mana_max) * (1.4 if syn("arcane+savoir") else 1.0) * (missions.mult_mana() if missions else 1.0) * dt, mana_max)
+	mana = minf(mana + Specialites.regen_mana(mana_max) * (3.0 if avec_magie() else 1.0) * (1.4 if syn("arcane+savoir") else 1.0) * (missions.mult_mana() if missions else 1.0) * dt, mana_max)
 	if _sans_coup > 6.0:
 		pv = minf(pv + pv_max * dt * (0.05 if a("survivaliste") else 0.015), pv_max)
 	if a("medecin"):
@@ -918,8 +1127,8 @@ func _process(dt: float) -> void:
 		_bouclier_t -= dt
 		if _bouclier_t <= 0.0:
 			bouclier_pv = 0.0
-	# les mitrailleuses tirent tant que le clic droit est tenu (le reste demande un clic par coup)
-	if _clic_d and heros.classe == "scientifique":
+	# clic tenu : les coups s'enchaînent
+	if (_clic_d if avec_magie() else _clic or force_clic) and _coup_t <= 0.0:
 		frapper()
 	_sauve_t += dt
 	if _sauve_t > 45.0:

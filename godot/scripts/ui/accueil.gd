@@ -1,5 +1,5 @@
 extends Node3D
-## Écran d'accueil. Les quatre héros attendent sur une île flottante, au-dessus d'une mer de nuages au couchant.
+## Écran d'accueil. Les cinq héros attendent sur une île flottante, au-dessus d'une mer de nuages au couchant.
 ##   Principal : jouer, options, arène, ancienne ville, quitter
 ##   Héros : la caméra va vers le héros choisi, qui montre son double saut ; graine du monde ; entrer
 ## Souris, clavier (flèches, Entrée, Échap) ou manette.
@@ -9,6 +9,7 @@ const HEROS := [
 	{"classe": "magicien", "nom": "MAGICIEN", "role": "Bâton, chapeau et mauvais caractère", "saut": "Frappe magique", "texte": "Un sort frappe le sol là où tu vises et te propulse en l'air."},
 	{"classe": "athlete", "nom": "ATHLÈTE", "role": "Le plus haut, le plus loin", "saut": "Salto arrière", "texte": "Un salto groupé qui monte plus haut que les autres."},
 	{"classe": "scientifique", "nom": "SCIENTIFIQUE", "role": "La gravité est une suggestion", "saut": "Réacteur dorsal", "texte": "Tiens Espace pour voler, les mitrailleuses arrosent le sol."},
+	{"classe": "samourai", "nom": "SAMOURAÏ", "role": "Un sabre, et le vent se coupe en deux", "saut": "Vrille", "texte": "Chacun de ses coups lance une lame d'air."},
 ]
 const TITRE := """shader_type canvas_item;
 void fragment() {
@@ -43,7 +44,7 @@ var _ligne_deux: LigneReglage
 var _duo_texte: Label
 var _un := "combattant"
 var _deux := "magicien"
-## classes que porte l'aventurier (les trois autres héros ont la leur)
+## classes que porte l'aventurier (les quatre autres héros ont la leur)
 const METIERS := ["combattant", "policier", "survivaliste", "medecin", "ingenieur", "batisseur", "pilote", "artiste", "hors_la_loi", "entrepreneur"]
 var _graine: LineEdit
 var _noir: ColorRect
@@ -213,7 +214,7 @@ func _decor() -> void:
 		h.actif = false
 		h.changer_classe(HEROS[i].classe)
 		h.position = _place(i) + Vector3.UP * 0.1
-		h._cap = [0.25, 0.1, -0.05, -0.2][i]
+		h._cap = [0.25, 0.1, -0.05, -0.2, -0.3][i]
 		h._t = i * 1.7
 		_heros.append(h)
 	_cam = Camera3D.new()
@@ -225,7 +226,7 @@ func _decor() -> void:
 
 
 func _place(i: int) -> Vector3:
-	return Vector3([-1.3, 0.35, 1.95, 3.45][i], 0.0, [0.7, 0.1, 0.2, 0.8][i])
+	return Vector3([-1.5, -0.1, 1.2, 2.5, 3.8][i], 0.0, [0.7, 0.1, -0.1, 0.2, 0.8][i])
 
 
 func _regler() -> void:
@@ -320,6 +321,8 @@ func _interface() -> void:
 	# double classe : le métier du héros (l'aventurier a le choix), puis une seconde classe
 	_ligne_un = LigneReglage.liste("Classe", METIERS.map(Specialites.nom), METIERS.find("combattant"), func(i):
 		_un = METIERS[int(i)]
+		_heros[0].changer_classe(_un)
+		Partie.classe = _un
 		_maj_duo())
 	h.add_child(_ligne_un)
 	_ligne_deux = LigneReglage.liste("Seconde classe", Specialites.LISTE.keys().map(Specialites.nom), Specialites.LISTE.keys().find(_deux), func(i):
@@ -425,7 +428,7 @@ func _aller(nom: String) -> void:
 			(e.get_child(3) as Control).grab_focus()
 		"heros":
 			_choix = -1
-			(_points.get_child(HEROS.map(func(x): return x.classe).find(Partie.classe)) as Control).grab_focus()
+			(_points.get_child(HEROS.map(func(x): return x.classe).find(Partie.classe if HEROS.any(func(x): return x.classe == Partie.classe) else "aventurier")) as Control).grab_focus()
 		"options":
 			_oeil = OEIL + Vector3(-0.9, 0.1, 0.6)
 			_vise = VISE + Vector3(-0.9, 0, 0)
@@ -445,7 +448,7 @@ func _choisir(i: int) -> void:
 		return
 	_choix = i
 	var d: Dictionary = HEROS[i]
-	Partie.classe = d.classe
+	Partie.classe = d.classe if d.classe != "aventurier" else Partie.tenue(_un)
 	_nom.text = d.nom
 	_role.text = d.role
 	_saut.text = "Double saut : " + d.saut

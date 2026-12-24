@@ -10,13 +10,13 @@ extends Node
 ## Le transport est interchangeable : Steam (salon.gd) entre amis, ou une adresse IP. Rien ici ne dépend de Steam.
 ## Mode d'emploi : docs/PORTAGE_GODOT.md, « Jeu en ligne ».
 
-const VERSION := 3                        # à augmenter dès que les messages ou la génération du monde changent
+const VERSION := 4                        # à augmenter dès que les messages ou la génération du monde changent
 const PORT := 24555
 const PLACES := 4
 const COULEURS := [Color(1.0, 0.78, 0.25), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.6), Color(0.55, 1.0, 0.5)]
 ## Les seules décisions qu'un directeur peut faire rejouer aux autres
 const ORDRES := ["commencer_numero", "_agir", "_commencer", "_nouvelle", "_ordonner", "enrager"]
-const ACTES := ["incanter", "rate", "sort", "coup", "tirer", "salto", "talent"]
+const ACTES := ["incanter", "rate", "sort", "coup", "tirer", "salto", "talent", "art"]
 
 signal change                             # liste des joueurs, état de la connexion
 signal echec(texte: String)
@@ -297,6 +297,7 @@ func _pret(fiche: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var prises := joueurs.values().map(func(j): return j.teinte)
 	fiche.teinte = [0, 1, 2, 3].filter(func(k): return not prises.has(k))[0]
+	fiche.arme = arme_sure(fiche.get("arme", []))
 	joueurs[id] = fiche
 	_elire()
 	if monde:
@@ -321,10 +322,11 @@ func _nom() -> String:
 
 
 func _fiche_moi() -> Dictionary:
-	var f := {"nom": _nom().left(24), "classe": "aventurier", "niveau": 1, "zone": ma_zone, "teinte": 0}
+	var f := {"nom": _nom().left(24), "classe": "aventurier", "niveau": 1, "zone": ma_zone, "teinte": 0, "arme": []}
 	if monde and is_instance_valid(monde):
 		f.classe = monde.heros.classe
 		f.niveau = monde.combat.niveau_heros()
+		f.arme = monde.heros.arme_cle.duplicate()
 	return f
 
 
@@ -889,25 +891,35 @@ func _position(d: Array) -> void:
 ## Changement de tenue ou de niveau
 func _ma_fiche() -> void:
 	var f := _fiche_moi()
-	if f.classe == joueurs[moi].classe and f.niveau == joueurs[moi].niveau:
+	if f.classe == joueurs[moi].classe and f.niveau == joueurs[moi].niveau and f.arme == joueurs[moi].get("arme", []):
 		return
 	if hote:
 		joueurs[1].classe = f.classe
 		joueurs[1].niveau = f.niveau
+		joueurs[1].arme = f.arme
 		_elire()
 	else:
 		joueurs[moi].classe = f.classe
 		joueurs[moi].niveau = f.niveau
-		_sa_fiche.rpc_id(1, f.classe, f.niveau)
+		joueurs[moi].arme = f.arme
+		_sa_fiche.rpc_id(1, f.classe, f.niveau, f.arme)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _sa_fiche(classe: String, niv: int) -> void:
+func _sa_fiche(classe: String, niv: int, arme: Array) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if hote and joueurs.has(id) and classe in Heros.CLASSES:
 		joueurs[id].classe = classe
 		joueurs[id].niveau = niv
+		joueurs[id].arme = arme_sure(arme)
 		_elire()
+
+
+## Une arme venue du réseau : [famille, forme, cœur, légendaire], ou rien si elle n'a pas de sens
+static func arme_sure(a: Variant) -> Array:
+	if not a is Array or (a as Array).size() != 4 or not a[0] is String or not a[1] is int or not a[2] is String or not a[3] is bool:
+		return []
+	return [a[0], clampi(a[1], 0, 4), a[2], a[3]] if Armes.FAMILLES.has(a[0]) and Armes.COEURS.has(a[2]) else []
 
 
 ## Un geste de notre héros, à rejouer chez ceux qui sont au même endroit

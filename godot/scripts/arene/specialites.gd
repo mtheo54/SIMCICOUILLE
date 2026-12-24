@@ -1,6 +1,6 @@
 class_name Specialites
 extends RefCounted
-## Les 13 spécialités (docs/SPECIALITES.md) et ce qu'elles donnent en vie (PV) et en mana à chaque niveau.
+## Les 14 spécialités (docs/SPECIALITES.md) et ce qu'elles donnent en vie (PV) et en mana à chaque niveau.
 ## Un personnage a deux spécialités (un duo), chacune avec son niveau de 1 à 20 :
 ##   PV max   = 100 + Σ (gain de PV de la spécialité × son niveau),   puis le passif (Combattant +20 %)
 ##   mana max = 40  + Σ (gain de mana de la spécialité × son niveau), puis le passif (Magicien +50 %)
@@ -13,9 +13,9 @@ const NIVEAU_MAX := 20
 
 ## pv / mana : gain par niveau ; vitesse : multiplicateur de course ; affinites : éléments des runes
 const LISTE := {
-	"magicien": {"nom": "Magicien", "pv": 3.0, "mana": 12.0, "couleur": Color(0.62, 0.42, 1.0), "affinites": ["feu", "glace", "terre", "vent", "lumiere", "vide", "arcane", "lune"], "passif": "+50 % de mana, sorts 30 % plus puissants (×2 pour les plus petits)"},
-	"scientifique": {"nom": "Scientifique", "pv": 4.0, "mana": 9.0, "couleur": Color(0.3, 0.85, 1.0), "affinites": ["foudre", "sang"], "passif": "surcharge −25 %, sorts à deux éléments +15 %"},
-	"ingenieur": {"nom": "Ingénieur", "pv": 5.0, "mana": 5.0, "couleur": Color(1.0, 0.62, 0.2), "affinites": ["foudre"], "passif": "incantations 25 % plus courtes"},
+	"magicien": {"nom": "Magicien", "pv": 3.0, "mana": 12.0, "couleur": Color(0.62, 0.42, 1.0), "affinites": ["feu", "glace", "terre", "vent", "lumiere", "vide", "arcane", "lune"], "passif": "le seul à lancer des sorts, et à les partager avec l'autre classe ; +50 % de mana, sorts plus puissants"},
+	"scientifique": {"nom": "Scientifique", "pv": 4.0, "mana": 9.0, "couleur": Color(0.3, 0.85, 1.0), "affinites": ["foudre", "sang"], "passif": "créateur d'armes : pièces 25 % plus fortes, armes légendaires sans parchemin"},
+	"ingenieur": {"nom": "Ingénieur", "pv": 5.0, "mana": 5.0, "couleur": Color(1.0, 0.62, 0.2), "affinites": ["foudre"], "passif": "techniques prêtes 20 % plus vite, incantations 25 % plus courtes"},
 	"batisseur": {"nom": "Bâtisseur", "pv": 7.0, "mana": 3.0, "couleur": Color(0.82, 0.62, 0.38), "affinites": ["terre"], "passif": "dégâts reçus −15 %, murs et boucliers 40 % plus longs"},
 	"combattant": {"nom": "Combattant", "pv": 10.0, "mana": 2.0, "couleur": Color(0.95, 0.25, 0.2), "affinites": ["feu"], "passif": "+20 % de vie, coups d'arme +25 %"},
 	"pilote": {"nom": "Pilote", "pv": 5.0, "mana": 3.0, "couleur": Color(0.5, 0.8, 0.95), "affinites": ["vent"], "passif": "dash rechargé 30 % plus vite, +25 % de dégâts en l'air"},
@@ -24,8 +24,9 @@ const LISTE := {
 	"policier": {"nom": "Policier", "pv": 8.0, "mana": 3.0, "couleur": Color(0.3, 0.5, 1.0), "affinites": ["lumiere", "foudre"], "passif": "recul −60 %, parades nettes trois fois plus fortes"},
 	"entrepreneur": {"nom": "Entrepreneur", "pv": 4.0, "mana": 4.0, "couleur": Color(1.0, 0.85, 0.3), "affinites": [], "passif": "+25 % d'expérience, chaque gemme rend de la mana"},
 	"survivaliste": {"nom": "Survivaliste", "pv": 9.0, "mana": 3.0, "couleur": Color(0.45, 0.7, 0.3), "affinites": ["terre", "glace"], "passif": "soin après 6 s sans coup, +40 % de dégâts si blessé"},
-	"artiste": {"nom": "Artiste", "pv": 4.0, "mana": 8.0, "couleur": Color(1.0, 0.45, 0.8), "affinites": ["lumiere", "arcane", "lune"], "passif": "maîtrise +25 %, changer de sort donne +25 % de puissance"},
+	"artiste": {"nom": "Artiste", "pv": 4.0, "mana": 8.0, "couleur": Color(1.0, 0.45, 0.8), "affinites": ["lumiere", "arcane", "lune"], "passif": "maîtrise +25 %, varier ses sorts ou ses armes donne +25 % de puissance"},
 	"athlete": {"nom": "Athlète", "pv": 8.0, "mana": 2.0, "couleur": Color(0.3, 1.0, 0.85), "affinites": ["vent"], "passif": "+25 % de vitesse, coups enchaînés de plus en plus forts"},
+	"samourai": {"nom": "Samouraï", "pv": 7.0, "mana": 3.0, "couleur": Color(0.92, 0.16, 0.3), "affinites": ["feu", "vent"], "passif": "son katana tranche l'air à chaque coup ; une parade nette rend sa technique prête"},
 }
 
 ## Titres de quelques duos (docs/SPECIALITES.md, section 3)
@@ -38,18 +39,24 @@ const TITRES := {
 	"athlete+combattant": "Gladiateur",
 	"hors_la_loi+magicien": "Sorcier noir",
 	"ingenieur+scientifique": "Inventeur",
+	"magicien+samourai": "Onmyōji",
+	"combattant+samourai": "Shōgun",
+	"hors_la_loi+samourai": "Rōnin",
+	"athlete+samourai": "Vent d'acier",
+	"scientifique+samourai": "Forgelame",
+	"athlete+scientifique": "Surhomme",
 }
 
 
 ## Double classe : chaque classe appartient à une famille, et la rencontre des deux familles donne un avantage
 ## de plus, propre au duo (en plus des deux passifs).
 const FAMILLES := {"magicien": "arcane", "artiste": "arcane", "scientifique": "savoir", "ingenieur": "savoir", "medecin": "savoir",
-	"combattant": "corps", "athlete": "corps", "survivaliste": "corps", "policier": "corps",
+	"combattant": "corps", "athlete": "corps", "survivaliste": "corps", "policier": "corps", "samourai": "corps",
 	"batisseur": "metier", "pilote": "metier", "entrepreneur": "metier", "hors_la_loi": "metier"}
 const SYNERGIES := {
-	"arcane+arcane": ["Résonance", "Tous les sorts coûtent 30 % de mana en moins."],
-	"arcane+corps": ["Lame enchantée", "Tes coups portent l'élément du sort choisi et rendent de la mana."],
-	"arcane+metier": ["Pacte", "Après un dash, ton prochain sort fait 60 % de dégâts en plus."],
+	"arcane+arcane": ["Résonance", "Sorts et techniques coûtent 30 % de mana en moins."],
+	"arcane+corps": ["Lame enchantée", "Tes coups rendent de la mana et, avec un magicien, portent l'élément du sort choisi."],
+	"arcane+metier": ["Pacte", "Après un dash, ton prochain sort ou ta technique fait 60 % de dégâts en plus."],
 	"arcane+savoir": ["Catalyse", "La mana revient 40 % plus vite."],
 	"corps+corps": ["Force brute", "Coups et écrasements font 50 % de dégâts en plus."],
 	"corps+metier": ["Pillard", "Les gemmes viennent de loin et rapportent 30 % en plus."],

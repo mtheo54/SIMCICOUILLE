@@ -24,6 +24,8 @@ var _zones_runes := {}         # id -> Rect2
 var _zones_recettes := []      # [Rect2, nom]
 var _zones_emplacements := []  # [Rect2, index]
 var _t := 0.0
+var atelier: Atelier
+var _vers_atelier := Rect2()
 var _curseur := Vector2.ZERO    # manette : point visé (centre d'une rune, d'une case, d'une recette)
 
 
@@ -36,6 +38,28 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://assets/fonts/bc-600.woff2"):
 		_police = load("res://assets/fonts/bc-600.woff2")
 	visible = false
+	if monde and not self is Atelier:
+		atelier = Atelier.new()
+		atelier.joueur = joueur
+		atelier.monde = true
+		atelier.forge = self
+		add_child(atelier)
+
+
+## Volet des armes ; les duos sans magicien n'ont pas d'autre volet
+func montrer_atelier() -> void:
+	atelier.ouvrir()
+	queue_redraw()
+
+
+func montrer_sorts() -> void:
+	emplacement = joueur.choix
+	_curseur = Vector2.ZERO
+	queue_redraw()
+
+
+func en_atelier() -> bool:
+	return atelier != null and atelier.visible
 
 
 func ouvrir() -> void:
@@ -46,10 +70,16 @@ func ouvrir() -> void:
 	Reseau.pause(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	queue_redraw()
+	if atelier:
+		atelier.visible = false
+		if not joueur.avec_magie():
+			montrer_atelier()
 
 
 func fermer() -> void:
 	visible = false
+	if atelier:
+		atelier.visible = false
 	Reseau.pause(false)
 	joueur.recompiler()
 	joueur.regler_vue(joueur.iso)
@@ -57,7 +87,7 @@ func fermer() -> void:
 
 
 func _process(dt: float) -> void:
-	if visible:
+	if visible and not en_atelier():
 		_t += dt
 		queue_redraw()
 		var d := Manette.pas(dt)
@@ -110,7 +140,7 @@ func _changer_emplacement(i: int) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if not visible or not (e is InputEventJoypadButton):
+	if not visible or en_atelier() or not (e is InputEventJoypadButton):
 		return
 	get_viewport().set_input_as_handled()
 	if not e.pressed:
@@ -128,6 +158,9 @@ func _input(e: InputEvent) -> void:
 				_viser_grille()
 			elif _zones_runes.has(rune_choisie):
 				_viser((_zones_runes[rune_choisie] as Rect2).get_center())
+		JOY_BUTTON_LEFT_STICK:
+			if atelier:
+				montrer_atelier()
 		JOY_BUTTON_LEFT_SHOULDER:
 			_changer_emplacement(emplacement - 1)
 		JOY_BUTTON_RIGHT_SHOULDER:
@@ -180,6 +213,10 @@ func _survoler(p: Vector2) -> void:
 
 func _cliquer(p: Vector2, gauche: bool) -> void:
 	if gauche:
+		if atelier and _vers_atelier.has_point(p):
+			montrer_atelier()
+			Sfx.ui("ui_switch")
+			return
 		for id in _zones_runes:
 			if (_zones_runes[id] as Rect2).has_point(p):
 				if _voilee(id):
@@ -213,11 +250,13 @@ func _cliquer(p: Vector2, gauche: bool) -> void:
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if not visible or not (e is InputEventKey) or not e.pressed or e.echo:
+	if not visible or en_atelier() or not (e is InputEventKey) or not e.pressed or e.echo:
 		return
 	var k: int = e.physical_keycode
 	if k == KEY_TAB or k == Touches.de("forge") or k == KEY_ESCAPE:
 		fermer()
+	elif k == KEY_SPACE and atelier:
+		montrer_atelier()
 	elif k >= KEY_1 and k <= KEY_6:
 		emplacement = k - KEY_1
 		joueur.choisir(emplacement)
@@ -280,7 +319,7 @@ func _hexagone(c: Vector2, r: float) -> PackedVector2Array:
 
 
 func _draw() -> void:
-	if joueur == null:
+	if joueur == null or en_atelier():
 		return
 	var vp := get_viewport_rect().size
 	# fond : nuit étoilée
@@ -293,6 +332,10 @@ func _draw() -> void:
 		draw_circle(sp, rng.randf_range(0.6, 1.8), Color(0.7, 0.8, 1.0, 0.35 * b))
 	_texte(Vector2(0, 54), "FORGE DE SORTS", 34, Color(1.0, 0.85, 0.55), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
 	_texte(Vector2(0, 80), "Pose un élément sur le noyau, puis étends le chemin. Chaque rune = +1 rang (1 Débutant → 10 Dieu). Un sort de rang R demande ses sorts de base à la maîtrise R − 1." + (" Rangs 9 et 10 : par parchemin." if monde else ""), 15, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, vp.x)
+	if atelier:
+		_vers_atelier = Rect2(vp.x - 264, 28, 240, 40)
+		_boite(_vers_atelier, 0.85, Color(1.0, 0.6, 0.3, 0.7))
+		_texte(_vers_atelier.position + Vector2(0, 26), "ATELIER D'ARMES  (%s)" % (Touches.nom_bouton(JOY_BUTTON_LEFT_STICK) if Touches.manette else "Espace"), 15, Color(1.0, 0.8, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 240)
 	_emplacements(vp)
 	_palette(vp)
 	_grille_dessin()
@@ -450,7 +493,7 @@ func _fiche(vp: Vector2) -> void:
 	var ma: Maitrise = joueur.maitrise
 	var nm: int = ma.niveau(String(rec.nom))
 	var eff := ma.appliquer(rec)
-	_texte(Vector2(x, y), "Rang %d · %s" % [rec.niveau, Maitrise.nom_rang(int(rec.niveau))], 15, Maitrise.couleur_rang(int(rec.niveau)))
+	_texte(Vector2(x, y), "Rang %d · %s" % [rec.niveau, Maitrise.nom_rang(int(rec.niveau))] + ("   ·   attente %.1f s" % joueur.duree_repos(rec) if monde else ""), 15, Maitrise.couleur_rang(int(rec.niveau)))
 	y += 22
 	_texte(Vector2(x, y), "Maîtrise %d / 10   ·   puissance ×%.1f   ·   zone ×%.1f" % [nm, eff.puissance, eff.zone], 14, Color(1, 1, 1, 0.85))
 	y += 10

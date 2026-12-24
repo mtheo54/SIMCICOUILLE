@@ -11,6 +11,7 @@ var niv := 1
 var pv := 1.0                             # part de vie, 0 à 1
 var ou := 0                               # sa zone
 var magie: Magie
+var _maniement: Maniement
 var _monde: Node
 var _ici := Vector3.ZERO
 var _vit := Vector3.ZERO
@@ -63,6 +64,9 @@ func installer(i: int, f: Dictionary, m: Node) -> void:
 	magie.sorts = s
 	magie.arene = e
 	magie.lanceur = self
+	_maniement = Maniement.new()
+	add_child(_maniement)
+	_maniement.preparer(self, s, magie)
 	# la lueur du sort qu'il prépare
 	_lueur = MeshInstance3D.new()
 	var b := SphereMesh.new()
@@ -86,6 +90,9 @@ func fiche(f: Dictionary) -> void:
 	_etiquette.text = nom
 	if classe != f.classe:
 		changer_classe(f.classe)
+	var a := Reseau.arme_sure(f.get("arme", []))
+	if a.size() == 4:
+		armer(a[0], a[1], a[2], a[3])
 	if ou != Reseau.ma_zone:
 		_recu = false                         # il réapparaîtra d'un coup, là où il sera
 	dessous = ou == 1
@@ -223,12 +230,30 @@ func acte_coup(i: int, duree: float, point: Vector3) -> void:
 
 func acte_tirer(point: Vector3) -> void:
 	regarder(point)
-	_coup = -1
-	_coup_t = 0.0
-	_coup_duree = 0.12
-	for b in _canons:
-		var o := global_position + grav.y * 1.25 + (b.global_position - global_position).slide(grav.y) + avant_monde() * 0.4
-		_traceur(o, point)
+	coup(-1, 0.3)
+	if visible and arme_genre == "tir":
+		_maniement._balle(_fiche_vide(), 0.0, point, 0.011)
+	else:
+		magie.faisceau(bout_arme(), point, 0.04, arme_couleur, 0.15)
+
+
+## Une fiche d'arme sans aucun effet sur les autres : elle ne sert qu'à montrer
+func _fiche_vide() -> Dictionary:
+	var f := Armes.compiler(arme_cle[0], {Armes.CENTRE: arme_cle[2]})
+	f.forme = arme_cle[1]
+	f.legende = arme_cle[3]
+	return f
+
+
+func acte_art(a: Array, point: Vector3) -> void:
+	if not visible or a.size() != 7 or not Armes.FAMILLES.has(a[0]) or not Armes.COEURS.has(a[2]) or not Armes.ARTS.has(a[4]):
+		return
+	armer(a[0], clampi(a[1], 0, 4), a[2], a[3])
+	var f := _fiche_vide()
+	f.art = a[4]
+	f.zone = clampf(a[5], 0.5, 4.0)
+	f.nombre = clampi(a[6], 0, 6)
+	_maniement.technique(f, 0.0, point)
 
 
 func acte_salto(duree: float, tours: float) -> void:

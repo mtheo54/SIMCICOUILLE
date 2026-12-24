@@ -34,7 +34,7 @@ const ROULADE := 0.5                       # la roulade finit après l'élan, sa
 const DASH_CHARGES := 3
 const DASH_RECHARGE := 0.9
 const CARBURANT := 1.3                    # secondes de réacteur (scientifique)
-const CLASSES := ["aventurier", "athlete", "magicien", "scientifique"]
+const CLASSES := ["aventurier", "athlete", "magicien", "scientifique", "combattant", "policier", "medecin", "ingenieur", "batisseur", "pilote", "survivaliste", "artiste", "hors_la_loi", "entrepreneur", "samourai"]
 
 var classe := "aventurier"
 var gen: GenMonde
@@ -115,6 +115,17 @@ var _s := 0.0                              # écrasement global
 var _vs := 0.0
 var _flammes: Array[GPUParticles3D] = []
 var _canons: Array[Node3D] = []
+
+# l'arme tenue (armes.gd, modele_arme.gd) : une ou deux pièces accrochées aux mains
+var arme_cle := []                         # [famille, forme, cœur, légendaire]
+var arme_genre := "lame"
+var arme_couleur := Color(1.0, 0.92, 0.7)
+var _prises: Array[BoneAttachment3D] = []
+var _tenues: Array = [null, null]          # main droite, main gauche
+var _ruban: Ruban
+var _art := ""
+var _art_t := 0.0
+var _art_duree := 0.6
 
 # combat (combat.gd) : bonus de classe, geste d'incantation, coups d'arme
 var combat: Combat
@@ -245,6 +256,156 @@ func changer_classe(c: String) -> void:
 			ba.add_child(b)
 			b.position = Vector3(s * 0.24, 0.68 - 0.98, -0.24)
 			_canons.append(b)
+	_prises.clear()
+	var cle := arme_cle
+	arme_cle = []
+	if cle.is_empty() or combat == null and not Armes.FAMILLES.has(cle[0]):
+		cle = ["", 1, "acier", false]
+	if combat == null or cle[0] == "":
+		cle = [c if Armes.FAMILLES.has(c) else "combattant", cle[1], cle[2], cle[3]]
+	armer(cle[0], cle[1], cle[2], cle[3])
+
+
+## Met une arme dans ses mains
+func armer(famille: String, forme := 1, coeur := "acier", legende := false) -> void:
+	var cle := [famille, forme, coeur, legende]
+	if cle == arme_cle or squelette == null:
+		return
+	arme_cle = cle
+	arme_genre = Armes.FAMILLES[famille].genre
+	arme_couleur = Armes.COEURS[coeur].couleur
+	for p in _prises:
+		if is_instance_valid(p):
+			p.queue_free()
+	_prises.clear()
+	_tenues = ModeleArme.faire(famille, forme, coeur, legende)
+	for i in 2:
+		var n: Node3D = _tenues[i]
+		if n == null:
+			continue
+		var os := "main_d" if i == 0 else "main_g"
+		var ba := BoneAttachment3D.new()
+		squelette.add_child(ba)
+		ba.bone_name = os
+		_prises.append(ba)
+		ba.add_child(n)
+		var b := Basis.IDENTITY
+		if arme_genre in ["tir", "obus", "arc"]:
+			b = Basis(Vector3.RIGHT, PI * 0.5)      # bras baissé, le canon regarde le sol ; bras tendu, il vise
+		elif arme_genre == "poings":                # la manchette suit l'avant-bras
+			var bras := squelette.get_bone_global_rest(_idx["avbras_d" if i == 0 else "avbras_g"]).origin - squelette.get_bone_global_rest(_idx[os]).origin
+			b = Basis(Quaternion(Vector3.UP, bras.normalized()))
+		n.transform = squelette.get_bone_global_rest(_idx[os]).affine_inverse() * Transform3D(b, Vector3(-0.48 if i == 0 else 0.48, 0.8, 0.03))
+		if legende:
+			var g := GPUParticles3D.new()
+			n.add_child(g)
+			_aura(g, ModeleArme.lame(famille, forme))
+
+
+## Braises d'or qui montent d'une arme légendaire
+func _aura(g: GPUParticles3D, l: Array) -> void:
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = ((l[1] - l[0]) as Vector3).abs() * 0.5 + Vector3.ONE * 0.05
+	pm.direction = Vector3.UP
+	pm.spread = 40.0
+	pm.initial_velocity_min = 0.15
+	pm.initial_velocity_max = 0.6
+	pm.gravity = Vector3(0, 0.5, 0)
+	pm.scale_min = 0.4
+	pm.scale_max = 1.0
+	g.position = (l[0] + l[1]) * 0.5
+	g.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.05
+	q.material = Flammes._braise(Color(1.0, 0.78, 0.25).lerp(arme_couleur, 0.3))
+	g.draw_pass_1 = q
+	g.amount = 26
+	g.lifetime = 0.9
+	g.local_coords = false
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _tenue_n(i := 0) -> Node3D:
+	var n: Variant = _tenues[i] if _tenues[i] != null else _tenues[1 - i]
+	return n if is_instance_valid(n) and (n as Node3D).is_inside_tree() else null
+
+
+## Le bout de l'arme (canon, pointe) dans le monde
+func bout_arme(i := 0) -> Vector3:
+	var n := _tenue_n(i)
+	if n == null:
+		return global_position + grav.y * 1.2 + avant_monde() * 0.5
+	var p: Vector3 = n.global_transform * (ModeleArme.lame(arme_cle[0], arme_cle[1])[1] as Vector3)
+	if arme_genre in ["tir", "obus", "arc"]:         # le bras n'est pas encore levé : le coup part quand même devant
+		var o := global_position + grav.y * 1.3 + avant_monde() * 0.75 + grav.y.cross(avant_monde()) * (-0.2 if i == 0 else 0.2)
+		p = p if p.distance_to(o) < 0.6 else o
+	return p
+
+
+## L'arme s'embrase ou se gorge de lumière pendant qu'elle se charge
+func charger_arme(col: Color, duree: float, feu: bool) -> void:
+	var n := _tenue_n()
+	if n == null:
+		return
+	var l := ModeleArme.lame(arme_cle[0], arme_cle[1])
+	var x := Node3D.new()
+	n.add_child(x)
+	x.position = l[1]
+	if feu:
+		for i in 3:
+			var b := Flammes.brasier(x, 1.1 + 0.4 * i, col, false, i == 2, i == 2, 0.12)
+			b.position = (l[0] - l[1]) * (0.3 * i)
+	else:
+		var p := Vfx.gerbe(x, x.global_position, "magie", 60, 0.5, col)
+		p.one_shot = false
+	var om := OmniLight3D.new()
+	om.light_color = col
+	om.omni_range = 9.0
+	om.light_energy = 0.0
+	x.add_child(om)
+	var tw := x.create_tween()
+	tw.tween_property(om, "light_energy", 7.0, duree)
+	tw.tween_property(om, "light_energy", 0.0, 0.3)
+	tw.tween_callback(x.queue_free)
+
+
+## Traînée de lumière derrière la lame
+class Ruban extends MeshInstance3D:
+	var pts := []
+	var _im := ImmediateMesh.new()
+	var _mat: StandardMaterial3D
+
+	func _init() -> void:
+		mesh = _im
+		top_level = true
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_mat = Vfx.mat_lumiere(Color.WHITE, 0.9)
+		_mat.vertex_color_use_as_albedo = true
+		_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material_override = _mat
+
+	func suivre(actif: bool, a: Vector3, b: Vector3, col: Color, dt: float) -> void:
+		for p in pts:
+			p[2] += dt
+		while not pts.is_empty() and pts[0][2] > 0.17:
+			pts.pop_front()
+		if actif:
+			if not pts.is_empty() and (pts[-1][1] as Vector3).distance_to(b) > 4.0:
+				pts.clear()                      # il vient de filer ailleurs
+			pts.append([a, b, 0.0])
+		_im.clear_surfaces()
+		if pts.size() < 3:
+			return
+		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for i in pts.size():
+			var u := clampf(1.0 - float(pts[i][2]) / 0.17, 0.0, 1.0)
+			_im.surface_set_color(Color(col.r * 1.4, col.g * 1.4, col.b * 1.4, 0.0))
+			_im.surface_add_vertex((pts[i][0] as Vector3).lerp(pts[i][1], 0.35 + 0.4 * (1.0 - u)))
+			_im.surface_set_color(Color(col.r * 1.4 + 0.3, col.g * 1.4 + 0.3, col.b * 1.4 + 0.3, u * u * 0.9))
+			_im.surface_add_vertex(pts[i][1])
+		_im.surface_end()
 
 
 func _flamme() -> GPUParticles3D:
@@ -953,9 +1114,10 @@ func main() -> Vector3:
 	if squelette == null:
 		return global_position + grav.y * 1.3
 	# le magicien lance par la pointe de son bâton (main droite), les autres par la main gauche
-	var n := "main_d" if classe == "magicien" else "main_g"
+	var baton: bool = not arme_cle.is_empty() and arme_cle[0] == "magicien"
+	var n := "main_d" if baton else "main_g"
 	var t := squelette.global_transform * squelette.get_bone_global_pose(_idx[n])
-	return t.origin + (t.basis * _rest_g[n].inverse() * Vector3(0, 0.95, 0) if classe == "magicien" else avant_monde() * 0.15)
+	return t.origin + (t.basis * _rest_g[n].inverse() * Vector3(0, 0.95, 0) if baton else avant_monde() * 0.15)
 
 
 func regarder(p: Vector3) -> void:
@@ -998,11 +1160,32 @@ func coup(i: int, duree: float) -> void:
 		if au_sol:
 			velocity += Vector3(sin(_cap_vise), 0, cos(_cap_vise)) * 4.0
 		impact(0.12)
-		if classe != "athlete":
+		if arme_genre != "poings":
 			_arc(i)
 
 
-func _arc(i: int) -> void:
+## Technique d'arme : la pose suit POSES_ART ; à distance, il épaule et encaisse le recul
+func art(nom: String, duree: float, genre: String) -> void:
+	_garde = 4.0
+	if nom == "salve" and genre != "arc":
+		return                                  # la salve enchaîne ses propres coups
+	_art = nom if genre in ["lame", "masse", "poings"] else ("tir_ciel" if nom in ["titan", "vague"] or genre == "arc" and nom == "salve" else ("tourbillon" if nom == "tourbillon" else "tir"))
+	_art_t = 0.0
+	_art_duree = duree
+	_coup = -2
+
+
+## Cercle de lumière laissé par une arme qui tourne
+func cercle_arme(R: float, col: Color) -> void:
+	_arc(2, R / 1.95, col)
+
+
+func _arc(i: int, taille := 0.0, col := Color.TRANSPARENT) -> void:
+	if taille <= 0.0:
+		var l := ModeleArme.lame(arme_cle[0], arme_cle[1])
+		taille = 0.62 + 0.42 * (l[1] as Vector3).length()
+	if col.a <= 0.0:
+		col = arme_couleur.lerp(Color(1.0, 0.95, 0.85), 0.35)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for k in 31:
@@ -1013,16 +1196,16 @@ func _arc(i: int) -> void:
 			st.add_vertex(Vector3(sin(ang) * ry, 0, cos(ang) * ry))
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
-	var mat := Vfx.mat_lumiere(Color(1.0, 0.92, 0.7) if classe == "aventurier" else Color(0.8, 0.6, 1.0), 0.8)
+	var mat := Vfx.mat_lumiere(col, 0.8)
 	mat.vertex_color_use_as_albedo = true
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 	m.position.y = 1.0
 	m.rotation = Vector3(0, _cap_vise, [0.35, -0.35, 0.12][i])
-	m.scale = Vector3.ONE * 0.7
+	m.scale = Vector3.ONE * 0.6 * taille
 	var tw := m.create_tween().set_parallel()
-	tw.tween_property(m, "scale", Vector3.ONE * 1.25, 0.2)
+	tw.tween_property(m, "scale", Vector3.ONE * 1.05 * taille, 0.2)
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.2).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(m.queue_free)
 
@@ -1183,9 +1366,9 @@ func _pose_capturee(etat: String, vit: float, dt: float) -> Dictionary:
 	match etat:
 		"repos":
 			var calme := _mouv.pose("Idle", _t)
-			if _garde <= 0.0 or not GARDES.has(classe):
+			if _garde <= 0.0 or not GARDES.has(arme_genre) or arme_cle[0] == "magicien":
 				return calme
-			var g: Array = GARDES[classe]
+			var g: Array = GARDES[arme_genre]
 			return Mouvements.meler(calme, _mouv.pose(g[0], _t if g[1] else 9.0, g[1]), smoothstep(0.0, 0.7, _garde))
 		"roulade":
 			var r := _mouv.pose("Roll", lerpf(0.1, 1.12, clampf(_anim_t / ROULADE, 0.0, 1.0)), false)
@@ -1213,7 +1396,8 @@ func _pose_capturee(etat: String, vit: float, dt: float) -> Dictionary:
 
 
 ## Position de garde : [mouvement, en boucle]
-const GARDES := {"aventurier": ["Sword_Idle", true], "athlete": ["Punch_Enter", false]}
+const GARDES := {"lame": ["Sword_Idle", true], "masse": ["Sword_Idle", true], "poings": ["Punch_Enter", false], "tir": ["Pistol_Idle", true], "obus": ["Pistol_Idle", true]}
+const COUP_TIR := ["Pistol_Shoot", [0.0, 0.0], [0.15, 0.06], [0.4, 0.16], [0.7, 0.3], [1.0, 0.45]]
 ## Coups capturés : [mouvement, [part du coup, instant du mouvement]…] ; le coup porte à 40 % de sa durée (combat.gd)
 const COUPS_ARME := [["Sword_Attack", [0.0, 0.2], [0.18, 0.34], [0.42, 0.56], [0.7, 0.72], [1.0, 0.86]],
 	["Sword_Attack", [0.0, 0.74], [0.16, 0.6], [0.42, 0.33], [0.7, 0.24], [1.0, 0.16]],
@@ -1240,11 +1424,11 @@ static func _couche(a: Dictionary, q: Dictionary, haut: float, bas: float) -> Di
 
 ## Le coup en cours et le coup reçu, posés sur le déplacement
 func _coups_captures(p: Dictionary, dt: float) -> Dictionary:
-	var vise := 1.0 if _coup_capture and _coup >= 0 else 0.0
+	var vise := 1.0 if _coup_capture and _coup >= -1 else 0.0
 	_coup_poids = move_toward(_coup_poids, vise, dt / (0.05 if vise > 0.0 else 0.18))
 	var bas := (1.0 - _allant) if au_sol else 0.35
 	if _coup_poids > 0.0 and _coup_pose_i >= 0:
-		var l: Array = (COUPS_POINGS if classe == "athlete" else COUPS_ARME)[_coup_pose_i]
+		var l: Array = COUP_TIR if _coup_pose_i == 3 else (COUPS_POINGS if arme_genre == "poings" else COUPS_ARME)[_coup_pose_i]
 		var u := clampf(_coup_t / _coup_duree, 0.0, 1.0)
 		var t: float = l[-1][1]
 		for i in range(1, l.size() - 1):
@@ -1288,7 +1472,7 @@ func _capturer(etat: String, vit: float, dt: float) -> void:
 ## Tourne le poignet pour que l'arme (épée, bâton) garde l'inclinaison voulue, quelle que soit la pose du bras :
 ## 0 = dressée, positif = pointée vers l'avant
 func _incliner_arme(angle: float) -> void:
-	if classe != "aventurier" and classe != "magicien":
+	if arme_genre != "lame" and arme_genre != "masse":
 		return
 	var somme := 0.0
 	for o in ["hanches", "torse", "bras_d", "avbras_d"]:
@@ -1549,6 +1733,7 @@ func _animer(dt: float, souhait: Vector3) -> void:
 	_allant = move_toward(_allant, 1.0 if souhait.length() > 0.1 or vit > 6.0 else 0.0, dt * 7.0)
 	_poser_coup(dt, etat)
 	_poser_geste(dt)
+	_poser_art(dt)
 	_poser_parade(dt)
 	_capturer(etat, vit, dt)
 	# inclinaison du corps dans les virages et l'accélération
@@ -1593,6 +1778,22 @@ func _animer(dt: float, souhait: Vector3) -> void:
 	_vs += (-_s * ks - _vs * 2.0 * sqrt(ks) * 0.3) * dt
 	_s = clampf(_s + _vs * dt, -0.4, 0.45)
 	corps.scale = Vector3(1.0 - _s * 0.45, 1.0 + _s, 1.0 - _s * 0.45)
+	_tracer_ruban(dt)
+
+
+func _tracer_ruban(dt: float) -> void:
+	var tranche := (_coup >= 0 and _coup_t < _coup_duree * 0.75 or _art != "" and not _art.begins_with("tir")) and arme_genre in ["lame", "masse", "poings"]
+	if not tranche and (_ruban == null or _ruban.pts.is_empty()):
+		return
+	if _ruban == null:
+		_ruban = Ruban.new()
+		add_child(_ruban)
+	var n := _tenue_n(1 if arme_genre == "poings" and _coup == 1 else 0)
+	if n == null:
+		return
+	n.get_parent().call("force_update_transform")
+	var l := ModeleArme.lame(arme_cle[0], arme_cle[1])
+	_ruban.suivre(tranche, n.global_transform * (l[0] as Vector3), n.global_transform * (l[1] as Vector3), arme_couleur.lerp(Color.WHITE, 0.25), dt)
 
 
 ## Tiré par le grappin : un bras tendu vers le crochet, le corps qui suit
@@ -1615,7 +1816,7 @@ var _coup_pose_i := -1
 
 
 func _poser_coup(dt: float, etat: String) -> void:
-	_coup_capture = _coup >= 0 and etat in CAPTURES and not skate.sur and grappin.etat != "tire" and not nage
+	_coup_capture = (_coup >= 0 or _coup == -1 and arme_genre in ["tir", "obus"]) and etat in CAPTURES and not skate.sur and grappin.etat != "tire" and not nage
 	# le dernier coup de l'enchaînement se donne en tournant sur soi-même
 	var tour := smoothstep(0.02, 0.42, _coup_t / _coup_duree) if _coup == 2 and _coup_capture else 0.0
 	salto.rotation.y = tour * TAU if tour < 1.0 else 0.0
@@ -1626,10 +1827,19 @@ func _poser_coup(dt: float, etat: String) -> void:
 		_coup = -2
 		return
 	if _coup_capture:
-		_coup_pose_i = _coup
+		_coup_pose_i = _coup if _coup >= 0 else 3
 		return
 	var u := clampf(_coup_t / _coup_duree, 0.0, 1.0)
 	var e := smoothstep(0.18, 0.55, u)           # armer, puis frapper sec
+	if _coup == -1 and arme_genre == "arc":      # l'arc devant, la corde tirée puis lâchée
+		_p("torse", Vector3(0.05, -0.75, 0))
+		_p("tete", Vector3(0, 0.6, 0))
+		_p("bras_g", Vector3(-1.5, 0.55, 0))
+		_p("avbras_g", Vector3.ZERO)
+		_p("main_g", Vector3.ZERO)
+		_p("bras_d", Vector3(-1.45, lerpf(0.2, -0.5, smoothstep(0.0, 0.3, u)), lerpf(0.0, -0.5, smoothstep(0.35, 0.6, u))))
+		_p("avbras_d", Vector3(lerpf(-1.0, -2.1, smoothstep(0.0, 0.3, u)) + 1.4 * smoothstep(0.33, 0.5, u), 0, 0))
+		return
 	if _coup == -1:
 		_p("torse", Vector3(0.12, 0, 0))
 		_p("bras_g", Vector3(-1.2, 0, -0.45))
@@ -1637,7 +1847,7 @@ func _poser_coup(dt: float, etat: String) -> void:
 		_p("avbras_g", Vector3(-0.6, 0, 0))
 		_p("avbras_d", Vector3(-0.6, 0, 0))
 		return
-	if classe == "athlete":
+	if arme_genre == "poings":
 		var droite := _coup != 1
 		var sgn := -1.0 if droite else 1.0
 		var m := "d" if droite else "g"
@@ -1684,7 +1894,7 @@ func _poser_parade(dt: float) -> void:
 	_garde = maxf(_garde, 1.0)
 	var k := smoothstep(0.0, 1.0, _parade_k)
 	var choc := combat.parade_eclat ** 3.0 * 0.5
-	if classe == "athlete":
+	if arme_genre == "poings":
 		for c in [["g", 1.0], ["d", -1.0]]:
 			_p("bras_" + c[0], Vector3(-1.25 - choc, 0, c[1] * -0.25) * k)
 			_p("avbras_" + c[0], Vector3(-1.9, 0, 0) * k)
@@ -1792,6 +2002,93 @@ func _poser_geste(dt: float) -> void:
 		_p("jambe_d", Vector3(0.45, 0, 0))
 		_p("echarpe", Vector3(1.6 + sin(_t * 15.0) * 0.5, 0, sin(_t * 11.0) * 0.6))
 		_bassin_cible = 0.0
+
+
+## Poses des techniques : [instant 0 à 1, bras droit, avant-bras droit, bras gauche, avant-bras gauche, buste, inclinaison de l'arme, genoux, hauteur, tours]
+const POSES_ART := {
+	"croissant": [
+		[0.0, Vector3(-0.6, 0.9, 0.1), Vector3(-1.3, 0, 0), Vector3(-0.5, -0.4, 0), Vector3(-1.2, 0, 0), Vector3(0.35, 0.6, 0), 2.1, 0.5, 0.0, 0.0],
+		[0.38, Vector3(-0.7, 1.1, 0.1), Vector3(-1.5, 0, 0), Vector3(-0.5, -0.4, 0), Vector3(-1.3, 0, 0), Vector3(0.6, 0.95, 0), 2.3, 1.0, 0.0, 0.0],
+		[0.5, Vector3(-1.5, -1.0, -0.2), Vector3(0, 0, 0), Vector3(0.7, 0, -0.3), Vector3(-0.4, 0, 0), Vector3(0.1, -0.95, 0), 1.45, 0.6, 0.0, 0.0],
+		[1.0, Vector3(-1.4, -1.2, -0.3), Vector3(0, 0, 0), Vector3(0.7, 0, -0.3), Vector3(-0.4, 0, 0), Vector3(0.1, -1.0, 0), 1.45, 0.4, 0.0, 0.0]],
+	"tourbillon": [
+		[0.0, Vector3(-1.35, 0.8, 0), Vector3(-0.6, 0, 0), Vector3(-0.6, 0, -0.6), Vector3(-0.6, 0, 0), Vector3(0.25, 0.6, 0), 1.5, 0.5, 0.0, 0.0],
+		[0.12, Vector3(-1.45, -0.9, 0), Vector3(0, 0, 0), Vector3(-1.2, 0.9, 0), Vector3(0, 0, 0), Vector3(0.2, -0.3, 0), 1.55, 0.35, 0.0, 0.0],
+		[0.95, Vector3(-1.45, -0.9, 0), Vector3(0, 0, 0), Vector3(-1.2, 0.9, 0), Vector3(0, 0, 0), Vector3(0.2, -0.3, 0), 1.55, 0.35, 0.1, 5.0],
+		[1.0, Vector3(-1.0, -0.6, 0), Vector3(-0.2, 0, 0), Vector3(-0.4, 0.4, 0), Vector3(-0.4, 0, 0), Vector3(0.2, 0, 0), 1.5, 0.4, 0.0, 5.0]],
+	"percee": [
+		[0.0, Vector3(0.6, 0, 0.2), Vector3(-1.6, 0, 0), Vector3(-1.3, 0, 0), Vector3(-0.3, 0, 0), Vector3(0.4, -0.7, 0), 1.5, 0.9, 0.0, 0.0],
+		[0.27, Vector3(0.8, 0, 0.2), Vector3(-1.8, 0, 0), Vector3(-1.4, 0, 0), Vector3(-0.2, 0, 0), Vector3(0.6, -0.9, 0), 1.5, 1.2, 0.0, 0.0],
+		[0.32, Vector3(-1.5, 0, 0), Vector3(0, 0, 0), Vector3(0.9, 0, -0.3), Vector3(-0.2, 0, 0), Vector3(0.55, 0.5, 0), 1.57, 0.9, 0.0, 0.0],
+		[1.0, Vector3(0.5, 0, -0.7), Vector3(0, 0, 0), Vector3(0.4, 0, 0.3), Vector3(-0.6, 0, 0), Vector3(0.35, 0.2, 0), 2.4, 0.8, 0.0, 0.0]],
+	"seisme": [
+		[0.0, Vector3(-1.0, 0, 0.1), Vector3(-0.8, 0, 0), Vector3(-1.0, 0, -0.1), Vector3(-0.8, 0, 0), Vector3(0.4, 0, 0), 0.6, 1.0, 0.0, 0.0],
+		[0.3, Vector3(-3.0, 0, 0.25), Vector3(-0.6, 0, 0), Vector3(-2.9, 0, -0.3), Vector3(-0.6, 0, 0), Vector3(-0.45, 0, 0), -0.8, 0.0, 1.5, 0.0],
+		[0.42, Vector3(-3.0, 0, 0.25), Vector3(-0.4, 0, 0), Vector3(-2.9, 0, -0.3), Vector3(-0.4, 0, 0), Vector3(-0.35, 0, 0), -0.6, 0.0, 1.3, 0.0],
+		[0.53, Vector3(-0.65, 0, 0.2), Vector3(0, 0, 0), Vector3(-0.7, 0, -0.35), Vector3(0, 0, 0), Vector3(0.9, 0, 0), 2.0, 1.3, 0.0, 0.0],
+		[1.0, Vector3(-0.6, 0, 0.2), Vector3(0, 0, 0), Vector3(-0.6, 0, -0.35), Vector3(-0.2, 0, 0), Vector3(0.8, 0, 0), 2.0, 1.2, 0.0, 0.0]],
+	"titan": [
+		[0.0, Vector3(-1.2, 0, 0.1), Vector3(-0.6, 0, 0), Vector3(-0.2, 0, 0.2), Vector3(-0.5, 0, 0), Vector3(0.1, 0, 0), 0.8, 0.3, 0.0, 0.0],
+		[0.22, Vector3(-2.95, 0, 0.1), Vector3(0, 0, 0), Vector3(0.4, 0, 0.6), Vector3(-0.3, 0, 0), Vector3(-0.3, 0, 0), 0.0, 0.1, 0.3, 0.0],
+		[0.45, Vector3(-3.0, 0, 0.1), Vector3(0, 0, 0), Vector3(0.4, 0, 0.7), Vector3(-0.3, 0, 0), Vector3(-0.35, 0, 0), 0.0, 0.0, 0.6, 0.0],
+		[0.56, Vector3(-0.8, 0, 0.1), Vector3(0, 0, 0), Vector3(0.8, 0, 0.3), Vector3(-0.3, 0, 0), Vector3(0.85, 0, 0), 1.9, 1.1, 0.0, 0.0],
+		[1.0, Vector3(-0.7, 0, 0.1), Vector3(0, 0, 0), Vector3(0.6, 0, 0.3), Vector3(-0.4, 0, 0), Vector3(0.6, 0, 0), 1.9, 0.9, 0.0, 0.0]],
+	"vague": [
+		[0.0, Vector3(-0.5, 0.4, 0.1), Vector3(-0.6, 0, 0), Vector3(-0.7, -0.2, 0), Vector3(-0.8, 0, 0), Vector3(0.2, 0, 0), 1.6, 0.3, 0.0, 0.0],
+		[0.18, Vector3(1.0, 0, -0.5), Vector3(-0.2, 0, 0), Vector3(-1.4, 0, 0), Vector3(-0.2, 0, 0), Vector3(0.35, -1.0, 0), 2.7, 1.2, 0.0, 0.0],
+		[0.46, Vector3(1.15, 0, -0.55), Vector3(-0.1, 0, 0), Vector3(-1.5, 0, 0), Vector3(-0.1, 0, 0), Vector3(0.45, -1.15, 0), 2.8, 1.4, 0.0, 0.0],
+		[0.56, Vector3(-1.6, 0.5, 0), Vector3(0, 0, 0), Vector3(0.6, 0, 0.4), Vector3(-0.3, 0, 0), Vector3(0.0, 0.8, 0), 1.3, 0.4, 0.9, 1.0],
+		[0.7, Vector3(-2.6, 0.7, 0), Vector3(0, 0, 0), Vector3(0.8, 0, 0.5), Vector3(-0.3, 0, 0), Vector3(-0.25, 0.9, 0), 0.4, 0.3, 0.3, 1.0],
+		[1.0, Vector3(-2.4, 0.7, 0), Vector3(0, 0, 0), Vector3(0.6, 0, 0.4), Vector3(-0.4, 0, 0), Vector3(-0.1, 0.7, 0), 0.5, 0.3, 0.0, 1.0]],
+	"tir": [
+		[0.0, Vector3(-1.45, 0, -0.1), Vector3(-0.2, 0, 0), Vector3(-1.35, 0, -0.55), Vector3(-0.4, 0, 0), Vector3(0.2, 0, 0), 0.0, 0.5, 0.0, 0.0],
+		[0.35, Vector3(-1.5, 0, -0.1), Vector3(-0.1, 0, 0), Vector3(-1.4, 0, -0.55), Vector3(-0.3, 0, 0), Vector3(0.25, 0, 0), 0.0, 0.7, 0.0, 0.0],
+		[0.42, Vector3(-2.1, 0, -0.1), Vector3(-0.5, 0, 0), Vector3(-1.9, 0, -0.55), Vector3(-0.6, 0, 0), Vector3(-0.35, 0, 0), 0.0, 0.8, 0.0, 0.0],
+		[1.0, Vector3(-1.45, 0, -0.1), Vector3(-0.2, 0, 0), Vector3(-1.35, 0, -0.55), Vector3(-0.4, 0, 0), Vector3(0.15, 0, 0), 0.0, 0.4, 0.0, 0.0]],
+	"tir_ciel": [
+		[0.0, Vector3(-1.4, 0, -0.1), Vector3(-0.3, 0, 0), Vector3(-1.4, 0, -0.5), Vector3(-0.4, 0, 0), Vector3(0.1, 0, 0), 0.0, 0.4, 0.0, 0.0],
+		[0.25, Vector3(-2.6, 0, -0.1), Vector3(0, 0, 0), Vector3(-2.5, 0, -0.35), Vector3(0, 0, 0), Vector3(-0.35, 0, 0), 0.0, 0.7, 0.0, 0.0],
+		[0.45, Vector3(-2.6, 0, -0.1), Vector3(0, 0, 0), Vector3(-2.5, 0, -0.35), Vector3(0, 0, 0), Vector3(-0.35, 0, 0), 0.0, 0.7, 0.0, 0.0],
+		[0.56, Vector3(-1.4, 0, -0.1), Vector3(0, 0, 0), Vector3(-1.4, 0, -0.5), Vector3(0, 0, 0), Vector3(0.45, 0, 0), 0.0, 0.9, 0.0, 0.0],
+		[1.0, Vector3(-1.3, 0, -0.1), Vector3(-0.2, 0, 0), Vector3(-1.3, 0, -0.5), Vector3(-0.3, 0, 0), Vector3(0.2, 0, 0), 0.0, 0.5, 0.0, 0.0]],
+}
+
+
+func _poser_art(dt: float) -> void:
+	if _art == "":
+		return
+	_art_t += dt
+	var l: Array = POSES_ART[_art]
+	var u := _art_t / _art_duree
+	if u >= 1.0 or skate.sur or nage:
+		_art = ""
+		salto.rotation.y = 0.0
+		return
+	var i := 0
+	while i < l.size() - 2 and u > float(l[i + 1][0]):
+		i += 1
+	var e := smoothstep(float(l[i][0]), float(l[i + 1][0]), u)
+	var v := func(k: int) -> Vector3: return (l[i][k] as Vector3).lerp(l[i + 1][k], e)
+	var n := func(k: int) -> float: return lerpf(l[i][k], l[i + 1][k], e)
+	_p("bras_d", v.call(1))
+	_p("avbras_d", v.call(2))
+	_p("bras_g", v.call(3))
+	_p("avbras_g", v.call(4))
+	_p("torse", v.call(5))
+	_p("tete", (v.call(5) as Vector3) * -0.6)
+	_incliner_arme(n.call(6))
+	var g: float = n.call(7)
+	if g > 0.05:
+		_genoux(g)
+	var h: float = n.call(8)
+	if h > 0.05:
+		_p("cuisse_g", Vector3(-0.9, 0, 0))
+		_p("jambe_g", Vector3(1.3, 0, 0))
+		_p("cuisse_d", Vector3(0.2, 0, 0))
+		_p("jambe_d", Vector3(0.9, 0, 0))
+	salto.position.y += h * (1.0 if _leve < 0.05 else 0.0)
+	var tours: float = lerpf(l[i][9], l[i + 1][9], (u - float(l[i][0])) / (float(l[i + 1][0]) - float(l[i][0])) if _art == "tourbillon" else e)
+	salto.rotation.y = fposmod(tours, 1.0) * TAU
 
 
 func _genoux(k: float) -> void:

@@ -6,7 +6,7 @@
 # poids 1), ce qui garde les facettes nettes du style low poly et rend l'animation très simple : on tourne
 # les os, dans Blender (actions) comme dans Godot (par code, scripts/monde/heros.gd).
 # Repère Blender : Z vers le haut, face vers −Y ; gauche du personnage = +X.
-# Variantes de tenue selon la classe : aventurier (toutes les autres classes), magicien, athlete, scientifique.
+# Une tenue par classe, plus l'aventurier (passants, rivaux). Les armes n'y sont pas : scripts/monde/modele_arme.gd les accroche à la main.
 
 import bpy, bmesh, sys, os, math, random
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -21,7 +21,10 @@ HEROS = {"h_peau": (0.98, 0.76, 0.6), "h_cheveux": (0.45, 0.24, 0.12), "h_roux":
          "h_pantalon": (0.4, 0.3, 0.22), "h_bottes": (0.3, 0.18, 0.1), "h_echarpe": (0.9, 0.2, 0.18), "h_violet": (0.45, 0.25, 0.8),
          "h_violet_f": (0.28, 0.14, 0.55), "h_or": (1.0, 0.78, 0.2), "h_bois": (0.5, 0.32, 0.16), "h_turquoise": (0.15, 0.78, 0.7),
          "h_short": (0.15, 0.2, 0.35), "h_basket": (0.97, 0.97, 0.97), "h_blouse": (0.94, 0.95, 0.97), "h_metal": (0.55, 0.58, 0.62),
-         "h_metal_f": (0.25, 0.27, 0.3), "h_verre": (0.4, 0.8, 1.0), "h_ceinture": (0.25, 0.15, 0.08), "h_bleu": (0.2, 0.4, 0.85)}
+         "h_metal_f": (0.25, 0.27, 0.3), "h_verre": (0.4, 0.8, 1.0), "h_ceinture": (0.25, 0.15, 0.08), "h_bleu": (0.2, 0.4, 0.85),
+         "h_rouge": (0.72, 0.13, 0.12), "h_marine": (0.1, 0.16, 0.38), "h_marine_f": (0.06, 0.09, 0.2), "h_orange": (0.95, 0.48, 0.1), "h_casque": (1.0, 0.78, 0.08),
+         "h_cuir": (0.42, 0.25, 0.13), "h_cuir_f": (0.24, 0.14, 0.08), "h_foret": (0.2, 0.36, 0.18), "h_foret_f": (0.13, 0.23, 0.12), "h_vert": (0.25, 0.75, 0.45),
+         "h_noir": (0.07, 0.07, 0.09), "h_gris": (0.3, 0.31, 0.36), "h_rose": (0.95, 0.4, 0.7), "h_paille": (0.86, 0.7, 0.4), "h_encre": (0.09, 0.1, 0.2), "h_carmin": (0.62, 0.06, 0.1)}
 
 
 def mats_heros():
@@ -137,9 +140,6 @@ def aventurier():
     corps("h_tunique", "h_pantalon", "h_bottes", "h_cheveux")
     with Os("hanches"):
         lp_bloc("bourse", (0.18, -0.08, 0.86), (0.08, 0.06, 0.1), "h_bois")
-    with Os("main_d"):
-        lp_tube("epee", (-0.48, -0.06, 0.8), (-0.48, -0.5, 0.8), 0.018, "h_metal", n=4)
-        lp_bloc("garde", (-0.48, -0.1, 0.8), (0.16, 0.03, 0.04), "h_or")
 
 
 def magicien():
@@ -153,10 +153,6 @@ def magicien():
         lp_cone("ruban", (0, 0.01, 1.63), (0, 0.02, 1.69), 0.195, "h_or", n=8, r2=0.18)
         lp_boule("etoile", (0.07, -0.16, 1.78), 0.035, "lp_jaune", sub=1)
         lp_cone("barbe", (0, -0.15, 1.4), (0, -0.2, 1.18), 0.11, "lp_blanc", n=5)
-    with Os("main_d"):
-        lp_tube("baton", (-0.48, -0.03, 0.35), (-0.48, -0.03, 1.5), 0.025, "h_bois", n=5)
-        lp_boule("noeud", (-0.48, -0.03, 1.5), 0.05, "h_bois", sub=1)
-        cristal = lp_cone("cristal", (-0.48, -0.03, 1.5), (-0.48, -0.03, 1.72), 0.06, "lp_magie", n=5)
 
 
 def athlete():
@@ -197,7 +193,228 @@ def scientifique():
             lp_bloc("support", (s * 0.18, 0.24, 1.02), (0.12, 0.05, 0.05), "h_metal_f")
 
 
-VARIANTES = {"heros_aventurier": aventurier, "heros_magicien": magicien, "heros_athlete": athlete, "heros_scientifique": scientifique}
+def epaulieres(mat, r=0.12, bord=None):
+    for s, c in ((1, "g"), (-1, "d")):
+        with Os("bras_" + c):
+            lp_boule("epauliere", (s * 0.235, 0, 1.235), r, mat, sx=1.1, sy=1.05, sz=0.75, sub=1)
+            if bord:
+                lp_cone("bord_ep", (s * 0.25, 0, 1.19), (s * 0.262, 0, 1.17), r * 1.05, bord, n=8, r2=r * 1.05)
+
+
+def gants(mat):
+    for s, c in ((1, "g"), (-1, "d")):
+        with Os("avbras_" + c):
+            lp_cone("gant", (s * 0.41, -0.01, 0.92), (s * 0.45, -0.02, 0.83), 0.058, mat, n=6, r2=0.062)
+
+
+def pans(mat, bas=0.52, large=0.17):
+    with Os("hanches"):
+        for s in (-1, 1):
+            lp_bloc("pan", (s * 0.12, 0.05, (0.88 + bas) / 2), (large, 0.26, 0.88 - bas), mat, rot=(0.08, 0, s * 0.08))
+
+
+def combattant():
+    corps("h_rouge", "h_gris", "h_cuir_f", "h_cheveux")
+    with Os("torse"):
+        lp_cone("plastron", (0, -0.01, 1.0), (0, -0.01, 1.27), 0.2, "h_metal", n=8, r2=0.245)
+        lp_bloc("arete", (0, -0.235, 1.14), (0.05, 0.03, 0.22), "h_or")
+    epaulieres("h_metal", 0.135, "h_or")
+    gants("h_metal_f")
+    pans("h_rouge", 0.6)
+    with Os("tete"):
+        lp_cone("cercle", (0, 0, 1.55), (0, 0, 1.6), 0.212, "h_metal", n=10, r2=0.21)
+        lp_bloc("pointe", (0, -0.21, 1.6), (0.05, 0.02, 0.09), "h_or")
+    for s, c in ((1, "g"), (-1, "d")):
+        with Os("jambe_" + c):
+            lp_boule("genou", (s * 0.11, -0.05, 0.45), 0.065, "h_metal", sub=1)
+
+
+def policier():
+    corps("h_marine", "h_marine_f", "h_noir", "lp_noir")
+    with Os("tete"):
+        lp_cone("casquette", (0, 0.01, 1.6), (0, 0.01, 1.7), 0.205, "h_marine", n=10, r2=0.25)
+        lp_cone("bandeau", (0, 0.01, 1.585), (0, 0.01, 1.625), 0.212, "h_noir", n=10, r2=0.212)
+        lp_bloc("visiere", (0, -0.23, 1.595), (0.26, 0.13, 0.02), "h_noir", rot=(0.25, 0, 0))
+        lp_boule("insigne_t", (0, -0.235, 1.66), 0.035, "h_or", sy=0.4, sub=1)
+    with Os("torse"):
+        lp_bloc("gilet", (0, -0.015, 1.1), (0.4, 0.37, 0.24), "h_noir", effile=1.05)
+        lp_boule("insigne", (0.09, -0.215, 1.14), 0.035, "h_or", sy=0.4, sub=1)
+        lp_bloc("radio", (-0.13, -0.21, 1.16), (0.06, 0.04, 0.09), "h_gris")
+    epaulieres("h_marine_f", 0.1)
+    gants("h_noir")
+
+
+def medecin():
+    corps("lp_blanc", "h_vert", "lp_blanc", "h_cheveux")
+    pans("lp_blanc", 0.48)
+    with Os("torse"):
+        lp_bloc("croix_v", (0.1, -0.215, 1.13), (0.035, 0.02, 0.1), "lp_rouge")
+        lp_bloc("croix_h", (0.1, -0.215, 1.13), (0.1, 0.022, 0.035), "lp_rouge")
+        lp_bloc("sacoche", (-0.24, 0.06, 0.98), (0.1, 0.2, 0.16), "h_vert")
+        lp_tube("steth_g", (0.09, -0.17, 1.28), (0.03, -0.235, 1.06), 0.012, "h_metal_f", n=5)
+        lp_tube("steth_d", (-0.09, -0.17, 1.28), (0.03, -0.235, 1.06), 0.012, "h_metal_f", n=5)
+        lp_boule("pavillon", (0.03, -0.24, 1.04), 0.028, "h_metal", sub=1)
+    with Os("tete"):
+        lp_cone("bandeau", (0, 0, 1.56), (0, 0, 1.6), 0.21, "h_vert", n=10, r2=0.208)
+        lp_cone("miroir", (0, -0.2, 1.63), (0, -0.23, 1.63), 0.05, "h_metal", n=8, r2=0.05)
+    gants("h_vert")
+
+
+def ingenieur():
+    corps("h_orange", "h_marine", "h_cuir_f", "h_roux")
+    with Os("torse"):
+        lp_bloc("salopette", (0, -0.2, 1.08), (0.24, 0.05, 0.22), "h_marine")
+        for s in (-1, 1):
+            lp_bloc("bretelle", (s * 0.1, -0.2, 1.22), (0.04, 0.05, 0.12), "h_marine")
+            lp_boule("bouton", (s * 0.1, -0.235, 1.17), 0.018, "h_or", sub=1)
+        lp_bloc("sac", (0, 0.24, 1.1), (0.3, 0.14, 0.3), "h_cuir")
+        lp_cone("engrenage", (0, 0.31, 1.12), (0, 0.33, 1.12), 0.1, "h_metal", n=8, r2=0.1)
+        lp_tube("antenne", (0.12, 0.26, 1.24), (0.16, 0.3, 1.62), 0.01, "h_metal_f", n=4)
+        lp_boule("antenne_b", (0.16, 0.3, 1.63), 0.026, "lp_rubis", sub=1)
+    with Os("tete"):
+        for s in (-1, 1):
+            lp_cone("lunette", (s * 0.08, -0.165, 1.62), (s * 0.08, -0.215, 1.62), 0.058, "h_cuir_f", n=8, r2=0.058)
+            lp_cone("verre", (s * 0.08, -0.216, 1.62), (s * 0.08, -0.22, 1.62), 0.044, "h_casque", n=8, r2=0.044)
+        lp_cone("sangle", (0, 0, 1.6), (0, 0, 1.64), 0.205, "h_cuir_f", n=10, r2=0.2)
+    gants("h_cuir")
+    with Os("hanches"):
+        for k, m in ((-0.17, "h_cuir"), (0.17, "h_cuir")):
+            lp_bloc("poche_outil", (k, -0.1, 0.87), (0.09, 0.08, 0.13), m)
+
+
+def batisseur():
+    corps("h_paille", "h_cuir", "h_cuir_f", "h_cheveux")
+    with Os("torse"):
+        lp_cone("gilet", (0, 0, 0.98), (0, 0, 1.26), 0.203, "h_orange", n=8, r2=0.24)
+        lp_cone("bande", (0, 0, 1.08), (0, 0, 1.12), 0.222, "h_casque", n=8, r2=0.226)
+    with Os("tete"):
+        lp_boule("casque", (0, 0.01, 1.61), 0.225, "h_casque", sz=0.72, sub=2)
+        lp_cone("rebord", (0, -0.02, 1.58), (0, -0.02, 1.6), 0.26, "h_casque", n=10, r2=0.25)
+        lp_bloc("crete", (0, 0.01, 1.77), (0.05, 0.3, 0.03), "h_casque")
+        lp_boule("barbe", (0, -0.13, 1.36), 0.12, "h_cheveux", sy=0.7, sz=0.8, sub=1)
+    gants("h_cuir_f")
+    epaulieres("h_cuir", 0.11)
+
+
+def pilote():
+    corps("h_cuir", "h_paille", "h_cuir_f", "h_cheveux")
+    with Os("torse"):
+        lp_cone("fourrure", (0, 0, 1.25), (0, 0, 1.33), 0.2, "lp_creme", n=8, r2=0.17)
+        lp_bloc("fermeture", (0, -0.215, 1.1), (0.02, 0.02, 0.26), "h_metal")
+        lp_bloc("aile_i", (0.1, -0.215, 1.17), (0.12, 0.02, 0.03), "h_or")
+        lp_bloc("parachute", (0, 0.24, 1.1), (0.28, 0.16, 0.32), "h_foret")
+    with Os("tete"):
+        lp_boule("calotte", (0, 0.03, 1.55), 0.222, "h_cuir_f", sz=0.88, sub=2)
+        for s in (-1, 1):
+            lp_boule("oreillette", (s * 0.2, 0.0, 1.45), 0.07, "h_cuir_f", sx=0.6, sub=1)
+            lp_cone("lunette", (s * 0.085, -0.17, 1.64), (s * 0.085, -0.22, 1.63), 0.062, "h_or", n=8, r2=0.06)
+            lp_cone("verre", (s * 0.085, -0.221, 1.63), (s * 0.085, -0.225, 1.63), 0.048, "h_verre", n=8, r2=0.048)
+    gants("h_cuir_f")
+
+
+def survivaliste():
+    corps("h_foret", "h_cuir", "h_cuir_f", "h_roux")
+    with Os("tete"):
+        lp_boule("capuche", (0, 0.05, 1.52), 0.235, "h_foret_f", sy=0.95, sz=1.05, sub=2)
+        lp_cone("pointe", (0, 0.16, 1.66), (0, 0.34, 1.6), 0.13, "h_foret_f", n=6)
+        lp_boule("visage", (0, -0.075, 1.47), 0.17, "h_peau", sx=1.05, sub=2)
+        lp_bloc("peinture_g", (0.1, -0.225, 1.44), (0.06, 0.015, 0.02), "h_foret_f")
+        lp_bloc("peinture_d", (-0.1, -0.225, 1.44), (0.06, 0.015, 0.02), "h_foret_f")
+        for s in (-1, 1):
+            lp_boule("oeil", (s * 0.075, -0.205, 1.5), 0.05, "lp_blanc", sy=0.45, sub=1)
+            lp_boule("pupille", (s * 0.072, -0.228, 1.5), 0.03, "lp_noir", sy=0.4, sub=1)
+    with Os("torse"):
+        lp_cone("carquois", (-0.1, 0.22, 0.98), (0.1, 0.27, 1.32), 0.075, "h_cuir", n=6, r2=0.085)
+        for k in range(4):
+            lp_tube("fleche", (0.07 + k * 0.025, 0.26, 1.3), (0.12 + k * 0.03, 0.28 + (k % 2) * 0.03, 1.47), 0.009, "h_bois", n=4)
+            lp_bloc("plume", (0.12 + k * 0.03, 0.28 + (k % 2) * 0.03, 1.46), (0.03, 0.03, 0.06), "lp_blanc")
+        lp_bloc("baudrier", (0, -0.2, 1.12), (0.4, 0.03, 0.045), "h_cuir_f", rot=(0, 0.7, 0))
+    gants("h_cuir")
+    pans("h_foret", 0.6)
+
+
+def artiste():
+    corps("lp_blanc", "h_encre", "h_cuir", "h_rose")
+    pans("lp_blanc", 0.6)
+    with Os("tete"):
+        lp_boule("beret", (0.05, 0.02, 1.68), 0.23, "h_carmin", sz=0.38, sub=2)
+        lp_cone("queue", (0.05, 0.02, 1.74), (0.06, 0.02, 1.81), 0.02, "h_carmin", n=5)
+    with Os("torse"):
+        for x, z, m in ((0.08, 1.18, "h_rose"), (-0.09, 1.1, "h_bleu"), (0.03, 1.04, "lp_jaune"), (-0.03, 1.2, "h_vert"), (0.13, 1.07, "h_orange")):
+            lp_boule("tache", (x, -0.205, z), 0.035, m, sy=0.4, sub=1)
+        lp_bloc("palette", (0.0, 0.24, 1.12), (0.28, 0.03, 0.22), "h_bois", rot=(0.1, 0.3, 0))
+        for k, m in enumerate(("h_rose", "h_bleu", "lp_jaune", "h_vert")):
+            lp_boule("couleur", (-0.08 + k * 0.055, 0.262, 1.17 - k * 0.03), 0.026, m, sy=0.6, sub=1)
+
+
+def hors_la_loi():
+    corps("h_cuir_f", "h_noir", "h_noir", "lp_noir")
+    pans("h_cuir_f", 0.4, 0.19)
+    with Os("tete"):
+        lp_cone("bord", (0, 0.01, 1.6), (0, 0.01, 1.625), 0.36, "h_noir", n=12, r2=0.34)
+        lp_cone("chapeau", (0, 0.01, 1.62), (0, 0.02, 1.83), 0.2, "h_noir", n=8, r2=0.16)
+        lp_cone("ruban", (0, 0.01, 1.625), (0, 0.01, 1.67), 0.207, "h_carmin", n=8, r2=0.2)
+        lp_boule("bandana", (0, -0.07, 1.39), 0.16, "h_carmin", sx=1.08, sz=0.55, sub=1)
+    with Os("torse"):
+        lp_bloc("cartouches", (0, -0.205, 1.12), (0.42, 0.03, 0.05), "h_cuir", rot=(0, -0.7, 0))
+        for k in range(5):
+            lp_tube("cartouche", (-0.13 + k * 0.06, -0.225, 1.0 + k * 0.055), (-0.13 + k * 0.06, -0.225, 1.04 + k * 0.055), 0.012, "h_or", n=5)
+    with Os("hanches"):
+        for s in (-1, 1):
+            lp_bloc("etui", (s * 0.2, -0.02, 0.78), (0.07, 0.11, 0.2), "h_cuir", rot=(0, s * 0.1, 0))
+    gants("h_noir")
+
+
+def entrepreneur():
+    corps("h_encre", "h_encre", "h_noir", "h_cheveux")
+    pans("h_encre", 0.62)
+    with Os("torse"):
+        lp_bloc("chemise", (0, -0.2, 1.17), (0.13, 0.04, 0.2), "lp_blanc", effile=1.2)
+        lp_bloc("cravate", (0, -0.226, 1.13), (0.05, 0.02, 0.24), "h_or", effile=0.6)
+        lp_bloc("pochette", (0.13, -0.205, 1.17), (0.06, 0.02, 0.05), "h_or")
+        lp_tube("chaine", (-0.1, -0.215, 1.04), (0.02, -0.225, 1.0), 0.01, "h_or", n=4)
+    with Os("tete"):
+        lp_cone("bord", (0, 0.01, 1.62), (0, 0.01, 1.64), 0.27, "h_encre", n=12, r2=0.27)
+        lp_cone("haut_de_forme", (0, 0.01, 1.63), (0, 0.02, 1.93), 0.18, "h_encre", n=10, r2=0.2)
+        lp_cone("ruban", (0, 0.01, 1.64), (0, 0.01, 1.69), 0.188, "h_or", n=10, r2=0.188)
+        lp_cone("monocle", (-0.075, -0.205, 1.5), (-0.075, -0.222, 1.5), 0.068, "h_or", n=10, r2=0.068)
+        lp_boule("moustache", (0, -0.21, 1.42), 0.05, "h_cheveux", sx=1.7, sy=0.5, sz=0.45, sub=1)
+
+
+def samourai():
+    corps("h_carmin", "h_encre", "h_noir", "lp_noir")
+    with Os("hanches"):
+        lp_cone("hakama", (0, 0, 0.52), (0, 0, 0.92), 0.28, "h_encre", n=8, r2=0.18)
+        lp_cone("obi", (0, 0, 0.9), (0, 0, 0.99), 0.205, "h_or", n=8, r2=0.205)
+        for k in range(5):
+            a = (k - 2) * 0.62
+            lp_bloc("kusazuri", (math.sin(a) * 0.24, -math.cos(a) * 0.22, 0.78), (0.13, 0.035, 0.18), "h_carmin", rot=(0.18, 0, a))
+        # le fourreau, à gauche
+        lp_tube("fourreau", (0.23, -0.22, 0.98), (0.27, 0.5, 0.78), 0.026, "h_noir", n=6)
+        lp_tube("fourreau_b", (0.23, -0.24, 0.985), (0.232, -0.19, 0.972), 0.032, "h_or", n=6)
+    with Os("torse"):
+        lp_cone("do", (0, -0.005, 0.99), (0, -0.005, 1.26), 0.203, "h_noir", n=8, r2=0.245)
+        for z in (1.05, 1.13, 1.21):
+            lp_cone("lame_do", (0, -0.005, z), (0, -0.005, z + 0.02), 0.218 + (z - 1.05) * 0.18, "h_carmin", n=8, r2=0.222 + (z - 1.05) * 0.18)
+    for s, c in ((1, "g"), (-1, "d")):
+        with Os("bras_" + c):
+            for k in range(3):
+                lp_bloc("sode", (s * (0.27 + k * 0.03), 0, 1.24 - k * 0.055), (0.05, 0.2, 0.065), "h_carmin" if k % 2 == 0 else "h_or", rot=(0, s * 0.55, 0))
+    gants("h_noir")
+    with Os("tete"):
+        # le grand chapeau de paille, et le chignon dessous
+        lp_cone("kasa", (0, 0.01, 1.58), (0, 0.01, 1.82), 0.42, "h_paille", n=12, r2=0.03)
+        lp_cone("kasa_b", (0, 0.01, 1.565), (0, 0.01, 1.585), 0.425, "h_cuir", n=12, r2=0.42)
+        lp_boule("chignon", (0, 0.15, 1.53), 0.07, "lp_noir", sub=1)
+        for s in (-1, 1):
+            lp_tube("lien", (s * 0.19, -0.03, 1.57), (s * 0.05, -0.12, 1.3), 0.012, "h_carmin", n=4)
+
+
+VARIANTES = {"heros_" + f.__name__: f for f in (aventurier, magicien, athlete, scientifique, combattant, policier, medecin, ingenieur, batisseur, pilote,
+             survivaliste, artiste, hors_la_loi, entrepreneur, samourai)}
+SEUL = os.environ.get("SEUL", "")
+if SEUL:
+    VARIANTES = {k: f for k, f in VARIANTES.items() if k[6:] in SEUL.split(",")}
 
 os.makedirs(OUT, exist_ok=True)
 for nom, fn in VARIANTES.items():

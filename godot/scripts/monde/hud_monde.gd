@@ -326,14 +326,16 @@ func _sorts(vp: Vector2) -> void:
 	for e in ordre:
 		_carte_sort(e[0], e[1])
 	# le nom, sur une grande bande de papier
-	if not (combat.grilles[combat.choix] as Dictionary).is_empty():
+	if not combat.avec_magie():
+		_nom_arme(vp)
+	elif not (combat.grilles[combat.choix] as Dictionary).is_empty():
 		var rang := int(rec.niveau)
 		var cr := Maitrise.couleur_rang(rang)
 		var saut := pow(maxf(_choix_t - 2.2, 0.0) / 0.3, 2.0)
 		draw_set_transform(Vector2(vp.x - 30 + saut * 60.0, vp.y - 214), 0.035)
 		Decoupe.etiquette(self, Vector2.ZERO, String(rec.nom).to_upper(), 42, NOIR, BLANC, 1.0, 23 + combat.choix, _pas, Color(rec.couleur).darkened(0.05))
 		var a := 0.0
-		for t in [["%d MANA" % int(combat.cout_sort(rec)), BLANC, _mana.darkened(0.25)], ["MAÎTRISE %d" % combat.maitrise.niveau(String(rec.nom)), BLANC, NOIR], ["RANG %d  %s" % [rang, Maitrise.nom_rang(rang).to_upper()], NOIR if cr.get_luminance() > 0.35 else BLANC, cr]]:
+		for t in [["%d MANA" % int(combat.cout_sort(rec)), BLANC, _mana.darkened(0.25)], ["ATTENTE %.1f S" % combat.duree_repos(rec), BLANC, NOIR], ["MAÎTRISE %d" % combat.maitrise.niveau(String(rec.nom)), BLANC, NOIR], ["RANG %d  %s" % [rang, Maitrise.nom_rang(rang).to_upper()], NOIR if cr.get_luminance() > 0.35 else BLANC, cr]]:
 			a -= Decoupe.etiquette(self, Vector2(a - 6, 22), t[0], 19, t[1], t[2], 1.0, 29 + int(a), 0) + 4.0
 		var las := combat.lassitude(String(rec.nom))
 		if las > 0.02:                      # le même sort en boucle s'use
@@ -342,10 +344,32 @@ func _sorts(vp: Vector2) -> void:
 	_talents(vp)
 	# l'arme
 	draw_set_transform(Vector2(vp.x - 30, vp.y - 20), -0.035)
-	var l := Decoupe.etiquette(self, Vector2.ZERO, "%s  %d" % [String(combat.arme()[0]).to_upper(), combat.maitrise.niveau(combat.nom_arme())], 25, BLANC, NOIR, 1.0, 37, 0)
-	var l2 := Decoupe.etiquette(self, Vector2(-l - 4, 0), Touches.nom("arme"), 17, NOIR, OR, 1.0, 39, 0)
+	var f := combat.arme()
+	var att := combat.attente(combat.cle_technique())
+	var l := 0.0
+	var l2 := 0.0
+	if combat.avec_magie():
+		l = Decoupe.etiquette(self, Vector2.ZERO, String(f.nom).to_upper(), 25, BLANC, NOIR, 1.0, 37, 0)
+		l2 = Decoupe.etiquette(self, Vector2(-l - 4, 0), Touches.nom("arme"), 17, NOIR, OR, 1.0, 39, 0)
+		l += l2 + 14
+		l += Decoupe.etiquette(self, Vector2(-l, 0), Armes.nom_de(f.art).to_upper() if att <= 0.0 else "%.0f S" % ceilf(att), 25, NOIR if att <= 0.0 else Color(BLANC, 0.6), Color(f.couleur).lightened(0.25) if att <= 0.0 else NOIR, 1.0, 38, 0) + 4
+		l2 = Decoupe.etiquette(self, Vector2(-l, 0), Touches.nom("technique"), 17, NOIR, OR if att <= 0.0 else Color(0.6, 0.58, 0.62), 1.0, 39, 0)
 	var l3 := Decoupe.etiquette(self, Vector2(-l - l2 - 22, 0), "PARER", 25, NOIR if combat.parade else BLANC, OR if combat.parade else NOIR, 1.0, 41, 0)
 	Decoupe.etiquette(self, Vector2(-l - l2 - l3 - 26, 0), Touches.nom("parade"), 17, NOIR, OR, 1.0, 43, 0)
+	_droit()
+
+
+## Sans magicien : le nom de l'arme en main, sa technique et son état
+func _nom_arme(vp: Vector2) -> void:
+	var f := combat.arme()
+	var att := combat.attente(combat.cle_technique())
+	var saut := pow(maxf(_choix_t - 2.2, 0.0) / 0.3, 2.0)
+	draw_set_transform(Vector2(vp.x - 30 + saut * 60.0, vp.y - 214), 0.035)
+	Decoupe.etiquette(self, Vector2.ZERO, String(f.nom).to_upper(), 42, NOIR, Color(1.0, 0.85, 0.4) if f.legende else BLANC, 1.0, 23 + combat.choix, _pas, Color(f.couleur).darkened(0.05))
+	var a := 0.0
+	var pret := att <= 0.0 and (combat.mana_illimitee or combat.mana >= combat.cout_technique(f))
+	for t in [["%s  %s" % [Touches.nom("arme"), Armes.nom_de(f.art).to_upper()], NOIR if pret else BLANC, OR if pret else NOIR], ["%d MANA" % int(combat.cout_technique(f)), BLANC, _mana.darkened(0.25)], ["MAÎTRISE %d" % f.maitrise, BLANC, NOIR]]:
+		a -= Decoupe.etiquette(self, Vector2(a - 6, 22), t[0], 19, t[1], t[2], 1.0, 29 + int(a), 0) + 4.0
 	_droit()
 
 
@@ -378,7 +402,39 @@ func _talents(vp: Vector2) -> void:
 	_droit()
 
 
+## Carte d'une arme : l'emblème de sa technique sur la couleur de son cœur
+func _carte_arme(i: int, c: Vector2) -> void:
+	var e := combat.emplacement_arme(i)
+	var f := combat.fiche_arme(e[0], e[1])
+	var g := _gonfle[i]
+	var libre := combat.manque_arme(f) == ""
+	var col: Color = f.couleur if libre else Color(0.45, 0.43, 0.52)
+	draw_set_transform(c, Decoupe.hasard(i * 13 + 4) * 0.09 * (1.0 - g) + 0.06 * g, Vector2.ONE * (1.0 + 0.42 * g))
+	if g > 0.05:
+		Decoupe.piece(self, Decoupe.eclat(Vector2.ZERO, 11, 78.0 * g, 50.0 * g, 3 + i, _pas), NOIR, Color(1.0, 0.8, 0.3) if f.legende else BLANC, 3.0)
+	var pts := Decoupe.froisser(PackedVector2Array([Vector2(-35, -42), Vector2(39, -46), Vector2(35, 43), Vector2(-39, 40)]), i + 41, 4.0, _pas if g > 0.5 else 0)
+	Decoupe.piece(self, pts, NOIR.lerp(col.darkened(0.45), g), Color(1.0, 0.8, 0.3) if f.legende else BLANC, 2.0 + 2.0 * g, Color(NOIR, 0.8 * (1.0 - g)), Vector2(5, 6))
+	Armes.icone(self, f.art, Vector2(0, -8), 24.0 + 4.0 * g, 1.0 if libre else 0.4)
+	Armes.icone(self, f.coeur, Vector2(24, -30), 11.0, 1.0 if libre else 0.4)
+	var cle := combat.cle_technique(i)
+	var u := combat.part_attente(cle)
+	if u > 0.0:
+		var h := 86.0 * u
+		draw_colored_polygon(PackedVector2Array([Vector2(-38, 42 - h), Vector2(37, 40 - h), Vector2(35, 43), Vector2(-39, 40)]), Color(NOIR, 0.78))
+		Decoupe.gros(self, Vector2(-40, 14), ("%.1f" if combat.attente(cle) < 1.0 else "%.0f") % combat.attente(cle), 34, BLANC, NOIR, 10, HORIZONTAL_ALIGNMENT_CENTER, 80)
+	if not libre:
+		_cadenas(Vector2(20, -24))
+	for k in int(f.rang):
+		draw_colored_polygon(Decoupe.biais(Vector2(-f.rang * 3.2 + k * 6.4, 37), 4.0, 9, 2.5), Maitrise.couleur_rang(f.rang) if g < 0.5 else BLANC)
+	Decoupe.etiquette(self, Vector2(-44, -28), str(i + 1), 22, NOIR if g < 0.5 else BLANC, BLANC if g < 0.5 else NOIR, 0.0, 47 + i, 0)
+	Decoupe.etiquette(self, Vector2(0, 58), Specialites.nom(e[0]).to_upper().left(12), 12, BLANC, Color(Specialites.LISTE[e[0]].couleur).darkened(0.35), 0.5, 57 + i, 0)
+	draw_set_transform(Vector2.ZERO)
+
+
 func _carte_sort(i: int, c: Vector2) -> void:
+	if not combat.avec_magie():
+		_carte_arme(i, c)
+		return
 	var r: Dictionary = combat.recettes[i]
 	var vide: bool = (combat.grilles[i] as Dictionary).is_empty()
 	var g := _gonfle[i]
@@ -397,6 +453,11 @@ func _carte_sort(i: int, c: Vector2) -> void:
 	if not vide:
 		var teinte := Color.WHITE if libre and paye else Color(0.42, 0.42, 0.55, 0.8)
 		Logos.sort(self, r, Vector2(0, -1), 37.0 + 9.0 * g, teinte)
+		var u := combat.part_attente(String(r.nom))
+		if u > 0.0:                          # le papier noir recouvre la carte, et se retire de haut en bas
+			var h := 86.0 * u
+			draw_colored_polygon(PackedVector2Array([Vector2(-38, 42 - h), Vector2(37, 40 - h), Vector2(35, 43), Vector2(-39, 40)]), Color(NOIR, 0.78))
+			Decoupe.gros(self, Vector2(-40, 14), ("%.1f" if combat.attente(String(r.nom)) < 1.0 else "%.0f") % combat.attente(String(r.nom)), 34, BLANC, NOIR, 10, HORIZONTAL_ALIGNMENT_CENTER, 80)
 		if not libre:
 			_cadenas(Vector2(20, -24))
 		elif not paye:

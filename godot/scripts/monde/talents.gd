@@ -22,6 +22,7 @@ const LISTE := {
 	"survivaliste": ["Pièges", "Jette trois pièges à mâchoires : le premier qui marche dessus est cloué sur place et saigne.", 15.0],
 	"artiste": ["Doublure", "Peint un double de toi : les ennemis l'attaquent pendant 6 s, puis il explose en couleurs.", 18.0],
 	"athlete": ["Enchaînement", "Tu bondis d'un ennemi à l'autre, cinq coups de suite, intouchable.", 14.0],
+	"samourai": ["Mille entailles", "Le sabre rentre au fourreau, le temps se suspend : tout ce que tu vois à douze mètres est tranché d'un coup.", 18.0],
 }
 const SOL_Y := 0.12
 
@@ -205,7 +206,7 @@ func _devant(d: float, cote := 0.0) -> Vector3:
 	return magie.sol_pres(heros.global_position + av * d + av.cross(Vector3.UP) * cote, heros.global_position.y)
 
 
-# ================================================================ les treize talents
+# ================================================================ les quatorze talents
 
 func _magicien(p: float) -> bool:
 	concentre = 3
@@ -512,6 +513,61 @@ func _finir_double() -> void:
 	Distorsion.choc(magie, o, 5.0, 0.6)
 	sorts.souffle(o + Vector3.UP * 0.5, 6.0, 10.0, (30.0 + minf(leurre.recus, 60.0)) * _double_p, true, 0.5, true)
 	Bruits.jouer(heros, "impact", o, 1.2, 4.0)
+
+
+## Le temps se fige, il a déjà rengainé : les entailles s'ouvrent toutes ensemble, dans une pluie de pétales
+func _samourai(p: float) -> bool:
+	var o := heros.global_position
+	var l := _ennemis(o, 12.0)
+	if l.is_empty():
+		combat.arene.message("Personne à portée", Color(1.0, 0.45, 0.55))
+		return false
+	heros.art("croissant", 0.95, "lame")
+	combat._invuln = maxf(combat._invuln, 1.1)
+	combat._coup_t = 0.8
+	combat.arene.ralentir(0.6)
+	combat.arene.teinte(Color(1.0, 0.5, 0.6), 0.6)
+	Bruits.jouer(heros, "sonnette", o, 0.7)
+	var col := Color(1.0, 0.35, 0.5)
+	for i in 14:
+		_petale(o + Vector3(randf_range(-6, 6), randf_range(2.0, 5.0), randf_range(-6, 6)))
+	get_tree().create_timer(0.42).timeout.connect(func() -> void:
+		combat.arene.flash_ecran(0.45)
+		combat.arene.hitstop(0.08)
+		heros.secouer(0.6)
+		Bruits.jouer(heros, "lame", o, 0.5, 10.0)
+		Bruits.jouer(heros, "metal", o, 1.6, 6.0)
+		for x in l:
+			if not is_instance_valid(x) or (x as Cible).mort:
+				continue
+			var c := x as Cible
+			var m := c.point_proche(o + Vector3.UP) if c is Boss else c.milieu()
+			for k in 3:
+				var d := Vector3(randf_range(-1, 1), randf_range(-0.7, 0.7), randf_range(-1, 1)).normalized() * randf_range(1.6, 3.2)
+				magie.faisceau(m - d, m + d, 0.05, col if k > 0 else Color.WHITE, 0.35, 4.0)
+			sorts.toucher(c, 58.0 * p, (m - o).normalized() * 4.0 + Vector3.UP * 3.0, m)
+			for k in 3:
+				_petale(m + Vector3.UP * 0.5))
+	return true
+
+
+func _petale(pos: Vector3) -> void:
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.13, 0.09)
+	m.mesh = q
+	var ma := _mat(Color(1.0, 0.72, 0.8))
+	ma.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.material_override = ma
+	m.top_level = true
+	add_child(m)
+	m.global_position = pos
+	m.rotation = Vector3(randf(), randf(), randf()) * TAU
+	var t := m.create_tween().set_parallel()
+	t.tween_property(m, "global_position", pos + Vector3(randf_range(-2, 2), -3.2, randf_range(-2, 2)), 2.2)
+	t.tween_property(m, "rotation", m.rotation + Vector3(5, 7, 3), 2.2)
+	t.tween_property(m, "scale", Vector3.ONE * 0.1, 0.4).set_delay(1.8)
+	t.chain().tween_callback(m.queue_free)
 
 
 func _athlete(p: float) -> bool:
@@ -1015,3 +1071,7 @@ static func icone(ci: CanvasItem, id: String, c: Vector2, r: float, col: Color) 
 		"athlete":
 			ci.draw_polyline(P.call([-0.9, 0.6, -0.35, -0.5, 0.1, 0.45, 0.55, -0.6]), col, e, true)
 			ci.draw_colored_polygon(P.call([0.3, -0.6, 0.85, -0.95, 0.85, -0.3]), col)
+		"samourai":
+			ci.draw_colored_polygon(P.call([-0.95, 0.8, -0.8, 0.55, 0.2, -0.15, 0.95, -0.95, 0.55, 0.0, -0.45, 0.72]), col)
+			ci.draw_line(c + Vector2(-0.75, 0.1) * r, c + Vector2(-0.2, 0.75) * r, col, e)
+			ci.draw_circle(c + Vector2(0.55, 0.6) * r, r * 0.17, col)
