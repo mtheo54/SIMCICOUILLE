@@ -39,7 +39,7 @@ const FICHES_BAS := {
 	"reveil": {"geant": 1.9, "lourd": 1.0, "nom": "Le Réveil", "titre": "Celui qui sonne depuis cent ans", "niveau": 22, "pv": 2500.0, "vitesse": 5.0, "degats": 25.0, "taille": [1.6, 3.4], "xp": 5000.0,
 		"couleur": Color(1.0, 0.42, 0.16), "attaques": {}},
 	# le deuxième secret (Cadran), dans son arène (ArenaSoleil)
-	"soleil": {"geant": 2.5, "lourd": 1.0, "nom": "Monsieur Soleil", "titre": "Il ne s'est jamais couché", "niveau": 32, "pv": 4600.0, "vitesse": 7.0, "degats": 27.0, "taille": [1.1, 5.0], "xp": 12000.0,
+	"soleil": {"geant": 2.5, "lourd": 1.0, "nom": "Monsieur Soleil", "titre": "Il ne s'est jamais couché", "niveau": 32, "pv": 60000.0, "vitesse": 7.0, "degats": 27.0, "taille": [1.1, 5.0], "xp": 12000.0,
 		"couleur": Color(1.0, 0.78, 0.3), "attaques": {}},
 }
 const COUCHE_CAMERA := 1 << 14            # la caméra bute contre le corps des géants au lieu d'y entrer
@@ -129,6 +129,11 @@ func _monter() -> void:
 	add_child(pantin)
 	pantin.charger(espece, true, "res://assets/arsenal/lowpoly/boss", 0.075 / (_g * 0.6))
 	pantin.scale = Vector3.ONE * _g
+
+
+## Ce que montre sa barre : [part de la barre en cours, nombre de barres, barres restantes]
+func barres() -> Array:
+	return [pv / pv_max, 1, 1]
 
 
 # ---------------------------------------------------------------- coups reçus

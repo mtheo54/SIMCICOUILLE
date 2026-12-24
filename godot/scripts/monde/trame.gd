@@ -59,6 +59,7 @@ var _lit: Node3D
 var _lit_ou := Vector3.INF
 var _remontoir: Node3D
 var _occupe := false
+var vus := {}                            # boss dont on a déjà vu l'entrée
 var cadran: Cadran                       # le deuxième secret
 
 
@@ -66,6 +67,8 @@ func preparer_partie(m: Node, d: Dictionary) -> void:
 	monde = m
 	n = clampi(int(d.get("n", 0)), 0, CHAPITRES.size())
 	fin = String(d.get("fin", ""))
+	for x in d.get("vus", []):
+		vus[String(x)] = true
 	m.combat.trame = self
 	fil = FilOr.new()
 	fil.monde = m
@@ -76,7 +79,7 @@ func preparer_partie(m: Node, d: Dictionary) -> void:
 
 
 func etat() -> Dictionary:
-	return {"n": n, "fin": fin, "cadran": cadran.etat() if cadran else {}}
+	return {"n": n, "fin": fin, "cadran": cadran.etat() if cadran else {}, "vus": vus.keys()}
 
 
 ## Nouveau monde : les chemins changent
@@ -433,18 +436,35 @@ func scene(titre: String, base: Transform3D, plans: Array, phrases: Array) -> vo
 	cam.far = 3200.0
 	cam.make_current()
 	for i in phrases.size():
-		s.dire(phrases[i])
 		var pl: Array = plans[mini(i, plans.size() - 1)]
-		var duree := 2.4 + String(phrases[i]).length() * 0.034
+		var duree := 3.0
+		var carte: Entree = null
+		if phrases[i] is Dictionary:           # le nom d'un boss, en grand
+			s.dire("")
+			carte = Entree.montrer(self, phrases[i])
+		else:
+			s.dire(phrases[i])
+			duree = 2.4 + String(phrases[i]).length() * 0.034
+		if pl.size() > 3 and (pl[3] as Callable).is_valid() and i < plans.size():
+			(pl[3] as Callable).call()
+		var remue: float = pl[4] if pl.size() > 4 else 0.0
 		var t := 0.0
 		e._passer = false
 		while t < duree and not (e._passer and t > 0.35):
 			cam.global_position = base * (pl[0] as Vector3).lerp(pl[1], smoothstep(0.0, 1.0, t / duree))
 			cam.look_at(base * (pl[2] as Vector3), Vector3.UP)
+			if remue > 0.0:
+				cam.h_offset = sin(t * 47.0) * 0.06 * remue
+				cam.v_offset = cos(t * 53.0) * 0.06 * remue
+			else:
+				cam.h_offset = 0.0
+				cam.v_offset = 0.0
 			await get_tree().process_frame
 			if not is_inside_tree():
 				return
 			t += get_process_delta_time()
+		if carte:
+			carte.fermer()
 	s.fermer()
 	cam.queue_free()
 	monde.heros.visible = true

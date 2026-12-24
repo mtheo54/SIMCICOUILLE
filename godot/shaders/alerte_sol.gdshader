@@ -14,6 +14,7 @@ uniform vec3 abris[6];              // (x, z, rayon) depuis le centre : derrièr
 uniform int n_abris = 0;
 uniform float ombre = 0.0;
 uniform float trou = 0.0;         // part du rayon laissée libre au milieu (une couronne)
+uniform float etage = 0.0;         // sol en morceaux : on peint aussi bien plus haut et plus bas que le centre
 uniform vec3 centre;
 uniform vec2 sens = vec2(0.0, 1.0);
 uniform vec2 pente = vec2(0.0);   // pente du sol autour du centre
@@ -25,6 +26,7 @@ void fragment() {
 	float h = w.y - centre.y - dot(pente, d);
 	// le sol, et l'herbe qui dépasse à peine ; ni les corps ni les murs
 	float ici = mix(1.0 - smoothstep(0.35, 0.6, abs(h)), 1.0 - smoothstep(0.7, 1.1, abs(h)) , step(0.55, abs(n.y)));
+	if (etage > 0.0) ici = step(0.55, abs(n.y)) * (1.0 - smoothstep(etage - 0.5, etage, abs(h)));
 	float r, t;
 	float m;
 	if (couloir) {

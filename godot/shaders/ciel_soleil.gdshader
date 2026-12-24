@@ -1,6 +1,8 @@
 shader_type sky;
 // Au-dessus des nuages, chez Monsieur Soleil. La journée passe (jour : 0 aube, 1 matin, 2 midi, 3 soir, 4 minuit, 5 la nuit, enfin).
 uniform float jour = 0.0;
+uniform float folie = 0.0;        // le rêve se dérègle : le ciel tourne sur lui-même, se plisse, se fend
+uniform float bascule = 0.0;      // radians : la mer de nuages passe au-dessus
 // hachage en entiers : avec un sinus, les cases voisines ne tombent pas d'accord sur leur bord et les nuages se découpent en carrés
 float h(vec2 p) { uvec2 q = uvec2(ivec2(p)) * uvec2(1597334673u, 3812015801u); return float((q.x ^ q.y) * 1597334673u) / 4294967295.0; }
 float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -20,6 +22,13 @@ float etoiles(vec3 d, float e, float seuil) {
 }
 void sky() {
 	vec3 d = EYEDIR;
+	d.xy = mat2(vec2(cos(bascule), sin(bascule)), vec2(-sin(bascule), cos(bascule))) * d.xy;
+	if (folie > 0.0) {
+		float ta = folie * (1.0 - abs(d.y)) * 0.9 * sin(TIME * 0.11 + d.y * 5.0);
+		d.xz = mat2(vec2(cos(ta), sin(ta)), vec2(-sin(ta), cos(ta))) * d.xz;
+		d.y += folie * 0.09 * sin(atan(d.x, d.z) * 6.0 + TIME * 0.5);
+		d = normalize(d);
+	}
 	vec3 haut = choix(vec3(0.16, 0.20, 0.52), vec3(0.05, 0.22, 0.72), vec3(0.16, 0.44, 0.90), vec3(0.20, 0.10, 0.34), vec3(0.004, 0.004, 0.014), vec3(0.012, 0.018, 0.06));
 	vec3 bas = choix(vec3(1.0, 0.46, 0.34), vec3(0.62, 0.80, 1.0), vec3(1.0, 0.93, 0.74), vec3(1.0, 0.33, 0.08), vec3(0.06, 0.035, 0.09), vec3(0.09, 0.12, 0.28));
 	float y = max(d.y, 0.0);
@@ -62,6 +71,21 @@ void sky() {
 		vec3 m = mix(ombre, clair, smoothstep(0.3, 0.75, f * 0.6 + g * 0.45));
 		m = mix(m, bas, exp(d.y * 9.0) * 0.7);
 		c = mix(c, m, 1.0 - smoothstep(-0.03, 0.03, d.y));
+	}
+	// le ciel est une vitre fêlée : derrière, il n'y a que du blanc
+	if (folie > 0.3) {
+		vec3 e = EYEDIR;
+		vec2 q = vec2(atan(e.x, -e.z) * 3.0, e.y * 5.0);
+		vec2 i0 = floor(q);
+		float d1 = 9.0, d2 = 9.0;
+		for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+			vec2 g = i0 + vec2(float(x), float(y));
+			float w = length(q - g - vec2(h(g + 91.0), h(g + 17.0)));
+			if (w < d1) { d2 = d1; d1 = w; } else if (w < d2) d2 = w;
+		}
+		float zone = smoothstep(0.62, 0.35, n(q * 0.45 + 3.0));
+		float f = (1.0 - smoothstep(0.0, 0.035 * folie, d2 - d1)) * zone * smoothstep(0.3, 0.7, folie);
+		c = mix(c, vec3(1.0, 0.97, 0.9) * 1.6, f);
 	}
 	COLOR = c;
 }

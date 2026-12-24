@@ -198,8 +198,13 @@ func _guetter(dt: float, vers: Vector3, plat: float) -> void:
 	if _cote_t <= 0.0:
 		_cote_t = randf_range(0.8, 2.0)
 		_cote_s = [-1.0, 1.0][randi() % 2]
-	var voulu := 3.2 * _g + 2.0
+	var voulu := _distance()
 	_v = (vers * clampf((plat - voulu) * 0.4, -1.0, 1.0) + vers.cross(Vector3.UP) * _cote_s * 0.6).limit_length(1.0) * _vitesse
+
+
+## À quelle distance du héros il se tient entre deux coups
+func _distance() -> float:
+	return 3.2 * _g + 2.0
 
 
 func _sommeil(_dt: float) -> void:
@@ -221,13 +226,18 @@ func _deplacer(dt: float) -> void:
 		p += _v * dt
 	var r := (p - maison).slide(Vector3.UP).limit_length(rayon_arene - _rayon() - 0.5)
 	p = maison + r
-	p.y = Danger.sol(p.x, p.z) + _haut
+	p.y = _appui(p, dt) + _haut
 	velocity = (p - global_position) / maxf(dt, 0.001)
 	global_position = p
 	if _dir != Vector3.ZERO:
 		_cap = lerp_angle(_cap, atan2(_dir.x, _dir.z), 1.0 - exp(-dt * 12.0))
 	if corps:
 		corps.vivre(dt, (velocity / _g).limit_length(12.0), _cap, _haut < 0.05)
+
+
+## La hauteur où il se tient en p
+func _appui(p: Vector3, _dt: float) -> float:
+	return Danger.sol(p.x, p.z)
 
 
 ## Bondit jusqu'à b en « duree » secondes
@@ -394,7 +404,8 @@ func disparaitre() -> void:
 
 func reparaitre(p: Vector3) -> void:
 	_absent = false
-	global_position = Danger.au_sol(maison + (p - maison).slide(Vector3.UP).limit_length(rayon_arene - _rayon() - 0.5))
+	p = maison + (p - maison).slide(Vector3.UP).limit_length(rayon_arene - _rayon() - 0.5)
+	global_position = Vector3(p.x, _appui(p, 9.0), p.z)
 	_cap = atan2(joueur.global_position.x - global_position.x, joueur.global_position.z - global_position.z)
 	corps.visible = true
 	add_to_group("cibles")

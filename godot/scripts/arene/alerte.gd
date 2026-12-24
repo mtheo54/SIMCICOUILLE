@@ -8,6 +8,7 @@ extends RefCounted
 
 const SIGNAL := 0.35                     # secondes avant le coup où l'alerte devient dorée
 
+static var etage := 0.0                  # arène au sol en morceaux : hauteur sur laquelle peindre, de part et d'autre
 static var _boite: BoxMesh
 
 
@@ -32,6 +33,17 @@ static func peinture(couleur: Color, taille: float, large := 0.0) -> Array:
 
 ## Pose la peinture : au centre c (sur le sol), vers d pour un couloir
 static func placer(mi: MeshInstance3D, m: ShaderMaterial, c: Vector3, taille: float, d := Vector3.ZERO, large := 0.0) -> void:
+	if etage > 0.0 and Arene.dedans:
+		c.y = Arene.dedans.niveau()
+		m.set_shader_parameter("etage", etage)
+		m.set_shader_parameter("centre", c)
+		m.set_shader_parameter("sens", Vector2(d.x, d.z))
+		m.set_shader_parameter("pente", Vector2.ZERO)
+		if d == Vector3.ZERO:
+			mi.global_transform = Transform3D(Basis.from_scale(Vector3(taille * 2.0, etage * 2.0, taille * 2.0)), c)
+		else:
+			mi.global_transform = Transform3D(Basis(d.cross(Vector3.UP), Vector3.UP, -d).scaled_local(Vector3(large * 2.0, etage * 2.0, taille)), c + d * taille * 0.5)
+		return
 	var milieu := c + d * taille * 0.5
 	var e := maxf(minf(taille * 0.5, 2.0), 0.5)
 	var pente := Vector2((sol_pres(milieu + Vector3(e, 0, 0), c.y) - sol_pres(milieu - Vector3(e, 0, 0), c.y)) / (2.0 * e), (sol_pres(milieu + Vector3(0, 0, e), c.y) - sol_pres(milieu - Vector3(0, 0, e), c.y)) / (2.0 * e))

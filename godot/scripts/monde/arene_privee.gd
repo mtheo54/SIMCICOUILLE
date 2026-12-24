@@ -179,6 +179,17 @@ func _gagne() -> void:
 		_finir()
 
 
+## Tombé dans le vide : on le remet sur ses pieds
+func _repecher(h: Vector3) -> void:
+	heros.global_position = Vector3(h.x, sol(h.x, h.z) + 0.4, h.z)
+	heros.velocity = Vector3.ZERO
+
+
+## Hauteur de référence du sol, pour peindre les alertes quand il est en morceaux
+func niveau() -> float:
+	return centre().y
+
+
 func _attendre(t: float) -> void:
 	await get_tree().create_timer(t).timeout
 
@@ -204,6 +215,7 @@ func sortir() -> void:
 func ranger() -> void:
 	var e: Envers = monde.envers
 	dedans = null
+	Alerte.etage = 0.0
 	heros.face_boss = false
 	heros.recul_boss = 6.0
 	heros.pesanteur = 1.0
@@ -255,8 +267,7 @@ func _physics_process(dt: float) -> void:
 		heros.global_position = Vector3(p.x, h.y, p.z)
 		heros.velocity -= d * maxf(heros.velocity.dot(d), 0.0)
 	if h.y < centre().y - 25.0:
-		heros.global_position = Vector3(h.x, sol(h.x, h.z) + 0.4, h.z)
-		heros.velocity = Vector3.ZERO
+		_repecher(h)
 	if monde.envers.occupe or heros.fige:
 		return
 	var pres := pres_de_l_entree()

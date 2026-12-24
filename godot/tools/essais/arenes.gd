@@ -20,9 +20,10 @@ func scenario():
 	print("  vie ", c.pv_max); match part:
 		"reveil": await reveil()
 		"soleil": await soleil()
+		"soleil_b": await soleil_b()
 		"cadran": await cadran()
-		"soleil_vues": await soleil_vues(true)
-		"soleil_vues2": await soleil_vues(false)
+		"tableaux": await tableaux()
+		"entree": await entree()
 		"mesure": await mesure()
 		"cadran_vues": await cadran_vues()
 		"reveil_vues": await reveil_vues(true)
@@ -68,9 +69,12 @@ func reveil_vues(un):
 	if not un: for x in [["fente", 0.55, "a"], ["triple", 0.75, "b"], ["triple", 1.95, "c"], ["saut", 0.6, "d"], ["saut", 1.25, "e"], ["lames", 0.95, "f"], ["couronne", 0.75, "g"], ["pluie", 1.6, "h"], ["cadran", 3.2, "i"]]:
 		calme(b); b._elan_d = []; await att(0.3); h.global_position = a.centre() + Vector3(1.5, 0.1, 12); h.velocity = Vector3.ZERO; b.global_position = a.centre() + Vector3(0, 0, 4); h.yaw_cam = 0.0; h.pitch_cam = -0.05; b.suite = [x[0]]; b._attente = 0.0; await att(x[1]); await photo("reveil_" + x[2])
 
-func essayer(a, b, x, duree := 7.0):
+func entree():
+	Arene.entrer(m, OS.get_environment("BOSS")); await att(float(env("T0", "2.0")))
+	for k in int(env("N", "8")): await photo("en_%s_%d" % [OS.get_environment("BOSS"), k]); await att(float(env("PAS", "2.6")))
+func essayer(a, b, x, duree := 7.0, loin := 12.0):
 	calme(b); await att(0.3); b._attente = 0.0; b.suite = [x]; var ann = false; var touche = 0; var t0 = 0.0
-	h.global_position = a.centre() + Vector3(0, 0.1, 12); h.velocity = Vector3.ZERO
+	h.global_position = a.centre() + Vector3(0, 0.1, loin); h.velocity = Vector3.ZERO
 	while t0 < duree and (t0 < 0.5 or b.action != "" or touche == 0):
 		await att(0.1); t0 += 0.1; if touche == 0: c._invuln = 0.0
 		if not Alerte.menaces(h).is_empty(): ann = true
@@ -78,23 +82,49 @@ func essayer(a, b, x, duree := 7.0):
 		b._attente = 9.0
 	return [ann, touche]
 func soleil():
-	c.boss_vaincus.lune = 1; var a = await entrer("soleil"); v("on entre chez lui", a is ArenaSoleil and h.cam.current and a.boss.etat == "dort")
-	var b = await combattre(a); v("le combat commence", a.etat == "combat" and b.heure == 0); c.invincible = true
-	var debut = b.pv_max; b._vitesse = 0.0
-	for x in ["triple", "rais", "lames", "couronne", "fente", "derriere", "petits", "saut", "pluie", "zenith", "ombres"]:
-		b.global_position = a.centre(); var r = await essayer(a, b, x); v("%s : annoncé, et touche qui ne bouge pas" % x, r[0] and r[1] > 0)
-	calme(b); b._elan_d = []; b._perche_but = 0.0; await att(0.6)
+	c.boss_vaincus.lune = 1; Qualite.o.difficulte = 1; var a = await entrer("soleil"); v("on entre chez lui", a is ArenaSoleil and h.cam.current and a.boss.etat == "dort")
+	var b = await combattre(a); v("le combat commence", a.etat == "combat" and b.heure == 0 and b.acte == 0); c.invincible = true
+	b._vitesse = 0.0
+	for x in OS.get_environment("COUPS").split("-") if OS.has_environment("COUPS") else ["triple", "rais", "lames", "couronne", "fente", "derriere", "petits", "saut", "pluie", "zenith", "ombres", "riposte", "horloge", "damier", "comete", "astre", "spirale", "mirages", "effondre"]:
+		b.global_position = a.centre(); a.sol_.poser(); if x == "riposte": h.global_position = a.centre() + Vector3(0, 0.1, 5)
+		var r = await essayer(a, b, x, 7.0, 5.0 if x == "riposte" else 12.0); v("%s : annoncé, et touche qui ne bouge pas" % x, r[0] and r[1] > 0)
+func soleil_b():
+	c.boss_vaincus.lune = 1; Qualite.o.difficulte = 1; var a = await entrer("soleil"); var b = await combattre(a); c.invincible = true; b._vitesse = 0.0; var debut = b.pv_max
+	calme(b); b._dissiper(); b._elan_d = []; b._perche_but = 0.0; await att(0.6); a.sol_.poser()
 	b._attente = 0.0; b.suite = ["zenith"]; await att(1.0); var col = a.colonnes(); v("des colonnes se lèvent", col.size() >= 3)
 	var u = (col[0][0] - a.centre()).slide(Vector3.UP).normalized(); h.global_position = col[0][0] + u * 3.0 + Vector3.UP * 0.1; h.velocity = Vector3.ZERO; c._sans_coup = 5.0; c._invuln = 0.0; await att(3.2)
 	v("à l'ombre, on ne brûle pas", c._sans_coup > 3.0); await att(1.5)
-	for i in 4:
-		calme(b); b._passage_t = 0.0; b._pression = 0.0; b.subir(b.pv - b.pv_max * (float(BossSoleil.PHASES[i + 1].sous) - 0.1), Vector3.ZERO, b.milieu()); await att(0.2)
-		v("l'heure tourne : %s" % BossSoleil.PHASES[i + 1].nom, b.heure == i + 1 and absf(b.pv / b.pv_max - float(BossSoleil.PHASES[i + 1].sous)) < 0.01 and b._fragilite() == 0.0); b.action = ""; b.suite.clear(); b._attente = 99.0; await att(0.5)
-	b._passage_t = 0.0; b.global_position = a.centre(); b._pression = b.pv_max; var avant = b.pv; b.subir(100.0, Vector3.ZERO, b.milieu()); v("trop d'un coup : il encaisse", avant - b.pv < 40.0); b._pression = 0.0; b.lancer("fente"); await att(0.3); b.subir(b.pv + 10.0, Vector3.ZERO, b.milieu()); await att(0.5); v("il se couche", b.mort and c.boss_vaincus.has("soleil"))
+	calme(b); b._ouvert_t = 0.0; b._garde_t = 1.0; var p0 = b.pv; b.subir(100.0, Vector3.ZERO, b.milieu()); v("il pare", b.pv == p0 and b.pares > 0); b._garde_t = 0.0
+	b._esquive_ = 1.0; b.subir(100.0, Vector3.ZERO, b.milieu()); v("il esquive", b.pv == p0); b._esquive_ = 0.0
+	b._renvoi_r = 0.0; b._avaler(Color.RED); b.subir(100.0, Vector3.ZERO, b.milieu()); await att(1.4); var t = b.get_tree().get_nodes_in_group("menace").filter(func(x): return x is Danger.Tir and x.has_meta("echanges")); v("un sort avalé revient", b.pv == p0 and t.size() == 1 and t[0].degats > b._degats)
+	h.global_position = a.centre() + Vector3(0, 0.1, 12); b.global_position = a.centre(); b._attente = 99.0; var nn = c.parades_nettes
+	if t.size(): t[0].global_position = h.global_position + Vector3(0, 0.9, -5); t[0].v = Vector3(0, 0, 15); await att(0.12); c._invuln = 0.0; c.parer()
+	var t2 = 0
+	for k in 40: await att(0.04); t2 += b.get_tree().get_nodes_in_group("menace").filter(func(x): return x is Danger.Tir and x.has_meta("echanges") and x.get_meta("echanges") == 1).size()
+	c.parade = false; v("paré, il le reprend au vol", c.parades_nettes > nn and t2 > 0)
+	for x in b.get_tree().get_nodes_in_group("menace"): x.queue_free()
+	calme(b); b.pv = b.pv_max * 0.9; b._seau = 0.0; b.subir(1e9, Vector3.ZERO, b.milieu()); v("un coup absurde ne prend presque rien", b.pv > b.pv_max * 0.895); print("  un coup absurde enlève %.2f %%" % (100.0 * (0.9 - b.pv / b.pv_max)))
+	b._seau = b.pv_max; calme(b); c.invincible = false; c.pv = c.pv_max; await att(0.2); var pvb = b.pv; b.frapper(0.3, Vector3.FORWARD); await att(0.1); v("chaque coup le soigne", b.pv > pvb)
+	b.ouvrir(1.0); v("ouvert, mais jamais épuisé", b.action == "ouvert" and b._ouvert_t > 0.0)
+	Qualite.o.difficulte = 3; await att(1.2); calme(b); c.pv = c.pv_max; c._invuln = 0.0; c.parade = false; c.dons.erase("reste"); var e0 = a.essais; b.frapper(1.2, Vector3.FORWARD); await att(0.2); v("en Cauchemar, un grand coup tue", h._tapis_t > 0.0 or a.essais > e0); await att(3.0); Qualite.o.difficulte = 1; b = a.boss
+	b = await combattre(a); c.invincible = true; await att(0.3)
+	h.global_position = a.centre() + Vector3(45, 0.1, 0); c.invincible = false; c.pv = c.pv_max; await att(2.6); v("tomber coûte, sans tuer, et on revient sur le sol", a.chutes == 1 and c.pv < c.pv_max * 0.9 and a.sol_.sous(h.global_position + Vector3.UP) != null); c.invincible = true
+	for i in range(1, 12):
+		calme(b); b._ouvert_t = 0.0; b._passage_t = 0.0; b._garde_t = 0.0; b._avale_t = 0.0; b._esquive_ = 0.0; b._absent = false; b._seau = -b.pv_max; h.global_position = a.centre() + Vector3(0, 1.5, 5); b.subir(b.pv - b.pv_max * (1.0 - i / 12.0) + b.pv_max * 0.002, Vector3.ZERO, b.milieu()); await att(0.2)
+		v("tableau %d, heure %s" % [i, BossSoleil.PHASES[i / 3].nom], b.acte == i and b.heure == i / 3 and a.num == i and b._passage_t > 0.0); b._attente = 99.0; await att(2.2); v("  on y tient debout", a.sol_.solides().size() >= 3)
+	b._passage_t = 0.0; c.invincible = false; c.pv = 5.0; b._attente = 99.0; h.subir(500.0, Vector3.ZERO, true); await att(3.0); b = a.boss; v("tombé : on reprend au début de la phase", b.heure == 3 and b.acte == 9 and a.etat == "attente")
+	b = await combattre(a); c.invincible = true; calme(b); b._passage_t = 0.0; b._ouvert_t = 0.0; b.pv = 1.0; b._seau = -b.pv_max; b._garde_t = 0.0; b._esquive_ = 0.0; b._avale_t = 0.0; b.subir(b.pv_max, Vector3.ZERO, b.milieu()); await att(0.5); v("il se couche", b.mort and c.boss_vaincus.has("soleil"))
 	for k in 200:
 		await att(0.1); m.envers._passer = true
 		if Arene.dedans == null and not m.envers.occupe: break
-	v("retour, et le cœur de Soleil est à l'atelier", Arene.dedans == null and not h.fige and h.cam.current and Armes.compiler("combattant", {Vector2i.ZERO: "soleil"}, 5, false).element == "lumiere"); print("  vie du boss ", debut)
+	v("retour, et le cœur de Soleil est à l'atelier", Arene.dedans == null and not h.fige and h.cam.current and Alerte.etage == 0.0 and Armes.compiler("combattant", {Vector2i.ZERO: "soleil"}, 5, false).element == "lumiere"); print("  vie du boss ", debut)
+func tableaux():
+	c.boss_vaincus.lune = 1; var a = await entrer("soleil"); var b = await combattre(a); c.invincible = true
+	for ii in OS.get_environment("TAB").split("-"):
+		var i = int(ii); calme(b); b._elan_d = []; b._dissiper(); if i > 0: b.pv = b.pv_max * (1.0 - i / 12.0) - 1.0; b._changer(i)
+		await att(5.5); calme(b); var mo = a.sol_.sous(a.centre() + Vector3(0, 9, 11)); mo = mo if mo else a.sol_.proche(a.centre() + Vector3(0, 0, 14)); h.global_position = mo.n.global_position + Vector3.UP * 0.4; h.velocity = Vector3.ZERO
+		b.global_position = a.centre(); h.yaw_cam = atan2(h.global_position.x - a.centre().x, h.global_position.z - a.centre().z); h.pitch_cam = -0.1; await att(0.5)
+		b.suite = [["fente", "effondre", "horloge", "zenith", "mirages", "astre", "comete", "spirale", "ombres", "damier", "astre", "triple"][i]]; b._attente = 0.0; await att([0.6, 1.0, 1.6, 2.9, 1.5, 1.9, 1.0, 2.0, 2.2, 1.0, 1.9, 0.6][i]); await photo("st_%02d" % i)
 func cadran():
 	var k = m.trame.cadran; v("le cadran est dans les murs, loin de la place", k.lieu.length() < 78 and Vector2(k.lieu.x, k.lieu.z - 18).length() > 25.0)
 	for x in Cadran.HEURES: print("  ", x, " ", k._places[x])
@@ -107,15 +137,6 @@ func cadran():
 	v("gardé avec le héros", c.etat_partie().trame.cadran.heures.size() == 4)
 	h.global_position = k.lieu + Vector3(2.2, 0.5, 0); h.velocity = Vector3.ZERO; await att(0.5); v("on redresse l'aiguille", m.interface.invite.contains("REDRESSER")); m.trame.agir(); await att(1.5); v("et on monte", Arene.dedans is ArenaSoleil)
 	var tx = JSON.stringify(Progres.calculer(c.etat_partie())).to_lower(); v("rien dans la progression", not "monsieur soleil" in tx and not "cadran" in tx)
-func soleil_vues(un):
-	c.boss_vaincus.lune = 1; var a = await entrer("soleil"); if un: await att(0.5); await photo("soleil_entree")
-	var b = await combattre(a); c.invincible = true; c.pv = c.pv_max; await att(1.0)
-	if un: b.global_position = a.centre() + Vector3(0, 0, 8); h.global_position = a.centre() + Vector3(1.0, 0.1, 12); calme(b); await att(0.4); await photo("soleil_face")
-	for x in ([[0, "triple", 0.8], [0, "rais", 0.9], [1, "petits", 0.8], [1, "derriere", 0.8]] if un else [[2, "zenith", 2.6], [2, "zenith", 3.85], [3, "ombres", 2.6], [3, "fente", 0.6], [4, "couronne", 0.9], [4, "lames", 1.0]]):
-		calme(b); b._elan_d = []; b._perche_but = 0.0
-		if b.heure != x[0]: b.heure = x[0]; b.tempo = BossSoleil.PHASES[x[0]].tempo; a.passer_a(x[0]); await att(3.5)
-		await att(1.0); h.global_position = a.centre() + Vector3(1.5, 0.1, 13); h.velocity = Vector3.ZERO; b.global_position = a.centre() + Vector3(0, 0, 5); h.yaw_cam = 0.0; h.pitch_cam = -0.05; b.suite = [x[1]]; b._attente = 0.0; await att(x[2]); await photo("soleil_%d_%s%s" % [x[0], x[1], "b" if x[2] > 3.0 else ""])
-	if not un: calme(b); b.pv = 5.0; b.global_position = a.centre(); h.global_position = a.centre() + Vector3(1.5, 0.1, 6); await att(0.3); b.subir(50.0, Vector3.ZERO, b.milieu()); await att(2.4); await photo("soleil_fin")
 func cadran_vues():
 	var k = m.trame.cadran; c.boss_vaincus.lune = 1; var f = k.global_basis.z
 	h.global_position = k.lieu + f * 3.6 + Vector3.UP * 0.4; h.yaw_cam = k.rotation.y; h.pitch_cam = -0.2; await att(1.4); await photo("cadran_1")
@@ -134,10 +155,12 @@ func mesure():
 	for rc in c.recettes: c.maitrise.sorts[String(rc.nom)] = {"niv": 8, "xp": 0.0}
 	c.duo = [id, av]; c.niveaux_spe = [niv, niv]; c.calculer_stats(true); c.recompiler(); c.pv = c.pv_max
 	var a = await entrer(env("BOSS", "soleil")); var b = await combattre(a); await att(1.5); var hh = int(env("HEURE", "0"))
-	if hh > 0 and b is BossSoleil: b.heure = hh; b.tempo = BossSoleil.PHASES[hh].tempo; b.pv = b.pv_max * BossSoleil.PHASES[hh].sous - 1.0; a.passer_a(hh)
+	if hh > 0 and b is BossSoleil: b.reprendre_a(hh)
 	var p0 = b.pv; var t = 0.0; var recu = 0.0; var vies = 0; var garde = 0.0; var st = 0.0; var pv = c.pv; var dit = false
+	Cible.force = float(env("FORCE", "1"))
 	while t < secs and is_instance_valid(b) and not b.mort and Arene.dedans:
 		await get_tree().physics_frame; t += 1.0 / 60.0
+		if not is_instance_valid(b) or b != a.boss: b = a.boss; p0 = b.pv; vies += 1; h.global_position = a.centre() + Vector3(0, 0.4, 12); continue
 		if c.pv < pv: recu += pv - c.pv
 		if c.pv < c.pv_max * 0.35: c.pv = c.pv_max; vies += 1
 		pv = c.pv; var w = (b.global_position - h.global_position).slide(Vector3.UP); var d = w.length(); h.yaw_cam = atan2(-w.x, -w.z); c.vise_force = b.milieu(); garde -= 1.0 / 60.0; st -= 1.0 / 60.0
@@ -161,4 +184,5 @@ func mesure():
 					if c.attente(c.cle_technique(q)) <= 0.0 and c.manque_arme(c.fiche_arme(c.emplacement_arme(q)[0], c.emplacement_arme(q)[1])) == "": c.choisir(q); c.technique(); break
 		if d < loin and c.charge < 0.0: c.frapper()
 	var fait = (p0 - (b.pv if is_instance_valid(b) else 0.0))
+	if b is BossSoleil: print("  parés %d, renvois %d, soins %.0f, chutes %d" % [b.pares, b.renvois, b.soins, a.chutes])
 	print("  MESURE %s h%d %s+%s pare %d%% : %d dégâts/s, il faudrait %.1f min ; vies perdues par minute %.1f (en %.0f s)" % [env("BOSS", "soleil"), hh, id, av, pare * 100, fait / t, (b.pv_max if is_instance_valid(b) else p0) / maxf(fait / t, 0.1) / 60.0, vies * 60.0 / t, t])

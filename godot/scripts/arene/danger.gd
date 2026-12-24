@@ -245,6 +245,8 @@ class Tir extends Node3D:
 		var e := c.milieu() - global_position
 		v = v.normalized().slerp(e.normalized(), minf(dt * 14.0, 1.0)).normalized() * v.length()
 		if e.length() < 1.0 + v.length() * dt or global_position.distance_to(c.point_proche(global_position)) < 0.8:
+			if c.has_method("rejouer") and c.call("rejouer", self):
+				return                          # il l'a renvoyé à son tour
 			c.subir(degats * 2.0, v.normalized() * 6.0 + Vector3.UP * 2.0, global_position)
 			_finir()
 

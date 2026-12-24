@@ -554,10 +554,18 @@ func _monstres(vp: Vector2) -> void:
 func _barre_boss(vp: Vector2, b: Boss) -> void:
 	var w := 860.0
 	var c: Color = b.fiche.couleur
-	_retard_boss = maxf(b.pv / b.pv_max, _retard_boss - get_process_delta_time() * 0.35) if _retard_boss >= b.pv / b.pv_max else b.pv / b.pv_max
+	var bar := b.barres()
+	var part: float = bar[0]
+	_retard_boss = maxf(part, _retard_boss - get_process_delta_time() * 0.35) if _retard_boss >= part else part
 	draw_set_transform(Vector2(vp.x * 0.5 - w * 0.5, 138) + (Vector2(randf_range(-3, 3), randf_range(-3, 3)) if b._coup > 0.0 else Vector2.ZERO), -0.01)
-	_jauge(w, 24, b.pv / b.pv_max, c, 53, _retard_boss)
-	draw_colored_polygon(Decoupe.biais(Vector2(w * 0.5 - 2, -5), 5, 34, 6), NOIR)
+	_jauge(w, 24, part, c, 53, _retard_boss)
+	if int(bar[1]) == 1:
+		draw_colored_polygon(Decoupe.biais(Vector2(w * 0.5 - 2, -5), 5, 34, 6), NOIR)
+	else:                                    # plusieurs barres : une pastille par barre, pleine tant qu'elle reste à vider
+		for i in int(bar[1]):
+			var o := Vector2(24 + i * 34, 62)
+			draw_circle(o, 13.0, NOIR)
+			draw_circle(o, 9.0, c if i < int(bar[2]) else Color(1, 1, 1, 0.15))
 	var l := Decoupe.etiquette(self, Vector2(-8, -2), String(b.fiche.nom).to_upper(), 46, NOIR, BLANC, 0.0, 55, _pas, c)
 	Decoupe.etiquette(self, Vector2(l + 4, -6), String(b.fiche.titre).to_upper(), 23, BLANC, NOIR, 0.0, 57, 0)
 	Decoupe.etiquette(self, Vector2(w + 6, -6), "NIV %d" % b.niveau, 24, NOIR, c, 1.0, 59, 0)
