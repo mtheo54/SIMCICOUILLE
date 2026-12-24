@@ -592,6 +592,14 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 - `Eveil` : le premier matin, au tout début d'une nouvelle partie (`Partie.nouvelle`). Jamais à plusieurs ni en mode développeur.
 - Contrôles : `soleil_b ryu_ile ryu_dos tetsu_toit tetsu_dos theme_a … theme_g seuil_haut seuil_bas eveil`. Images : `PART=theme_vues BOSS=…`, `geant_vues`, `tableaux`, `entree`, `eveil_vues`.
 
+## Donner le jeu à des amis (`godot/tools/publier/`)
+- `publier.py <travail>` fabrique le jeu Windows : `<travail>/Onirique/` (prêt à lancer) et, dans `<travail>/envoi/`, `Onirique-windows.zip` et `version.json`. Il travaille sur une copie du dernier enregistrement Git : rien de non versé ne part, donc ni les sons Cymatics, ni le module Steam. **Conséquence : cette version n'a pas ces bruitages, et le jeu en ligne n'y passe que par adresse IP.** Il lui faut `<travail>/modeles/windows_release_x86_64.exe` (modèles d'export officiels de Godot 4.8).
+- `telechargeur.py <travail>/envoi` compile `Onirique-Telechargeur.exe` (`Telechargeur.cs`, avec le compilateur fourni avec Windows). C'est le seul fichier à envoyer aux gens : il installe le jeu dans `%LOCALAPPDATA%\\Onirique`, reprend un téléchargement coupé, vérifie l'empreinte, met à jour, lance.
+- `essai.py` l'essaie contre un faux serveur (13 contrôles avec le vrai jeu).
+- **Mettre en ligne** : une « Release » GitHub avec les trois fichiers de `envoi/`. Le téléchargeur lit toujours la dernière. Le numéro de version suit le nombre d'enregistrements Git.
+- Les programmes ne sont pas signés : Windows affiche « Windows a protégé votre ordinateur » au premier lancement (« Informations complémentaires », puis « Exécuter quand même »).
+- La sauvegarde de cette version est à part (`app_userdata/Onirique`), celle du projet reste dans `app_userdata/Simcicouille`.
+
 ## Mode développeur
 Accueil, « MODE DÉVELOPPEUR » : le monde de la partie en cours (ou un nouveau), avec accès à tout. `Partie.dev` est vrai ; `Partie.ecrire` ne fait alors rien,
 la sauvegarde ne change pas d'un octet. Le jeu en ligne n'y est pas proposé. Démarrage direct : `godot --path godot -- --dev`.

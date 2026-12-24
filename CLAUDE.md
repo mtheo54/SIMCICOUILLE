@@ -29,6 +29,7 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 - `godot/tools/essais/lance.py` : tous les contrôles automatiques et les bancs de capture (mode d'emploi en tête du fichier).
 - `godot/scripts/reseau/` : le jeu en ligne.
 - `godot/tools/intro/film.gd` : l'intro, tournée dans le jeu. `godot/tools/intro/encre/` : ancien essai en style encre, abandonné.
+- `godot/tools/publier/` : fabrique le jeu Windows à distribuer et son téléchargeur (« Donner le jeu à des amis » dans `docs/PORTAGE_GODOT.md`).
 - `godot/tools/blender/`, `tools/cite/`, `tools/mouvements/` : scripts qui fabriquent modèles, ville et mouvements capturés.
 
 Première ouverture : `godot --headless --path godot --import`, puis `godot --path godot`. Scène de départ : l'accueil.
