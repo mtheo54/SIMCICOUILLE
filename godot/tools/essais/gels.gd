@@ -26,7 +26,13 @@ func scenario():
 		await get_tree().process_frame
 	if OS.has_environment("IMAGE"): await att(1.5); await photo("chargement_fini")
 	h.fige = false; await att(1.0)
+	print("MÉMOIRE VIDÉO niveau %d : %d Mo (textures %d, tampons %d)" % [Qualite.niveau, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
 	match OS.get_environment("PART"):
+		"natif":      # d'ultra performance à natif, comme sur la GTX 1050 d'un joueur : l'image doit rester entière
+			for k in 3:
+				Qualite.o.methode = "fsr2"; Qualite.o.taille_rendu = 4; m.appliquer_qualite(); await att(1.0); var a = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+				Qualite.o.methode = "natif"; m.appliquer_qualite(); await get_tree().process_frame; await photo("natif_%d_tout_de_suite" % k); await att(1.0); await photo("natif_%d_apres" % k)
+				print("NATIF : %d Mo en ultra performance, %d Mo en natif" % [a, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 		"rien": quoi("sans bouger"); await att(25.0); quoi("en marchant"); for k in 6: await marcher(4.0, k * 1.0)
 		"haut":
 			quoi("village"); for k in 4: await marcher(2.0, k * 1.57)

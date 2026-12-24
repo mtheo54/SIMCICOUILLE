@@ -62,6 +62,29 @@ static func famille(nom: String) -> String:
 	return "?"
 
 
+## Ce que la carte peut porter : 0 ancienne ou petite (GTX 860M, GTX 1050…), 1 moyenne (GTX 1060, RX 580…), 2 récente ou inconnue
+static func puissance(nom: String) -> int:
+	var n := nom.to_lower()
+	var m := RegEx.create_from_string("\\b(gtx|gt|mx|rx|r5|r7|r9|hd)\\s*(\\d{3,4})").search(n)
+	if m == null:
+		return 0 if n.contains("geforce") and RegEx.create_from_string("\\b\\d{3}m\\b").search(n) else 2      # « GeForce 940M »
+	var x := int(m.get_string(2))
+	match m.get_string(1):
+		"gtx":
+			if x >= 1600:
+				return 1 if x < 1660 else 2
+			if x >= 1000:
+				return 0 if x < 1060 else 1
+			return 1 if x in [970, 980] else 0
+		"rx":
+			if x >= 5000:
+				return 1 if x in [5300, 5500, 6300, 6400, 6500] else 2
+			return 1 if x in [470, 480, 570, 580, 590] else 0
+		"r9":
+			return 1 if x >= 290 and not x in [360, 370, 380] else 0
+	return 0
+
+
 static func _pilote_recent(v: String) -> bool:
 	var p := v.split(".")
 	for i in PILOTE_FSR4.size():
@@ -102,8 +125,12 @@ static func conseil() -> Array:
 	var i := info()
 	if i.logiciel:
 		return [0, "fsr1", 3]
+	if puissance(i.carte) == 0:
+		return [0, "fsr1", 1]
 	if i.integree:
 		return [1, "fsr2" if verdict("fsr2")[0] else "natif", 2]
+	if puissance(i.carte) == 1:
+		return [1, "auto", 1]
 	if i.famille in ["rdna4", "rdna3", "nvidia"]:
 		return [2, "natif", 0]
 	return [2, "fsr2" if verdict("fsr2")[0] else "natif", 1]

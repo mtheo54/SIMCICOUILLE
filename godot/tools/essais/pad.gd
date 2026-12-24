@@ -55,5 +55,12 @@ func scenario():
 	v("un bouton se redéfinit, l'autre action échange (%s, %s)" % [Touches.nom("saut"), Touches.nom("arme")], Touches.nom("saut") == "LT" and Touches.nom("arme") == "A")
 	if OS.has_environment("PHOTO"): await photo("pad_reglages")
 	Qualite.sauver(); Touches.remettre(); Qualite._charge = false; Qualite.charger(); v("retenu dans le fichier", Touches.nom("saut") == "LT"); Touches.remettre()
+	# la qualité de départ suit la carte graphique, une seule fois, et jamais contre un choix du joueur
+	var cartes = {"NVIDIA GeForce GTX 860M": 0, "NVIDIA GeForce GTX 1050": 0, "NVIDIA GeForce GTX 1050 Ti": 0, "GeForce 940M": 0, "NVIDIA GeForce MX450": 0, "NVIDIA GeForce GTX 1060 6GB": 1, "NVIDIA GeForce GTX 1650": 1, "AMD Radeon RX 580 Series": 1, "NVIDIA GeForce RTX 3060 Laptop GPU": 2, "NVIDIA GeForce RTX 4070": 2, "AMD Radeon RX 6700 XT": 2, "NVIDIA GeForce GTX 1660 SUPER": 2}
+	v("les cartes graphiques sont reconnues", cartes.keys().all(func(x): return Materiel.puissance(x) == cartes[x]))
+	var garde = [Qualite.niveau, Qualite.o.duplicate(), Qualite.detail.duplicate()]; Qualite.niveau = 2; Qualite.detail.clear(); Qualite.o.methode = "auto"; Qualite.o.carte_vue = ""
+	Qualite.selon_carte("GTX 860M", [0, "fsr1", 1]); v("une petite carte démarre en qualité basse", Qualite.niveau == 0 and Qualite.o.methode == "fsr1")
+	Qualite.niveau = 2; Qualite.selon_carte("GTX 860M", [0, "fsr1", 1]); v("ensuite, le choix du joueur est gardé", Qualite.niveau == 2)
+	Qualite.niveau = garde[0]; Qualite.o = garde[1]; Qualite.detail = garde[2]
 	me._voir_reglages(); me.fermer(); await att(0.2)
 	await cle(KEY_F9); v("retour au clavier : les écrans disent %s" % Touches.nom("saut"), not Touches.manette and Touches.nom("saut") == "ESPACE")

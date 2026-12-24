@@ -283,6 +283,7 @@ func _remettre() -> void:
 	Qualite.o = Qualite.DEFAUTS.duplicate()
 	Qualite.detail.clear()
 	Qualite.niveau = 2
+	Qualite.selon_carte()
 	Touches.remettre()
 	_fini()
 	_refaire(1)

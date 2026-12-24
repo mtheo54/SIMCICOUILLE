@@ -1,3 +1,11 @@
+## Nouveau dans cette version
+
+- Plus de grosse distorsion de l'image quand le terrain change : le décor pousse petit à petit.
+- Tout se charge à l'ouverture de la partie, pour éviter les gels en jouant.
+- La qualité de départ s'adapte aux cartes graphiques anciennes.
+- Un boss se défie d'un bouton, avec le niveau et les missions qu'il faut. La progression est plus longue.
+- Les dragons contournent les bâtiments, et leurs combats sont adaptés aux armes de mêlée.
+
 ## Jouer
 
 1. Télécharge **`Onirique-Telechargeur.exe`** ci-dessous et ouvre-le.
@@ -7,7 +15,9 @@
 Le téléchargeur reprend un téléchargement coupé et propose les nouvelles versions tout seul. Il ne demande pas de droits d'administrateur.
 Sans téléchargeur : prends `Onirique-windows.zip`, décompresse-le, lance `onirique.exe` (sans le jeu en ligne par Steam, que seul le téléchargeur installe).
 
-**Il faut** : Windows 10 ou 11 en 64 bits et une carte graphique récente. Si le jeu rame, baisse la qualité dans PARAMÈTRES.
+**Il faut** : Windows 10 ou 11 en 64 bits et une carte graphique avec au moins 2 Go de mémoire. Le jeu choisit sa qualité selon la carte ; s'il rame encore, baisse-la dans PARAMÈTRES.
+
+**Le chargement est long, surtout la première fois** (plusieurs minutes sur un ordinateur ancien, et la barre peut s'arrêter un moment) : tout se prépare à ce moment-là pour éviter les gels pendant la partie.
 
 **Commandes** : tout se joue au clavier et à la souris ou à la manette. Pour parer : **R**, ou **LB** à la manette, quand la bordure devient dorée.
 

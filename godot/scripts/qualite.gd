@@ -74,6 +74,7 @@ const DEFAUTS := {
 	"sensibilite": 1.0, "sens_manette": 1.0, "inverser_y": false, "vibrations": true,
 	"secousses": 1.0, "arret_image": true, "chiffres": true, "apercu": true, "epaule": 0, "distance_cam": 4.6, "afficher_ips": true, "boussole": true, "fil_or": true,
 	"difficulte": 1,
+	"carte_vue": "",                      # la carte graphique pour laquelle la qualité a été choisie (voir selon_carte)
 	"taille_hud": 1.0, "flashs": true, "distorsion": 1.0, "fremissement": true, "couleurs": 0,
 }
 
@@ -103,6 +104,7 @@ static func charger() -> void:
 	var ok := cf.load(FICHIER) == OK
 	Touches.charger(cf)
 	if not ok:
+		selon_carte()
 		return
 	niveau = clampi(int(cf.get_value("graphismes", "niveau", 2)), 0, 3)
 	for g in GROUPES:
@@ -122,6 +124,26 @@ static func charger() -> void:
 		o.afficher_ips = bool(cf.get_value("graphismes", "afficher_ips", true))
 	if not METHODES.has(o.methode):
 		o.methode = "auto"
+	selon_carte()
+
+
+## Première fois sur cette carte graphique : une petite carte ne part pas en qualité « Haut ». Une seule fois, et seulement si
+## le joueur n'a encore rien choisi lui-même : après, c'est lui qui décide.
+static func selon_carte(carte := "", conseil := []) -> void:
+	if carte == "":
+		if DisplayServer.get_name() == "headless" or OS.has_environment("ONIRIQUE_ESSAI"):
+			return
+		carte = Materiel.info().carte
+	if o.carte_vue == carte:
+		return
+	o.carte_vue = carte
+	if niveau != 2 or not detail.is_empty() or o.methode != "auto":
+		return
+	var c := conseil if not conseil.is_empty() else Materiel.conseil()
+	if int(c[0]) < 2:
+		niveau = c[0]
+		o.methode = c[1]
+		o.taille_rendu = c[2]
 
 
 static func sauver() -> void:
@@ -186,11 +208,12 @@ static func echelle() -> Array:
 
 static func _lissage(vp: Viewport) -> void:
 	var a: int = o.anticrenelage
+	var petite: bool = Materiel.puissance(Materiel.info().carte) == 0
 	if a == 0:
-		a = [2, 4, 5, 5][niveau]
+		a = 2 if petite else [2, 4, 5, 5][niveau]      # 2 Go de mémoire : le MSAA en plein écran natif la remplit, l'image se casse (GTX 1050)
 	vp.msaa_3d = {4: Viewport.MSAA_2X, 5: Viewport.MSAA_4X, 6: Viewport.MSAA_8X}.get(a, Viewport.MSAA_DISABLED)
 	vp.screen_space_aa = {2: Viewport.SCREEN_SPACE_AA_FXAA, 3: Viewport.SCREEN_SPACE_AA_SMAA}.get(a, Viewport.SCREEN_SPACE_AA_DISABLED)
-	vp.use_taa = a == 7 or (o.anticrenelage == 0 and niveau >= 2)
+	vp.use_taa = a == 7 or (o.anticrenelage == 0 and niveau >= 2 and not petite)
 	var e := echelle()
 	vp.scaling_3d_scale = e[1]
 	vp.scaling_3d_mode = {"fsr1": Viewport.SCALING_3D_MODE_FSR, "fsr2": Viewport.SCALING_3D_MODE_FSR2, "metalfx": Viewport.SCALING_3D_MODE_METALFX_TEMPORAL}.get(e[0], Viewport.SCALING_3D_MODE_BILINEAR)

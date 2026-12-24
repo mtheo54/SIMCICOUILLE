@@ -6,7 +6,7 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 ## Façon de travailler (demandes du créateur, toujours valables)
 - Répondre en français, simplement. Avancer étape par étape, montrer le résultat (images, vidéos) et faire valider avant de passer à la suite. En cas de doute, demander.
 - Donner un avis honnête, dire ce qui n'a pas été vérifié.
-- Travailler sur la branche `claude/bold-cori-v1a1lp` (branche par défaut), commit et push après chaque morceau. **Faire `git pull` avant de commencer** : deux sessions ne doivent pas modifier les mêmes fichiers en même temps.
+- Travailler sur la branche `claude/bold-cori-v1a1lp` (branche par défaut), commit et push après chaque morceau. Quand un travail est fini et contrôlé, **publier aussi la version pour ses amis** (étiquette `v0.1.N`, demandé le 24/12/2026), sans redemander. **Faire `git pull` avant de commencer** : deux sessions ne doivent pas modifier les mêmes fichiers en même temps.
 - **Dépôt public** : aucun secret, aucune clé, aucune donnée personnelle ; seulement des ressources redistribuables (CC0, MIT, Apache, OFL). Les sons Cymatics ne se versent pas : `godot/tools/import_cymatics.py` les copie depuis le pack du créateur, le jeu marche sans.
 - S'inspirer d'un genre, jamais recopier un jeu, un personnage ou un style d'artiste précis.
 
