@@ -32,22 +32,31 @@ static var _ev_actions := {}
 static var _gachettes := {}
 
 
+## Une touche se garde par sa place, sauf M, « carte » : on la cherche à la lettre. Sur un clavier français, la place du M américain est « , ».
+static func defaut(a: Array) -> int:
+	if a[0] == "carte":
+		for k in [KEY_M, KEY_SEMICOLON, KEY_COMMA, KEY_APOSTROPHE]:
+			if DisplayServer.keyboard_get_keycode_from_physical(k) == KEY_M:
+				return k
+	return a[2]
+
+
 static func remettre() -> void:
 	for a in ACTIONS:
-		_t[a[0]] = a[2]
+		_t[a[0]] = defaut(a)
 		_m[a[0]] = a[3]
 
 
 static func charger(cf: ConfigFile) -> void:
 	remettre()
 	for a in ACTIONS:
-		_t[a[0]] = int(cf.get_value("touches", a[0], a[2]))
+		_t[a[0]] = int(cf.get_value("touches", a[0], defaut(a)))
 		_m[a[0]] = int(cf.get_value("manette", a[0], a[3]))
 
 
 static func sauver(cf: ConfigFile) -> void:
 	for a in ACTIONS:
-		if _t.get(a[0], a[2]) != a[2]:
+		if _t.get(a[0], defaut(a)) != defaut(a):
 			cf.set_value("touches", a[0], _t[a[0]])
 		if _m.get(a[0], a[3]) != a[3]:
 			cf.set_value("manette", a[0], _m[a[0]])

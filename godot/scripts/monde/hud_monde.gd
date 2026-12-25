@@ -16,6 +16,9 @@ var monde: Node
 var combat: Combat
 var heros: Heros
 var carte_ouverte := false
+var curseur := Vector2.ZERO              # sur la carte ouverte (souris, ou stick droit)
+var _cadre_carte := Rect2()              # où la carte est dessinée, et le monde qu'elle couvre
+var _monde_carte := Rect2()
 var _gras: Font
 var _fin: Font
 var _t := 0.0
@@ -174,6 +177,7 @@ func _draw() -> void:
 			_carte_dessous(vp)
 		else:
 			_carte(vp)
+		_curseur_carte(vp)
 		return
 	_habitants(vp)
 	_monstres(vp)
@@ -187,12 +191,14 @@ func _draw() -> void:
 	else:
 		if Qualite.o.boussole:
 			_boussole(vp)
+		_radar_haut(vp)
 		_lieu(vp)
 	_epreuve(vp)
 	_trame(vp)
 	_quete(vp)
 	_tournee(vp)
 	_mission(vp)
+	_point(vp)
 	_skate(vp)
 
 
@@ -766,7 +772,7 @@ func _trame(vp: Vector2) -> void:
 	var d := v.distance_to(heros.global_position)
 	var haut := v + Vector3.UP * 3.4
 	if d < 9.0 or cam.is_position_behind(haut):
-		return                                 # derrière soi : c'est le fil et la boussole qui le disent
+		return                                 # derrière soi : c'est la boussole qui le dit
 	var p := (cam.unproject_position(haut) / _ech).clamp(Vector2(70, 130), vp - Vector2(70, 220))
 	_losange(p, 20, NOIR)
 	_losange(p, 15.5, Trame.OR)
@@ -791,19 +797,107 @@ func _boussole_trame(c: Vector2, demi: float, h: Vector3) -> void:
 		_noeud(p, 6.5, NOIR)
 
 
+## La balise posée par le joueur : à l'écran, avec sa distance
+func _point(vp: Vector2) -> void:
+	var v: Vector3 = monde.trame.fil.point()
+	var cam := get_viewport().get_camera_3d()
+	if v == Vector3.INF or cam == null or heros.face_boss or Arene.dedans:
+		return
+	var haut := v + Vector3.UP * 3.0
+	var p: Vector2
+	if cam.is_position_behind(haut):
+		p = Vector2(vp.x - 70.0 if cam.global_basis.x.dot(haut - cam.global_position) >= 0.0 else 70.0, vp.y * 0.5)
+	else:
+		p = (cam.unproject_position(haut) / _ech).clamp(Vector2(70, 130), vp - Vector2(70, 220))
+	_goutte(p, 1.0)
+	Decoupe.etiquette(self, p + Vector2(0, 40), "%d M" % roundi(v.distance_to(heros.global_position)), 19, NOIR, Balises.POINT, 0.5, 335, 0)
+
+
+## Le repère du joueur : une goutte, la pointe là où il est
+func _goutte(p: Vector2, k: float) -> void:
+	for x in [[17.0, NOIR], [12.0, Balises.POINT]]:
+		var r: float = float(x[0]) * k
+		draw_circle(p + Vector2(0, -r * 1.1), r * 0.8, x[1])
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.7, -r * 0.75), p + Vector2(r * 0.7, -r * 0.75), p + Vector2(0, r * 0.55)]), x[1])
+	draw_circle(p + Vector2(0, -13.0 * k), 4.5 * k, NOIR)
+
+
+## Clic (ou A) sur la carte ouverte : la balise se pose là, ou s'enlève
+func poser_point() -> void:
+	if not _cadre_carte.has_point(curseur):
+		return
+	var u := (curseur - _cadre_carte.position) / _cadre_carte.size
+	var p := _monde_carte.position + u * _monde_carte.size
+	if monde.en_bas:
+		var g: Vector3 = monde.envers.to_global(Vector3(p.x, 0, p.y))
+		p = Vector2(g.x, g.z)
+	monde.trame.fil.poser(p, 16.0 * _monde_carte.size.x / _cadre_carte.size.x)
+
+
+func _curseur_carte(vp: Vector2) -> void:
+	var st := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)) + Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	if st.length() > 0.2:
+		curseur += st.limit_length(1.0) * 620.0 * get_process_delta_time()
+	curseur = curseur.clamp(Vector2.ZERO, vp)
+	var v: Vector3 = monde.trame.fil.point()
+	if v != Vector3.INF:
+		var l: Vector3 = monde.envers.to_local(v) if monde.en_bas else v
+		_goutte(_cadre_carte.position + (Vector2(l.x, l.z) - _monde_carte.position) / _monde_carte.size * _cadre_carte.size, 1.0 + 0.08 * sin(_t * 4.0))
+	for x in [[7.0, NOIR], [3.0, BLANC]]:
+		for d in [Vector2.RIGHT, Vector2.UP]:
+			draw_line(curseur - d * 15.0, curseur - d * 5.0, x[1], x[0])
+			draw_line(curseur + d * 5.0, curseur + d * 15.0, x[1], x[0])
+	Decoupe.etiquette(self, Vector2(vp.x * 0.5, _cadre_carte.end.y + 62), "%s : POSER UNE BALISE" % ("A" if Touches.manette else "CLIC"), 21, NOIR, Balises.POINT, 0.5, 84, 0)
+
+
+## En haut aussi, une petite carte autour du héros, avec la touche de la grande
+func _radar_haut(vp: Vector2) -> void:
+	if Arene.dedans or heros.face_boss or monde.carte.texture == null:
+		return
+	var c := 176.0
+	var r := Rect2(vp.x - 40.0 - c, 62.0, c, c)
+	var g := r.grow(7)
+	Decoupe.piece(self, Decoupe.froisser(PackedVector2Array([g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)]), 74, 4.0, 0), NOIR, BLANC, 3.0, OR, Vector2(4, 4))
+	var h := heros.global_position
+	var vue := 300.0
+	var o := Vector2(h.x, h.z)
+	var n := float(monde.carte.texture.get_width())
+	draw_texture_rect_region(monde.carte.texture, r, Rect2((o / GenMonde.TAILLE + Vector2(0.5, 0.5) - Vector2.ONE * vue * 0.5 / GenMonde.TAILLE) * n, Vector2.ONE * vue / GenMonde.TAILLE * n))
+	var sur := func(p: Vector3) -> Vector2:
+		return r.get_center() + ((Vector2(p.x, p.z) - o) / vue * c).clamp(Vector2.ONE * -(c * 0.5 - 9.0), Vector2.ONE * (c * 0.5 - 9.0))
+	for id in monde.repaires.lieux:
+		if (monde.repaires.lieux[id] as Vector3).distance_to(h) < 260.0:
+			_crane(sur.call(monde.repaires.lieux[id]), 7.0, Boss.FICHES[id].couleur if monde.repaires.present(id) else Color(0.6, 0.6, 0.62))
+	for x: Habitant in monde.habitants.gens.values():
+		if not x.bas and monde.habitants.signe(x.id) != "" and x.global_position.distance_to(h) < vue * 0.6:
+			draw_circle(sur.call(x.global_position), 6.0, NOIR)
+			draw_circle(sur.call(x.global_position), 4.0, OR)
+	for ami in Reseau.compagnons.values():
+		if ami.visible:
+			draw_circle(sur.call(ami.global_position), 7.0, NOIR)
+			draw_circle(sur.call(ami.global_position), 5.0, ami.couleur)
+	_reperes_buts(sur, false, 0.6)
+	_fleche_moi(r.get_center(), 0.7)
+	Decoupe.etiquette(self, Vector2(vp.x - 40, r.end.y + 34), "%s : CARTE" % Touches.nom("carte"), 19, NOIR, OR, 1.0, 151, 0)
+
+
+## Les buts du moment sur une carte : histoire, mission, balise du joueur
+func _reperes_buts(sur: Callable, bas: bool, k: float) -> void:
+	var l: Dictionary = monde.trame.fil.montrees()
+	for x in l:
+		var p: Vector2 = sur.call(monde.envers.to_local(l[x]) if bas else l[x])
+		if x == "point":
+			_goutte(p, k * 0.9)
+		else:
+			_losange(p, 14.0 * k, NOIR)
+			_losange(p, 10.0 * k, {"histoire": Trame.OR, "mission": Missions.OR, "service": Tournee.BLEU}[x])
+
+
 func _but_trame(sur: Callable, bas: bool) -> void:
 	var v: Vector3 = monde.trame.cible()
 	if v == Vector3.INF:
 		return
 	var p: Vector2 = sur.call(monde.envers.to_local(v) if bas else v)
-	# le chemin que suit le fil, puis son nœud
-	var l: PackedVector3Array = monde.trame.fil.chemin
-	var pts := PackedVector2Array()
-	for i in range(monde.trame.fil._ici, l.size(), 5):
-		pts.append(sur.call(monde.envers.to_local(l[i]) if bas else l[i]))
-	if pts.size() > 1:
-		draw_polyline(pts, NOIR, 6.0, true)
-		draw_polyline(pts, Trame.OR, 3.0, true)
 	var b := sin(_t * 4.0) * 2.0
 	_losange(p, 18.0 + b, NOIR)
 	_losange(p, 14.0 + b, Trame.OR)
@@ -976,6 +1070,7 @@ func _envers(vp: Vector2) -> void:
 	_radar(vp, e)
 	Decoupe.etiquette(self, Vector2(vp.x - 40, vp.y * 0.2 + 226), Plan.LIEUX[e.quartier][1], 19, NOIR, BLANC, 1.0, 150, 0)
 	Decoupe.etiquette(self, Vector2(vp.x - 40, vp.y * 0.2 + 258), "-%d M     ÉCLATS %d/%d" % [int(1500.0 + e.profondeur), e.pris.size(), e.total_eclats()], 19, BLANC, NOIR, 1.0, 146, 0)
+	Decoupe.etiquette(self, Vector2(vp.x - 40, vp.y * 0.2 + 290), "%s : CARTE" % Touches.nom("carte"), 19, NOIR, OR, 1.0, 151, 0)
 	_route(vp, e.route)
 	if e.phase == "course" and heros.skate.sur and not e.route.en_route:
 		draw_set_transform(Vector2(vp.x * 0.5, 80), -0.03)
@@ -1014,6 +1109,7 @@ func _radar(vp: Vector2, e: Envers) -> void:
 		var q := (Vector2(p.x, p.z) - o) / vue * c
 		return r.get_center() + q.clamp(Vector2.ONE * -(c * 0.5 - 9.0), Vector2.ONE * (c * 0.5 - 9.0))
 	_reperes(e, sur, 0.72)
+	_reperes_buts(sur, true, 0.7)
 	_fleche_moi(r.get_center(), 0.72)
 
 
@@ -1058,6 +1154,8 @@ func _carte_dessous(vp: Vector2) -> void:
 	var g := r.grow(16)
 	Decoupe.piece(self, Decoupe.froisser(PackedVector2Array([g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)]), 73, 9.0, _pas), NOIR, BLANC, 6.0, BLEU_SK, Vector2(14, 14))
 	draw_texture_rect(plan_dessous(), r, false)
+	_cadre_carte = r
+	_monde_carte = Rect2(Plan.COIN, Vector2(2000.0, 1860.0))
 	draw_set_transform(r.position + Vector2(-34, 44), -0.09)
 	Decoupe.etiquette(self, Vector2.ZERO, "SAKASA", 64, NOIR, BLANC, 0.0, 75, _pas, VIOLET_SK)
 	_droit()
@@ -1217,6 +1315,8 @@ func _carte(vp: Vector2) -> void:
 	var g := r.grow(16)
 	Decoupe.piece(self, Decoupe.froisser(PackedVector2Array([g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)]), 73, 9.0, _pas), NOIR, BLANC, 6.0, OR, Vector2(14, 14))
 	draw_texture_rect(monde.carte.texture, r, false)
+	_cadre_carte = r
+	_monde_carte = Rect2(Vector2.ONE * -GenMonde.TAILLE * 0.5, Vector2.ONE * GenMonde.TAILLE)
 	draw_set_transform(r.position + Vector2(-34, 44), -0.09)
 	Decoupe.etiquette(self, Vector2.ZERO, "CARTE", 64, NOIR, BLANC, 0.0, 75, _pas, OR)
 	_droit()

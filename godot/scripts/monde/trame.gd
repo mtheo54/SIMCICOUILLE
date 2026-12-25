@@ -1,6 +1,6 @@
 class_name Trame
 extends Node3D
-## L'histoire principale : un chapitre après l'autre, du marché jusqu'au Réveil. Le fil d'or (FilOr) mène toujours au chapitre en cours.
+## L'histoire principale : un chapitre après l'autre, du marché jusqu'au Réveil. Le fil d'or, tendu dans le ciel (Balises), montre toujours le chapitre en cours.
 ## On peut aller partout, dans n'importe quel ordre ; mais c'est lui qui conduit à la fin. Chacun suit son propre fil : à plusieurs,
 ## l'avancée est gardée avec le héros. Un boss déjà battu compte ; un boss dont ce monde n'a pas la région est passé.
 ## genres : parler (qui), boss (id), descendre, lit, reveil, fin
@@ -52,7 +52,7 @@ const YEUX := 1.45                       # hauteur des yeux du héros debout
 var monde: Node
 var n := 0
 var fin := ""                            # la fin choisie : eteindre, rester, ou la vraie
-var fil: FilOr
+var fil: Balises
 var _t := 0.0
 var _lit: Node3D
 var _lit_ou := Vector3.INF
@@ -76,7 +76,7 @@ func preparer_partie(m: Node, d: Dictionary) -> void:
 	for x in d.get("vus", []):
 		vus[String(x)] = true
 	m.combat.trame = self
-	fil = FilOr.new()
+	fil = Balises.new()
 	fil.monde = m
 	add_child(fil)
 	cadran = Cadran.new()

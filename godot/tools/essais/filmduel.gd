@@ -30,13 +30,11 @@ func scenario():
 	part = OS.get_environment("PART") + OS.get_environment("PRISE") + ("_" + OS.get_environment("BOSS") if OS.has_environment("BOSS") else ""); monter(); c.invincible = true; seed(3)
 	match OS.get_environment("PART"):
 		"fil":
-			var t = m.trame; t.n = 2; await att(0.4); var a = 0.0
-			while a < 25.0 and (t.fil._tache >= 0 or t.fil.chemin.is_empty()): await att(0.1); a += 0.1
-			var l = t.fil.chemin; var i = 14; h.global_position = l[i] + Vector3.UP * 0.4; var d = l[i + 6] - l[i]; h.yaw_cam = atan2(-d.x, -d.z); await att(1.0)
+			var t = m.trame; t.n = 2; await att(0.4)
+			var q = t.cible(); var d = (q - h.global_position).slide(Vector3.UP).normalized(); h.yaw_cam = atan2(-d.x, -d.z); await att(1.0)
 			for k in 260:
 				await get_tree().process_frame
-				while i < l.size() - 8 and Vector2(l[i].x - h.global_position.x, l[i].z - h.global_position.z).length() < 5.0: i += 1
-				var w = (l[i] - h.global_position).slide(Vector3.UP); h.yaw_cam = lerp_angle(h.yaw_cam, atan2(-w.x, -w.z), 0.09); h.pitch_cam = -0.16; h.force_entree = Vector2(0, 1); await image()
+				var w = (q - h.global_position).slide(Vector3.UP); h.yaw_cam = lerp_angle(h.yaw_cam, atan2(-w.x, -w.z), 0.09); h.pitch_cam = -0.16; h.force_entree = Vector2(0, 1); await image()
 		"armes":
 			m.repaires.process_mode = 4; Monstre.aveugle = true
 			for x in [["athlete", "combattant"], ["samourai", "combattant"]]:

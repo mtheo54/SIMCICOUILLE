@@ -361,7 +361,7 @@ func _scenes() -> void:
 	h.global_position = Vector3(2.6, m.gen.hauteur(2.6, 20.6) + 1.0, 20.6)
 	await att(2.6)
 	await photo("tableau")
-	m.interface.carte_ouverte = true
+	m.ouvrir_carte(true)
 	await att(0.3)
 	await photo("carte")
 

@@ -185,7 +185,7 @@ func _remplir() -> void:
 			_oui("Montrer la zone des sorts", "apercu", "Dessine au sol l'endroit où le sort va tomber.")
 			_titre("INTERFACE")
 			_oui("Boussole", "boussole", "La bande des points cardinaux, en haut de l'écran.")
-			_oui("Fil d'or", "fil_or", "La traînée jaune qui mène à la suite de l'histoire.")
+			_oui("Balise de l'histoire", "fil_or", "Le grand trait doré dans le ciel, là où l'histoire continue.")
 			_oui("Images par seconde", "afficher_ips", "Affiche la fluidité en haut à droite.")
 		5:
 			_titre("LECTURE")

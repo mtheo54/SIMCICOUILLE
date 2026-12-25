@@ -249,7 +249,7 @@ func _input(e: InputEvent) -> void:
 			return                     # la page Progression se ferme elle-même
 		if not visible:
 			if monde and monde.interface and monde.interface.carte_ouverte:
-				monde.interface.carte_ouverte = false
+				monde.ouvrir_carte(false)
 			else:
 				ouvrir()
 		elif _reglages.visible:
@@ -292,7 +292,7 @@ func _ouvrir_journal() -> void:
 func _ouvrir_carte() -> void:
 	fermer()
 	if monde and not monde.libre:
-		monde.interface.carte_ouverte = true
+		monde.ouvrir_carte(true)
 
 
 func _accueil() -> void:

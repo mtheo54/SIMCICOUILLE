@@ -890,7 +890,7 @@ func basculer_dessous(oui: bool) -> void:
 		n.visible = not oui
 		n.process_mode = Node.PROCESS_MODE_DISABLED if oui else Node.PROCESS_MODE_INHERIT
 	_we.environment = envers.env if oui else _env
-	interface.carte_ouverte = false
+	ouvrir_carte(false)
 	appliquer_qualite()
 	Reseau.zone(1 if oui else 0)
 
@@ -1527,9 +1527,32 @@ func debloquer_grappin() -> void:
 
 ## La manette ferme la carte avec le bouton « retour », sans que le héros parte en glissade
 func _input(e: InputEvent) -> void:
-	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B and interface and interface.carte_ouverte:
-		interface.carte_ouverte = false
+	if interface == null or not interface.carte_ouverte:
+		return
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B:
+		ouvrir_carte(false)
 		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_A:
+		if e.pressed and (e is InputEventJoypadButton or e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]):
+			interface.poser_point()
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseMotion:
+		interface.curseur = interface.get_local_mouse_position() / interface._ech
+
+
+## La carte se consulte à l'arrêt : le curseur y pose une balise que l'on verra de loin
+func ouvrir_carte(oui: bool) -> void:
+	if interface.carte_ouverte == oui:
+		return
+	interface.carte_ouverte = oui
+	heros.actif = not oui
+	if oui:
+		combat.relacher()
+		interface.curseur = interface.get_viewport_rect().size * 0.5 / interface._ech
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if Touches.manette else Input.MOUSE_MODE_CONFINED_HIDDEN
+		Input.warp_mouse(get_viewport().get_visible_rect().size * 0.5)
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func ecran_ouvert() -> bool:
@@ -1563,7 +1586,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if libre:
 			carte.visible = not carte.visible
 		else:
-			interface.carte_ouverte = not interface.carte_ouverte
+			ouvrir_carte(not interface.carte_ouverte)
 	elif not libre and Touches.appui(e, "forge"):
 		combat.relacher()
 		forge.ouvrir()
