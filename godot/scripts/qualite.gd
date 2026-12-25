@@ -28,6 +28,7 @@ const VALEURS := {
 	"animaux": [18, 32, 55, 80],
 	"monstres": [9, 13, 18, 26],
 	"nuees": [3, 5, 7, 10],
+	"foule": [6, 10, 14, 20],                   # gens dans les rues de la ville du dessous
 	"brouillard": [0.0017, 0.0012, 0.0008, 0.0005],
 	"lod_maillages": [4.0, 2.5, 1.5, 0.75],     # seuil de simplification automatique des maillages (pixels)
 	"lointain": [900.0, 1400.0, 2200.0, 3000.0], # distance de vue de la caméra
@@ -56,7 +57,7 @@ const GROUPE_DE := {
 	"herbe_rayon": "herbe", "herbe_densite": "herbe", "portee_arbres": "vegetation", "lod_arbres": "vegetation", "arbres_complets": "vegetation", "portee_sous_bois": "vegetation",
 	"lod_terrain": "terrain", "lod_maillages": "terrain", "lointain": "terrain", "details_sol": "sol", "sol_rayon": "sol", "sol_maille": "sol",
 	"ombres": "ombres", "ombres_taille": "ombres", "ssao": "occlusion", "contour": "contour", "halo": "halo", "flou_lointain": "flou", "nuages": "nuages",
-	"brouillard": "brouillard", "animaux": "vie", "monstres": "vie", "nuees": "vie",
+	"brouillard": "brouillard", "animaux": "vie", "monstres": "vie", "nuees": "vie", "foule": "vie",
 }
 const ANTICRENELAGE := ["Selon le niveau", "Aucun", "FXAA", "SMAA", "MSAA 2×", "MSAA 4×", "MSAA 8×", "TAA"]
 const METHODES := ["auto", "natif", "fsr1", "fsr2", "metalfx", "fsr4"]

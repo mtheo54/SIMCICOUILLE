@@ -83,7 +83,7 @@ func scenario() -> void:
 
 
 func _haut() -> void:
-	dit(g.gens.size() == 9 and g.passants.size() == 8, "%d habitants et %d passants en haut" % [g.gens.size(), g.passants.size()])
+	dit(g.gens.size() == 9 and g.passants.size() >= 40, "%d habitants et %d passants en haut" % [g.gens.size(), g.passants.size()])
 	var mal = []
 	for id in g.gens:
 		var p: Vector3 = g.gens[id].global_position

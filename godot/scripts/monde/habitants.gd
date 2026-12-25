@@ -12,6 +12,7 @@ var passants: Array[Habitant] = []
 var proche: Habitant                     # celui à qui l'on peut parler maintenant
 var _n := 0
 var _bas_pret := false
+var foule: Foule                         # les gens ordinaires de la ville du dessous
 var _dit := {}                           # id → numéro du dernier salut
 
 
@@ -24,6 +25,7 @@ func preparer(m: Node) -> void:
 	proche = null
 	_n = 0
 	_bas_pret = false
+	foule = null
 
 
 ## Les postes du village ; il faut que les murs soient connus du moteur physique, donc quelques images après la construction
@@ -67,6 +69,7 @@ func _installer() -> void:
 		var p: Vector2 = (h.trajet[0] as Vector2).lerp(h.trajet[1], rng.randf())
 		h.global_position = Vector3(p.x, gen.hauteur(p.x, p.y), p.y)
 		passants.append(h)
+	Figurants.installer(self, gen)
 
 
 ## L'endroit libre le plus proche du poste voulu (ni mur, ni étal, ni arbre)
@@ -113,6 +116,10 @@ func _installer_bas() -> void:
 		h.reve_rendu = f.has("reve") and missions.reves.has(f.reve)
 		h.solide()
 		gens[id] = h
+	foule = Foule.new()
+	foule.hab = self
+	add_child(foule)
+	foule.peupler(int(Qualite.v("foule")))
 
 
 func _place_bas(e: Envers, zone: int, pris: Array[Vector3], rng: RandomNumberGenerator, cabine: bool) -> Vector3:
@@ -175,13 +182,19 @@ func _process(dt: float) -> void:
 	proche = null
 	var mieux := PORTEE
 	var dedans: bool = monde.en_bas
+	if foule:
+		foule.vivre(dt)
 	for x: Habitant in gens.values() + passants:
-		if x.bas != dedans:
+		if x.bas != dedans or (foule and x.fiche.has("citadin") and not foule.la(x)):
 			x.visible = false
 			continue
 		var d := x.global_position.distance_to(h.global_position)
 		x.vivre(dt, h, d)
-		if d < mieux and h.au_sol and not h.skate.sur and (x.bulle_t <= 0.0):
+		if d >= PORTEE or not h.au_sol or h.skate.sur or x.bulle_t > 0.0:
+			continue
+		if x.fiche.nom != "":                 # quelqu'un qui a des choses à dire passe avant un simple passant
+			d -= PORTEE
+		if d < mieux:
 			mieux = d
 			proche = x
 
@@ -197,7 +210,8 @@ func agir() -> bool:
 		return false
 	monde.combat.relacher()
 	if proche.fiche.nom == "":
-		proche.dire(Paroles.PASSANTS[randi() % Paroles.PASSANTS.size()])
+		var mots: Array = proche.fiche.get("mots", Paroles.PASSANTS)
+		proche.dire(mots[randi() % mots.size()])
 		ThemeOnirique.son(monde.interface, float(proche.fiche.voix), 0.12)
 		return true
 	parler(proche)

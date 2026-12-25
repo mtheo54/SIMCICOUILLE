@@ -239,5 +239,112 @@ def passant():       # un villageois sans histoire
         lp_bloc("gilet_d", (-0.12, -0.2, 1.1), (0.12, 0.06, 0.3), "p_brun")
 
 
-VARIANTES = {f.__name__: f for f in (maud, anselme, isaure, odilon, zelie, berthe, pip, colin, ysolde, passante, passant)}
+def chapeau(bord, ruban=None, large=0.33):
+    with Os("tete"):
+        lp_cone("bord", (0, 0.01, 1.6), (0, 0.01, 1.63), large, bord, n=12, r2=large - 0.02)
+        lp_cone("calotte", (0, 0.01, 1.62), (0, 0.02, 1.77), 0.19, bord, n=10, r2=0.15)
+        if ruban:
+            lp_cone("ruban", (0, 0.01, 1.63), (0, 0.01, 1.67), 0.195, ruban, n=10, r2=0.19)
+
+
+def cuissardes():    # bottes de pêche, jusqu'à mi-cuisse
+    for s, c in ((1, "g"), (-1, "d")):
+        with Os("cuisse_" + c):
+            lp_cone("revers", (s * 0.105, 0, 0.6), (s * 0.108, 0, 0.5), 0.1, "p_mousse", n=6, r2=0.085)
+        with Os("jambe_" + c):
+            lp_cone("botte", (s * 0.11, 0, 0.47), (s * 0.11, 0.01, 0.1), 0.082, "p_mousse", n=6, r2=0.078)
+
+
+def pecheur():       # au bord de l'eau : chapeau mou piqué de mouches, gilet à poches, cuissardes
+    corps("p_ardoise", "p_brun_f", "p_mousse", "p_gris")
+    sans(["meche", "echarpe", "frange"])
+    col("p_ardoise")
+    cuissardes()
+    chapeau("p_mousse", "p_brun_f", 0.3)
+    with Os("tete"):
+        lp_cone("barbe", (0, -0.13, 1.42), (0, -0.17, 1.24), 0.13, "p_gris", n=6)
+        for k, m in enumerate(("p_rouge", "lp_jaune", "p_ciel")):
+            lp_cone("mouche", (-0.12 + k * 0.1, -0.17, 1.66), (-0.13 + k * 0.1, -0.21, 1.72), 0.018, m, n=3)
+    with Os("torse"):
+        for s in (-1, 1):
+            lp_bloc("gilet", (s * 0.125, -0.195, 1.1), (0.13, 0.07, 0.32), "p_paille")
+            lp_bloc("poche", (s * 0.13, -0.235, 1.02), (0.09, 0.03, 0.09), "p_moutarde")
+            lp_bloc("poche_h", (s * 0.13, -0.235, 1.17), (0.08, 0.03, 0.07), "p_moutarde")
+
+
+def pecheuse():      # foulard noué, grosse vareuse, cuissardes
+    corps("p_ciel", "p_marine", "p_mousse", "h_roux")
+    sans(["meche", "echarpe", "frange"])
+    col("p_marine")
+    cuissardes()
+    with Os("torse"):
+        lp_cone("vareuse", (0, 0, 0.9), (0, 0, 1.2), 0.245, "p_ciel", n=8, r2=0.235)
+        for k in range(3):
+            lp_cone("raie", (0, 0, 0.96 + k * 0.09), (0, 0, 0.985 + k * 0.09), 0.247, "p_creme", n=8, r2=0.245)
+    with Os("tete"):
+        lp_boule("foulard", (0, 0.03, 1.58), 0.215, "p_rouge", sx=1.07, sy=1.05, sz=0.62, sub=1)
+        lp_cone("noeud", (0, 0.2, 1.48), (0, 0.32, 1.36), 0.06, "p_rouge", n=4)
+        lp_boule("tresse", (0.14, 0.12, 1.33), 0.055, "h_roux", sz=2.4, sub=1)
+
+
+def paysan():        # salopette, chapeau de paille, foulard au cou
+    corps("p_creme", "p_marine", "p_cuir", "p_brun_f")
+    sans(["echarpe", "frange"])
+    col("p_rouge")
+    chapeau("p_paille", "p_brun", 0.36)
+    moustache("p_brun_f")
+    with Os("torse"):
+        lp_bloc("bavette", (0, -0.21, 1.06), (0.26, 0.06, 0.24), "p_marine")
+        for s in (-1, 1):
+            lp_bloc("bretelle", (s * 0.11, -0.19, 1.22), (0.05, 0.06, 0.14), "p_marine")
+
+
+def paysanne():      # jupe retroussée, chapeau de paille, tablier vert
+    corps("p_rose", "p_brun", "h_bottes", "p_paille")
+    sans(["echarpe", "meche"])
+    jupe("p_mousse", 0.4, "p_foret")
+    tablier("p_creme", -0.255, -0.2)
+    col("p_creme")
+    chapeau("p_paille", "p_rose", 0.37)
+    with Os("tete"):
+        for s in (-1, 1):
+            lp_boule("natte", (s * 0.17, 0.03, 1.32), 0.05, "p_paille", sz=2.2, sub=1)
+
+
+def marchande():     # châle, robe prune, panier au bras
+    corps("p_prune", "p_brun", "p_cuir", "p_noir")
+    sans(["echarpe", "meche"])
+    jupe("p_prune", 0.24, "p_moutarde")
+    col("p_moutarde")
+    with Os("torse"):
+        lp_cone("chale", (0, 0, 1.08), (0, 0, 1.29), 0.29, "p_moutarde", n=8, r2=0.15)
+    with Os("tete"):
+        lp_boule("chignon", (0, 0.17, 1.62), 0.1, "p_noir", sub=1)
+        for s in (-1, 1):
+            lp_boule("boucle", (s * 0.21, -0.02, 1.4), 0.022, "h_or", sub=1)
+
+
+def vieil():         # voûté de rien du tout, gilet gris, béret, canne dans l'autre main
+    corps("p_gris", "p_ardoise", "p_cuir", "lp_blanc")
+    sans(["echarpe", "meche", "frange"])
+    col("p_ardoise")
+    ventre("p_gris", 0.2)
+    moustache("lp_blanc")
+    with Os("tete"):
+        lp_boule("beret", (0.03, 0.02, 1.62), 0.23, "p_noir", sz=0.32, sub=1)
+        lp_cone("tige", (0.03, 0.02, 1.68), (0.03, 0.02, 1.73), 0.015, "p_noir", n=4)
+
+
+def fillette():      # deux couettes, robe jaune
+    corps("lp_jaune", "p_creme", "p_rouge", "h_cheveux")
+    sans(["echarpe", "meche"])
+    jupe("lp_jaune", 0.42, "p_creme")
+    col("p_creme")
+    with Os("tete"):
+        for s in (-1, 1):
+            lp_boule("couette", (s * 0.25, 0.04, 1.5), 0.085, "h_cheveux", sz=1.5, sub=1)
+            lp_boule("ruban", (s * 0.2, 0.03, 1.57), 0.035, "p_rouge", sub=1)
+
+
+VARIANTES = {f.__name__: f for f in (maud, anselme, isaure, odilon, zelie, berthe, pip, colin, ysolde, passante, passant, pecheur, pecheuse, paysan, paysanne, marchande, vieil, fillette)}
 exec(compile("os.makedirs(OUT, exist_ok=True)" + open(os.path.join(_ici, "make_heros.py"), encoding="utf-8").read().split("os.makedirs(OUT, exist_ok=True)")[1], "make_heros.py", "exec"))

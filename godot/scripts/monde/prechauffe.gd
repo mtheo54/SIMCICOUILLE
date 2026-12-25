@@ -64,6 +64,10 @@ func jouer(m: Node) -> void:
 		await _image()
 	m.habitants._bas_pret = true
 	m.habitants._installer_bas()
+	for k in 4:                            # les gens ordinaires, elles et eux, dans leurs habits
+		var gens := Citadin.new()
+		m.add_child(gens)
+		await _montrer(gens.monter(k * 7 + 40, {"sex": "f" if k % 2 else "m", "hair": ["hair_simpleparted", "hair_long", "hair_buzzed", "hair_buns"][k], "beard": k == 2}))
 	_etape("ville vue")
 	voile.mot = "LES CRÉATURES SE RÉVEILLENT"
 	cam.rotation = Vector3.ZERO

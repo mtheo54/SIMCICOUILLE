@@ -49,6 +49,13 @@ func scenario():
 				var p2 = null
 				for x in m.envers.cite.places: if Cite.zone(x[0].x, x[0].z) == z: p2 = x[0]; break
 				if p2 != null: quoi("quartier %d" % z); h.global_position = m.envers.to_global(p2) + Vector3.UP; h.velocity = Vector3.ZERO; await marcher(2.5, z * 1.0)
+		"mines":
+			quoi("en haut"); await marcher(3.0, 0.0)
+			for id in m.mines.lieux:
+				quoi("devant " + id); h.global_position = m.mines.seuil(id) + Vector3.UP; h.velocity = Vector3.ZERO; await att(2.5)
+				quoi("dans " + id); m.mines.descendre(id); await att(3.0); var a = Arene.dedans
+				for s in a.salles.size(): quoi("salle de " + id); h.global_position = a.en_monde(a.salles[s].p) + Vector3.UP; h.velocity = Vector3.ZERO; h.yaw_cam = s; await att(0.8)
+				quoi("sortie de " + id); a.sortir(); await att(3.0)
 		"arenes":
 			for b in OS.get_environment("BOSS").split(","):
 				quoi("entrée " + b); var a = await entrer(b); quoi("combat " + b); await combattre(a); await att(12.0); quoi("sortie " + b); a.sortir(); await att(3.0)
