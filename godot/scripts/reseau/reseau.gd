@@ -1,5 +1,5 @@
 extends Node
-## Jeu en ligne : on rejoint le monde de celui qui héberge (quatre joueurs au plus).
+## Jeu en ligne : on rejoint le monde de celui qui héberge (huit joueurs au plus).
 ##
 ## Le monde est entièrement fabriqué à partir de sa graine : l'hôte l'envoie, chacun construit le même chez lui.
 ## Chaque ordinateur fait vivre les mêmes monstres, mais un seul décide : le directeur de la zone (en haut, ou dans la ville du
@@ -10,10 +10,11 @@ extends Node
 ## Le transport est interchangeable : Steam (salon.gd) entre amis, ou une adresse IP. Rien ici ne dépend de Steam.
 ## Mode d'emploi : docs/PORTAGE_GODOT.md, « Jeu en ligne ».
 
-const VERSION := 4                        # à augmenter dès que les messages ou la génération du monde changent
+const VERSION := 5                        # à augmenter dès que les messages ou la génération du monde changent
 const PORT := 24555
-const PLACES := 4
-const COULEURS := [Color(1.0, 0.78, 0.25), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.6), Color(0.55, 1.0, 0.5)]
+const PLACES := 8
+const COULEURS := [Color(1.0, 0.78, 0.25), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.6), Color(0.55, 1.0, 0.5),
+	Color(0.75, 0.55, 1.0), Color(1.0, 0.55, 0.2), Color(0.3, 1.0, 0.85), Color(0.95, 0.95, 1.0)]
 ## Les seules décisions qu'un directeur peut faire rejouer aux autres
 const ORDRES := ["commencer_numero", "_agir", "_commencer", "_nouvelle", "_ordonner", "enrager"]
 const ACTES := ["incanter", "rate", "sort", "coup", "tirer", "salto", "talent", "art"]
@@ -29,13 +30,16 @@ var port := PORT
 var monde: Node
 var joueurs := {}                         # id -> {nom, classe, niveau, zone, teinte}
 var compagnons := {}                      # id -> Compagnon
-const ZONES := 6                          # en haut, ville du dessous, puis les quatre mines
-var directeurs := [0, 0, 0, 0, 0, 0]                  # zone -> id
+const ZONES := 7                          # en haut, ville du dessous, les quatre mines, puis la lice des duels
+const LICE := 6
+var directeurs := [0, 0, 0, 0, 0, 0, 0]                  # zone -> id
 var ma_zone := 0                          # 0 : en haut, 1 : ville du dessous, −1 : seul (face cachée)
 var en_menu := false                      # un écran est ouvert : en ligne le jeu ne se fige pas, le héros attend
 var sans_credit := false                  # un coup porté par un autre : ni expérience ni maîtrise pour nous
 var salon: Salon
 var course: CourseAmis                    # courses de skate, départ commun
+var clans: Clans                          # clans et camps (servent aussi quand on joue seul)
+var duel: Duel                            # combats entre joueurs
 var etat := ""                            # ce qui se passe, pour l'écran « En ligne »
 var _a_heberger := ""
 var _info := {}                           # l'invité : ce que l'hôte a envoyé de son monde
@@ -47,6 +51,7 @@ var _coups := {}                          # numéro -> [dégâts, impulsion, poi
 var _nouveaux: Array = []
 var _compteur := 0
 var _t_moi := 0.0
+var _tour_moi := 0
 var _t_etats := 0.0
 var _t_vise := 0.0
 var _t_fiche := 0.0
@@ -67,6 +72,12 @@ func _ready() -> void:
 	course = CourseAmis.new()
 	course.name = "Course"                  # les messages passent par ce nom : le même chez tous
 	add_child(course)
+	clans = Clans.new()
+	clans.name = "Clans"
+	add_child(clans)
+	duel = Duel.new()
+	duel.name = "Duel"
+	add_child(duel)
 
 
 func invite() -> bool:
@@ -107,7 +118,7 @@ func ouvert(p: MultiplayerPeer) -> void:
 	moi = 1
 	etat = ""
 	ma_zone = _zone_actuelle()
-	directeurs = [0, 0, 0, 0, 0, 0]
+	directeurs = [0, 0, 0, 0, 0, 0, 0]
 	joueurs = {1: _fiche_moi()}
 	_elire()
 	_recenser()
@@ -149,6 +160,7 @@ func quitter() -> void:
 	if not actif and etat == "":
 		return
 	course.fermer()
+	duel.fermer()
 	if hote:
 		salon.fermer()
 	elif actif:
@@ -239,7 +251,7 @@ func _bonjour(version: int, nom: String) -> void:
 	if monde:
 		monde.ecran.message("%s arrive…" % nom.left(24), COULEURS[1])
 	_bienvenue.rpc_id(id, {"graine": monde.gen.graine, "quetes": monde.quetes.etat(), "hote": _nom(),
-		"sanctuaires": monde.sanctuaires.map(func(s): return [s.etat, s.vague])})
+		"sanctuaires": monde.sanctuaires.map(func(s): return [s.etat, s.vague]), "camps": clans.camps.values()})
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -257,8 +269,9 @@ func _bienvenue(info: Dictionary) -> void:
 	_connexion = 0.0
 	_info = info
 	etat = ""
+	clans.recevoir_tout(info.get("camps", []))
 	ma_zone = 0
-	directeurs = [0, 0, 0, 0, 0, 0]
+	directeurs = [0, 0, 0, 0, 0, 0, 0]
 	monde = null
 	Partie.visiter(int(info.graine), info.quetes)
 	_voiler("Tu entres dans le monde de %s…" % String(info.hote).left(24))
@@ -271,6 +284,7 @@ func _bienvenue(info: Dictionary) -> void:
 ## Appelé par Monde une fois construit
 func monde_pret(m: Node) -> void:
 	monde = m
+	clans.monde_pret()
 	if _a_heberger != "":
 		var mode := _a_heberger
 		_a_heberger = ""
@@ -286,9 +300,9 @@ func monde_pret(m: Node) -> void:
 
 func monde_ferme(m: Node) -> void:
 	if monde == m:
-		monde = null
 		if actif:
 			quitter()
+		monde = null
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -297,8 +311,9 @@ func _pret(fiche: Dictionary) -> void:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	var prises := joueurs.values().map(func(j): return j.teinte)
-	fiche.teinte = [0, 1, 2, 3].filter(func(k): return not prises.has(k))[0]
+	fiche.teinte = range(PLACES).filter(func(k): return not prises.has(k))[0]
 	fiche.arme = arme_sure(fiche.get("arme", []))
+	fiche.clan = Clans.sur(fiche.get("clan", {}))
 	joueurs[id] = fiche
 	_elire()
 	if monde:
@@ -323,7 +338,7 @@ func _nom() -> String:
 
 
 func _fiche_moi() -> Dictionary:
-	var f := {"nom": _nom().left(24), "classe": "aventurier", "niveau": 1, "zone": ma_zone, "teinte": 0, "arme": []}
+	var f := {"nom": _nom().left(24), "classe": "aventurier", "niveau": 1, "zone": ma_zone, "teinte": 0, "arme": [], "clan": Clans.sur(clans.mien)}
 	if monde and is_instance_valid(monde):
 		f.classe = monde.heros.classe
 		f.niveau = monde.combat.niveau_heros()
@@ -411,13 +426,16 @@ func _appliquer_liste() -> void:
 		compagnons[id].fiche(joueurs[id])
 	if _attente and joueurs.has(moi) and joueurs[moi].zone == ma_zone:
 		_attente = false
-		if ma_zone >= 0 and directeurs[ma_zone] != moi:
+		if ma_zone == LICE:
+			pass                             # ni monstres ni directeur : chacun ne juge que ses propres coups
+		elif ma_zone >= 0 and directeurs[ma_zone] != moi:
 			# on arrive chez un directeur : nos monstres laissent la place aux siens
 			_balayer(ma_zone)
 			_demander_zone.rpc_id(directeurs[ma_zone], ma_zone)
 		else:
 			_recenser()
 	course.verifier()
+	duel.verifier()
 	change.emit()
 
 
@@ -427,7 +445,7 @@ func dirige_zone(z: int) -> bool:
 
 ## Est-ce nous qui décidons pour ce monstre ?
 func dirige(m: Node) -> bool:
-	return not actif or ma_zone < 0 or dirige_zone(_zone_de(m))
+	return m is Adversaire or not actif or ma_zone < 0 or dirige_zone(_zone_de(m))
 
 
 func _zone_de(m: Node) -> int:
@@ -768,10 +786,11 @@ func _physics_process(dt: float) -> void:
 		_t_moi = 0.05
 		if joueurs.size() > 1:
 			var d := Compagnon.emballer(monde.heros, monde.combat)
+			_tour_moi += 1
 			for id in joueurs:
-				if id != moi:
+				if id != moi and (joueurs[id].zone == ma_zone or _tour_moi % 10 == 0):      # à huit, inutile de tout dire à qui est ailleurs
 					_position.rpc_id(id, d)
-	if ma_zone < 0:
+	if ma_zone < 0 or ma_zone == LICE:
 		return
 	if _emet(ma_zone):
 		_diriger(dt)
@@ -907,28 +926,33 @@ func _position(d: Array) -> void:
 
 ## Changement de tenue ou de niveau
 func _ma_fiche() -> void:
+	if not actif or not joueurs.has(moi):
+		return
 	var f := _fiche_moi()
-	if f.classe == joueurs[moi].classe and f.niveau == joueurs[moi].niveau and f.arme == joueurs[moi].get("arme", []):
+	if f.classe == joueurs[moi].classe and f.niveau == joueurs[moi].niveau and f.arme == joueurs[moi].get("arme", []) and f.clan == joueurs[moi].get("clan", {}):
 		return
 	if hote:
 		joueurs[1].classe = f.classe
 		joueurs[1].niveau = f.niveau
 		joueurs[1].arme = f.arme
+		joueurs[1].clan = f.clan
 		_elire()
 	else:
 		joueurs[moi].classe = f.classe
 		joueurs[moi].niveau = f.niveau
 		joueurs[moi].arme = f.arme
-		_sa_fiche.rpc_id(1, f.classe, f.niveau, f.arme)
+		joueurs[moi].clan = f.clan
+		_sa_fiche.rpc_id(1, f.classe, f.niveau, f.arme, f.clan)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _sa_fiche(classe: String, niv: int, arme: Array) -> void:
+func _sa_fiche(classe: String, niv: int, arme: Array, clan: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if hote and joueurs.has(id) and classe in Heros.CLASSES:
 		joueurs[id].classe = classe
 		joueurs[id].niveau = niv
 		joueurs[id].arme = arme_sure(arme)
+		joueurs[id].clan = Clans.sur(clan)
 		_elire()
 
 

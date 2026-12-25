@@ -163,7 +163,7 @@ func _monter() -> void:
 		_armer_lumieres(ech)
 	for i in (N - 1) * 2:
 		var b := StaticBody3D.new()
-		b.collision_layer = 1 | COUCHE
+		b.collision_layer = 1 | COUCHE | DOS
 		b.collision_mask = 0
 		b.top_level = true
 		b.set_meta("relief", true)
@@ -799,6 +799,20 @@ func _anneau(i: int, s: float, suite: bool) -> Vector3:
 	return p - Vector3.UP * _r[i]
 
 
+const DOS := 1 << 12                     # son dos seul : en vol, on marche dessus sans buter sur les verrous
+
+## Quand il se tord, son dos remonte un peu sous les pieds : sans cela on s'y enfonce, et l'on ne peut plus avancer
+func _sur_la_peau(p: Vector3, h: Heros) -> Vector3:
+	if not h.is_on_floor():
+		return p
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 2.5, p + Vector3.DOWN * 0.6, DOS)
+	var x := get_world_3d().direct_space_state.intersect_ray(q)
+	if x.is_empty() or (x.normal as Vector3).y < 0.4:
+		return p
+	var y: float = (x.position as Vector3).y + 0.35 * (1.0 / (x.normal as Vector3).y - 1.0) + 0.02      # une capsule touche une pente par le côté
+	return Vector3(p.x, maxf(p.y, y), p.z)
+
+
 ## Tout ce qui est sur son dos avance avec lui
 func _transporter() -> void:
 	var h := joueur as Heros
@@ -806,11 +820,12 @@ func _transporter() -> void:
 		return
 	if porte_h:
 		var t := _repere(_ligne(_u), _u)
-		var p := t * _local
+		var p := _sur_la_peau(t * _local, h)
 		var b0 := _repere(_c0, _u).basis
 		var lacet := wrapf(atan2(t.basis.z.x, t.basis.z.z) - atan2(b0.z.x, b0.z.z), -PI, PI) if _u < _coupe else 0.0
 		var d := p - h.global_position
 		if d.length() < 60.0:
+			h.combat.magie.emporter(_mouvement)
 			h.global_position = p
 			h.pivot_cam.global_position += d
 			h.yaw_cam += lacet
@@ -828,6 +843,32 @@ func _transporter() -> void:
 	_collees = _collees.filter(func(z: Array) -> bool: return is_instance_valid(z[0]))
 
 
+## De combien vient de bouger ce qui se trouve près de q : les sorts et les tirs du héros vivent dans le même vent que lui et
+## avancent avec l'anneau le plus proche, au lieu de rester en l'air là où ils ont été lancés
+func _mouvement(q: Vector3) -> Transform3D:
+	var u: float = _pres(q, _u if q.distance_to(joueur.global_position) < 30.0 else -1.0)[0]
+	var a := _repere(_c0 if u < _coupe else _q0, u)
+	var b := _repere(_ligne(u), u)
+	return b * a.affine_inverse() if a.origin.distance_to(b.origin) < 60.0 else Transform3D.IDENTITY
+
+
+## Le verrou que l'on veut toucher : le plus près du viseur. Viser son dos juste à côté compte aussi
+func verrou_vise(depart: Vector3, point: Vector3) -> Cible:
+	if not bouclier or etat != "combat":
+		return null
+	var meilleur: Cible = null
+	var note := 0.5
+	var d := (point - depart).normalized()
+	for e in ecailles:
+		if is_instance_valid(e) and e.vive():
+			var v := e.milieu() - depart
+			var n := v.normalized().angle_to(d) - (0.6 if e.milieu().distance_to(point) < 9.0 else 0.0)
+			if v.length() < 95.0 and n < note:
+				note = n
+				meilleur = e
+	return meilleur
+
+
 ## On ne bute sur lui que lorsqu'on peut lui monter dessus : quand il se range, ou quand le grappin nous y mène. Le reste du temps
 ## il ne nous bouscule pas en passant : seules ses attaques, toutes annoncées, font mal.
 func _offert() -> bool:
@@ -841,7 +882,7 @@ func _offert() -> bool:
 
 ## Son corps arrête-t-il le héros ? (Les tirs, eux, le touchent toujours)
 func _solide(oui: bool) -> void:
-	var c := (1 if oui else 0) | COUCHE
+	var c := (1 if oui else 0) | COUCHE | DOS
 	if _corps.is_empty() or _corps[0].collision_layer == c:
 		return
 	for b in _corps:
@@ -860,7 +901,7 @@ func _pieds_dessus(h: Heros) -> bool:
 ## En vol sur son dos, plus rien d'autre ne l'arrête (il frôle les gratte-ciel). Sur l'arène, le sol reste le sol
 func _aerien() -> void:
 	if joueur is Heros:
-		(joueur as Heros).collision_mask = COUCHE if porte_h and action == "vol" and is_inside_tree() else 1
+		(joueur as Heros).collision_mask = DOS if porte_h and action == "vol" and is_inside_tree() else 1
 
 
 func _exit_tree() -> void:
@@ -1521,7 +1562,7 @@ func _a_salve(dt: float, h: Vector3) -> void:
 			var de := dos(clampf(float(q[0]) + (k % 5) - 2.0, 0.5, N - 2.0), 0.4 * (1.0 if k % 2 else -1.0), 2.0)
 			var d := de - h
 			de = h + d.normalized() * minf(d.length(), 60.0) + Vector3.UP * 12.0
-			Danger.tir(get_parent(), de, (Vector3.UP * 0.8 - d.normalized() * 0.5 + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))).normalized() * 24.0, _degats * 0.42, joueur, Color(1.0, 0.45, 0.15) if k % 2 else fiche.couleur, {"guide": 1.8, "vie": 6.0, "taille": 0.42, "rayon": 1.0, "force": 5.0, "fin": _eclate})
+			Danger.tir(get_parent(), de, (Vector3.UP * 0.8 - d.normalized() * 0.5 + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))).normalized() * 15.0, _degats * 0.36, joueur, Color(1.0, 0.45, 0.15) if k % 2 else fiche.couleur, {"guide": 1.8, "vie": 6.0, "taille": 0.42, "rayon": 1.0, "force": 5.0, "fin": _eclate})
 			Bruits.jouer(self, "dash", de, 0.7, 5.0)
 	if _at > 4.6:
 		_souffler()
@@ -1574,7 +1615,7 @@ func _se_debattre(dt: float, h: Vector3) -> void:
 	match a2:
 		"ecaille":
 			for k in (3 if fureur else 2):
-				_lancer_ecaille(h, k * 0.42)
+				_lancer_ecaille(h, k * 1.1)
 		"flammes":
 			_embraser(h)
 		"pics":
@@ -1622,7 +1663,10 @@ func _matiere_ecaille() -> StandardMaterial3D:
 	return m
 
 
-## Il arrache une de ses écailles et la lance. Parée au bon moment, elle lui revient en pleine face ; sinon elle se plante dans le sol
+const ECAILLE_VITE := 15.0               # mètres par seconde : on la voit venir, on a le temps de se préparer
+
+## Il arrache une de ses écailles. Elle vient se poster en l'air, bien en vue, puis suit le héros sans se presser, un trait de lumière
+## entre les deux. Aucune marque au sol : elle ne vise pas un endroit, elle vise quelqu'un. Un dash au dernier moment l'évite. Parée au bon moment, elle lui revient en pleine face ; sinon elle se plante dans le sol
 func _lancer_ecaille(h: Vector3, retard: float) -> void:
 	await get_tree().create_timer(0.02 + retard).timeout
 	if not is_inside_tree() or etat != "combat" or porte_h or not _volee.is_empty():
@@ -1634,16 +1678,18 @@ func _lancer_ecaille(h: Vector3, retard: float) -> void:
 			break
 		de = dos(1.0 + k * 1.2, 0.0, 3.0)
 	de.y = maxf(de.y, h.y + 14.0)
-	var but := h + Vector3.UP * 0.9 + (Vector3(joueur.velocity.x, 0, joueur.velocity.z) * 0.55 if joueur is CharacterBody3D else Vector3.ZERO) * randf()
-	var t := 1.25 if fureur else 1.45
+	var d := (de - h).slide(Vector3.UP).normalized()
+	var poste := h + d.rotated(Vector3.UP, randf_range(-0.35, 0.35)) * 32.0 + Vector3.UP * randf_range(11.0, 15.0)
 	var n := Node3D.new()
 	var mi := MeshInstance3D.new()
 	mi.mesh = ecaille_mesh()
 	mi.material_override = _matiere_ecaille()
 	n.add_child(mi)
-	var x := Danger.tir(get_parent(), de, (but - de) / t, _degats * 1.25, joueur, fiche.couleur, {"vie": t + 0.6, "taille": 0.7, "rayon": 2.8, "force": 9.0, "modele": n, "tourne": 5.0, "guide": 0.3, "part": 0.012, "fin": _planter})
+	var x := Danger.tir(get_parent(), de, Vector3.ZERO, _degats * 0.55, joueur, fiche.couleur, {"vie": 5.0, "taille": 0.7, "rayon": 2.2, "force": 7.0, "modele": n, "tourne": 4.0, "elan": [poste, 0.9, ECAILLE_VITE * (1.2 if fureur else 1.0), 1.5], "lien": true, "part": 0.012, "fin": _planter})
 	x.trainee = true
-	Danger.zone(get_parent(), but, 4.2, t, 0.0, joueur)
+	if _avis_ecaille > 0:
+		_avis_ecaille -= 1
+		_message("L'écaille te suit : pare-la (%s), ou esquive au dernier moment (%s)" % [Touches.nom("parade"), Touches.nom("dash")])
 	Bruits.jouer(self, "lame", h, 0.4, 8.0)
 
 
@@ -1714,6 +1760,7 @@ func _embraser(h: Vector3) -> void:
 	_brasier = [h - o * 26.0, h + o * 26.0, 0.0]
 
 var _brasier := []
+var _avis_ecaille := 2
 
 
 func _vivre_brasier(dt: float) -> void:
@@ -1763,7 +1810,7 @@ func _orbes_magiques(h: Vector3) -> void:
 	for k in (9 if fureur else 7):
 		var de := dos(0.4 + k * 0.35, randf_range(-1.0, 1.0), 4.0)
 		var d := (h - de).normalized()
-		Danger.tir(get_parent(), h - d * 62.0 + Vector3.UP * 6.0, (d + Vector3(randf_range(-0.35, 0.35), randf_range(-0.1, 0.35), randf_range(-0.35, 0.35))).normalized() * 30.0, _degats * 0.5, joueur, Color(0.66, 0.4, 1.0) if k % 2 else Color(0.35, 0.6, 1.0), {"guide": 1.7, "vie": 4.5, "taille": 0.6, "rayon": 1.0, "force": 6.0, "part": 0.003, "fin": _eclate})
+		Danger.tir(get_parent(), h - d * 44.0 + Vector3.UP * 6.0, (d + Vector3(randf_range(-0.35, 0.35), randf_range(-0.1, 0.35), randf_range(-0.35, 0.35))).normalized() * 16.0, _degats * 0.42, joueur, Color(0.66, 0.4, 1.0) if k % 2 else Color(0.35, 0.6, 1.0), {"guide": 1.7, "vie": 4.5, "taille": 0.6, "rayon": 1.0, "force": 6.0, "part": 0.003, "fin": _eclate})
 	Bruits.jouer(self, "laser", h, 0.5, 6.0)
 
 

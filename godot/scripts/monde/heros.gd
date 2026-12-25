@@ -527,6 +527,9 @@ func _vivre(dt: float) -> void:
 			reapparaitre()
 	vue_libre = maxf(vue_libre - dt, 0.0)
 	_tourner_gravite(dt)
+	if mort:
+		_gisant(dt)
+		return
 	if fige:
 		# dans l'ascenseur : il ne fait que respirer
 		velocity = Vector3(0, 2, 0) if en_vol else Vector3.ZERO
@@ -1293,6 +1296,52 @@ func tomber() -> void:
 	_anim_en("tapis")
 
 
+var mort := false                          # il est tombé pour de bon (mort.gd le relève)
+
+## Il s'écroule où qu'il soit : en l'air il retombe, sur son skate il en saute
+func mourir() -> void:
+	var elan := velocity * 0.25
+	arreter_tout()
+	velocity = elan
+	mort = true
+	fige = true
+	_coup = -2
+	_anim_en("tapis")
+
+
+func revivre(au_refuge: bool) -> void:
+	if not mort:
+		return
+	mort = false
+	fige = false
+	_anim = ""
+	velocity = Vector3.ZERO
+	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.6, "magie", 40, 1.0, Color(1.0, 0.75, 0.85))
+	if au_refuge:
+		reapparaitre()
+	else:
+		sans_lissage()
+
+
+## Étendu : seule la chute compte encore
+func _gisant(dt: float) -> void:
+	velocity = velocity.slide(up_direction) * exp(-dt * 5.0) + velocity.project(up_direction)
+	if is_on_floor():
+		velocity = velocity.slide(up_direction)
+	velocity -= up_direction * 24.0 * dt
+	move_and_slide()
+	au_sol = true
+	_vitesse_plate = 0.0
+	_clic_saut = false
+	_clic_dash = false
+	_clic_c = false
+	if cam and cam.get_parent() == bras_cam:
+		yaw_cam += dt * 0.55
+		pitch_cam = lerpf(pitch_cam, -0.42, 1.0 - exp(-dt * 2.5))
+	_animer(dt, Vector3.ZERO)
+	_camera(dt)
+
+
 func soigner(v: float) -> void:
 	if combat:
 		combat.soigner(v)
@@ -1317,7 +1366,7 @@ func intouchable() -> bool:
 
 
 func actif_combat() -> bool:
-	return visible and not nage and _tapis_t <= 0.0
+	return visible and not nage and not mort and _tapis_t <= 0.0
 
 
 func secouer(f: float) -> void:
@@ -1337,7 +1386,8 @@ func reapparaitre() -> void:
 	if dessous and refuge.is_valid():
 		refuge.call()
 	elif gen:
-		global_position = Vector3(0, gen.hauteur(0, 32) + 1.0, 32)
+		var camp: Vector3 = Reseau.clans.refuge(global_position)
+		global_position = camp if camp != Vector3.INF else Vector3(0, gen.hauteur(0, 32) + 1.0, 32)
 
 
 ## L'eau porte : on nage à la surface (avant, on marchait au fond des lacs)
@@ -1429,7 +1479,7 @@ func _pose_capturee(etat: String, vit: float, dt: float) -> Dictionary:
 			r.bassin = Vector3(0, r.bassin.y, 0)
 			return r
 		"tapis":
-			var m := _mouv.pose("Death01", _anim_t * 1.5, false)
+			var m := _mouv.pose("Death01", _anim_t * (1.25 if mort else 1.5), false)
 			return m
 		"couche":                              # à terre, un genou au sol, puis debout (le premier réveil)
 			var a := _mouv.pose("Death01", _couche_t, false)
@@ -1557,7 +1607,7 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			if _anim_t > ROULADE or not au_sol and _anim_t > 0.25:
 				_anim = ""
 		"tapis":
-			if _anim_t > 1.8 or _tapis_t <= 0.0 and actif:
+			if not mort and (_anim_t > 1.8 or _tapis_t <= 0.0 and actif):
 				_anim = ""
 		"ecrasement":
 			if not pique:
@@ -2229,14 +2279,14 @@ func _camera(dt: float) -> void:
 		_tourner(Touches.regard() * 3.4 * float(Qualite.o.sens_manette) * dt)
 	# face à un gros boss, la caméra prend du champ et un peu de hauteur
 	_champ_boss = move_toward(_champ_boss, 1.0 if face_boss else 0.0, dt * 0.8)
-	var cible := global_position + grav.y * (1.55 + 1.2 * _champ_boss)
+	var cible := global_position + grav.y * (0.75 if mort else 1.55 + 1.2 * _champ_boss)
 	if dessous:
 		cible += grav * velocity * 0.055      # à 150 km/h, la caméra ne doit pas rester loin derrière
 	pivot_cam.global_position = pivot_cam.global_position.lerp(cible, 1.0 - exp(-dt * 14.0))
 	pivot_cam.global_basis = _grav_cam * Basis.from_euler(Vector3(pitch_cam, yaw_cam, 0))
 	# en combat, la caméra passe à l'épaule (le viseur est dégagé) et recule pendant les grands sorts
 	var recul := 0.28 * _geste_rang * _geste_u if _geste != "" and not _geste_lache else 0.0
-	bras_cam.spring_length = lerpf(bras_cam.spring_length, float(Qualite.o.distance_cam) + recul + recul_boss * _champ_boss + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * (0.02 if dessous else 0.08), 1.0 - exp(-dt * 3.0))
+	bras_cam.spring_length = lerpf(bras_cam.spring_length, (3.6 if mort else float(Qualite.o.distance_cam) + recul + recul_boss * _champ_boss) + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * (0.02 if dessous else 0.08), 1.0 - exp(-dt * 3.0))
 	cam.fov = lerpf(cam.fov, float(Qualite.o.champ_vision) + 6.0 * _champ_boss + (clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6 if Qualite.o.fov_vitesse else 0.0), 1.0 - exp(-dt * 5.0))
 	_degager(dt)
 	_secousse = maxf(_secousse - dt * 1.5, 0.0)

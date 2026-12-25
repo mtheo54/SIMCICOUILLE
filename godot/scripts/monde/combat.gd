@@ -69,14 +69,20 @@ var boss_vaincus := {}                  # boss déjà battus -> nombre de fois (
 var _apercu: MeshInstance3D             # zone touchée, au sol
 var _apercu_mat: ShaderMaterial
 var _sauve_t := 0.0
-const PARADE_NETTE := 0.3               # parer dans les derniers instants : aucun dégât, l'attaquant chancelle, le tir repart
+var _soin_lice := 0.0                   # entre joueurs, on ne se soigne pas sans fin : ce qu'il reste de soins, qui remonte doucement
+const PARADE_LICE := 0.36               # entre joueurs, la même fenêtre de parade pour tous (sinon : Difficulte)
+const PARADE_TARD := 0.11               # une parade un rien en retard compte encore
 const PARADE_SUITE := 0.5               # après une parade nette, la fenêtre reste ouverte plus longtemps
 const PARADE_REPOS := 0.8               # taper la touche sans arrêt réduit cette fenêtre
 var parade := false                     # en garde
 var parades_nettes := 0
 var parade_eclat := 0.0                 # l'affichage fête la parade nette
 var _parade_t := 0.0
-var _parade_fenetre := PARADE_NETTE
+var _parade_fenetre := 0.5
+var _parade_ouverte := false            # la fenêtre court encore, même la touche relâchée, même en frappant ou en chargeant
+var _parade_pari := false               # levée en pleine charge : réussie, la charge continue ; ratée, elle est perdue
+var _pv_avant := 0.0                    # la vie d'avant le dernier coup, pour la parade en retard
+var _coup_age := 9.0
 var _parade_repos := 0.0
 
 
@@ -120,6 +126,8 @@ func preparer(h: Heros, camera: Camera3D, s: Sorts, m: Magie, ecran: Node3D) -> 
 			grilles.append(Runes.grille_de(nom))
 	if not Partie.reprise.is_empty():
 		_charger_partie(Partie.reprise)
+	else:
+		Reseau.clans.charger({})
 	recompiler()
 	talents = Talents.new()
 	add_child(talents)
@@ -174,12 +182,13 @@ func etat_partie() -> Dictionary:
 		for c in grille:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
-	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "trouvailles": maitrise.trouvailles.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme,
+	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "trouvailles": maitrise.trouvailles.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme, "clan": Reseau.clans.etat_heros(), "camps": Reseau.clans.etat_monde(),
 		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {}, "trame": trame.etat() if trame else {},
 		"etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
 
 func _charger_partie(d: Dictionary) -> void:
+	Reseau.clans.charger(d)
 	niveaux_spe = [int(d.niveaux[0]), int(d.niveaux[1])]
 	xp = [float(d.xp[0]), float(d.xp[1])]
 	tues = int(d.get("tues", 0))
@@ -474,7 +483,6 @@ func duree_incantation(r: Dictionary, e: Dictionary) -> float:
 
 
 func lancer() -> void:
-	parade = false
 	if not avec_magie():
 		return
 	if incante > 0.0 or charge >= 0.0 or _etourdi > 0.0 or not heros.actif_combat():
@@ -801,9 +809,9 @@ func _arme_prete(f: Dictionary) -> bool:
 
 
 func frapper() -> void:
-	parade = false
 	if _coup_t > 0.0 or not _peut_frapper():
 		return
+	parade = false
 	var f := arme()
 	if not _arme_prete(f):
 		return
@@ -893,17 +901,43 @@ func technique() -> void:
 
 # ---------------------------------------------------------------- vie
 
-## Lève sa garde. Dans les PARADE_NETTE secondes qui suivent, un coup est paré net ; ensuite la garde en arrête les deux tiers.
+## Lève sa garde, à tout moment, même en frappant ou en chargeant. Pendant la fenêtre qui suit (elle dépend de la difficulté), un
+## coup est paré net ; ensuite, tant qu'on tient la touche, la garde en arrête les deux tiers.
+## En pleine charge c'est un pari : parade réussie, la charge continue ; ratée, elle est perdue.
 func parer() -> void:
 	if parade or _etourdi > 0.0 or not heros.actif_combat() or not heros.actif or heros.fige or heros.skate.sur:
 		return
-	_interrompre()
+	if _coup_age <= PARADE_TARD and _pv_avant > pv and pv > 0.0 and not Reseau.duel.dans_la_lice():
+		pv = _pv_avant                       # un rien trop tard : on ne chipote pas, le coup est paré
+		_pv_avant = 0.0
+		parade = true
+		_parade_nette()
+		change.emit()
+		return
 	parade = true
+	_parade_ouverte = true
+	_parade_pari = incante > 0.0 or charge >= 0.0
 	_parade_t = 0.0
-	_parade_fenetre = PARADE_NETTE if _parade_repos <= 0.0 else 0.12
+	_parade_fenetre = fenetre_parade() * (1.0 if _parade_repos <= 0.0 else 0.28)
 	_parade_repos = PARADE_REPOS
 	_faire_face()
 	Bruits.jouer(heros, "lame", heros.global_position + Vector3.UP, 1.5, -6.0)
+
+
+## Combien de temps une parade levée reste nette. Les alertes passent au doré quand il est temps d'appuyer
+static func fenetre_parade() -> float:
+	return PARADE_LICE if Reseau.duel.dans_la_lice() else float(Difficulte.d().parade)
+
+
+## Elle n'a rien arrêté : le pari est perdu, et la charge avec
+func _parade_ratee() -> void:
+	_parade_ouverte = false
+	if _parade_pari and (incante > 0.0 or charge >= 0.0):
+		_interrompre()
+		Vfx.gerbe(sorts, heros.main(), "fumee", 14, 0.7)
+		Bruits.jouer(heros, "bloup", heros.global_position, 0.6)
+		arene.message("Parade ratée : charge perdue", Color(1.0, 0.55, 0.4))
+	_parade_pari = false
 
 
 ## En garde, il regarde ce qui le menace, sinon là où l'on vise
@@ -931,6 +965,8 @@ func _parade_nette() -> void:
 	if missions:
 		missions.compter("parer", "")
 	parade_eclat = 1.0
+	_parade_ouverte = true
+	_parade_pari = false
 	if a("samourai"):
 		repos.erase(cle_technique())         # iai : la parade nette ouvre la riposte
 	_invuln = 0.4
@@ -968,17 +1004,24 @@ func _parade_nette() -> void:
 
 
 func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
+	if mort != null:
+		return false
 	if not propre and (_invuln > 0.0 or heros.intouchable()):
 		if degats > 0.0 and heros.intouchable():
 			_nuit_blanche()
-		if parade and degats > 0.0 and _parade_t <= _parade_fenetre:
+		if _parade_ouverte and degats > 0.0 and _parade_t <= _parade_fenetre:
 			_parade_t = 0.0                  # le reste d'une rafale : la fenêtre se prolonge tant qu'il tient sa garde
 			_parade_repos = 0.0
 		return false
+	if not propre and degats > 0.0 and _parade_ouverte and _parade_t <= _parade_fenetre:
+		_parade_nette()
+		return false
+	if _parade_ouverte and not propre and degats > 0.0:
+		_parade_ratee()
+	if not propre:
+		_pv_avant = pv
+		_coup_age = 0.0
 	if parade and not propre and degats > 0.0:
-		if _parade_t <= _parade_fenetre:
-			_parade_nette()
-			return false
 		degats *= 0.3
 		var face := heros.global_position + Vector3.UP * 1.1 - impulsion.slide(Vector3.UP).normalized() * 0.7
 		Vfx.gerbe(sorts, face, "etincelles", 12, 0.6)
@@ -1056,18 +1099,60 @@ func _relever_phenix() -> void:
 
 
 func _tomber() -> void:
+	if Reseau.duel.a_terre():
+		return                                 # entre joueurs : ni refuge, ni sauvegarde
+	if mort != null:
+		return
 	_interrompre()
+	relacher()
+	pv = 0.0
+	surcharge = 0.0
+	heros.mourir()
+	mort = Mort.jouer(self, _qui_ma_eu())
+
+
+var mort: Mort = null                    # l'animation de mort en cours
+
+
+## « par le Grand Grosh » : ce qui nous a eu, pour l'écran de mort
+func _qui_ma_eu() -> String:
+	var c: Cible = Arene.dedans.boss if Arene.dedans and is_instance_valid(Arene.dedans.boss) else null
+	if c == null:
+		c = _agresseur()
+	if c == null:
+		var d := 45.0
+		for n in get_tree().get_nodes_in_group("monstres"):
+			var m := n as Monstre
+			if m and not m.mort and m.alerte and m.global_position.distance_to(heros.global_position) < d:
+				d = m.global_position.distance_to(heros.global_position)
+				c = m
+	if c is Boss:
+		return String((c as Boss).fiche.nom).to_upper()
+	return Elite.nom(c).to_upper() if c is Monstre else ""
+
+
+## Fin de l'animation : on repart, entier
+func relever(au_refuge := true) -> void:
+	mort = null
 	pv = pv_max
 	mana = mana_max
-	surcharge = 0.0
-	_invuln = 4.7
-	heros.tomber()
-	arene.message("Encore." if Arene.dedans else "Tu t'es effondré." if heros.dessous else "Tu t'es effondré. Retour sur la place de la ville.", Color(1, 0.55, 0.45))
+	_invuln = 2.0
+	_sans_coup = 9.0
+	repos.clear()
+	heros.revivre(au_refuge)
+	if Arene.dedans == null:
+		arene.message("Te revoilà debout." if heros.dessous else "Te revoilà debout, à l'abri.", Color(1.0, 0.8, 0.6))
 	sauver()
+	change.emit()
 
 
 func soigner(v: float) -> void:
 	v *= 1.5 if a("medecin") else 1.0
+	if Reseau.duel.dans_la_lice():
+		if Reseau.duel.etat != "combat" or pv <= 0.0:
+			return
+		v = minf(v, minf(pv_max * 0.2, _soin_lice))
+		_soin_lice -= v              # une vie volée se compte sur les dégâts, bien plus grands que la vie d'un joueur
 	if v <= 0.5 or pv >= pv_max:
 		return
 	pv = minf(pv + v, pv_max)
@@ -1130,6 +1215,7 @@ func _process(dt: float) -> void:
 	_montrer_zone()
 	bloque = maxf(bloque - dt, 0.0)
 	epuise = maxf(epuise - dt, 0.0)
+	_soin_lice = minf(_soin_lice + pv_max * 0.03 * dt, pv_max * 0.3)
 	_etourdi = maxf(_etourdi - dt, 0.0)
 	_invuln = maxf(_invuln - dt, 0.0)
 	_coup_t = maxf(_coup_t - dt, 0.0)
@@ -1151,6 +1237,9 @@ func _process(dt: float) -> void:
 	_gratuit = maxf(_gratuit - dt, 0.0)
 	_nb_t = maxf(_nb_t - dt, 0.0)
 	_parade_t += dt
+	_coup_age += dt
+	if _parade_ouverte and _parade_t > _parade_fenetre:
+		_parade_ratee()
 	_parade_repos = maxf(_parade_repos - dt, 0.0)
 	parade_eclat = maxf(parade_eclat - dt * 1.4, 0.0)
 	if parade:
@@ -1160,6 +1249,8 @@ func _process(dt: float) -> void:
 			_faire_face()
 	reste_t = maxf(reste_t - dt, 0.0)
 	_sans_coup += dt
+	if mort != null:
+		return
 	surcharge = maxf(surcharge - dt * 7.0, 0.0)
 	mana = minf(mana + Specialites.regen_mana(mana_max) * (3.0 if avec_magie() else 1.0) * (1.4 if syn("arcane+savoir") else 1.0) * (missions.mult_mana() if missions else 1.0) * dt, mana_max)
 	if _sans_coup > 6.0:

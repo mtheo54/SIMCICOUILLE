@@ -136,7 +136,7 @@ func _choix(s: Salon, amis: Array, saisie: String) -> void:
 		_gauche.add_child(ItemMenu.new("REJOINDRE %s" % String(s.invitation.nom).to_upper().left(20), s.rejoindre.bind(int(s.invitation.salon)), 50))
 	if s.pret:
 		_gauche.add_child(ItemMenu.new("OUVRIR MON MONDE À MES AMIS", _ouvrir.bind("steam"), 46))
-		_texte(_gauche, "Quatre joueurs au plus. Tes amis arrivent dans ton monde avec leur propre héros.")
+		_texte(_gauche, "Huit joueurs au plus. Tes amis arrivent dans ton monde avec leur propre héros.")
 	else:
 		_texte(_gauche, "Steam : %s" % s.raison, ThemeOnirique.OR)
 		_gauche.add_child(ItemMenu.new("RÉESSAYER STEAM", func():
@@ -183,7 +183,7 @@ func _partie(s: Salon, amis: Array) -> void:
 	_gauche.add_child(ThemeOnirique.texte("%d JOUEUR%s SUR %d" % [Reseau.joueurs.size(), "S" if Reseau.joueurs.size() > 1 else "", Reseau.PLACES], 34, ThemeOnirique.TEXTE, true))
 	for id in Reseau.joueurs:
 		var j: Dictionary = Reseau.joueurs[id]
-		_texte(_gauche, "%s  ·  niveau %d%s%s" % [j.nom, j.niveau, "  ·  hôte" if id == 1 else "", "  ·  toi" if id == Reseau.moi else ""], Reseau.COULEURS[int(j.teinte) % 4])
+		_texte(_gauche, "%s  ·  niveau %d%s%s" % [j.nom, j.niveau, "  ·  hôte" if id == 1 else "", "  ·  toi" if id == Reseau.moi else ""], Reseau.COULEURS[int(j.teinte) % Reseau.PLACES])
 	_gauche.add_child(_espace(18))
 	if Reseau.hote and s.numero == 0:
 		_texte(_gauche, "Tes amis entrent ton adresse IP (port %d)." % Reseau.PORT)

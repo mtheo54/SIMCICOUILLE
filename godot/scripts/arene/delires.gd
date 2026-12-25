@@ -41,6 +41,13 @@ static func lancer(m: Magie, r: Dictionary, depart: Vector3, dir: Vector3, point
 
 # ---------------------------------------------------------------- outils
 
+## Un point fixe au sol, sauf sur le dos d'un dragon : là, il reste sur le verrou visé
+static func _ici(m: Magie, point: Vector3) -> Magie.Ancre:
+	var o := m.ancre(point)
+	o.vitesse = 0.0
+	return o
+
+
 static func _p(r: Dictionary, k: float) -> float:
 	return float(r.puissance) * k
 
@@ -207,6 +214,7 @@ static func renversement(m: Magie, r: Dictionary, point: Vector3, k: float) -> v
 	_bruit(m, "charge", point, 0.7, 3.0)
 	Distorsion.pince(point + Vector3.UP * 3.0, R * 1.1, 0.3, t)
 	var c := chose(m, point, t)
+	var o := _ici(m, point)
 	var pris := {}
 	for i in 16:                                # des mottes et des pierres s'arrachent et montent
 		var a := i * 2.4
@@ -217,12 +225,12 @@ static func renversement(m: Magie, r: Dictionary, point: Vector3, k: float) -> v
 		tw.tween_property(cail, "rotation", cail.rotation + Vector3(3, 4, 2), t)
 	c.vivre = func(_x: Chose, _dt: float, u: float) -> void:
 		if Engine.get_physics_frames() % 6 == 0:
-			Vfx.onde(m, point + Vector3.UP * fmod(u * 4.0, 6.0), col, R * 0.9, 0.35)
-			for e in _ennemis(m, point + Vector3.UP * 2.0, R + 1.0):
+			Vfx.onde(m, o.p + Vector3.UP * fmod(u * 4.0, 6.0), col, R * 0.9, 0.35)
+			for e in _ennemis(m, o.p + Vector3.UP * 2.0, R + 1.0):
 				if not pris.has(e):
 					pris[e] = true
 					(e as Cible).envoler(t - u + 0.05, 5.0)
-			for e in m.sorts.dans_sphere(point + Vector3.UP * 2.0, R):
+			for e in m.sorts.dans_sphere(o.p + Vector3.UP * 2.0, R):
 				if e is RigidBody3D:
 					(e as RigidBody3D).sleeping = false
 					(e as RigidBody3D).linear_velocity.y = 5.0
@@ -234,11 +242,11 @@ static func renversement(m: Magie, r: Dictionary, point: Vector3, k: float) -> v
 				(e as Cible).envol = 0.0
 				(e as Cible).velocity.y = -26.0
 		_apres(m, 0.15, func() -> void:
-			_bruit(m, "boum", point, 0.9, 6.0)
-			Distorsion.choc(m, point, R, 0.9)
-			Vfx.gerbe(m, point + Vector3.UP * 0.3, "poussiere", 60, R * 0.4)
-			Danger.piques(m, point, R * 0.9, PIERRE.lerp(col, 0.3), 12, 1.3, 0.7)
-			m.sorts.souffle(point, R * 1.1, 6.0, 52.0 * p, true, 0.4, true)
+			_bruit(m, "boum", o.p, 0.9, 6.0)
+			Distorsion.choc(m, o.p, R, 0.9)
+			Vfx.gerbe(m, o.p + Vector3.UP * 0.3, "poussiere", 60, R * 0.4)
+			Danger.piques(m, o.p, R * 0.9, PIERRE.lerp(col, 0.3), 12, 1.3, 0.7)
+			m.sorts.souffle(o.p, R * 1.1, 6.0, 52.0 * p, true, 0.4, true)
 			if is_instance_valid(x):
 				x.queue_free())
 
@@ -286,7 +294,8 @@ static func facettes(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 	lum.omni_range = R * 1.6
 	lum.light_energy = 3.0
 	c.add_child(lum)
-	c.create_tween().tween_property(c, "global_position", point + Vector3.UP * 5.0, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE)
+	var o := _ici(m, point)
+	c.create_tween().tween_method(func(y: float) -> void: c.global_position = o.p + Vector3.UP * y, 11.0, 5.0, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE)
 	var temps := [0]
 	c.vivre = func(_x: Chose, dt: float, t: float) -> void:
 		boule.rotation.y += dt * 1.6
@@ -296,16 +305,16 @@ static func facettes(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 		var b: int = temps[0]                    # le rythme : grosse caisse, puis charleston
 		temps[0] += 1
 		lum.light_color = teintes[b % 6]
-		_bruit(m, "impact" if b % 2 == 0 else "maracas", point, 1.0 if b % 2 == 0 else 1.6, 2.0)
-		_bruit(m, "gemme", point, [0.5, 0.6, 0.75, 0.6, 0.67, 0.5, 0.89, 0.75][b % 8], -4.0)
-		Vfx.onde(m, point + Vector3.UP * 0.2, teintes[b % 6], R, 0.4)
-		for e in _ennemis(m, point, R):
+		_bruit(m, "impact" if b % 2 == 0 else "maracas", o.p, 1.0 if b % 2 == 0 else 1.6, 2.0)
+		_bruit(m, "gemme", o.p, [0.5, 0.6, 0.75, 0.6, 0.67, 0.5, 0.89, 0.75][b % 8], -4.0)
+		Vfx.onde(m, o.p + Vector3.UP * 0.2, teintes[b % 6], R, 0.4)
+		for e in _ennemis(m, o.p, R):
 			(e as Cible).danser(0.8)
 			_frapper(m, e, (4.0 if b % 2 == 0 else 2.5) * p, Vector3.ZERO)
 	c.fin = func(x: Chose) -> void:
 		_bruit(m, "cristal", x.global_position, 0.7, 6.0)
 		m.eclats_visuels(x.global_position, Color(0.9, 0.95, 1.0), 26, R)
-		m.sorts.souffle(point, R, 11.0, 30.0 * p, false, 0.6, true)
+		m.sorts.souffle(o.p, R, 11.0, 30.0 * p, false, 0.6, true)
 		x.queue_free()
 
 
@@ -339,14 +348,15 @@ static func poing(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 	_bruit(m, "incante", point, 0.7, 2.0)
 	for i in n:
 		_apres(m, 0.35 + i * 0.55, func() -> void:
-			var q := o.p + (Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * R * 0.5 if i > 0 else Vector3.ZERO)
-			var c := chose(m, q + Vector3.UP * 15.0, 30.0)
+			var dq := (Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * R * 0.5 if i > 0 else Vector3.ZERO)
+			var c := chose(m, o.p + dq + Vector3.UP * 15.0, 30.0)
 			c.rotation.y = randf() * TAU
 			var g := _poing(c, r.couleur)
 			g.scale = Vector3.ONE * R / 2.6 * (1.25 if i == n - 1 else 0.85)
 			var tw := c.create_tween()
-			tw.tween_property(c, "global_position", q + Vector3.DOWN * 0.3, 0.17).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			tw.tween_method(func(y: float) -> void: c.global_position = o.p + dq + Vector3.UP * y, 15.0, -0.3, 0.17).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 			tw.tween_callback(func() -> void:
+				var q := o.p + dq
 				_bruit(m, "boum", q, 1.1 - 0.1 * i, 5.0)
 				Distorsion.choc(m, q, R, 0.6)
 				Vfx.gerbe(m, q + Vector3.UP * 0.2, "poussiere", 40, R * 0.5)
@@ -355,7 +365,7 @@ static func poing(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 				for e in _ennemis(m, q, R):
 					(e as Cible).geler(0.6))
 			tw.tween_interval(0.3)
-			tw.tween_property(c, "global_position", q + Vector3.UP * 16.0, 0.4).set_ease(Tween.EASE_IN)
+			tw.tween_method(func(y: float) -> void: c.global_position = o.p + dq + Vector3.UP * y, -0.3, 16.0, 0.4).set_ease(Tween.EASE_IN)
 			tw.tween_callback(c.queue_free))
 
 
@@ -622,27 +632,28 @@ static func aimant(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 		piece(g, boite(Vector3(0.7, 1.1, 0.7)), rouge, Vector3(s * 1.3, 1.0, 0))
 		piece(g, boite(Vector3(0.74, 0.62, 0.74)), blanc, Vector3(s * 1.3, 0.3, 0))
 	g.scale = Vector3.ONE * 1.1 * float(r.zone)
-	c.create_tween().tween_property(c, "global_position", point + Vector3.UP * 0.2, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	var o := _ici(m, point)
+	c.create_tween().tween_method(func(y: float) -> void: c.global_position = o.p + Vector3.UP * y, 9.0, 0.2, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	_apres(m, 0.3, func() -> void:
-		_bruit(m, "metal", point, 0.5, 6.0)
-		Vfx.gerbe(m, point + Vector3.UP * 0.2, "poussiere", 24, 1.0)
-		m.sorts.puits(point + Vector3.UP * 0.8, R, 5.0, 30.0 * sqrt(p), t - 0.3, null, true))
+		_bruit(m, "metal", o.p, 0.5, 6.0)
+		Vfx.gerbe(m, o.p + Vector3.UP * 0.2, "poussiere", 24, 1.0)
+		m.sorts.puits(o.p + Vector3.UP * 0.8, R, 5.0, 30.0 * sqrt(p), t - 0.3, null, true))
 	c.vivre = func(_x: Chose, dt: float, u: float) -> void:
 		g.rotation.y += dt * 2.2
 		if u > 0.3 and Engine.get_physics_frames() % 9 == 0:
-			Vfx.onde(m, point + Vector3.UP * 1.0, r.couleur, R * 0.5, 0.25)
+			Vfx.onde(m, o.p + Vector3.UP * 1.0, r.couleur, R * 0.5, 0.25)
 			for s in [-1.0, 1.0]:
 				var bout := g.to_global(Vector3(s * 1.3, 0.1, 0))
 				var b := randf() * TAU
-				Vfx.eclair(m, bout, m.sorts.sol(point + Vector3(cos(b), 0.5, sin(b)) * R * randf_range(0.3, 0.7)), Color(0.45, 0.85, 1.0), 0.05, 0.16)
-			_bruit(m, "laser", point, 0.5, -6.0)
+				Vfx.eclair(m, bout, m.sorts.sol(o.p + Vector3(cos(b), 0.5, sin(b)) * R * randf_range(0.3, 0.7)), Color(0.45, 0.85, 1.0), 0.05, 0.16)
+			_bruit(m, "laser", o.p, 0.5, -6.0)
 	c.fin = func(x: Chose) -> void:
-		_bruit(m, "tonnerre", point, 1.1, 6.0)
+		_bruit(m, "tonnerre", o.p, 1.1, 6.0)
 		for i in 5:
-			Vfx.eclair(m, point + Vector3(randf_range(-2, 2), 16.0, randf_range(-2, 2)), point + Vector3(randf_range(-1, 1), 0.5, randf_range(-1, 1)), Color(0.5, 0.88, 1.0), 0.16, 0.35)
-		Vfx.flash(m, point + Vector3.UP * 2.0, Color(0.6, 0.9, 1.0), 14.0, R * 2.5, 0.4)
-		Distorsion.choc(m, point, R * 0.6, 0.7)
-		m.sorts.souffle(point + Vector3.UP * 0.6, R * 0.62, 13.0 * sqrt(p), 62.0 * p, true, 0.6, true)
+			Vfx.eclair(m, o.p + Vector3(randf_range(-2, 2), 16.0, randf_range(-2, 2)), o.p + Vector3(randf_range(-1, 1), 0.5, randf_range(-1, 1)), Color(0.5, 0.88, 1.0), 0.16, 0.35)
+		Vfx.flash(m, o.p + Vector3.UP * 2.0, Color(0.6, 0.9, 1.0), 14.0, R * 2.5, 0.4)
+		Distorsion.choc(m, o.p, R * 0.6, 0.7)
+		m.sorts.souffle(o.p + Vector3.UP * 0.6, R * 0.62, 13.0 * sqrt(p), 62.0 * p, true, 0.6, true)
 		_partir(x, 0.25)
 
 
@@ -654,6 +665,7 @@ static func arret(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 	var t := 3.2 * float(r.duree)
 	var col: Color = r.couleur
 	var c := chose(m, point, t)
+	var o := _ici(m, point)
 	var bulle := piece(c, _boule_lisse(), Vfx.mat_lumiere(col, 0.13), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.1)
 	bulle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(bulle.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -680,7 +692,7 @@ static func arret(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 		aiguilles[0].rotation.y -= dt * 22.0 * frein
 		aiguilles[1].rotation.y -= dt * 3.0 * frein
 		if Engine.get_physics_frames() % 8 == 0:
-			for e in _ennemis(m, point, R):
+			for e in _ennemis(m, o.p, R):
 				(e as Cible).geler(0.3)
 				if not pris.has(e):
 					var suivi := func(_c: Cible, d: float) -> void: pris[e] = float(pris.get(e, 0.0)) + d
@@ -688,12 +700,12 @@ static func arret(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 					(e as Cible).touche.connect(suivi)
 					e.set_meta("temps_%d" % c.get_instance_id(), suivi)
 		if u > 0.5 and Engine.get_physics_frames() % 30 == 0:
-			_bruit(m, "metal", point, 2.4, -8.0)
+			_bruit(m, "metal", o.p, 2.4, -8.0)
 	c.fin = func(x: Chose) -> void:
-		_bruit(m, "cristal", point, 0.5, 8.0)
-		_bruit(m, "boum", point, 1.4, 2.0)
-		m.eclats_visuels(point + Vector3.UP * 2.0, col, 30, R * 1.4)
-		Distorsion.choc(m, point, R, 0.7)
+		_bruit(m, "cristal", o.p, 0.5, 8.0)
+		_bruit(m, "boum", o.p, 1.4, 2.0)
+		m.eclats_visuels(o.p + Vector3.UP * 2.0, col, 30, R * 1.4)
+		Distorsion.choc(m, o.p, R, 0.7)
 		for e in pris:
 			if not is_instance_valid(e):
 				continue
@@ -704,7 +716,7 @@ static func arret(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 			if not (e as Cible).mort:
 				var d: float = minf(float(pris[e]) * 0.6, 160.0 * p) + 26.0 * p
 				m.etoile((e as Cible).milieu(), Color(0.85, 0.95, 1.0), 2.2, 0.3)
-				_frapper(m, e, d, ((e as Node3D).global_position - point).slide(Vector3.UP).normalized() * 6.0 + Vector3.UP * 3.0)
+				_frapper(m, e, d, ((e as Node3D).global_position - o.p).slide(Vector3.UP).normalized() * 6.0 + Vector3.UP * 3.0)
 		x.queue_free()
 
 
@@ -725,6 +737,7 @@ static func artifice(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 	var R := 5.0 * float(r.zone)
 	var o: Vector3 = m.lanceur.global_position if m.lanceur else point
 	var a_suivre := m.ancre(point)
+	var de_la := m.marque(o)
 	for i in n:
 		_apres(m, 0.1 * i, func() -> void:
 			var dernier := i == n - 1
@@ -734,18 +747,23 @@ static func artifice(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 			if proche and i % 2 == 0:
 				but = proche.global_position
 			var haut := but + Vector3.UP * (2.6 if not dernier else 4.0)
-			var de := o + Vector3(randf_range(-0.8, 0.8), 1.4, randf_range(-0.8, 0.8))
+			var ecart := but - a_suivre.p
+			var de := m.depuis(de_la, o) + Vector3(randf_range(-0.8, 0.8), 1.4, randf_range(-0.8, 0.8))
 			var c := chose(m, de, 0.75)
 			piece(c, boite(Vector3(0.12, 0.12, 0.5)), matiere(teinte, 0.5, 1.5))
 			m.trainee(c, Color(1.0, 0.8, 0.4), 0.16, 34, 0.35)
 			_bruit(m, "saut", de, 1.8 + randf() * 0.4, 2.0)
 			var vrille := randf() * TAU
+			var ici := m.marque(de)
+			var monte := haut - but
 			c.vivre = func(x: Chose, _dt: float, t: float) -> void:
 				var u := clampf(t / 0.75, 0.0, 1.0)
-				var q := de.lerp(haut, u) + Vector3.UP * sin(u * PI) * 7.0 + Vector3(cos(vrille + t * 16.0), sin(vrille + t * 16.0), 0) * 0.4 * (1.0 - u)
+				var q := (ici.global_position if is_instance_valid(ici) else de).lerp(a_suivre.p + ecart + monte, u) + Vector3.UP * sin(u * PI) * 7.0 + Vector3(cos(vrille + t * 16.0), sin(vrille + t * 16.0), 0) * 0.4 * (1.0 - u)
 				if q.distance_to(x.global_position) > 0.01:
 					x.look_at_from_position(q, q * 2.0 - x.global_position, Vector3.UP if absf((q - x.global_position).normalized().y) < 0.97 else Vector3.FORWARD)
 			c.fin = func(x: Chose) -> void:
+				but = a_suivre.p + ecart
+				haut = but + monte
 				_bruit(m, "impact", haut, 1.5 if not dernier else 0.8, 3.0)
 				_bruit(m, "crisse", haut, 2.0, -6.0)
 				_gerbe_artifice(m, haut, teinte, 1.0 if not dernier else 1.9)
@@ -773,9 +791,11 @@ static func geysers(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 	var d := e.normalized() if e.length() > 0.5 else Vector3.FORWARD
 	var n: int = 4 + 2 * int(r.nombre)
 	var pas := clampf(e.length() * 1.25 / n, 2.0, 5.0)
+	var ici := m.marque(o)
 	for i in n:
 		_apres(m, 0.12 + 0.13 * i, func() -> void:
-			var q := m.sol_pres(o + d * pas * (i + 1), o.y + e.y * minf(pas * (i + 1) / maxf(e.length(), 1.0), 1.0))
+			var la := m.depuis(ici, o + d * pas * (i + 1))
+			var q := m.sol_pres(la, la.y + e.y * minf(pas * (i + 1) / maxf(e.length(), 1.0), 1.0))
 			var pres := m.sorts._plus_proche(q + Vector3.UP, 3.6, {})     # il jaillit sous les pieds
 			if pres and not pres is Boss:
 				q = m.sol_pres(pres.global_position, pres.global_position.y)

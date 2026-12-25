@@ -387,6 +387,8 @@ func _plus_proche(p: Vector3, max_d: float, deja: Dictionary) -> Cible:
 		var ci := c as Cible
 		if deja.has(ci.get_instance_id()) or ci.mort:
 			continue
+		if ci is BossGeant and (ci as BossGeant).bouclier and (ci as BossGeant).porte_h:
+			continue                       # sous nos pieds, mais protégé : ce sont ses verrous qu'il faut chercher
 		var d := ci.point_proche(p).distance_to(p)
 		if d < bd:
 			bd = d
@@ -559,6 +561,7 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 	tick.timeout.connect(func():
 		temps.t += 0.2
 		disque.rotate_object_local(Vector3.UP, 0.0)
+		centre = racine.global_position
 		for c in dans_sphere(centre, portee):
 			var d: Vector3 = centre - (c as Node3D).global_position
 			var dist := maxf(d.length(), 0.5)
@@ -582,6 +585,7 @@ func _trou_noir(centre: Vector3, niv: int, k: float) -> void:
 		t2.tween_property(lentille, "scale", Vector3.ONE * 0.05, 0.25).set_ease(Tween.EASE_IN)
 		t2.tween_property(disque, "scale", Vector3.ONE * 0.05, 0.25).set_ease(Tween.EASE_IN)
 		t2.chain().tween_callback(func():
+			centre = racine.global_position
 			zone.monitoring = false
 			zone.gravity_space_override = Area3D.SPACE_OVERRIDE_DISABLED
 			explosion(centre, portee * 0.8, 16.0 * sqrt(k), 40.0 * k, Color(0.7, 0.4, 1.0), true)

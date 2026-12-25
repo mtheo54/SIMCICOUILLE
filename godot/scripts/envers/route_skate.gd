@@ -517,7 +517,7 @@ func attendre(rang: int) -> void:
 	_ranger()
 	duel = true
 	amis = true
-	_placer(c.grille, 0.0, true, [-0.6, -0.2, 0.2, 0.6][rang % 4])
+	_placer(float(c.grille) + (0.0 if rang >= 4 else 1.7), 0.0, true, [-0.6, -0.2, 0.2, 0.6][rang % 4])      # deux rangs de quatre
 	_avant_s = s
 	phase = "grille"
 	bilan_t = 0.0

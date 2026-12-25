@@ -34,8 +34,8 @@ func scenario():
 	var bas = h.squelette.get_bone_global_pose(h._idx.hanches).origin.y; v("roulade au ras du sol (bassin à %.2f m)" % bas, h._anim == "roulade" and bas < 0.75); await im(30)
 	e = InputEventKey.new(); e.physical_keycode = KEY_W; e.pressed = false; Input.parse_input_event(e); await im(30)
 	# vaincu
-	var la = h.global_position; suivi = false; c._invuln = 0.0; h._dash_t = 0.0; h.subir(99999.0, Vector3.ZERO); await im(60)
+	var la = h.global_position; suivi = false; c._invuln = 0.0; h._dash_t = 0.0; h.subir(99999.0, Vector3.ZERO); await im(130)
 	v("au tapis, sur place", h._anim == "tapis" and h.global_position.distance_to(la) < 1.0 and h.squelette.get_bone_global_pose(h._idx.tete).origin.y < 0.8)
-	print("  tête à ", h.squelette.get_bone_global_pose(h._idx.tete).origin.y); await im(60)
+	print("  tête à ", h.squelette.get_bone_global_pose(h._idx.tete).origin.y); await im(180)
 	v("reprend au refuge, entier", h._anim != "tapis" and not h.fige and h.global_position.distance_to(la) > 3.0 and c.pv >= c.pv_max)
 	print("bilan ", bon, " bons, ", faux, " faux")

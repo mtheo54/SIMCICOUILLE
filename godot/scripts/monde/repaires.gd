@@ -191,6 +191,8 @@ func recompenser(id: String) -> void:
 		return                              # d'autres l'ont battu, loin d'ici
 	var premier := c.boss_vaincus.is_empty()
 	c.boss_vaincus[id] = int(c.boss_vaincus.get(id, 0)) + 1
+	if not id in ["lune", "soleil", "nuit"]:
+		Reseau.clans.exploit(3)
 	c.pv = c.pv_max
 	c.mana = c.mana_max
 	c.sauver()

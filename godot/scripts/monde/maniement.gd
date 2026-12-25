@@ -46,7 +46,7 @@ func _un_coup(c: Cible, f: Dictionary, deg: float, impulsion: Vector3, p: Vector
 	sorts.toucher(c, deg, impulsion * float(f.poids), p)
 	if combat:
 		if f.siphon > 0.0:
-			combat.soigner(deg * float(f.siphon))
+			combat.soigner(deg * float(f.siphon) * (0.06 if c is Adversaire else 1.0))
 		if f.pieces.contrepoids > 0:
 			etourdir(c, 0.25 * f.pieces.contrepoids)
 

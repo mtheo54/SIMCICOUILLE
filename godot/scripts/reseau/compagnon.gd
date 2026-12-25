@@ -38,7 +38,7 @@ func installer(i: int, f: Dictionary, m: Node) -> void:
 	bras_cam.set_physics_process_internal(false)
 	grappin.set_process(false)
 	grappin.set_physics_process(false)
-	couleur = Reseau.COULEURS[int(f.teinte) % 4]
+	couleur = Reseau.COULEURS[int(f.teinte) % Reseau.PLACES]
 	_etiquette = Label3D.new()
 	_etiquette.font = ThemeOnirique.gras()
 	_etiquette.font_size = 64
@@ -87,7 +87,8 @@ func fiche(f: Dictionary) -> void:
 	nom = f.nom
 	niv = f.niveau
 	ou = f.zone
-	_etiquette.text = nom
+	var c := Clans.sur(f.get("clan", {}))
+	_etiquette.text = nom if c.nom == "" else "%s\n%s" % [nom, c.nom]
 	if classe != f.classe:
 		changer_classe(f.classe)
 	var a := Reseau.arme_sure(f.get("arme", []))

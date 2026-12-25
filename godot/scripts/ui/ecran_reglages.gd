@@ -179,7 +179,9 @@ func _remplir() -> void:
 			_oui("Champ de vision dynamique", "fov_vitesse", "La vue s'élargit quand tu cours vite.")
 			_curseur("Secousses de caméra", "secousses", 0.0, 1.5, 0.1, "%", "Force des tremblements pendant les explosions. À zéro, la caméra reste stable.")
 			_titre("COMBAT")
-			_liste("Difficulté", "difficulte", Difficulte.NOMS, "Paisible : des monstres tendres. Normale : ils encaissent, il y a des élites. Corsée : plus nombreux et plus rapides. Cauchemar : chaque coup compte, mais l'expérience suit. Vaut pour les monstres qui apparaissent ensuite.")
+			_ajouter(LigneReglage.liste("Difficulté", Difficulte.NOMS, int(Qualite.o.difficulte), func(v):
+				Difficulte.changer(int(v), get_tree())
+				_fini(false)).avec("Se change à tout moment, même devant un boss. Paisible : monstres tendres, parade large, moitié moins d'expérience. Normale : l'équilibre voulu. Corsée et Cauchemar : ils tapent plus fort et la parade se resserre, mais l'expérience monte.", -1))
 			_oui("Arrêt sur image des gros coups", "arret_image", "Le temps se fige un court instant quand un coup puissant porte.")
 			_oui("Chiffres de dégâts", "chiffres", "Affiche les dégâts au-dessus des monstres.")
 			_oui("Montrer la zone des sorts", "apercu", "Dessine au sol l'endroit où le sort va tomber.")

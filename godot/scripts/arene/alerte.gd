@@ -6,7 +6,7 @@ extends RefCounted
 ## - tout devient doré dans le dernier instant (SIGNAL) : c'est le moment de parer.
 ## Tout ce qui menace le héros est dans le groupe « menace » et répond à presse(heros) : [part écoulée 0 à 1, secondes restantes], ou [].
 
-const SIGNAL := 0.35                     # secondes avant le coup où l'alerte devient dorée
+static var SIGNAL := 0.44                 # secondes avant le coup où l'alerte devient dorée : suit la fenêtre de parade (Difficulte)
 
 static var etage := 0.0                  # arène au sol en morceaux : hauteur sur laquelle peindre, de part et d'autre
 static var _boite: BoxMesh

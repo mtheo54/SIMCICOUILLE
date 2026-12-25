@@ -560,6 +560,8 @@ func _invites() -> void:
 	var seuil := Arene.invite_seuil(monde)
 	if seuil == "":
 		seuil = monde.mines.invite()
+	if Reseau.duel.invite() != "":
+		seuil = Reseau.duel.invite()
 	monde.interface.invite = seuil if seuil != "" else (tr if tr != "" else t)
 
 

@@ -228,6 +228,11 @@ class Tir extends Node3D:
 	var vie := 5.0
 	var guide := 0.0
 	var tenace := false                    # il fait demi-tour quand on lui échappe
+	var elan: Array = []                   # [point, durée, vitesse, guide] : il va d'abord se poster là, s'y montre, puis part à cette vitesse
+	var lien := false                      # un trait de lumière le relie à celui qu'il suit : on voit qu'il suit, et qui
+	var _fil: MeshInstance3D
+	var _t_elan := 0.0
+	var _depart := Vector3.INF
 	var but: Node3D                        # celui qu'il suit (à plusieurs, pas forcément notre héros)
 	var force := 4.0
 	var modele: Node3D                     # sinon une bille lumineuse
@@ -245,7 +250,7 @@ class Tir extends Node3D:
 
 	## Va-t-il toucher ce héros, et dans combien de temps ?
 	func presse(h: Node3D) -> Array:
-		if h != joueur or degats <= 0.0 or _renvoye:
+		if h != joueur or degats <= 0.0 or _renvoye or not elan.is_empty():
 			return []
 		var e := h.global_position + Vector3.UP * 0.9 - global_position
 		var vit := v.length()
@@ -335,7 +340,55 @@ class Tir extends Node3D:
 			mi.material_override = mat
 			add_child(mi)
 
+	## Il se poste : vite d'abord, puis il s'arrête en l'air, bien en vue, tourné vers sa proie
+	func _se_poster(dt: float) -> void:
+		if _depart == Vector3.INF:
+			_depart = global_position
+		_t_elan += dt
+		var k := clampf(_t_elan / float(elan[1]), 0.0, 1.0)
+		global_position = _depart.lerp(elan[0], 1.0 - pow(1.0 - k, 3.0))
+		if modele:
+			modele.rotation += Vector3(tourne, tourne * 0.4, 0) * dt * (1.4 - k)
+		if k >= 1.0:
+			var c := but if is_instance_valid(but) else joueur
+			v = ((c.global_position + Vector3.UP * 0.9 - global_position).normalized() if is_instance_valid(c) else Vector3.DOWN) * float(elan[2])
+			guide = elan[3]
+			elan = []
+
+	func _relier() -> void:
+		var c := but if is_instance_valid(but) else null
+		if c == null or _renvoye:
+			if _fil:
+				_fil.visible = false
+			return
+		if _fil == null:
+			_fil = MeshInstance3D.new()
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.05
+			cy.bottom_radius = 0.05
+			cy.height = 1.0
+			cy.radial_segments = 5
+			cy.rings = 0
+			_fil.mesh = cy
+			_fil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_fil.material_override = Vfx.mat_lumiere(Danger.ROUGE, 0.45)
+			_fil.top_level = true
+			add_child(_fil)
+		var a := c.global_position + Vector3.UP * 1.1
+		var d := global_position - a
+		var l := maxf(d.length(), 0.1)
+		var proche := elan.is_empty() and v.length() > 0.5 and (l - rayon) / v.length() < Alerte.SIGNAL
+		_fil.visible = l > rayon
+		var gros := 1.0 + (1.2 if proche else 0.35 * sin(vie * 14.0))
+		_fil.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d / l)) * Basis.from_scale(Vector3(gros, l, gros)), a + d * 0.5)
+		(_fil.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.8, 0.25, 0.8) if proche else Color(Danger.ROUGE, 0.45)
+
 	func _physics_process(dt: float) -> void:
+		if lien:
+			_relier()
+		if not elan.is_empty():
+			_se_poster(dt)
+			return
 		vie -= dt
 		var ici := is_instance_valid(joueur)
 		var c := joueur.global_position + Vector3.UP * 0.9 if ici else Vector3.INF

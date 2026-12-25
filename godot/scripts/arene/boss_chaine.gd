@@ -660,7 +660,7 @@ func _salve(dt: float, h: Vector3, rap: float) -> void:
 		if _passe(0.5 + k * 0.16):
 			var a := _anneaux[4 + (k * 3) % 16]
 			var c := a.global_basis.x.normalized() * (1.0 if k % 2 else -1.0)
-			Danger.tir(get_parent(), a.global_position + c * 1.6 * _g, (c + Vector3.UP * 0.7).normalized() * 21.0, _degats * 0.4, joueur, Color(1.0, 0.45, 0.15) if k % 2 else fiche.couleur, {"guide": 1.7, "vie": 5.0, "taille": 0.32, "rayon": 0.9, "force": 5.0, "fin": _eclate})
+			Danger.tir(get_parent(), a.global_position + c * 1.6 * _g, (c + Vector3.UP * 0.7).normalized() * 14.5, _degats * 0.36, joueur, Color(1.0, 0.45, 0.15) if k % 2 else fiche.couleur, {"guide": 1.7, "vie": 5.0, "taille": 0.32, "rayon": 0.9, "force": 5.0, "fin": _eclate})
 			Bruits.jouer(self, "dash", a.global_position, 0.8, 6.0)
 	if _at > 3.4:
 		_nouvelle("ronde")

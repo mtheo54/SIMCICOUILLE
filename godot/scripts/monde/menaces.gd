@@ -108,7 +108,7 @@ func _physics_process(dt: float) -> void:
 	for essai in 8:
 		var a := randf() * TAU
 		var p := o + Vector3(cos(a), 0, sin(a)) * randf_range(38.0, 95.0)
-		if Vector2(p.x, p.z).length() < GenMonde.R_VILLE + 45.0 or absf(p.x) > 660.0 or absf(p.z) > 660.0 or Reseau.proche(p, 0, heros) < 36.0:
+		if Vector2(p.x, p.z).length() < GenMonde.R_VILLE + 45.0 or absf(p.x) > 660.0 or absf(p.z) > 660.0 or Reseau.proche(p, 0, heros) < 36.0 or Reseau.clans.abrite(p):
 			continue
 		if gen.hauteur(p.x, p.z) < GenMonde.NIVEAU_EAU + 0.6 or gen.pente(p.x, p.z) > 0.7:
 			continue

@@ -132,7 +132,7 @@ func _process(dt: float) -> void:
 		if b != _biome and not monde.en_bas:
 			_biome = b
 			_biome_t = 3.5
-	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible and not monde.carnet.visible and not monde.grimoire.visible and not monde.dialogue.visible
+	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible and not monde.carnet.visible and not monde.grimoire.visible and not monde.dialogue.visible and not monde.ecran_clan.visible
 	_annonce_t = maxf(_annonce_t - dt, 0.0)
 	queue_redraw()
 
@@ -179,6 +179,13 @@ func _draw() -> void:
 			_carte(vp)
 		_curseur_carte(vp)
 		return
+	if Arene.dedans is Lice:
+		_viseur(vp * 0.5)
+		_parade(vp)
+		_etat_heros(vp)
+		_sorts(vp)
+		HudLice.dessiner(self, vp, monde, _ech, _pas)
+		return
 	_habitants(vp)
 	_monstres(vp)
 	_viseur(vp * 0.5)
@@ -200,6 +207,7 @@ func _draw() -> void:
 	_mission(vp)
 	_point(vp)
 	_skate(vp)
+	HudLice.pose(self, vp, _pas)
 
 
 ## Parer : le rappel de la touche au moment doré (tant qu'on n'a pas pris le pli), et le mot quand c'est réussi
@@ -225,7 +233,7 @@ func _amis() -> void:
 		_repere(Vector2(34, y), -0.03)
 		var l := Decoupe.etiquette(self, Vector2.ZERO, "%s  %d" % [c.nom.to_upper().left(16), c.niv], 22, NOIR, c.couleur, 0.0, 60 + int(id % 7), 0, NOIR)
 		if c.ou != Reseau.ma_zone:
-			Decoupe.etiquette(self, Vector2(l + 8, 0), ["EN HAUT", "EN BAS", "AILLEURS"][c.ou], 18, BLANC, NOIR, 0.0, 61, 0)
+			Decoupe.etiquette(self, Vector2(l + 8, 0), ["EN HAUT", "EN BAS", "DANS UNE MINE", "DANS LA LICE", "AILLEURS"][0 if c.ou == 0 else (1 if c.ou == 1 else (3 if c.ou == Reseau.LICE else (2 if c.ou > 1 else 4)))], 18, BLANC, NOIR, 0.0, 61, 0)
 		draw_colored_polygon(Decoupe.biais(Vector2(2, 9), 190, 9, 4), Color(NOIR, 0.8))
 		draw_colored_polygon(Decoupe.biais(Vector2(2, 9), maxf(190.0 * clampf(c.pv, 0.0, 1.0), 1.0), 9, 4), _vie)
 		y += 54.0
@@ -641,6 +649,12 @@ func _boussole(vp: Vector2) -> void:
 			var ea := angle_difference(0.0, atan2(g.x - h.x, h.z - g.z) + heros.yaw_cam)
 			if absf(ea) < 1.15:
 				Decoupe.etiquette(self, c + Vector2(ea / 1.15 * demi, 48), "ASCENSEUR", 18, NOIR, BLEU_SK, 0.5, 80, 0)
+	# notre camp
+	var cl: Vector3 = Reseau.clans.lieu()
+	if cl != Vector3.INF and cl.distance_to(h) > 40.0:
+		var ec := angle_difference(0.0, atan2(cl.x - h.x, h.z - cl.z) + heros.yaw_cam)
+		if absf(ec) < 1.15:
+			Blason.fanion(self, Reseau.clans.mien, c + Vector2(ec / 1.15 * demi, 14), 30.0)
 	# les autres joueurs
 	for ami in Reseau.compagnons.values():
 		if ami.visible:
@@ -881,6 +895,7 @@ func _radar_haut(vp: Vector2) -> void:
 	for nom in monde.mines.plantees:
 		if not monde.mines.prise(nom) and not monde.mines._en_bas(nom) and (monde.mines.plantees[nom][0] as Vector3).distance_to(h) < 90.0:
 			Decoupe.etiquette(self, sur.call(monde.mines.plantees[nom][0]) + Vector2(0, 8), "?", 20, NOIR, OR, 0.5, 91, 0)
+	_camps(sur, 17.0, 240.0, false)
 	for x: Habitant in monde.habitants.gens.values():
 		if not x.bas and monde.habitants.signe(x.id) != "" and x.global_position.distance_to(h) < vue * 0.6:
 			draw_circle(sur.call(x.global_position), 6.0, NOIR)
@@ -1378,6 +1393,7 @@ func _carte(vp: Vector2) -> void:
 		var pv: Vector2 = sur.call(v)
 		draw_circle(pv, 9.0 + absf(sin(_t * 3.0)) * 5.0, NOIR)
 		draw_circle(pv, 6.0 + absf(sin(_t * 3.0)) * 5.0, OR if q.suivi < 0 else Quetes.COULEURS[q.suivi])
+	_camps(sur, 26.0, INF, true)
 	_but_trame(sur, false)
 	for ami in Reseau.compagnons.values():
 		if ami.visible:
@@ -1392,6 +1408,19 @@ func _carte(vp: Vector2) -> void:
 	draw_polyline(PackedVector2Array([h + av * 17, h - av * 10 + dr * 11, h - av * 4, h - av * 10 - dr * 11, h + av * 17]), Color.WHITE, 2.0, true)
 	Decoupe.etiquette(self, Vector2(r.end.x, r.end.y + 62), "MONDE N° %d" % monde.gen.graine, 21, BLANC, NOIR, 1.0, 81, 0)
 	Decoupe.etiquette(self, Vector2(r.position.x, r.end.y + 62), "%s : FERMER" % Touches.nom("carte"), 21, NOIR, OR, 0.0, 83, 0)
+
+
+## Les camps des clans sur une carte
+func _camps(sur: Callable, h: float, loin: float, noms: bool) -> void:
+	for n in Reseau.clans.camps:
+		var c: Dictionary = Reseau.clans.camps[n]
+		if (c.p as Array).is_empty():
+			continue                           # un clan connu, sans camp dans ce monde
+		var p := Vector3(c.p[0], heros.global_position.y, c.p[1])
+		if p.distance_to(heros.global_position) < loin:
+			Blason.fanion(self, c, sur.call(p), h)
+			if noms:
+				Decoupe.etiquette(self, (sur.call(p) as Vector2) + Vector2(0, 24), n, 16, NOIR, BLANC, 0.5, 340, 0, Blason.couleur(int(c.teinte)))
 
 
 # ---------------------------------------------------------------- messages (aussi par-dessus la Forge)

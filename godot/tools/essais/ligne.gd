@@ -35,7 +35,10 @@ func ouvrir_invite():
 	OS.set_environment("APPDATA", d2); OS.set_environment("ROLE", "invite")
 	var a = ["--path", ProjectSettings.globalize_path("res://"), "--log-file", dossier.path_join("invite.log"), scene_file_path if scene_file_path != "" else "res://tools/essais/ligne.tscn", "--", "--dos=" + dos]
 	if DisplayServer.get_name() == "headless": a.insert(0, "--headless")
-	else: a = ["--resolution", "960x540", "--position", "960,40"] + a
+	else:                                  # jamais sur l'écran principal quand il y en a un autre
+		var e = 0
+		for k in DisplayServer.get_screen_count(): if k != DisplayServer.get_primary_screen(): e = k
+		var o = DisplayServer.screen_get_position(e); a = ["--resolution", "960x540", "--position", "%d,%d" % [o.x + 960, o.y + 40]] + a
 	var pid = OS.create_process(OS.get_executable_path(), a)
 	OS.set_environment("APPDATA", dossier); OS.set_environment("ROLE", "hote")
 	return pid

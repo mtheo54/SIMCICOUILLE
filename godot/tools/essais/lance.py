@@ -42,6 +42,11 @@ T = {
     "seuil_bas": ("arenes", {"PART": "seuil", "ZONE": "bas"}, 26, False),
     "ryu_ile": ("arenes", {"PART": "geant", "BOSS": "ryu"}, 12, False), "ryu_dos": ("arenes", {"PART": "geant_b", "BOSS": "ryu"}, 21, False),
     "tetsu_toit": ("arenes", {"PART": "geant", "BOSS": "dragon"}, 12, False), "tetsu_dos": ("arenes", {"PART": "geant_b", "BOSS": "dragon"}, 22, False),
+    **{"verrous_%s_%d" % (n, i): ("arenes", {"PART": "verrous", "BOSS": b, "SUR": "8", "MOI": str(i)}, 3, False) for n, b in (("ryu", "ryu"), ("tetsu", "dragon")) for i in range(8)},
+    "mort": ("mort", {"PART": "mort"}, 13, False), "parade_mort": ("mort", {"PART": "regles"}, 16, False),
+    **{"sols_%s" % b: ("arenes", {"PART": "sols", "BOSS": b, "N": "45"}, 1, False) for b in ("roi_gobelin", "chene", "hydre", "ver", "yeti", "kitsune", "colosse", "reveil", "ryu", "dragon", "nuit")},
+    "ryu_marche": ("arenes", {"PART": "marche_dos", "BOSS": "ryu"}, 1, False), "tetsu_marche": ("arenes", {"PART": "marche_dos", "BOSS": "dragon"}, 1, False),
+    "ryu_ecaille": ("arenes", {"PART": "ecaille", "BOSS": "ryu"}, 6, False), "tetsu_ecaille": ("arenes", {"PART": "ecaille", "BOSS": "dragon"}, 6, False),
     "ryu_murs": ("arenes", {"PART": "murs", "BOSS": "ryu"}, 1, False), "tetsu_murs": ("arenes", {"PART": "murs", "BOSS": "dragon"}, 1, False), "ryu_plonge": ("arenes", {"PART": "plonge", "BOSS": "ryu"}, 24, False), "tetsu_plonge": ("arenes", {"PART": "plonge", "BOSS": "dragon"}, 24, False),
     "nuit_a": ("arenes", {"PART": "nuit", "N": "1-2"}, 16, False), "nuit_c": ("arenes", {"PART": "nuit", "N": "3-4"}, 16, False), "nuit_b": ("arenes", {"PART": "nuit_b"}, 15, False),
     # la vraie Nuit blanche, derrière Monsieur Soleil, puis le jour en bas
@@ -50,10 +55,25 @@ T = {
     "avenue": ("arenes", {"PART": "avenue"}, 16, False), "grimpe": ("arenes", {"PART": "grimpe"}, 2, False),
     "ryu_tirs": ("arenes", {"PART": "tirs", "BOSS": "ryu"}, 7, False), "tetsu_tirs": ("arenes", {"PART": "tirs", "BOSS": "dragon"}, 7, False),
     "trame_haut": ("trame", {"PART": "haut"}, 23, False), "trame_bas": ("trame", {"PART": "bas"}, 12, False),
+    "clans": ("clans", {}, 29, False),
     # deux jeux ouverts en même temps, en temps réel
+    "lice_duel": ("lice", {"PART": "duel", "ROLE": "hote"}, 43, True), "lice_equipes": ("lice", {"PART": "equipes", "ROLE": "hote", "JOUEURS": "4"}, 34, True), "lice_assaut": ("lice", {"PART": "assaut", "ROLE": "hote"}, 27, True),
     "ligne_combat": ("ligne", {"PART": "combat", "ROLE": "hote", "SORT": "Tempête"}, 42, True), "ligne_monde": ("ligne", {"PART": "monde", "ROLE": "hote"}, 34, True), "ligne_serpents": ("ligne", {"PART": "serpents", "ROLE": "hote"}, 31, True),
     "ligne_course": ("ligne", {"PART": "course", "ROLE": "hote"}, 32, True), "ligne_grille": ("ligne", {"PART": "grille", "ROLE": "hote"}, 29, True),
 }
+
+def autre_ecran():
+    """Le créateur joue ou travaille pendant les essais : leurs fenêtres vont sur le deuxième écran (pas le principal), s'il existe."""
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    from ctypes import wintypes as w
+    l = []
+    F = ctypes.WINFUNCTYPE(ctypes.c_int, w.HMONITOR, w.HDC, ctypes.POINTER(w.RECT), w.LPARAM)
+    ctypes.windll.user32.EnumDisplayMonitors(None, None, F(lambda m, d, r, p: l.append((r[0].left, r[0].top)) or 1), 0)
+    l = [x for x in l if x != (0, 0)]          # l'écran principal est toujours en (0, 0)
+    return ["--position", "%d,%d" % (l[0][0] + 60, l[0][1] + 60)] if l else []
+
 
 def godot():
     g = os.environ.get("GODOT") or shutil.which("godot") or shutil.which("godot4")
@@ -74,7 +94,7 @@ def main():
     open(os.path.join(dos, ".gdignore"), "a").close()
     if a[:1] == ["--image"]:
         var = dict(x.split("=", 1) for x in a[2:])
-        print(lancer(a[1], var, ["--resolution", var.pop("TAILLE", "1280x720"), "--fixed-fps", "30"], dos, 900)); return
+        print(lancer(a[1], var, ["--resolution", var.pop("TAILLE", "1280x720"), "--fixed-fps", "30"] + autre_ecran(), dos, 900)); return
     rate = 0
     for n in a or T:
         for k in ([n] if n in T else [x for x in T if x.split("_")[0] == n]):

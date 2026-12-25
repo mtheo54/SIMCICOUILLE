@@ -195,7 +195,7 @@ func _etape_franchie(i: int) -> void:
 	var q: Dictionary = LISTE[i]
 	var s: Dictionary = _etat[q.id]
 	_t_vise = 0.0
-	monde.combat.gagner_xp(float(q.xp) / q.etapes.size())
+	monde.combat.gagner_xp(float(q.xp) / q.etapes.size() * Difficulte.part_xp())
 	Bruits.jouer(monde.heros, "niveau", monde.heros.global_position)
 	if finie(i):
 		monde.sanctuaires[i].reveler()

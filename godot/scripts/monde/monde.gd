@@ -109,6 +109,7 @@ var rails: Array = []                  # [a, b] : barres à glisser en skate
 var journal: Journal
 var grimoire: Grimoire
 var dialogue: Dialogue
+var ecran_clan: EcranClan
 var habitants: Habitants
 var missions: Missions
 var tournee: Tournee                    # les services de nuit de Monsieur Lune
@@ -131,6 +132,7 @@ var _rng_faune := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	Qualite.charger()
+	Difficulte.regler_alertes()
 	Qualite.fenetre()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # ce qui bouge à chaque image n'en a pas besoin ; le héros le remet
 	var graine := Partie.graine if Partie.graine >= 0 else randi() % 100000
@@ -345,6 +347,9 @@ func _combat() -> void:
 	grimoire = Grimoire.new()
 	grimoire.monde = self
 	cl2.add_child(grimoire)
+	ecran_clan = EcranClan.new()
+	ecran_clan.monde = self
+	cl2.add_child(ecran_clan)
 	carnet = Carnet.new()
 	carnet.monde = self
 	cl2.add_child(carnet)
@@ -1566,7 +1571,7 @@ func ouvrir_carte(oui: bool) -> void:
 
 
 func ecran_ouvert() -> bool:
-	for x in [menu, forge, fiche, journal, dialogue, grimoire]:
+	for x in [menu, forge, fiche, journal, dialogue, grimoire, ecran_clan]:
 		if x and x.visible:
 			return true
 	return false
@@ -1586,6 +1591,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		construire(randi() % 100000)
 	elif envers and envers.occupe:
 		return
+	elif not libre and Touches.appui(e, "clan"):
+		combat.relacher()
+		ecran_clan.ouvrir()
+	elif not libre and not Arene.dedans and Touches.appui(e, "agir") and Reseau.duel.agir():
+		pass
 	elif Arene.dedans and Touches.appui(e, "agir"):
 		Arene.dedans.agir()
 	elif Arene.dedans and (Touches.appui(e, "carte") or Touches.appui(e, "libre")):
@@ -1611,6 +1621,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif not libre and Touches.appui(e, "agir") and Arene.agir_seuil(self):
 		pass
 	elif not libre and Touches.appui(e, "agir") and mines.agir():
+		pass
+	elif not libre and Touches.appui(e, "agir") and Reseau.clans.agir():
 		pass
 	elif not libre and Touches.appui(e, "agir") and trame.agir():
 		pass
@@ -1705,6 +1717,10 @@ func _process(dt: float) -> void:
 				var seuil := Arene.invite_seuil(self)
 				if seuil == "":
 					seuil = mines.invite()
+				if seuil == "":
+					seuil = Reseau.clans.invite()
+				if Reseau.duel.invite() != "":
+					seuil = Reseau.duel.invite()
 				interface.invite = seuil if seuil != "" else "%s : %s" % [Touches.nom("agir"), "SE RÉVEILLER" if envers.chez_soi() else "DESCENDRE"] if _poste.pret() else (tournee.invite() if tournee.invite() != "" else (trame.invite() if trame.invite() != "" else habitants.invite()))
 		_ambiance_musique(dt)
 		hud.text = ""

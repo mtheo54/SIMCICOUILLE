@@ -794,6 +794,7 @@ func agir() -> bool:
 		return true
 	if _pres_du_coffre() and garde._vides.has(salles.size() - 1):
 		_ouvert = true
+		Reseau.clans.exploit(2)
 		_couvercle.create_tween().tween_property(_couvercle, "rotation:x", -1.9, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		var p := _coffre.global_position + Vector3.UP * 1.2
 		Bruits.jouer(heros, "sonnette", p, 0.8, 4.0)

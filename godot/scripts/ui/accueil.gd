@@ -62,6 +62,7 @@ static var _dev_ouvert := false
 
 func _ready() -> void:
 	Partie.dev = false
+	Lanceur.ranger(get_tree().root)
 	Qualite.charger()
 	Qualite.fenetre()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # ce qui bouge à chaque image n'en a pas besoin ; le héros le remet

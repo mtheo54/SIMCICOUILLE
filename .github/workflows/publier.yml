@@ -1,4 +1,4 @@
-# Fabrique le jeu Windows et publie la Release que lit le téléchargeur. Se lance seulement quand on pousse une étiquette « v… » :
+# Fabrique le jeu Windows et publie la Release que lit le launcher. Se lance seulement quand on pousse une étiquette « v… » :
 #   git tag v0.1.150 && git push origin v0.1.150
 # Mode d'emploi : docs/PORTAGE_GODOT.md, « Donner le jeu à des amis ».
 name: Publier le jeu
@@ -34,13 +34,12 @@ jobs:
           echo "ed6b4ff9746751385a42427bc2000307002a220d3672a9aed9c0fea44669527e *outil/Godot_v4.8-stable_win64_console.exe" | sha256sum -c
           echo "8c7728414c31641c0ce9411dc0e00f2f06915890d7fbf94e63b6592379ee491c *outil/Godot_v4.8-stable_win64.exe" | sha256sum -c
           echo "582330ed96d4981bc408e6db5cf2c46033c5e46c43254f229a6ab1ee1711f9eb *travail/modeles/windows_release_x86_64.exe" | sha256sum -c
-      - name: Fabriquer le jeu et le téléchargeur
+      - name: Fabriquer le jeu et le launcher
         run: |
           export GODOT="$(cygpath -m "$PWD/outil/Godot_v4.8-stable_win64_console.exe")"
           python godot/tools/publier/publier.py "$(cygpath -m "$PWD/travail")"
-          python godot/tools/publier/telechargeur.py travail/envoi
           python godot/tools/publier/telechargeur.py travail/essais essai
-      - name: Essayer le téléchargeur avec le vrai jeu
+      - name: Essayer le launcher avec le vrai jeu
         run: python godot/tools/publier/essai.py travail/essais travail/envoi
       - name: Journal de Godot
         if: failure()
@@ -48,4 +47,4 @@ jobs:
       - name: Publier
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" travail/envoi/Onirique-Telechargeur.exe travail/envoi/Onirique-windows.zip travail/envoi/version.json --title "Onirique ${GITHUB_REF_NAME#v}" --notes-file godot/tools/publier/NOTES.md --latest
+        run: gh release create "$GITHUB_REF_NAME" travail/envoi/Onirique-Telechargeur.exe travail/envoi/Onirique-windows.zip travail/envoi/Onirique-contenu.bin travail/envoi/contenu.json travail/envoi/version.json --title "Onirique ${GITHUB_REF_NAME#v}" --notes-file godot/tools/publier/NOTES.md --latest

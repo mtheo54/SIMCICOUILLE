@@ -25,17 +25,23 @@ static var _mat_glace: StandardMaterial3D
 func lancer(r: Dictionary, depart: Vector3, point: Vector3, collider: Object) -> void:
 	_une(r, depart, point, collider, 1.0)
 	var echo: int = r.m.echo
+	var ici: Marque = marque(point) if echo > 0 else null
 	for i in echo:
 		get_tree().create_timer(0.55 * (i + 1)).timeout.connect(func():
 			var d := depart
 			if lanceur and lanceur.has_method("main"):
 				d = lanceur.main()
-			_une(r, d, point, collider, pow(0.75, i + 1)))      # chaque écho est plus faible que le précédent
+			_une(r, d, ici.global_position if is_instance_valid(ici) else point, collider, pow(0.75, i + 1)))      # chaque écho est plus faible que le précédent
 
 
 ## La créature que le sort va suivre : celle qu'on vise, sinon la plus proche du viseur, à condition de la voir
 func viser(depart: Vector3, point: Vector3, collider: Object) -> Cible:
 	var c: Cible = null
+	var geant := Arene.geant()
+	if geant and geant.porte_h:            # sur le dos d'un dragon : le verrou de son bouclier d'abord
+		c = geant.verrou_vise(depart, point)
+		if c:
+			return c
 	if is_instance_valid(collider) and collider is Cible:
 		c = collider
 	if c == null or c.mort:
@@ -71,14 +77,74 @@ class Ancre extends Node:
 			return
 		if proie == null or not is_instance_valid(proie) or proie.mort:
 			return
+		if proie is EcailleGeant:              # un verrou de dragon file à toute allure : le sort reste dessus
+			p = proie.global_position
+			replacer()
+			return
+		if vitesse <= 0.0:
+			return
 		var e := proie.global_position - p
 		e.y = 0.0
 		if e.length() < 0.05 or e.length() > 30.0:
 			return
 		p = magie.sol_pres(p + e.limit_length(vitesse * dt), proie.global_position.y)
+		replacer()
+
+	func replacer() -> void:
 		for x: Array in _portes:
 			if is_instance_valid(x[0]):
 				(x[0] as Node3D).global_position = p + (x[1] as Vector3)
+
+
+## Un point retenu au lancement d'un sort : sur le dos d'un dragon, il avance (et tourne) avec lui
+class Marque extends Node3D:
+	var origine: Transform3D
+	var vie := 20.0
+
+	func _process(dt: float) -> void:
+		vie -= dt
+		if vie <= 0.0:
+			queue_free()
+
+
+func marque(p: Vector3) -> Marque:
+	var x := Marque.new()
+	add_child(x)
+	x.global_position = p
+	x.origine = x.global_transform
+	return x
+
+
+## Où est passé p depuis que cette marque a été posée
+func depuis(x: Marque, p: Vector3) -> Vector3:
+	return x.global_transform * (x.origine.affine_inverse() * p) if is_instance_valid(x) else p
+
+
+## Sur le dos d'un dragon, tout ce que le héros a lancé avance avec l'anneau du dragon le plus proche.
+## mouvement : (point) -> le déplacement de cet instant à cet endroit
+func emporter(mouvement: Callable) -> void:
+	var ancres: Array[Ancre] = []
+	for racine: Node in [self, sorts]:
+		for n in racine.get_children():
+			if n is Ancre:
+				ancres.append(n)
+				continue
+			var x := n as Node3D
+			if x == null or not x.is_inside_tree():
+				continue
+			var g: Transform3D = mouvement.call(x.global_position)
+			if x is Marque:
+				x.global_transform = g * x.global_transform
+				continue
+			x.global_position = g * x.global_position
+			if x is Orbe:
+				(x as Orbe).vel = g.basis * (x as Orbe).vel
+			elif x is Sorts.Projectile:
+				(x as Sorts.Projectile).vitesse = g.basis * (x as Sorts.Projectile).vitesse
+	for a in ancres:                         # en dernier : ce qu'elles portent les suit exactement
+		if not a.cible() is EcailleGeant:
+			a.p = (mouvement.call(a.p) as Transform3D) * a.p
+		a.replacer()
 
 
 ## Le sol sous p, à la hauteur de y : jamais le balcon ou la passerelle du dessus
@@ -156,10 +222,11 @@ func _forme(r: Dictionary, depart: Vector3, dir: Vector3, point: Vector3, k: flo
 	match String(r.forme):
 		"projectile":
 			var o := ancre(point)
+			var ici := marque(depart)
 			for i in n:
 				var a := (i - (n - 1) * 0.5) * 0.14
 				var d := dir.rotated(Vector3.UP, a)
-				get_tree().create_timer(i * 0.06).timeout.connect(func(): projectile(depart, d, r, k).but = o.cible())
+				get_tree().create_timer(i * 0.06).timeout.connect(func(): projectile(depuis(ici, depart), d, r, k).but = o.cible())
 		"rayon":
 			rayons(depart, dir, r, k, 0.16)
 		"cercle":
@@ -211,7 +278,7 @@ func impact(pos: Vector3, r: Dictionary, k: float, petit := false, ami := true, 
 		if c and c.point_proche(pos).distance_to(pos) > 1.2:
 			var vise := c.milieu()
 			Vfx.eclair(self, pos + Vector3.UP * 0.5, vise, r.couleur, 0.06, 0.3)
-			get_tree().create_timer(0.12).timeout.connect(func(): impact(vise, r, k * 0.8, true, ami, chaine - 1))
+			get_tree().create_timer(0.12).timeout.connect(func(): impact(c.milieu() if is_instance_valid(c) else vise, r, k * 0.8, true, ami, chaine - 1))
 	if r.get("singularite", false) and not petit:
 		singularite_mini(pos, r)
 	if els.has("sang") and total > 0.0 and lanceur and lanceur.has_method("soigner"):
@@ -285,7 +352,10 @@ func _element(e: String, pos: Vector3, R: float, f: float, deg: float, ami: bool
 			Distorsion.pince(pos + Vector3.UP * 0.8, R * 1.2, 0.25, 0.5)
 			sorts.puits(pos + Vector3.UP * 0.8, R * 1.4, 2.0, 30.0, 0.38, null, ami)
 			var tot := 0.0
+			var ici := marque(pos)
+			ici.vie = 1.0
 			get_tree().create_timer(0.36).timeout.connect(func():
+				pos = ici.global_position if is_instance_valid(ici) else pos
 				Vfx.gerbe(self, pos + Vector3.UP * 0.8, "magie", 50, R * 0.5, col)
 				sorts.souffle(pos, R, f * 0.8, deg * 0.5, false, 0.6, ami))
 			return tot + deg * 0.5
@@ -557,9 +627,10 @@ func trainee(parent: Node3D, col: Color, taille: float, nombre := 50, vie := 0.4
 
 func rayons(depart: Vector3, dir: Vector3, r: Dictionary, k: float, largeur: float) -> void:
 	var n: int = r.nombre
+	var ici := marque(depart)
 	for i in n:
 		var d := dir.rotated(Vector3.UP, (i - (n - 1) * 0.5) * 0.18)
-		get_tree().create_timer(i * 0.08).timeout.connect(func(): _rayon(depart, d, r, k, largeur))
+		get_tree().create_timer(i * 0.08).timeout.connect(func(): _rayon(depuis(ici, depart), ici.global_basis * d if is_instance_valid(ici) else d, r, k, largeur))
 
 
 func _rayon(depart: Vector3, d: Vector3, r: Dictionary, k: float, largeur: float) -> void:
@@ -583,7 +654,9 @@ func _rayon(depart: Vector3, d: Vector3, r: Dictionary, k: float, largeur: float
 					sorts.toucher(c, 16.0 * p / ticks * (1.5 if ticks > 1 else 1.0), pousse, c.global_position)
 				elif c is RigidBody3D:
 					(c as RigidBody3D).apply_central_impulse(pousse * (c as RigidBody3D).mass))
-	get_tree().create_timer(0.05).timeout.connect(func(): impact(fin, r, k, largeur < 0.3))
+	var ici := marque(fin)
+	ici.vie = 1.0
+	get_tree().create_timer(0.05).timeout.connect(func(): impact(ici.global_position if is_instance_valid(ici) else fin, r, k, largeur < 0.3))
 	if arene:
 		arene.secousse(0.15 if largeur < 0.3 else 0.5, depart)
 
@@ -1018,6 +1091,7 @@ func eclipse(point: Vector3, r: Dictionary, k: float) -> void:
 		haut = 4.8 + R * 0.5
 		lanceur.cinematique(-0.42, 4.2)
 	var centre := point + Vector3.UP * haut
+	var jalon := marque(point)
 	var racine := Node3D.new()
 	add_child(racine)
 	racine.global_position = centre
@@ -1048,17 +1122,17 @@ func eclipse(point: Vector3, r: Dictionary, k: float) -> void:
 	if arene:
 		arene.assombrir(0.12, 1.2, 3.6)
 	# un trait de lumière tombe sous l'astre
-	get_tree().create_timer(0.8).timeout.connect(func(): faisceau(centre - Vector3.UP * R, point, 0.18, Color(1, 0.95, 0.85), 1.8, 3.0))
+	get_tree().create_timer(0.8).timeout.connect(func(): faisceau(depuis(jalon, centre) - Vector3.UP * R, o.p, 0.18, Color(1, 0.95, 0.85), 1.8, 3.0))
 	# la gravité attire tout sous l'éclipse
 	# la gravité de l'astre : faible au bord, exponentielle en approchant du point sous l'éclipse
-	get_tree().create_timer(0.5).timeout.connect(func(): sorts.puits(point + Vector3.UP * 1.5, 10.0 * float(r.zone), 1.5, 35.0, 2.4))
+	get_tree().create_timer(0.5).timeout.connect(func(): sorts.puits(o.p + Vector3.UP * 1.5, 10.0 * float(r.zone), 1.5, 35.0, 2.4))
 	# puis l'astre s'embrase et tombe
 	get_tree().create_timer(2.9).timeout.connect(func():
 		noir.albedo_color = Color(0.25, 0.05, 0.0)
 		var t := racine.create_tween()
 		t.tween_method(func(v: float): cm.set_shader_parameter("intensite", v), 1.5, 4.0, 0.3)
 		t.parallel().tween_property(noir, "albedo_color", Color(3.0, 1.2, 0.3), 0.55)
-		t.parallel().tween_method(func(u: float): racine.global_position = centre.lerp(o.p + Vector3.UP * R * 0.5, u), 0.0, 1.0, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		t.parallel().tween_method(func(u: float): racine.global_position = depuis(jalon, centre).lerp(o.p + Vector3.UP * R * 0.5, u), 0.0, 1.0, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		t.tween_callback(func():
 			point = o.p
 			Vfx.boule(self, point + Vector3.UP, Color(1.0, 0.6, 0.35), R * 2.4, 0.6)
@@ -1082,6 +1156,7 @@ func eclipse(point: Vector3, r: Dictionary, k: float) -> void:
 func singularite(point: Vector3, r: Dictionary, k: float) -> void:
 	var p: float = float(r.puissance) * k
 	var c := point + Vector3.UP * 1.3
+	var jalon := marque(point)
 	var R := 3.0 * float(r.zone)
 	var col := Color(1.0, 0.1, 0.15)
 	if arene:
@@ -1107,9 +1182,14 @@ func singularite(point: Vector3, r: Dictionary, k: float) -> void:
 		a.y = maxf(a.y, bas)
 		b.y = maxf(b.y, bas)
 		lignes.append([a, b])
-		get_tree().create_timer(i * 0.07).timeout.connect(func(): faisceau(a, b, 0.025, col, 1.2, 2.0))
+		get_tree().create_timer(i * 0.07).timeout.connect(func(): faisceau(depuis(jalon, a), depuis(jalon, b), 0.025, col, 1.2, 2.0))
 	# tous les rayons tirent ensemble
 	get_tree().create_timer(n * 0.07 + 0.5).timeout.connect(func():
+		c = depuis(jalon, c)
+		point = depuis(jalon, point)
+		for l in lignes:
+			l[0] = depuis(jalon, l[0])
+			l[1] = depuis(jalon, l[1])
 		for l in lignes:
 			faisceau(l[0], l[1], 0.16, col, 0.5, 4.0)
 			for cible in le_long(l[0], l[1], 0.9):
@@ -1129,6 +1209,8 @@ func singularite(point: Vector3, r: Dictionary, k: float) -> void:
 		var t := coeur.create_tween()
 		t.tween_property(coeur, "scale", Vector3.ONE * 0.02, 0.2).set_ease(Tween.EASE_IN)
 		t.tween_callback(func():
+			c = coeur.global_position
+			point = c - Vector3.UP * 1.3
 			etoile(c, col, 6.0, 0.6)
 			Vfx.onde(self, point + Vector3.UP * 0.2, col, R * 4.0, 0.6)
 			Vfx.gerbe(self, c, "magie", 80, R * 0.8, col)
@@ -1145,6 +1227,7 @@ func soleil(point: Vector3, r: Dictionary, k: float) -> void:
 	var p: float = float(r.puissance) * k
 	var R := 1.4 * float(r.zone)
 	var depart: Vector3 = lanceur.global_position + Vector3.UP * (3.4 + R) if lanceur else point + Vector3.UP * 5.0
+	var jalon := marque(point)
 	var racine := Node3D.new()
 	add_child(racine)
 	racine.global_position = depart
@@ -1178,7 +1261,7 @@ func soleil(point: Vector3, r: Dictionary, k: float) -> void:
 	tw.tween_property(racine, "scale", Vector3.ONE * R, 1.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	tw.tween_interval(0.35)
 	var o := ancre(point)
-	tw.tween_method(func(u: float): racine.global_position = depart.lerp(o.p + Vector3.UP * R * 0.5, u), 0.0, 1.0, 0.55).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(u: float): racine.global_position = depuis(jalon, depart).lerp(o.p + Vector3.UP * R * 0.5, u), 0.0, 1.0, 0.55).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		point = o.p
 		Vfx.boule(self, point + Vector3.UP, Color(1.0, 0.5, 0.15), R * 2.0, 0.5)
@@ -1553,7 +1636,10 @@ func _brulure(n: Node, centre: Vector3, duree: float, R: float, pas: float, p: f
 	tm.autostart = true
 	n.add_child(tm)
 	var fin := {"t": duree}
+	var ici := marque(centre)
+	ici.vie = duree + 3.0
 	tm.timeout.connect(func():
+		centre = ici.global_position if is_instance_valid(ici) else centre
 		fin.t -= tm.wait_time
 		if fin.t <= 0.0:
 			tm.stop()
@@ -1562,7 +1648,7 @@ func _brulure(n: Node, centre: Vector3, duree: float, R: float, pas: float, p: f
 			if c == lanceur:
 				continue
 			if taille_boite != Vector3.ZERO:
-				var loc: Vector3 = base.inverse() * ((c as Node3D).global_position - centre)
+				var loc: Vector3 = base.inverse() * ((c as Cible).point_proche(centre) if c is EcailleGeant else (c as Node3D).global_position) - base.inverse() * centre
 				if absf(loc.x) > taille_boite.x or absf(loc.z) > taille_boite.z:
 					continue
 			if c is Cible:

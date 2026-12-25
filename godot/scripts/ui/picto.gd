@@ -8,6 +8,9 @@ static var _planche: Texture2D
 
 
 static func dessiner(ci: CanvasItem, nom: String, c: Vector2, demi: float, teinte := Color.WHITE) -> void:
+	if nom == "clan":
+		Blason.fanion(ci, {"blason": "epee", "teinte": 0}, c + Vector2(-demi * 0.55, demi * 0.95), demi * 1.8)
+		return
 	if _planche == null:
 		_planche = load("res://assets/ui/menus.png")
 	var i := NOMS.find(nom)

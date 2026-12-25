@@ -28,6 +28,8 @@ var _tuiles: Array[Tuile] = []
 var _reglages: EcranReglages
 var _progres: EcranProgres
 var _ligne: EcranReseau
+var _choix: Button
+var _choix_t := 0.0                     # vient d'être changée
 var _fait := 0                           # pourcentage de complétion, recalculé à chaque ouverture
 var _photo: SubViewport
 var _pose: Node3D
@@ -54,6 +56,14 @@ func _ready() -> void:
 	_toile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toile.draw.connect(_dessin)
 	racine.add_child(_toile)
+	_choix = Button.new()                  # la difficulté se change ici, d'un clic ou d'une touche, même devant un boss
+	_choix.flat = true
+	_choix.focus_mode = Control.FOCUS_NONE
+	_choix.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for e in ["normal", "hover", "pressed"]:
+		_choix.add_theme_stylebox_override(e, StyleBoxEmpty.new())
+	_choix.pressed.connect(_changer_difficulte)
+	_toile.add_child(_choix)
 	_studio()
 	# [nom, pictogramme, couleur, aide, action, x, y, largeur, hauteur] (x mesuré sur la ligne du bas)
 	for d in [
@@ -64,13 +74,14 @@ func _ready() -> void:
 		["PARAMÈTRES", "reglages", Color(0.2, 0.45, 1.0), "Graphismes, écran, son, touches, jeu et confort", _voir_reglages, 578, 408, 296, 222],
 		["QUÊTES", "quetes", Color(0.93, 0.66, 0.05), "Tes quêtes en cours et les avis de la place du marché", _ouvrir_journal, 888, 408, 296, 222],
 		["NOUVEAU MONDE", "monde", Color(0.0, 0.68, 0.75), "Partir dans un autre monde généré, avec tes sorts et tes niveaux", _nouveau_monde, 1198, 408, 296, 222],
-		["BANC D'ESSAI", "banc", Color(0.42, 0.5, 0.62), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 214, 160],
-		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 806, 646, 214, 160],
-		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 1034, 646, 214, 160],
+		["FLUIDITÉ", "banc", Color(0.42, 0.5, 0.62), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 172, 160],
+		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 764, 646, 172, 160],
+		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 950, 646, 172, 160],
 		["PROGRESSION", "acces", Color(0.98, 0.7, 0.1), "Ce que tu as déjà accompli, et ce qu'il te reste à faire", _voir_progres, 46, 646, 252, 160],
 		["GRAND LIVRE", "quetes", Color(0.78, 0.2, 0.16), "Toutes les formules, les armes trouvées, et ce que fait chaque rune", _ouvrir_livre, 312, 646, 252, 160],
-		["DÉVELOPPEUR", "banc", Color(0.95, 0.2, 0.15), "Voler, aller partout, faire apparaître des créatures", _ouvrir_dev, 1262, 646, 232, 160] if Partie.dev else
-		["EN LIGNE", "amis", Color(0.1, 0.62, 0.95), "Jouer à plusieurs : ouvrir ton monde à tes amis, ou rejoindre le leur", _voir_ligne, 1262, 646, 232, 160],
+		["DÉVELOPPEUR", "banc", Color(0.95, 0.2, 0.15), "Voler, aller partout, faire apparaître des créatures", _ouvrir_dev, 1322, 646, 172, 160] if Partie.dev else
+		["EN LIGNE", "amis", Color(0.1, 0.62, 0.95), "Jouer à plusieurs : ouvrir ton monde à tes amis, ou rejoindre le leur", _voir_ligne, 1322, 646, 172, 160],
+		["CLAN", "clan", Color(0.72, 0.16, 0.62), "Ton clan, son camp, et les combats entre joueurs", _ouvrir_clan, 1136, 646, 172, 160],
 	]:
 		var t := Tuile.new(d[0], d[1], d[2], d[3], d[4])
 		t.position = Vector2(d[5] + (BAS - d[6] - d[8]) * PENTE, d[6])
@@ -162,7 +173,7 @@ func _voir_ligne() -> void:
 		_ligne.ouvrir(true)
 	else:
 		_ligne.visible = false
-		_tuiles[11].grab_focus()
+		_tuiles[12].grab_focus()
 
 
 func _process(dt: float) -> void:
@@ -170,6 +181,7 @@ func _process(dt: float) -> void:
 		return
 	_t += dt
 	_k = minf(_k + dt, 2.0)
+	_choix_t = maxf(_choix_t - dt * 5.0, 0.0)
 	(_voile.material as ShaderMaterial).set_shader_parameter("k", 1.0 - pow(1.0 - clampf(_k * 5.0, 0.0, 1.0), 3.0))
 	var choisie := -1
 	for i in _tuiles.size():
@@ -196,6 +208,12 @@ func _dessin() -> void:
 		var x := vp.x - 40.0
 		for t in [["MONDE N° %d" % monde.gen.graine, Decoupe.BLANC, Decoupe.NOIR], ["QUALITÉ " + Qualite.nom_niveau().to_upper(), Decoupe.BLANC, Decoupe.NOIR], [Specialites.titre(monde.combat.duo[0], monde.combat.duo[1]).to_upper(), Decoupe.NOIR, Decoupe.BLANC], ["NIVEAU %d" % monde.combat.niveau_heros(), Decoupe.NOIR, ThemeOnirique.OR]]:
 			x -= Decoupe.etiquette(_toile, Vector2(x, 118), t[0], 27, t[1], t[2], 1.0, String(t[0]).length()) + 8.0
+		var c: Color = [Color(0.1, 0.72, 0.42), Color(0.2, 0.45, 1.0), Color(1.0, 0.5, 0.1), Color(1.0, 0.16, 0.3)][clampi(int(Qualite.o.difficulte), 0, 3)]
+		var dx := vp.x - 40.0
+		dx -= Decoupe.etiquette(_toile, Vector2(dx, 72.0 - _choix_t * 7.0), "DIFFICULTÉ " + Difficulte.texte(), 30, Decoupe.BLANC, c, 1.0, 21 + int(Qualite.o.difficulte), pas) + 8.0
+		dx -= Decoupe.etiquette(_toile, Vector2(dx, 72), "%s : CHANGER" % Touches.nom("agir"), 24, Decoupe.NOIR, Decoupe.BLANC, 1.0, 4)
+		_choix.position = Vector2(dx, 32)
+		_choix.size = Vector2(vp.x - 40.0 - dx, 46)
 	# bande d'aide
 	_toile.draw_colored_polygon(PackedVector2Array([Vector2(-10, 832), Vector2(vp.x + 10, 824), Vector2(vp.x + 10, vp.y + 10), Vector2(-10, vp.y + 10)]), Color(Decoupe.NOIR, 0.94))
 	var f := ThemeOnirique.gras()
@@ -240,10 +258,14 @@ func _input(e: InputEvent) -> void:
 	var echap: bool = e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE
 	var start: bool = e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START
 	var rond: bool = visible and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B
+	if visible and _toile.visible and Touches.appui(e, "agir"):
+		_changer_difficulte()
+		get_viewport().set_input_as_handled()
+		return
 	if echap or start or rond:
 		if monde and monde.dev and monde.dev.ecran.visible:
 			return                     # le panneau du développeur se ferme lui-même
-		if monde and (monde.forge.visible or monde.fiche.visible or monde.journal.visible or monde.grimoire.visible):
+		if monde and (monde.forge.visible or monde.fiche.visible or monde.journal.visible or monde.grimoire.visible or monde.ecran_clan.visible):
 			return                     # Échap ferme d'abord la Forge ou la fiche
 		if _reglages._choisie and is_instance_valid(_reglages._choisie) and _reglages._choisie._ecoute:
 			return                     # Échap annule d'abord la touche qu'on redéfinit
@@ -259,6 +281,12 @@ func _input(e: InputEvent) -> void:
 		else:
 			fermer()
 		get_viewport().set_input_as_handled()
+
+
+func _changer_difficulte() -> void:
+	Difficulte.changer((int(Qualite.o.difficulte) + 1) % 4, get_tree())
+	Qualite.sauver()
+	_choix_t = 1.0
 
 
 func _notification(n: int) -> void:
@@ -289,6 +317,12 @@ func _ouvrir_journal() -> void:
 	fermer()
 	if monde and not monde.libre:
 		monde.journal.ouvrir(monde.quetes.pres_du_tableau())
+
+
+func _ouvrir_clan() -> void:
+	fermer()
+	if monde and not monde.libre:
+		monde.ecran_clan.ouvrir()
 
 
 func _ouvrir_livre() -> void:

@@ -94,6 +94,13 @@ func jouer(m: Node) -> void:
 	for x in m.repaires.lieux:
 		await _montrer(m.repaires.appeler(x), 60.0)
 	m.repaires.vivants.clear()
+	var camp := Node3D.new()               # un camp de clan : sa bannière et chacun de ses bâtiments
+	m.add_child(camp)
+	camp.global_position = p
+	for g in Clans.BATIS:
+		Camp.poser(m, camp, [g, 0.0, 0.0, 0.0], p, {"blason": "etoile", "teinte": 3})
+	await _vitrine(camp, 0.86, 0.88)
+	camp.queue_free()
 	_etape("créatures")
 	voile.mot = "LES SORTS S'ÉCHAUFFENT"
 	h.global_position = (ou[0] as Vector3) + Vector3.UP * CIEL      # très haut : ce qui traîne après finit de brûler loin de tout
@@ -101,6 +108,19 @@ func jouer(m: Node) -> void:
 	await _sorts(cam.global_position + Vector3(0, -2.0, -LOIN), 0.88, 1.0)
 	m.combat.bouclier_pv = 0.0
 	m.combat._bouclier_t = 0.0
+
+	var rideau := CanvasLayer.new()          # l'image de la mort
+	rideau.layer = 12
+	var plein := ColorRect.new()
+	plein.set_anchors_preset(Control.PRESET_FULL_RECT)
+	plein.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plein.material = ShaderMaterial.new()
+	(plein.material as ShaderMaterial).shader = load("res://shaders/mort.gdshader")
+	rideau.add_child(plein)
+	m.add_child(rideau)
+	await _image()
+	await _image()
+	rideau.queue_free()
 
 	_etape("sorts")
 	DisplayServer.window_set_vsync_mode(rythme[0])

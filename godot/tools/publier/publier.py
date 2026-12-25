@@ -1,4 +1,4 @@
-"""Fabrique le jeu à distribuer (Windows 64 bits) : onirique.exe, son zip et version.json, que lit le téléchargeur.
+"""Fabrique le jeu à distribuer (Windows 64 bits) : onirique.exe, le launcher, le zip, les morceaux des mises à jour et version.json, que lit le launcher.
 
     python tools/publier/publier.py D:/dossier/de/travail
 
@@ -9,6 +9,9 @@ steam_api64.dll (à Valve, non libre) : le téléchargeur prend ce dernier dans 
 """
 import hashlib, io, json, os, re, shutil, subprocess, sys, tarfile, zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from morceaux import decouper
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -97,6 +100,12 @@ def licences():
     return "\n".join(t) + "\n"
 
 
+def nouveautes():
+    """Les lignes de « Nouveau dans cette version » (NOTES.md) : le launcher les affiche"""
+    s = (Path(__file__).resolve().parent / "NOTES.md").read_text(encoding="utf-8").split("\n## ")[0]
+    return [re.sub(r"[*`]", "", l[2:].strip()) for l in s.splitlines() if l.startswith("- ")]
+
+
 def main():
     version = "0.1.%s" % git("rev-list", "--count", "HEAD").decode().strip()
     print("Onirique", version, flush=True)
@@ -117,8 +126,13 @@ def main():
         sys.exit("export incomplet ou fichier interdit : %s" % interdits)
     (SORTIE / "LICENCES.txt").write_text(licences(), encoding="utf-8")
     (SORTIE / "version.txt").write_text(version, encoding="utf-8")
-    print("zip…", flush=True)
     ENVOI.mkdir(exist_ok=True)
+    subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "telechargeur.py"), str(ENVOI), "version=" + version], check=True)
+    shutil.copy(ENVOI / "Onirique-Telechargeur.exe", SORTIE / "lanceur.exe")
+    print("morceaux…", flush=True)
+    empreinte_contenu = decouper(SORTIE, SORTIE / "contenu.json", ENVOI / "Onirique-contenu.bin")
+    shutil.copy(SORTIE / "contenu.json", ENVOI / "contenu.json")
+    print("zip…", flush=True)
     z = ENVOI / "Onirique-windows.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as a:
         for p in sorted(SORTIE.rglob("*")):
@@ -129,7 +143,8 @@ def main():
         while b := f.read(1 << 22):
             h.update(b)
     d = {"version": version, "fichier": z.name, "taille": z.stat().st_size, "sha256": h.hexdigest(), "installe": sum(p.stat().st_size for p in SORTIE.rglob("*") if p.is_file()),
-         "steam_url": STEAM_URL, "steam_taille": STEAM_ZIP.stat().st_size, "steam_sha256": hashlib.sha256(STEAM_ZIP.read_bytes()).hexdigest(), "steam_dll": empreinte_dll}
+         "steam_url": STEAM_URL, "steam_taille": STEAM_ZIP.stat().st_size, "steam_sha256": hashlib.sha256(STEAM_ZIP.read_bytes()).hexdigest(), "steam_dll": empreinte_dll,
+         "contenu": "contenu.json", "contenu_sha256": empreinte_contenu, "brut": "Onirique-contenu.bin", "nouveautes": nouveautes()}
     (ENVOI / "version.json").write_text(json.dumps(d, indent=1), encoding="utf-8")
     print(json.dumps(d, indent=1))
 

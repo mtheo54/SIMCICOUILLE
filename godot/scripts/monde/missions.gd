@@ -164,7 +164,7 @@ func resume(m: Dictionary) -> String:
 
 func _xp(m: Dictionary) -> int:
 	var n: int = (int(monde.combat.niveaux_spe[0]) + int(monde.combat.niveaux_spe[1])) / 2
-	return roundi(Specialites.xp_requise(clampi(n, 1, 20)) * 2.0 * float(m.xp) * 0.38 / 5.0) * 5
+	return roundi(Specialites.xp_requise(clampi(n, 1, 20)) * 2.0 * float(m.xp) * 0.38 * Difficulte.part_xp() / 5.0) * 5
 
 
 func _gloire(m: Dictionary) -> int:

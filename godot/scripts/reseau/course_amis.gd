@@ -46,7 +46,7 @@ func _nom(id: int) -> String:
 
 func _dire(texte: String, id := 0) -> void:
 	if Reseau.monde and is_instance_valid(Reseau.monde):
-		Reseau.monde.ecran.message(texte, Reseau.COULEURS[int(Reseau.joueurs[id].teinte) % 4] if Reseau.joueurs.has(id) else Envers.CYAN)
+		Reseau.monde.ecran.message(texte, Reseau.COULEURS[int(Reseau.joueurs[id].teinte) % Reseau.PLACES] if Reseau.joueurs.has(id) else Envers.CYAN)
 
 
 # ================================================================ l'appel
@@ -376,7 +376,7 @@ func place(avance: float) -> int:
 ## [{id, nom, couleur, temps, avance, parti}], du premier au dernier
 func classement() -> Array:
 	var l := inscrits.map(func(id): return {"id": id, "nom": _nom(id), "temps": float(temps.get(id, 0.0)), "avance": ou_en_est(id), "parti": partis.has(id),
-		"couleur": Reseau.COULEURS[int(Reseau.joueurs[id].teinte) % 4] if Reseau.joueurs.has(id) else Color.GRAY})
+		"couleur": Reseau.COULEURS[int(Reseau.joueurs[id].teinte) % Reseau.PLACES] if Reseau.joueurs.has(id) else Color.GRAY})
 	l.sort_custom(func(a, b):
 		if a.parti != b.parti:
 			return b.parti

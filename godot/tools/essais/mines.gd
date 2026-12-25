@@ -70,7 +70,7 @@ func scenario():
 	for x in get_tree().get_nodes_in_group("monstres"): c.sorts.toucher(x, 9e6, Vector3.ZERO, x.global_position)
 	await att(1.4); h.global_position = a._coffre.global_position + a._coffre.global_basis.z * 2.2 + Vector3.UP * 0.3; await att(0.3); v("le coffre s'ouvre", a.agir()); await att(1.0); v("l'arme est à lui", c.maitrise.trouvailles.has("arme:" + String(a.fiche.arme)))
 	if OS.has_environment("IMAGES"): await photo("mine_%s_coffre" % id)
-	c.invincible = false; c._invuln = 0; c._sans_coup = 0; c.subir(9e9, Vector3.ZERO); await att(3.0); v("tombé : relevé à l'entrée de la mine", Arene.dedans == a and c.pv > 1 and h.global_position.distance_to(a.depart()) < 3.0); c.invincible = true
+	c.invincible = false; c._invuln = 0; c._sans_coup = 0; c.subir(9e9, Vector3.ZERO); await att(4.4); v("tombé : relevé à l'entrée de la mine", Arene.dedans == a and c.pv > 1 and h.global_position.distance_to(a.depart()) < 3.0); c.invincible = true
 	h.global_position = a._cages[1] + Vector3.UP * 0.3; await att(0.3); v("la cage du fond remonte aussi", a.agir()); while is_instance_valid(a): await att(0.05)
 	await att(0.5); v("retour devant l'entrée", Arene.dedans == null and not m.en_bas and h.global_position.distance_to(s0) < 6.0 and m._soleil.light_energy > 0.2)
 	# une arme plantée

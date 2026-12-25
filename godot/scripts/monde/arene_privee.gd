@@ -103,7 +103,7 @@ static func invite_seuil(m: Node) -> String:
 		return ""
 	var nom := String((devant[1] as Boss).fiche.nom).to_upper()
 	var il := manque_texte(m, devant[0])
-	return "%s : AFFRONTER %s   (NIVEAU %d)" % [Touches.nom("agir"), nom, (devant[1] as Boss).niveau] if il == "" else "%s EST TROP FORT.   IL TE FAUT : %s" % [nom, il.to_upper()]
+	return "%s : AFFRONTER %s   (NIVEAU %d)     DIFFICULTÉ %s : PAUSE POUR CHANGER" % [Touches.nom("agir"), nom, (devant[1] as Boss).niveau, Difficulte.texte()] if il == "" else "%s EST TROP FORT.   IL TE FAUT : %s" % [nom, il.to_upper()]
 
 
 static func agir_seuil(m: Node) -> bool:
