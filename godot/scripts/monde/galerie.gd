@@ -1,14 +1,13 @@
 class_name Galerie
 extends CanvasLayer
 ## La galerie des boss (accueil, « GALERIE DES BOSS ») : on choisit le boss, son niveau, la partie du combat où commencer et la
-## difficulté ; le héros est au niveau maximum, tous les sorts et toutes les armes sont ouverts. On se bat dans la vraie arène.
+## difficulté, mais aussi son propre niveau et celui de chaque sort (au plus haut tant qu'on n'y touche pas). Tous les boss sont
+## là dès le début, même jamais rencontrés, secrets compris (demande du créateur, 26/12/2026). On se bat dans la vraie arène.
 ## Rien ne s'écrit dans la partie : seules les classes, les armes et les sorts choisis ici sont retenus, à part (Partie.EQUIPEMENT).
 ## F2, ou la tuile GALERIE de la pause, rouvre l'écran à tout moment. À plusieurs, l'hôte choisit pour tous (reseau/salle.gd).
 
 ## Dans l'ordre où l'aventure les fait rencontrer
 const LISTE := ["roi_gobelin", "chene", "hydre", "ver", "yeti", "colosse", "kitsune", "ryu", "dragon", "reveil", "lune", "soleil", "nuit"]
-## Ceux-là n'existent pas tant qu'on ne les a pas rencontrés : pas un mot, pas une case vide
-const SECRETS := ["lune", "soleil", "nuit"]
 const SEUL := ["lune"]                    # se bat toujours seul, même quand on est plusieurs
 const NIVEAUX := [1, 60]
 const TIERS := ["Du début", "Aux deux tiers de sa vie", "Au dernier tiers"]
@@ -48,10 +47,8 @@ func preparer(m: Monde) -> void:
 	_difficulte = int(Qualite.o.difficulte)
 	var c := m.combat
 	c.maitrise.tout_debloque = true
-	c.niveaux_spe = [Specialites.NIVEAU_MAX, Specialites.NIVEAU_MAX]
-	c.xp = [0.0, 0.0]
-	for s in Specialites.LISTE:              # en changeant de classe aussi, on reste au plus haut
-		c.memoire[s] = [Specialites.NIVEAU_MAX, 0.0]
+	c.maitrise.fixe = true
+	_reprendre_niveaux()
 	c.calculer_stats(true)
 	c.recompiler()
 	m.menaces.actif = false
@@ -67,13 +64,59 @@ func _exit_tree() -> void:
 	Difficulte.regler_alertes()
 
 
-## Les boss qu'on peut choisir. « -- --tout » au lancement : tous, pour le créateur
+## Les niveaux de la dernière fois (Partie.reglages) ; au plus haut pour tout ce qu'on n'a pas réglé
+func _reprendre_niveaux() -> void:
+	var c := monde.combat
+	var r := Partie.reglages
+	var cl: Dictionary = r.get("classes", {})
+	for s: String in Specialites.LISTE:
+		c.memoire[s] = [clampi(int(cl.get(s, Specialites.NIVEAU_MAX)), 1, Specialites.NIVEAU_MAX), 0.0]
+	c.niveaux_spe = [c.memoire[c.duo[0]][0], c.memoire[c.duo[1]][0]]
+	c.xp = [0.0, 0.0]
+	c.maitrise.defaut = clampi(int(r.get("defaut", 10)), 1, 10)
+	c.maitrise.sorts.clear()
+	var l: Dictionary = r.get("sorts", {})
+	for nom: String in l:
+		c.maitrise.regler(nom, int(l[nom]))
+
+
+## Le niveau d'une de nos deux classes (0 ou 1). En plein combat, on ne regagne pas sa vie pour autant.
+func niveau_classe(i: int, n: int) -> void:
+	var c := monde.combat
+	c.niveaux_spe[i] = clampi(n, 1, Specialites.NIVEAU_MAX)
+	c.memoire[c.duo[i]] = [c.niveaux_spe[i], 0.0]
+	c.calculer_stats(not en_combat())
+	_garder()
+
+
+## La maîtrise d'un sort ou d'une arme, de 1 à 10. Sans nom : de tout à la fois.
+func maitrise(nom: String, n: int) -> void:
+	var c := monde.combat
+	if nom == "":
+		c.maitrise.sorts.clear()
+		c.maitrise.defaut = clampi(n, 1, 10)
+	else:
+		c.maitrise.regler(nom, n)
+	c._fiches.clear()                        # la force d'une arme en dépend
+	c.calculer_stats(not en_combat())
+	_garder()
+
+
+func _garder() -> void:
+	var c := monde.combat
+	var cl := {}
+	for s: String in c.memoire:
+		cl[s] = int(c.memoire[s][0])
+	var l := {}
+	for nom: String in c.maitrise.sorts:
+		l[nom] = c.maitrise.niveau(nom)
+	Partie.reglages = {"classes": cl, "sorts": l, "defaut": c.maitrise.defaut}
+	c.sauver()
+
+
+## Les boss qu'on peut choisir : tous
 func liste() -> Array:
-	var tout := "--tout" in OS.get_cmdline_user_args()
-	return LISTE.filter(func(x: String) -> bool:
-		if x in SECRETS and not tout and not monde.combat.boss_vaincus.has(x) and not monde.trame.vus.has(x):
-			return false
-		return not (Reseau.actif and x in SEUL))
+	return LISTE.filter(func(x: String) -> bool: return not (Reseau.actif and x in SEUL))
 
 
 func _process(_dt: float) -> void:

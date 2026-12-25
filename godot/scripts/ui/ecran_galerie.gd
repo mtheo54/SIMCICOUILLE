@@ -35,6 +35,7 @@ var _t := 0.0
 var _vu := ""
 var _portraits := {}
 var _lancer_: Control
+var _mes_niveaux := false                 # la page où l'on règle son propre niveau
 
 
 func _ready() -> void:
@@ -62,6 +63,7 @@ func _ready() -> void:
 
 func ouvrir() -> void:
 	visible = true
+	_mes_niveaux = false
 	if not choisi in galerie.liste():
 		choisir("roi_gobelin")
 	_vu = ""
@@ -89,7 +91,7 @@ func _combat() -> Dictionary:
 
 ## On ne refait l'écran que si ce qu'il montre a changé
 func _actualiser() -> void:
-	var vu := str([choisi, galerie.liste(), Reseau.actif, Reseau.hote, Reseau.joueurs.keys(), galerie.en_combat(), galerie.monde.combat.duo])
+	var vu := str([choisi, galerie.liste(), Reseau.actif, Reseau.hote, Reseau.joueurs.keys(), galerie.en_combat(), galerie.monde.combat.duo, _mes_niveaux])
 	if vu == _vu:
 		return
 	_vu = vu
@@ -146,8 +148,8 @@ func _titre(t: String, c := ROUGE) -> void:
 	_lignes.add_child(n)
 
 
-func _ligne(cle: String, l: LigneReglage, aide: String) -> void:
-	l.custom_minimum_size = Vector2(620, 50)
+func _ligne(cle: String, l: LigneReglage, aide: String, haut := 50) -> void:
+	l.custom_minimum_size = Vector2(620, haut)
 	l.set_meta("cle", cle)
 	l.focus_entered.connect(func() -> void: _aide = aide)
 	_lignes.add_child(l)
@@ -162,22 +164,64 @@ func _bouton(cle: String, nom: String, aide: String, f: Callable, haut := 48) ->
 	return b
 
 
+func _page(oui: bool) -> void:
+	_mes_niveaux = oui
+	_actualiser()
+	_sur_lancer.call_deferred()
+
+
+## Son propre niveau, celui de chaque sort prêt à partir, celui de ses armes
+func _remplir_niveaux(c: Combat) -> void:
+	_titre("MON NIVEAU")
+	for i in 2:
+		var id: String = c.duo[i]
+		_ligne("classe%d" % i, LigneReglage.curseur(String(Specialites.LISTE[id].nom), 1, Specialites.NIVEAU_MAX, 1, int(c.niveaux_spe[i]), "%d", func(v: float) -> void: galerie.niveau_classe(i, int(v))),
+			"Ta vie, ton mana et tes talents en dépendent. Chaque classe garde le niveau que tu lui donnes.", 40)
+	_titre("MES SORTS ET MES ARMES" if c.avec_magie() else "MES ARMES", Color(1.0, 0.5, 0.1))
+	_ligne("tout", LigneReglage.curseur("Tout à la fois", 1, 10, 1, c.maitrise.defaut, "%d", _tout), "Remet au même niveau tous les sorts et toutes les armes, même ceux que tu n'as pas pris.", 40)
+	var noms := []
+	if c.avec_magie():
+		for r: Dictionary in c.recettes:
+			if not r.is_empty() and not String(r.get("nom", "")) in noms:
+				noms.append(String(r.nom))
+	for id: String in ([c.duo[0]] if c.avec_magie() else c.duo):
+		noms.append(Combat.cle_arme(id))
+	for nom: String in noms:
+		_ligne("m:" + nom, LigneReglage.curseur(nom, 1, 10, 1, c.maitrise.niveau(nom), "%d", func(v: float) -> void: galerie.maitrise(nom, int(v))),
+			"Sa maîtrise. Niveau 3 : charge infinie. 5 : un de plus. 7 : éclats. 10 : singularité." if not nom.begins_with("Arme") else "Sa maîtrise : plus elle est haute, plus l'arme frappe fort.", 40)
+	_bouton("maximum", "TOUT AU MAXIMUM", "Tes deux classes, tous les sorts et toutes les armes.", func() -> void:
+		for i in 2:
+			galerie.niveau_classe(i, Specialites.NIVEAU_MAX)
+		_tout(10.0), 44)
+	_lancer_ = _bouton("retour", "C'EST BON", "Revenir au choix du combat.", _page.bind(false), 44)
+
+
+func _tout(v: float) -> void:
+	galerie.maitrise("", int(v))
+	_vu = ""
+	_actualiser.call_deferred()
+
+
 func _remplir() -> void:
 	var c: Combat = galerie.monde.combat
 	_lancer_ = null
+	if _mes_niveaux:
+		_remplir_niveaux(c)
+		return
 	if Reseau.invite():
 		_titre("L'HÔTE CHOISIT LE COMBAT")
 		_bouton("attendre", "PRÊT : ATTENDRE DANS LE MONDE", "Le combat s'ouvrira tout seul quand l'hôte le lancera.", galerie.fermer)
 	else:
 		_titre("LE COMBAT")
 		_ligne("niveau", LigneReglage.curseur("Niveau du boss", Galerie.NIVEAUX[0], Galerie.NIVEAUX[1], 1, reglage.niveau, "%d", func(v: float) -> void: reglage.niveau = int(v)),
-			"Plus de vie et des coups plus lourds. Dans l'aventure, il est niveau %d ; toi, ici, tu es toujours au maximum." % Boss.fiche_de(choisi).niveau)
+			"Plus de vie et des coups plus lourds. Dans l'aventure, il est niveau %d." % Boss.fiche_de(choisi).niveau)
 		_ligne("phase", LigneReglage.liste("Commencer", Galerie.parties(choisi), reglage.phase, func(v: float) -> void: reglage.phase = int(v)),
 			"La partie du combat où il se trouve quand tu arrives. Si tu tombes, tu reprends là.")
 		_ligne("difficulte", LigneReglage.liste("Difficulté", Difficulte.NOMS, reglage.difficulte, func(v: float) -> void: reglage.difficulte = int(v)),
 			"Seulement pour la galerie : celle de ton aventure ne change pas.")
 	_titre("SE PRÉPARER", Color(1.0, 0.5, 0.1))
-	_bouton("classes", "CHANGER DE CLASSES", "%s. Les quinze classes, toutes au niveau maximum." % Specialites.titre(c.duo[0], c.duo[1]), galerie.se_preparer.bind("classes"))
+	_bouton("niveaux", "MON NIVEAU ET CELUI DE MES SORTS", "Classes %d et %d. Règle ton niveau, et la maîtrise de chaque sort et de chaque arme." % [c.niveaux_spe[0], c.niveaux_spe[1]], _page.bind(true))
+	_bouton("classes", "CHANGER DE CLASSES", "%s. Les quinze classes sont ouvertes." % Specialites.titre(c.duo[0], c.duo[1]), galerie.se_preparer.bind("classes"))
 	if c.avec_magie():
 		_bouton("sorts", "CHOISIR LES SORTS", "La Forge, avec toutes les formules, tous les rangs et tous les parchemins.", galerie.se_preparer.bind("sorts"))
 	_bouton("armes", "CHOISIR LES ARMES", "L'atelier, avec toutes les formes, tous les cœurs et les légendaires.", galerie.se_preparer.bind("armes"))
@@ -212,7 +256,10 @@ func _input(e: InputEvent) -> void:
 	if not visible or _t < 0.1:
 		return
 	if e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]):
-		galerie.fermer()
+		if _mes_niveaux:
+			_page(false)
+		else:
+			galerie.fermer()
 		get_viewport().set_input_as_handled()
 		return
 	var sens := 0

@@ -29,8 +29,18 @@ func ecran():
 	g.ouvrir(); await get_tree().process_frame
 	v("l'écran s'ouvre et fige le jeu", g.ecran.visible and get_tree().paused and m.ecran_ouvert())
 	c.boss_vaincus.clear(); m.trame.vus.clear()
-	v("les secrets ne se montrent pas", g.liste().size() == 10 and not g.liste().any(func(x): return x in Galerie.SECRETS))
-	m.trame.vus["soleil"] = true; v("sauf ceux qu'on a rencontrés", g.liste().has("soleil") and not g.liste().has("nuit")); m.trame.vus.clear()
+	v("tous les boss sont là, même jamais rencontrés", g.liste() == Galerie.LISTE and g.liste().size() == 13)
+	# son niveau et celui de ses sorts
+	v("sorts au plus haut au départ", c.maitrise.niveau(c.recettes[0].nom) == 10)
+	g.ecran._page(true); await get_tree().process_frame; var cles = g.ecran._lignes.get_children().map(func(n): return n.get_meta("cle", ""))
+	v("une ligne par classe, par sort et pour l'arme (%d)" % cles.size(), cles.has("classe0") and cles.has("classe1") and cles.has("m:" + c.recettes[0].nom) and cles.has("m:" + c.nom_arme()))
+	var vie = c.pv_max; g.niveau_classe(0, 3); g.niveau_classe(1, 5); v("niveau 3 et 5 : moins de vie (%d, %d)" % [vie, c.pv_max], c.niveau_heros() == 7 and c.pv_max < vie and c.pv == c.pv_max)
+	var fo = c.maitrise.appliquer(c.recettes[0]).puissance; var n0 = String(c.recettes[0].nom); g.maitrise(n0, 2); v("ce sort au niveau 2 frappe moins", c.maitrise.appliquer(c.recettes[0]).puissance < fo * 0.6 and c.maitrise.niveau(c.recettes[1].nom) == 10)
+	c.gagner_xp(9999.0); c.maitrise.gagner(n0, 9999.0); v("se battre ne les change pas", c.niveau_heros() == 7 and c.maitrise.niveau(n0) == 2)
+	Partie.preparer_galerie(); c.niveaux_spe = [1, 1]; g._reprendre_niveaux(); v("retenus d'une fois sur l'autre", c.niveau_heros() == 7 and c.maitrise.niveau(n0) == 2)
+	g.ecran._tout(4.0); await get_tree().process_frame; v("tout à la fois", c.maitrise.niveau(n0) == 4 and c.maitrise.niveau("N'importe quoi") == 4)
+	await bouton(JOY_BUTTON_B); v("B revient au combat", g.ecran.visible and not g.ecran._mes_niveaux)
+	g.niveau_classe(0, 20); g.niveau_classe(1, 20); g.maitrise("", 10)
 	g.ecran.choisir("ryu"); v("choisir règle le niveau", g.ecran.reglage.niveau == 18 and g.ecran._combat().id == "ryu")
 	var tout := true
 	for x in Galerie.LISTE: tout = tout and EcranGalerie.CONSEILS.has(x) and Galerie.parties(x).size() >= 1
@@ -92,6 +102,7 @@ func boss(l):
 func vues():
 	for id in ["roi_gobelin", "ryu", "reveil"]:
 		g.ecran.choisir(id); g.ouvrir(); await att(0.6); await photo("galerie_" + id); g.fermer()
+	g.ecran.choisir("soleil"); g.ouvrir(); g.niveau_classe(0, 12); g.maitrise(c.recettes[1].nom, 4); g.ecran._page(true); await att(0.6); await photo("galerie_niveaux"); g.fermer()
 func portraits():
 	# chaque boss de face, dans son arène, cadré sur lui
 	c.invincible = true; m.interface.visible = false

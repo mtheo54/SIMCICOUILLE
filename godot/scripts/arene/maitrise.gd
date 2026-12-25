@@ -49,6 +49,8 @@ var niveau_heros := -1
 var parchemins := {}
 var trouvailles := {}                  # « page:nom » des formules oubliées, « arme:nom » des armes trouvées
 var lune := false                      # la rune Lune a été donnée (Tournee) ; l'arène l'ignore
+var defaut := 1               # niveau d'un sort dont on ne sait rien (galerie des boss : au plus haut)
+var fixe := false             # les niveaux sont choisis à la main : se servir d'un sort ne les change pas (galerie)
 var tout_debloque := false    # essai : tout est permis (touche N)
 
 
@@ -65,7 +67,7 @@ static func xp_requise(n: int) -> float:
 
 
 func niveau(nom: String) -> int:
-	return int(sorts.get(nom, {}).get("niv", 1))
+	return int(sorts.get(nom, {}).get("niv", defaut))
 
 
 func xp(nom: String) -> float:
@@ -78,6 +80,8 @@ func regler(nom: String, n: int) -> void:
 
 ## Ajoute de l'expérience ; rend la liste des niveaux atteints (vide si aucun)
 func gagner(nom: String, quantite: float) -> Array:
+	if fixe:
+		return []
 	var e: Dictionary = sorts.get(nom, {"niv": 1, "xp": 0.0})
 	var atteints := []
 	if int(e.niv) >= 10:

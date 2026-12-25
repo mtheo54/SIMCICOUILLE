@@ -82,6 +82,7 @@ static func libre() -> bool:
 
 const EQUIPEMENT := "user://galerie.json"
 const PORTE := ["duo", "grilles", "armes", "choix", "choix_arme"]      # ce qu'on y retrouve d'une fois sur l'autre
+static var reglages := {}                                # et les niveaux qu'on s'y est donnés : {classes, sorts, defaut} (Galerie)
 
 
 static func entrer_galerie() -> void:
@@ -98,6 +99,7 @@ static func entrer_galerie() -> void:
 ## Les classes, les sorts et les armes de la dernière fois, à part de ceux de l'aventure
 static func preparer_galerie() -> void:
 	galerie = true
+	reglages = {}
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(EQUIPEMENT)) if FileAccess.file_exists(EQUIPEMENT) else null
 	if not d is Dictionary or not (d as Dictionary).has_all(PORTE) or (d.duo as Array).size() != 2:
 		return
@@ -106,6 +108,8 @@ static func preparer_galerie() -> void:
 			return
 	duo = (d.duo as Array).duplicate()
 	classe = tenue(duo[0])
+	if d.get("reglages") is Dictionary:
+		reglages = d.reglages
 	if not reprise.is_empty():
 		for k: String in PORTE:
 			reprise[k] = d[k]
@@ -115,6 +119,7 @@ static func _garder_equipement(d: Dictionary) -> void:
 	var x := {}
 	for k: String in PORTE:
 		x[k] = d.get(k, [])
+	x.reglages = reglages
 	var f := FileAccess.open(EQUIPEMENT, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(x))

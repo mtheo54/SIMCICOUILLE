@@ -605,10 +605,10 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 - Contrôles : `soleil_b ryu_ile ryu_dos tetsu_toit tetsu_dos theme_a … theme_g seuil_haut seuil_bas eveil`. Images : `PART=theme_vues BOSS=…`, `geant_vues`, `tableaux`, `entree`, `eveil_vues`.
 
 ## Galerie des boss (`scripts/monde/galerie.gd`, `scripts/ui/ecran_galerie.gd`, `scripts/reseau/salle.gd`)
-Accueil > GALERIE DES BOSS, ou F2 et la pause une fois dedans. On choisit le boss, son niveau, la partie où il commence et la difficulté ; le héros est au niveau maximum, avec toutes les classes, tous les sorts et toutes les armes.
-- `Partie.galerie` est vrai ; `Partie.libre()` = galerie ou mode développeur (rien n'est verrouillé). La sauvegarde n'est jamais écrite : seul l'équipement est retenu, dans `user://galerie.json`.
+Accueil > GALERIE DES BOSS, ou F2 et la pause une fois dedans. On choisit le boss, son niveau, la partie où il commence et la difficulté. Toutes les classes, tous les sorts et toutes les armes sont ouverts ; page « Mon niveau » : le niveau de chaque classe, la maîtrise de chaque sort et de chaque arme (au plus haut au départ, `Maitrise.defaut`, `Maitrise.fixe`).
+- `Partie.galerie` est vrai ; `Partie.libre()` = galerie ou mode développeur (rien n'est verrouillé). La sauvegarde n'est jamais écrite : seuls l'équipement et ces niveaux sont retenus, dans `user://galerie.json`.
 - `Arene._phase()` dit à quelle partie en est le combat, `_reprendre(n)` l'y remet : à redéfinir pour un nouveau boss à parties. `Galerie.LISTE` et `PARTIES` : la liste et ses parties. Portraits : `assets/galerie/<id>.jpg`, refaits par `lance.py --image galerie PART=portraits QUI=…`.
-- **Les combats secrets n'y sont que si on les a déjà rencontrés**, et rien ne dit qu'il en manque. Pour tout voir : lancer avec `-- --tout`.
+- **Tous les boss y sont dès le début, secrets compris** (demande du créateur, 26/12/2026). C'est la seule exception : ailleurs, les secrets restent secrets.
 - **À plusieurs** : l'hôte lance, chacun bâtit la même arène ; zone `Reseau.SALLE`, toujours dirigée par l'hôte. Le combat part quand tout le monde est là (40 s au plus) et que quelqu'un sort du cercle. Tombé, on se relève à l'entrée après 9 s ; tous à terre, on reprend au début de la partie atteinte. Vie du boss : + 60 % par joueur en plus.
 - Un boss de duel tire son hasard de `_sort`, semé par le directeur dans `lancer` : dans une action `_a_*`, **toujours `_sort.randf()`, jamais `randf()`**, sinon les deux écrans ne montrent plus la même attaque. Ce que fait un joueur à un boss qu'il ne dirige pas passe par `Reseau.demander` (`DEMANDES`).
 - À plusieurs, les deux dragons se battent comme dans le monde, sans qu'on monte dessus. Monsieur Lune reste un combat seul.

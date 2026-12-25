@@ -1,6 +1,6 @@
 ## Nouveau dans cette version
 
-- GALERIE DES BOSS, à l'accueil : choisis ton boss, son niveau et la partie du combat, au niveau maximum avec toutes les classes, tous les sorts et toutes les armes. Seul ou avec tes amis. Ta partie n'est pas touchée.
+- GALERIE DES BOSS, à l'accueil : tous les boss sont ouverts, même ceux que tu n'as pas encore rencontrés. Choisis leur niveau, la partie du combat, ton propre niveau et celui de chaque sort, avec toutes les classes et toutes les armes. Seul ou avec tes amis. Ta partie n'est pas touchée.
 - Le combat final contre le Réveil et la Nuit blanche est plus court et plus simple.
 - Le jeu est bien plus léger, surtout en qualité « Bas » : ville du dessous, village, voitures, animaux et interface refaits pour les petites cartes graphiques (Radeon 860M, GTX 660M, RX 560…). Elles passent toutes seules en « Bas » à la première ouverture ; tu peux remonter dans PARAMÈTRES.
 - Nouvelle classe : FURRY, le chat n° 13. Six griffes, un bond félin et le talent Neuf vies.

@@ -300,6 +300,8 @@ func calculer_stats(plein := false) -> void:
 func gagner_xp(q: float) -> void:
 	if a("entrepreneur"):
 		mana = minf(mana + mana_max * 0.04, mana_max)
+	if Partie.galerie:
+		return                               # son niveau, on l'a choisi
 	q *= (1.25 if a("entrepreneur") else 1.0) * (1.3 if syn("corps+metier") else 1.0)
 	for i in 2:
 		xp[i] = float(xp[i]) + q * 0.5

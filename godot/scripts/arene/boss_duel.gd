@@ -360,7 +360,8 @@ func _deplacer(dt: float) -> void:
 func _appui(p: Vector3, dt: float) -> float:
 	var s := Danger.sol(p.x, p.z)
 	var but := s
-	if s < maison.y - 40.0:
+	# le vide, ou un morceau de sol en train de tomber : il ne descend pas avec lui
+	if s < maison.y - 40.0 or (s < maison.y - 4.0 and joueur and s < joueur.global_position.y - 4.0):
 		but = clampf(joueur.global_position.y if joueur else maison.y, maison.y - 6.0, maison.y + haut_vide)
 	if not _y_su or dt > 5.0:
 		_y = but
