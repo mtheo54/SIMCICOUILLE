@@ -418,7 +418,7 @@ func _physics_process(dt: float) -> void:
 	profondeur = maxf(-p.y, 0.0)
 	if _rouler(dt, p):
 		_ambiance(p, dt)
-		_quartier(p)
+		_quartier(p, true)
 		_invites()
 		_suivre_skate(dt)
 		return
@@ -453,12 +453,13 @@ func _rouler(dt: float, p: Vector3) -> bool:
 
 
 ## Changement de quartier : son nom s'affiche ; la pluie, la neige ou les braises restent autour du héros
-func _quartier(p: Vector3) -> void:
+func _quartier(p: Vector3, en_course := false) -> void:
 	var q := Cite.zone(p.x, p.z)
 	if q != quartier:
 		quartier = q
 	# pendant un combat de boss, le nom du quartier attend : il ne couvre pas celui du boss
-	if not visites.has(q) and not heros.face_boss:
+	# (sur un circuit non plus : le titre cacherait la piste)
+	if not visites.has(q) and not heros.face_boss and not en_course:
 		visites[q] = true
 		var l: Array = Plan.LIEUX[q]
 		Bruits.jouer(heros, "gemme", heros.global_position, 0.75, 4.0)
@@ -557,6 +558,8 @@ func _invites() -> void:
 			"descendre":
 				tr = "%s : REDESCENDRE EN VILLE" % Touches.nom("agir")
 	var seuil := Arene.invite_seuil(monde)
+	if seuil == "":
+		seuil = monde.mines.invite()
 	monde.interface.invite = seuil if seuil != "" else (tr if tr != "" else t)
 
 

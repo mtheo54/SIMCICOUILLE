@@ -152,6 +152,11 @@ func en_ville() -> bool:
 	return false
 
 
+## Où l'on est pour les autres joueurs : −1, on y va seul
+func zone_reseau() -> int:
+	return -1
+
+
 func elan() -> float:
 	return 1.0
 
@@ -233,7 +238,7 @@ func _ouvrir() -> void:
 	_so = [so.rotation, so.light_color, so.light_energy, so.light_volumetric_fog_energy, so.directional_shadow_max_distance]
 	if not _etait_bas:
 		monde.basculer_dessous(true)
-	Reseau.zone(-1)                        # on y va toujours seul
+	Reseau.zone(zone_reseau())
 	if e.rondes:
 		e.rondes.vider()
 	if en_ville():

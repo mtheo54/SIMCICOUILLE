@@ -173,6 +173,11 @@ func _remplir() -> void:
 				var p: Vector3 = m.repaires.lieux[id]
 				var q := Vector2(p.x, p.z)
 				_bouton(String(Boss.fiche_de(id).nom).to_upper(), "%s. Tu arrives à 50 mètres." % Boss.fiche_de(id).titre, dev.aller_haut.bind(q - q.normalized() * 50.0))
+			_titre("MINES")
+			for id: String in m.mines.lieux:
+				var s: Vector3 = m.mines.seuil(id)
+				var f: Dictionary = Mines.fiche_de(id)
+				_bouton(String(f.nom).to_upper(), "Devant l'entrée. Niveau %d, trois pages de formules et une arme au fond." % f.niveau, dev.aller_haut.bind(Vector2(s.x, s.z) + Vector2(sin(m.mines.lieux[id][1]), cos(m.mines.lieux[id][1])) * 5.0))
 			_titre("SANCTUAIRES")
 			for i in m._lieux.size():
 				_bouton(Runes.PARCHEMINS[i].to_upper(), "Le sanctuaire qui garde ce parchemin.", dev.aller_haut.bind(m._lieux[i] - m._lieux[i].normalized() * 16.0))

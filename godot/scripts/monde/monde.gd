@@ -104,6 +104,7 @@ var sanctuaires: Array[Sanctuaire] = []
 var tableau: Node3D                    # panneau des quêtes, place du marché
 var quetes: Quetes
 var repaires: Repaires
+var mines: Mines
 var rails: Array = []                  # [a, b] : barres à glisser en skate
 var journal: Journal
 var grimoire: Grimoire
@@ -218,6 +219,10 @@ func construire(graine: int) -> void:
 		repaires = Repaires.new()
 		add_child(repaires)
 	repaires.choisir(self)
+	if mines == null:
+		mines = Mines.new()
+		add_child(mines)
+	mines.choisir(self)
 	_cascades()
 	_vegetation()
 	_iles_flottantes()
@@ -251,6 +256,7 @@ func construire(graine: int) -> void:
 		s.preparer(self, Runes.PARCHEMINS[i], _lieux[i])
 		sanctuaires.append(s)
 	repaires.decorer()
+	mines.decorer()
 	heros.skate.rails = rails
 	quetes.preparer(self)
 	missions.preparer(self)
@@ -1604,6 +1610,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		combat.talents.lancer(1)             # garde tenue : le bouton d'action devient le second talent
 	elif not libre and Touches.appui(e, "agir") and Arene.agir_seuil(self):
 		pass
+	elif not libre and Touches.appui(e, "agir") and mines.agir():
+		pass
 	elif not libre and Touches.appui(e, "agir") and trame.agir():
 		pass
 	elif not libre and Touches.appui(e, "agir") and envers.agir():
@@ -1636,7 +1644,9 @@ func _ambiance_musique(dt: float) -> void:
 			air = "sanctuaire"
 	if en_bas:
 		air = "envers"
-	if Arene.dedans:                        # le morceau du boss s'il existe (boss_soleil, boss_ryu…), sinon celui des boss, sinon celui du combat
+	if Arene.dedans is Mine:
+		air = "sanctuaire"
+	elif Arene.dedans:                      # le morceau du boss s'il existe (boss_soleil, boss_ryu…), sinon celui des boss, sinon celui du combat
 		for x in ["boss_" + Arene.dedans.id, "boss", "combat"]:
 			if Musique.trouver(x):
 				air = x
@@ -1693,6 +1703,8 @@ func _process(dt: float) -> void:
 			_faune(dt)
 			if not envers.occupe:
 				var seuil := Arene.invite_seuil(self)
+				if seuil == "":
+					seuil = mines.invite()
 				interface.invite = seuil if seuil != "" else "%s : %s" % [Touches.nom("agir"), "SE RÉVEILLER" if envers.chez_soi() else "DESCENDRE"] if _poste.pret() else (tournee.invite() if tournee.invite() != "" else (trame.invite() if trame.invite() != "" else habitants.invite()))
 		_ambiance_musique(dt)
 		hud.text = ""

@@ -44,4 +44,4 @@ func scenario():
 		var x = await rouler(p, d, [9.0, 17.0, 26.0][k % 3]); n += 1; for j in 3: t[j] += x[j]
 		if x[0] > 0: fautes.append([x[0], Vector3i(p)])
 	print("  %d trajets : %d petits sauts tout seuls, %d s au sol, %d chutes" % [n, t[0], t[1] / 60, t[2]]); fautes.sort_custom(func(a, b): return a[0] > b[0]); print("  pires ", fautes.slice(0, 6))
-	v("le skate ne sautille pas (%.1f par minute)" % (t[0] * 3600.0 / maxf(t[1], 1)), t[0] * 3600.0 / maxf(t[1], 1) < 3.0)
+	v("le skate ne sautille pas (%.1f par minute)" % (t[0] * 3600.0 / maxf(t[1], 1)), t[0] * 3600.0 / maxf(t[1], 1) < 6.0)

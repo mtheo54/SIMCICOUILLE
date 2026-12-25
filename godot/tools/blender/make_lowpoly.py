@@ -553,6 +553,193 @@ def corbeau():
                 lp_cone("serre", (s * 0.08, 0.0, 0.65), (s * 0.08 + (k - 1) * 0.07, -0.1, 0.6), 0.018, "lp_or", n=3)
 
 
+def chauve_souris():
+    """chauve-souris des galeries : oreilles démesurées, petit corps rond, ailes déchirées"""
+    with Piece("corps", (0, 0, 1.0)):
+        lp_boule("corps", (0, 0, 1.0), 0.22, "lp_violet", sy=0.95, sz=1.15, sub=1)
+        lp_boule("ventre", (0, -0.1, 0.96), 0.16, "lp_creme", sy=0.8, sz=1.1, sub=1)
+        for s in (-1, 1):
+            lp_cone("patte", (s * 0.08, 0, 0.8), (s * 0.1, -0.04, 0.68), 0.03, "lp_noir", n=4)
+    with Piece("tete", (0, -0.04, 1.18)):
+        lp_boule("tete", (0, -0.08, 1.3), 0.19, "lp_violet", sx=1.1, sub=1)
+        for s in (-1, 1):
+            lp_cone("oreille", (s * 0.12, -0.04, 1.42), (s * 0.3, 0.02, 1.82), 0.12, "lp_violet", n=4)
+            lp_cone("pavillon", (s * 0.13, -0.09, 1.44), (s * 0.28, -0.04, 1.74), 0.075, "lp_rose", n=4)
+            lp_boule("oeil", (s * 0.085, -0.245, 1.33), 0.05, "lp_oeil", sy=0.5, sub=1)
+            lp_cone("croc", (s * 0.045, -0.26, 1.2), (s * 0.045, -0.28, 1.1), 0.02, "lp_blanc", n=4)
+        lp_boule("museau", (0, -0.27, 1.24), 0.05, "lp_rose", sub=0)
+    for s, n in ((-1, "g"), (1, "d")):
+        with Piece("aile_" + n, (s * 0.16, 0, 1.08)):
+            lp_aile("voile", (s * 0.16, 0.02, 1.02), s, "lp_bleu_nuit", envergure=0.92)
+            for k in range(3):
+                a = math.radians(-20 + k * 35)
+                lp_cone("doigt", (s * 0.16, 0.0, 1.08), (s * (0.16 + math.cos(a) * 0.86), 0.0, 1.1 + math.sin(a) * 0.72), 0.026, "lp_violet", n=4, r2=0.01)
+
+
+def araignee():
+    """araignée des givres : gros abdomen rayé, huit yeux, pattes en compas"""
+    with Piece("corps", (0, 0, 0.5)):
+        lp_boule("thorax", (0, -0.05, 0.52), 0.27, "lp_encre_c", sy=1.05, sz=0.8, sub=1)
+        lp_boule("abdomen", (0, 0.5, 0.68), 0.42, "lp_encre_c", sy=1.15, sz=0.95, sub=2, bruit=0.03, graine=4)
+        for k in range(3):
+            lp_bloc("raie", (0, 0.36 + k * 0.17, 1.03 - k * 0.045), (0.42 - k * 0.1, 0.07, 0.09), "lp_glace", rot=(-0.25 * k, 0, 0))
+        lp_cone("filiere", (0, 0.92, 0.66), (0, 1.08, 0.6), 0.09, "lp_glace", n=5)
+    with Piece("tete", (0, -0.28, 0.54)):
+        lp_boule("tete", (0, -0.38, 0.56), 0.19, "lp_encre_c", sub=1)
+        for s in (-1, 1):
+            for k, (x, z, r) in enumerate(((0.06, 0.64, 0.055), (0.145, 0.66, 0.038), (0.05, 0.54, 0.028), (0.12, 0.555, 0.024))):
+                lp_boule("oeil", (s * x, -0.53 + 0.02 * k, z), r, "lp_rubis", sub=1)
+            lp_cone("chelicere", (s * 0.07, -0.5, 0.48), (s * 0.05, -0.62, 0.28), 0.05, "lp_glace", n=4)
+    for k in range(4):
+        for s, n in ((-1, "g"), (1, "d")):
+            y = -0.22 + k * 0.12
+            a = math.radians(-48 + k * 32)
+            dx, dy = math.cos(a), math.sin(a)
+            with Piece("patte%d_%s" % (k, n), (s * 0.18, y, 0.52)):
+                g = (s * (0.18 + dx * 0.52), y + dy * 0.52, 0.98)
+                b = (s * (0.18 + dx * 1.0), y + dy * 1.0, 0.0)
+                lp_cone("cuisse", (s * 0.18, y, 0.52), g, 0.05, "lp_encre_c", n=5, r2=0.04)
+                lp_cone("tibia", g, b, 0.042, "lp_encre_c", n=5, r2=0.012)
+                lp_boule("genou", g, 0.055, "lp_glace", sub=0)
+
+
+def taupe():
+    """taupe minière : casque à lampe, lunettes, mains énormes, ceinture de dynamite"""
+    with Piece("corps", (0, 0, 0.4)):
+        lp_boule("corps", (0, 0.02, 0.5), 0.36, "lp_ecorce", sy=0.95, sz=1.15, sub=2, bruit=0.02, graine=3)
+        lp_cone("salopette", (0, 0.02, 0.2), (0, 0.02, 0.5), 0.33, "lp_bleu", n=8, r2=0.37)
+        for s in (-1, 1):
+            lp_bloc("bretelle", (s * 0.16, -0.28, 0.62), (0.07, 0.09, 0.28), "lp_bleu", rot=(-0.25, 0, 0))
+        for k in range(3):
+            lp_tube("dynamite", (-0.12 + k * 0.12, -0.39, 0.3), (-0.12 + k * 0.12, -0.39, 0.5), 0.045, "lp_rouge", n=6)
+    with Piece("tete", (0, -0.06, 0.8)):
+        lp_boule("tete", (0, -0.08, 0.92), 0.25, "lp_ecorce", sub=1)
+        lp_cone("museau", (0, -0.24, 0.9), (0, -0.52, 0.86), 0.13, "lp_ecorce", n=6, r2=0.06)
+        lp_boule("nez", (0, -0.54, 0.86), 0.075, "lp_rose", sub=1)
+        for s in (-1, 1):
+            lp_tube("lunette", (s * 0.11, -0.25, 0.99), (s * 0.11, -0.33, 0.99), 0.085, "lp_or", n=8)
+            lp_tube("verre", (s * 0.11, -0.33, 0.99), (s * 0.11, -0.345, 0.99), 0.065, "lp_noir", n=8)
+            lp_bloc("dent", (s * 0.03, -0.4, 0.77), (0.05, 0.03, 0.09), "lp_blanc")
+            for k in range(2):
+                lp_tube("moustache", (s * 0.06, -0.48, 0.85 + k * 0.03), (s * 0.26, -0.5, 0.82 + k * 0.09), 0.008, "lp_noir", n=3)
+        lp_cone("casque", (0, -0.05, 1.05), (0, -0.05, 1.27), 0.28, "lp_jaune", n=8, r2=0.14)
+        lp_cone("bord", (0, -0.08, 1.03), (0, -0.08, 1.08), 0.34, "lp_jaune", n=8, r2=0.32)
+        lp_tube("lampe", (0, -0.27, 1.15), (0, -0.36, 1.15), 0.075, "lp_gris", n=6)
+        lp_tube("feu", (0, -0.36, 1.15), (0, -0.375, 1.15), 0.06, "lp_oeil", n=6)
+    for s, n in ((-1, "g"), (1, "d")):
+        with Piece("bras_" + n, (s * 0.32, 0, 0.62)):
+            lp_cone("bras", (s * 0.32, 0, 0.62), (s * 0.5, -0.1, 0.44), 0.1, "lp_ecorce", n=5, r2=0.08)
+            lp_boule("main", (s * 0.54, -0.14, 0.38), 0.15, "lp_rose", sy=0.6, sub=1)
+            for k in range(4):
+                lp_cone("griffe", (s * (0.44 + k * 0.07), -0.2, 0.34), (s * (0.43 + k * 0.08), -0.28, 0.16), 0.03, "lp_os", n=4)
+        with Piece("pied_" + n, (s * 0.15, 0, 0.2)):
+            lp_bloc("botte", (s * 0.16, -0.04, 0.09), (0.18, 0.3, 0.18), "lp_brun", effile=0.8)
+
+
+def abeille():
+    """abeille des blés : ronde, rayée, l'air vexé, dard trop grand pour elle"""
+    with Piece("corps", (0, 0, 1.0)):
+        lp_boule("thorax", (0, -0.02, 1.02), 0.2, "lp_jaune", sub=1)
+        for k, (y, r, m) in enumerate(((0.16, 0.23, "lp_noir"), (0.29, 0.22, "lp_jaune"), (0.41, 0.17, "lp_noir"), (0.51, 0.11, "lp_jaune"))):
+            lp_boule("anneau", (0, y, 1.0 - k * 0.035), r, m, sy=0.6, sub=1)
+        for s in (-1, 1):
+            for k in range(3):
+                lp_tube("patte", (s * 0.1, -0.08 + k * 0.1, 0.86), (s * 0.17, -0.06 + k * 0.12, 0.7), 0.016, "lp_noir", n=4)
+    with Piece("queue", (0, 0.52, 0.9)):
+        lp_cone("dard", (0, 0.54, 0.9), (0, 0.9, 0.76), 0.065, "lp_noir", n=5)
+        lp_boule("goutte", (0, 0.92, 0.75), 0.035, "lp_acide", sub=0)
+    with Piece("tete", (0, -0.18, 1.04)):
+        lp_boule("tete", (0, -0.28, 1.08), 0.18, "lp_jaune", sub=1)
+        for s in (-1, 1):
+            oeil("oeil", (s * 0.095, -0.41, 1.11), 0.07, fache=0.5, cote=-s)
+            lp_cone("antenne", (s * 0.06, -0.3, 1.24), (s * 0.15, -0.42, 1.44), 0.018, "lp_noir", n=4, r2=0.012)
+            lp_boule("bout", (s * 0.15, -0.43, 1.45), 0.035, "lp_noir", sub=0)
+        lp_bloc("bouche", (0, -0.445, 0.985), (0.1, 0.03, 0.025), "lp_noir")
+    for s, n in ((-1, "g"), (1, "d")):
+        with Piece("aile_" + n, (s * 0.08, 0.02, 1.2)):
+            lp_boule("grande", (s * 0.38, 0.08, 1.24), 0.3, "lp_glace", sy=0.55, sz=0.06, sub=1)
+            lp_boule("petite", (s * 0.27, 0.27, 1.21), 0.19, "lp_glace", sy=0.55, sz=0.06, sub=1)
+
+
+def crabe():
+    """crabe des berges : une pince énorme, une petite, carapace couverte de coquillages"""
+    with Piece("corps", (0, 0, 0.42)):
+        lp_boule("carapace", (0, 0, 0.5), 0.46, "lp_rouge", sx=1.25, sy=0.9, sz=0.62, sub=2, bruit=0.03, graine=6)
+        lp_boule("dessous", (0, 0, 0.4), 0.42, "lp_creme", sx=1.15, sy=0.85, sz=0.45, sub=1)
+        for x, y, r in ((-0.22, 0.05, 0.1), (0.1, 0.18, 0.08), (0.27, -0.03, 0.06)):
+            lp_cone("bernacle", (x, y, 0.72), (x * 1.1, y, 0.9), r, "lp_os", n=6, r2=r * 0.5)
+        lp_bloc("bouche", (0, -0.41, 0.42), (0.24, 0.04, 0.05), "lp_noir")
+    with Piece("tete", (0, -0.25, 0.68)):
+        for s in (-1, 1):
+            lp_tube("tige", (s * 0.12, -0.26, 0.68), (s * 0.16, -0.32, 0.95), 0.03, "lp_rouge", n=5)
+            lp_boule("oeil", (s * 0.16, -0.33, 1.0), 0.09, "lp_blanc", sub=1)
+            lp_boule("pupille", (s * 0.16, -0.405, 1.0), 0.04, "lp_noir", sub=1)
+    for s, n, k in ((-1, "g", 0.62), (1, "d", 1.15)):
+        with Piece("bras_" + n, (s * 0.46, -0.2, 0.48)):
+            lp_cone("bras", (s * 0.46, -0.2, 0.48), (s * 0.72, -0.42, 0.55), 0.09, "lp_rouge", n=5, r2=0.08)
+            lp_boule("pince", (s * 0.76, -0.42 - 0.24 * k, 0.6), 0.27 * k, "lp_rouge", sx=0.75, sy=1.15, sz=0.7, sub=1)
+            lp_cone("doigt", (s * (0.76 + 0.09 * k), -0.42 - 0.42 * k, 0.6), (s * (0.76 - 0.02 * k), -0.42 - 0.8 * k, 0.6), 0.12 * k, "lp_orange", n=5)
+            lp_cone("doigt2", (s * (0.76 - 0.11 * k), -0.42 - 0.4 * k, 0.6), (s * (0.76 - 0.07 * k), -0.42 - 0.72 * k, 0.6), 0.08 * k, "lp_orange", n=5)
+    for k in range(3):
+        for s, n in ((-1, "g"), (1, "d")):
+            y = -0.02 + k * 0.16
+            with Piece("patte%d_%s" % (k, n), (s * 0.44, y, 0.42)):
+                lp_cone("cuisse", (s * 0.44, y, 0.42), (s * 0.78, y + 0.06 * k, 0.55), 0.055, "lp_rouge", n=5, r2=0.045)
+                lp_cone("tibia", (s * 0.78, y + 0.06 * k, 0.55), (s * 0.95, y + 0.1 * k, 0.0), 0.045, "lp_orange", n=5, r2=0.015)
+
+
+def meduse():
+    """méduse des brumes : cloche luisante, filaments, trois taches comme un visage"""
+    with Piece("corps", (0, 0, 1.25)):
+        lp_boule("cloche", (0, 0, 1.36), 0.44, "lp_rose", sz=0.78, sub=2)
+        lp_cone("jupe", (0, 0, 1.18), (0, 0, 1.34), 0.52, "lp_violet", n=10, r2=0.43)
+        lp_boule("lueur", (0, 0, 1.2), 0.24, "lp_magie", sz=0.7, sub=1)
+        for x, z, r in ((-0.15, 1.42, 0.065), (0.15, 1.42, 0.065), (0, 1.29, 0.05)):
+            lp_boule("tache", (x, -0.40 + abs(x) * 0.18, z), r, "lp_encre", sy=0.5, sz=1.25, sub=1)
+        for k in range(5):
+            a = k * 1.256 + 0.5
+            lp_boule("perle", (math.cos(a) * 0.24, 0.05 + math.sin(a) * 0.2, 1.66), 0.04, "lp_magie", sub=0)
+    for k in range(6):
+        a = k * math.tau / 6 + 0.5
+        x, y = math.cos(a) * 0.3, math.sin(a) * 0.3
+        with Piece("fil%d" % k, (x, y, 1.18)):
+            L = 0.55 if k % 2 else 0.75
+            lp_cone("fil", (x, y, 1.2), (x * 1.15, y * 1.15, 1.2 - L), 0.05, "lp_rose" if k % 2 else "lp_violet", n=5, r2=0.012)
+            lp_boule("bout", (x * 1.15, y * 1.15, 1.2 - L), 0.04, "lp_magie", sub=0)
+
+
+def mimique():
+    """coffre mimique : un coffre comme les autres… avec des dents, une langue et deux yeux"""
+    with Piece("corps", (0, 0, 0.0)):
+        lp_bloc("caisse", (0, 0, 0.3), (0.95, 0.62, 0.5), "lp_brun")
+        for x in (-0.36, 0.36):
+            lp_bloc("ferrure", (x, 0, 0.3), (0.1, 0.66, 0.53), "lp_or")
+        lp_bloc("fond", (0, 0, 0.553), (0.84, 0.5, 0.02), "lp_encre")
+        for k in range(6):
+            lp_cone("dent", (-0.36 + k * 0.144, -0.27, 0.54), (-0.36 + k * 0.144, -0.28, 0.72), 0.055, "lp_os", n=4)
+    with Piece("tete", (0, 0.3, 0.56)):
+        lp_bloc("couvercle", (0, 0, 0.66), (0.95, 0.62, 0.2), "lp_brun")
+        lp_bloc("dessus", (0, 0, 0.8), (0.9, 0.5, 0.1), "lp_brun", effile=0.85)
+        for x in (-0.36, 0.36):
+            lp_bloc("ferrure", (x, 0, 0.7), (0.1, 0.66, 0.28), "lp_or")
+        lp_bloc("serrure", (0, -0.33, 0.62), (0.16, 0.05, 0.2), "lp_or")
+        lp_bloc("trou", (0, -0.36, 0.62), (0.04, 0.02, 0.09), "lp_encre")
+        for k in range(5):
+            lp_cone("croc", (-0.29 + k * 0.144, -0.27, 0.57), (-0.29 + k * 0.144, -0.28, 0.42), 0.05, "lp_os", n=4)
+    with Piece("yeux", (0, 0.0, 0.6)):
+        for s in (-1, 1):
+            lp_boule("oeil", (s * 0.18, 0.05, 0.6), 0.1, "lp_oeil", sub=1)
+            lp_boule("pupille", (s * 0.18, -0.045, 0.6), 0.04, "lp_encre", sub=1)
+    with Piece("langue", (0, 0.05, 0.56)):
+        lp_bloc("langue", (0, -0.24, 0.57), (0.3, 0.58, 0.05), "lp_rouge")
+        lp_bloc("pointe", (0, -0.58, 0.5), (0.24, 0.2, 0.05), "lp_rouge", rot=(0.8, 0, 0))
+    for nom, y in (("patte_a", -0.2), ("patte_ar", 0.2)):
+        for s, c in ((-1, "g"), (1, "d")):
+            with Piece(nom + c, (s * 0.34, y, 0.08)):
+                lp_cone("patte", (s * 0.34, y, 0.1), (s * 0.36, y - 0.03, -0.12), 0.08, "lp_ecorce_f", n=5, r2=0.05)
+
+
 CREATURES = [heros_mage, gobelin, champignon, oeil_volant, cristallin, slime, loup, scorpion, squelette, epouvantail, gardien, gemme,
-             sanglier, souche, crapaud, cactus, bonhomme, tortue, feu_follet, corbeau]
+             sanglier, souche, crapaud, cactus, bonhomme, tortue, feu_follet, corbeau,
+             chauve_souris, araignee, taupe, abeille, crabe, meduse, mimique]
 produire(CREATURES, OUT, RENDUS, ["gemme"])

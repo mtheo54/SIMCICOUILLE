@@ -597,6 +597,13 @@ func _barre_boss(vp: Vector2, b: Boss) -> void:
 
 
 ## Tête de mort découpée
+## Une pioche : une mine
+func _pioche(p: Vector2, r: float, c: Color) -> void:
+	draw_circle(p, r * 1.25, NOIR)
+	draw_line(p + Vector2(-0.6, 0.75) * r, p + Vector2(0.35, -0.45) * r, BLANC, r * 0.24)
+	draw_arc(p + Vector2(-0.35, 0.35) * r, r * 1.02, -1.45, -0.12, 10, c, r * 0.32)
+
+
 func _crane(p: Vector2, r: float, col: Color, fond := NOIR) -> void:
 	for k in 2:
 		var g := 1.3 if k == 0 else 1.0
@@ -868,6 +875,12 @@ func _radar_haut(vp: Vector2) -> void:
 	for id in monde.repaires.lieux:
 		if (monde.repaires.lieux[id] as Vector3).distance_to(h) < 260.0:
 			_crane(sur.call(monde.repaires.lieux[id]), 7.0, Boss.FICHES[id].couleur if monde.repaires.present(id) else Color(0.6, 0.6, 0.62))
+	for id in monde.mines.lieux:
+		if (monde.mines.lieux[id][0] as Vector3).distance_to(h) < 210.0:
+			_pioche(sur.call(monde.mines.lieux[id][0]), 8.0, Mines.fiche_de(id).couleur)
+	for nom in monde.mines.plantees:
+		if not monde.mines.prise(nom) and not monde.mines._en_bas(nom) and (monde.mines.plantees[nom][0] as Vector3).distance_to(h) < 90.0:
+			Decoupe.etiquette(self, sur.call(monde.mines.plantees[nom][0]) + Vector2(0, 8), "?", 20, NOIR, OR, 0.5, 91, 0)
 	for x: Habitant in monde.habitants.gens.values():
 		if not x.bas and monde.habitants.signe(x.id) != "" and x.global_position.distance_to(h) < vue * 0.6:
 			draw_circle(sur.call(x.global_position), 6.0, NOIR)
@@ -1339,6 +1352,11 @@ func _carte(vp: Vector2) -> void:
 		_crane(pb, 10.0, f.couleur if la else Color(0.6, 0.6, 0.62))
 		var battu: bool = monde.repaires.vaincu(id)
 		Decoupe.etiquette(self, pb + Vector2(0, 34), String(f.nom).to_upper() if battu else "??? NIV %d" % f.niveau, 16, NOIR if battu else BLANC, OR if battu else NOIR, 0.5, 60 + int(f.niveau), 0)
+	for id in monde.mines.lieux:
+		var fm := Mines.fiche_de(id)
+		var pm: Vector2 = sur.call(monde.mines.lieux[id][0])
+		_pioche(pm, 11.0, fm.couleur)
+		Decoupe.etiquette(self, pm + Vector2(0, 34), "MINE  NIV %d" % fm.niveau, 16, BLANC, NOIR, 0.5, 66 + int(fm.niveau), 0)
 	var tn: Vector3 = monde.tournee.cible()
 	if tn != Vector3.INF:
 		var pt: Vector2 = sur.call(tn)

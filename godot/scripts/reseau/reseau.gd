@@ -29,7 +29,8 @@ var port := PORT
 var monde: Node
 var joueurs := {}                         # id -> {nom, classe, niveau, zone, teinte}
 var compagnons := {}                      # id -> Compagnon
-var directeurs := [0, 0]                  # zone -> id
+const ZONES := 6                          # en haut, ville du dessous, puis les quatre mines
+var directeurs := [0, 0, 0, 0, 0, 0]                  # zone -> id
 var ma_zone := 0                          # 0 : en haut, 1 : ville du dessous, −1 : seul (face cachée)
 var en_menu := false                      # un écran est ouvert : en ligne le jeu ne se fige pas, le héros attend
 var sans_credit := false                  # un coup porté par un autre : ni expérience ni maîtrise pour nous
@@ -106,7 +107,7 @@ func ouvert(p: MultiplayerPeer) -> void:
 	moi = 1
 	etat = ""
 	ma_zone = _zone_actuelle()
-	directeurs = [0, 0]
+	directeurs = [0, 0, 0, 0, 0, 0]
 	joueurs = {1: _fiche_moi()}
 	_elire()
 	_recenser()
@@ -257,7 +258,7 @@ func _bienvenue(info: Dictionary) -> void:
 	_info = info
 	etat = ""
 	ma_zone = 0
-	directeurs = [0, 0]
+	directeurs = [0, 0, 0, 0, 0, 0]
 	monde = null
 	Partie.visiter(int(info.graine), info.quetes)
 	_voiler("Tu entres dans le monde de %s…" % String(info.hote).left(24))
@@ -343,7 +344,9 @@ func partir() -> void:
 func _zone_actuelle() -> int:
 	if monde == null:
 		return 0
-	return (-1 if monde.envers.chez_lune or Arene.dedans else 1) if monde.en_bas else 0
+	if Arene.dedans:
+		return Arene.dedans.zone_reseau()
+	return (-1 if monde.envers.chez_lune else 1) if monde.en_bas else 0
 
 
 ## Le héros change de monde (Monde.basculer_dessous) ou part seul sur la face cachée (−1)
@@ -367,13 +370,13 @@ func zone(z: int) -> void:
 func _ma_zone(z: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if hote and joueurs.has(id):
-		joueurs[id].zone = clampi(z, -1, 1)
+		joueurs[id].zone = clampi(z, -1, ZONES - 1)
 		_elire()
 
 
 ## L'hôte : chaque zone garde son directeur tant qu'il y est
 func _elire() -> void:
-	for z in 2:
+	for z in ZONES:
 		if not joueurs.has(directeurs[z]) or joueurs[directeurs[z]].zone != z:
 			var l := joueurs.keys().filter(func(i): return joueurs[i].zone == z)
 			directeurs[z] = l.min() if not l.is_empty() else 0
@@ -428,7 +431,14 @@ func dirige(m: Node) -> bool:
 
 
 func _zone_de(m: Node) -> int:
-	return 1 if m.horde is Rondes else 0
+	return 1 if m.horde is Rondes else (2 + (m.horde as Mine.Garde).mine.numero if m.horde is Mine.Garde else 0)
+
+
+## Ceux qui peuplent une zone
+func _horde(z: int) -> Menaces:
+	if z >= 2:
+		return (Arene.dedans as Mine).garde if Arene.dedans is Mine else null
+	return monde.envers.rondes if z == 1 else monde.menaces
 
 
 ## Faut-il prévenir les autres ? (oui si nous dirigeons, et si quelqu'un est là)
@@ -542,6 +552,10 @@ func _balayer(z: int) -> void:
 	if z == 0:
 		monde.repaires.vivants.clear()
 		monde.menaces._file.clear()
+	elif z >= 2:
+		if _horde(z):
+			_horde(z)._tenus.clear()
+			_horde(z)._file.clear()
 	elif monde.envers.rondes:
 		monde.envers.rondes.boss.clear()
 		monde.envers.rondes._tenus.clear()
@@ -563,7 +577,7 @@ func _demander_zone(z: int) -> void:
 	if not _emet(z):
 		return
 	_naissances.rpc_id(id, z, _betes.values().filter(func(m): return is_instance_valid(m) and not m.mort and not m.is_queued_for_deletion() and not _nouveaux.has(m) and _zone_de(m) == z).map(_fiche_bete))
-	_absents.rpc_id(id, z, monde.repaires._morts if z == 0 else monde.envers.rondes._vides)
+	_absents.rpc_id(id, z, monde.repaires._morts if z == 0 else _horde(z)._vides)
 	if z == 0:
 		for i in monde.sanctuaires.size():
 			_sanctuaire.rpc_id(id, i, monde.sanctuaires[i].etat, monde.sanctuaires[i].vague)
@@ -571,14 +585,14 @@ func _demander_zone(z: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _naissances(z: int, l: Array) -> void:
-	if not _du_directeur(z):
+	if not _du_directeur(z) or _horde(z) == null:
 		return
 	for f in l:
 		if _betes.has(f[0]) and is_instance_valid(_betes[f[0]]):
 			continue
 		_ordre = true
 		var m: Monstre
-		var horde: Menaces = monde.envers.rondes if z == 1 else monde.menaces
+		var horde := _horde(z)
 		if f[1]:
 			if Boss.fiche_de(f[2]).is_empty() or f[2] == "lune":
 				_ordre = false
@@ -600,7 +614,7 @@ func _naissances(z: int, l: Array) -> void:
 			m.set_meta(k, f[13][k])
 		if f[13].has("elite") and Elite.SORTES.has(f[13].elite):
 			Elite.de(m, f[13].elite, false)
-		if z == 1 and f[13].has("lieu"):
+		if z >= 1 and f[13].has("lieu"):
 			horde._tenus[f[13].lieu] = (horde._tenus.get(f[13].lieu, []) as Array) + [m]
 		_inscrire(m, f[0])
 	change.emit()
@@ -611,8 +625,8 @@ func _absents(z: int, d: Dictionary) -> void:
 	if _du_directeur(z):
 		if z == 0:
 			monde.repaires._morts = d
-		else:
-			monde.envers.rondes._vides = d
+		elif _horde(z):
+			_horde(z)._vides = d
 
 
 func _du_directeur(z: int) -> bool:

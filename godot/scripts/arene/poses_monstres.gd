@@ -15,7 +15,8 @@ extends RefCounted
 
 const DUREE_CRI := {"gobelin": 0.95, "champignon": 0.7, "oeil_volant": 0.7, "cristallin": 1.1, "slime": 0.6, "loup": 1.25, "scorpion": 0.8,
 	"squelette": 1.0, "epouvantail": 0.35, "gardien": 1.5,
-	"sanglier": 0.9, "souche": 1.0, "crapaud": 0.8, "cactus": 1.1, "bonhomme": 0.9, "tortue": 0.9, "feu_follet": 0.7, "corbeau": 0.8}
+	"sanglier": 0.9, "souche": 1.0, "crapaud": 0.8, "cactus": 1.1, "bonhomme": 0.9, "tortue": 0.9, "feu_follet": 0.7, "corbeau": 0.8,
+	"chauve_souris": 0.7, "araignee": 0.9, "taupe": 0.9, "abeille": 0.7, "crabe": 0.8, "meduse": 0.7, "mimique": 1.0}
 
 
 static func animer(m: Monstre, vit: float) -> void:
@@ -58,6 +59,8 @@ static func animer(m: Monstre, vit: float) -> void:
 			_golem(m, p, t, vit, marche, arme, frappe, mal, cri, u)
 		"gardien":
 			_gardien(m, p, t, vit, marche, arme, frappe, mal, cri)
+		"chauve_souris", "araignee", "taupe", "abeille", "crabe", "meduse", "mimique":
+			PosesFaune.animer(m, p, t, vit, marche, calme, arme, frappe, mal, cri, u)
 		_:
 			PosesBiomes.animer(m, p, t, vit, marche, calme, arme, frappe, mal, cri, u)
 

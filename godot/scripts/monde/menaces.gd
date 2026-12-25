@@ -4,13 +4,13 @@ extends Node3D
 ## et attaquent quand le héros approche. Plus on s'éloigne de la ville, plus ils sont forts. Gemmes d'expérience.
 
 const TABLE := {
-	GenMonde.B.PRAIRIE: [["gobelin", 3.0, 2, 4], ["slime", 1.5, 1, 3], ["loup", 1.0, 1, 2], ["sanglier", 2.0, 1, 2]],
-	GenMonde.B.FORET: [["loup", 3.0, 2, 4], ["champignon", 2.0, 2, 4], ["gobelin", 1.0, 2, 3], ["souche", 2.2, 1, 3], ["sanglier", 0.8, 1, 2]],
-	GenMonde.B.MARAIS: [["slime", 3.0, 2, 4], ["oeil_volant", 1.5, 1, 3], ["champignon", 0.8, 2, 3], ["crapaud", 3.0, 1, 3], ["feu_follet", 0.8, 1, 1]],
-	GenMonde.B.DESERT: [["scorpion", 3.0, 1, 3], ["oeil_volant", 0.8, 1, 2], ["cactus", 2.6, 1, 3]],
-	GenMonde.B.TOUNDRA: [["squelette", 3.0, 2, 4], ["loup", 1.2, 2, 3], ["bonhomme", 2.8, 1, 3]],
-	GenMonde.B.MONTAGNE: [["cristallin", 1.5, 1, 1], ["squelette", 1.5, 1, 3], ["oeil_volant", 1.0, 2, 3], ["tortue", 1.8, 1, 1]],
-	GenMonde.B.ENCHANTEE: [["champignon", 2.0, 3, 5], ["cristallin", 1.0, 1, 2], ["oeil_volant", 1.3, 2, 3], ["feu_follet", 2.6, 1, 3]],
+	GenMonde.B.PRAIRIE: [["gobelin", 3.0, 2, 4], ["slime", 1.5, 1, 3], ["loup", 1.0, 1, 2], ["sanglier", 2.0, 1, 2], ["abeille", 2.4, 3, 5], ["mimique", 0.3, 1, 1]],
+	GenMonde.B.FORET: [["loup", 3.0, 2, 4], ["champignon", 2.0, 2, 4], ["gobelin", 1.0, 2, 3], ["souche", 2.2, 1, 3], ["sanglier", 0.8, 1, 2], ["araignee", 1.0, 1, 2], ["abeille", 1.0, 3, 4], ["mimique", 0.4, 1, 1]],
+	GenMonde.B.MARAIS: [["slime", 3.0, 2, 4], ["oeil_volant", 1.5, 1, 3], ["champignon", 0.8, 2, 3], ["crapaud", 3.0, 1, 3], ["feu_follet", 0.8, 1, 1], ["meduse", 1.8, 2, 3], ["crabe", 1.5, 1, 3]],
+	GenMonde.B.DESERT: [["scorpion", 3.0, 1, 3], ["oeil_volant", 0.8, 1, 2], ["cactus", 2.6, 1, 3], ["taupe", 1.6, 1, 2], ["mimique", 0.4, 1, 1]],
+	GenMonde.B.TOUNDRA: [["squelette", 3.0, 2, 4], ["loup", 1.2, 2, 3], ["bonhomme", 2.8, 1, 3], ["araignee", 2.0, 1, 2], ["mimique", 0.3, 1, 1]],
+	GenMonde.B.MONTAGNE: [["cristallin", 1.5, 1, 1], ["squelette", 1.5, 1, 3], ["oeil_volant", 1.0, 2, 3], ["tortue", 1.8, 1, 1], ["chauve_souris", 1.8, 2, 4], ["taupe", 1.8, 1, 3], ["mimique", 0.3, 1, 1]],
+	GenMonde.B.ENCHANTEE: [["champignon", 2.0, 3, 5], ["cristallin", 1.0, 1, 2], ["oeil_volant", 1.3, 2, 3], ["feu_follet", 2.6, 1, 3], ["meduse", 2.4, 2, 4], ["mimique", 0.4, 1, 1]],
 }
 
 var gen: GenMonde
@@ -122,6 +122,9 @@ func _physics_process(dt: float) -> void:
 				if randf() < 0.6:
 					_groupe("corbeau", p, randi_range(2, 3))
 				return
+		if gen.hauteur(p.x, p.z) < GenMonde.NIVEAU_EAU + 1.6 and randf() < 0.45:
+			_groupe("crabe", p, randi_range(1, 3))      # au bord de l'eau
+			return
 		var table: Array = TABLE[gen.biome_en(p.x, p.z)]
 		var tot := 0.0
 		for e in table:
@@ -143,7 +146,7 @@ func _meneur(niv: int) -> String:
 
 
 func _groupe(esp: String, p: Vector3, n: int) -> void:
-	n += int(Difficulte.d().groupe) if esp != "epouvantail" else 0
+	n += int(Difficulte.d().groupe) if not esp in ["epouvantail", "mimique"] else 0
 	var chef := _meneur(niveau(p))
 	for i in n:
 		var q := p + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)) if n > 1 else p

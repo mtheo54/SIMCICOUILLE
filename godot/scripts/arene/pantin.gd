@@ -34,7 +34,8 @@ var penche_cible := Vector3.ZERO     # inclinaison globale (vitesse, coup reçu)
 
 
 const NOMS_PIECES := ["corps", "tete", "bras_g", "bras_d", "avant_g", "avant_d", "pied_g", "pied_d", "aile_g", "aile_d", "queue", "echarpe", "baton",
-	"patte_ag", "patte_ad", "patte_arg", "patte_ard"]
+	"patte_ag", "patte_ad", "patte_arg", "patte_ard", "yeux", "langue",
+	"patte0_g", "patte0_d", "patte1_g", "patte1_d", "patte2_g", "patte2_d", "patte3_g", "patte3_d", "fil0", "fil1", "fil2", "fil3", "fil4", "fil5"]
 
 
 func charger(nom: String, toon := true, dossier := "res://assets/arsenal/lowpoly", pixels := 0.0) -> bool:

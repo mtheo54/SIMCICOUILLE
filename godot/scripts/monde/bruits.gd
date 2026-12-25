@@ -32,6 +32,8 @@ const SONS := {
 	"craque": [0.7, 0.9, 0.45, 0.15, 150.0, 90.0, 0.4, 2.2, 0.004],
 	"coasse": [0.55, 0.2, 0.15, 0.1, 150.0, 118.0, 0.95, 2.0, 0.02],
 	"maracas": [0.6, 0.9, 0.9, 0.95, 0.0, 0.0, 0.0, 1.2, 0.01],
+	"couine": [0.35, 0.25, 0.8, 0.5, 1900.0, 2700.0, 0.5, 3.0, 0.02],
+	"bourdonne": [0.8, 0.15, 0.1, 0.1, 210.0, 250.0, 0.9, 1.4, 0.08],
 	"croa": [0.6, 0.5, 0.45, 0.25, 440.0, 330.0, 0.6, 2.2, 0.01],
 	"rugit": [2.4, 0.9, 0.05, 0.12, 62.0, 96.0, 0.95, 0.7, 0.18],
 	"souffle_feu": [1.6, 1.0, 0.1, 0.3, 48.0, 40.0, 0.3, 0.5, 0.2],
@@ -48,8 +50,8 @@ const SONS := {
 	"niveau": [1.1, 0.0, 0.1, 0.1, 0.0, 0.0, 0.6, 3.0, 0.005],
 }
 ## sons hachés : nombre d'éclats par seconde (rire, claquement d'os, crissement)
-const HACHES := {"rire": 8.0, "os": 13.0, "crisse": 21.0, "craque": 17.0, "coasse": 24.0, "maracas": 6.0, "grogne": 30.0, "croa": 3.4, "bip": 9.0}
-const VOLUME := {"rire": -8.0, "hurle": -6.0, "bloup": -9.0, "cristal": -13.0, "os": -10.0, "crisse": -13.0, "murmure": -9.0, "spores": -8.0, "pas": -20.0, "saut": -12.0, "dash": -11.0, "lame": -9.0, "gemme": -15.0, "boum": 2.0, "grogne": -7.0, "craque": -9.0, "coasse": -8.0, "maracas": -13.0, "croa": -9.0, "rugit": 4.0, "souffle_feu": -2.0, "tonnerre": 0.0, "impact": -3.0, "incante": -9.0, "servo": -15.0, "bip": -12.0, "metal": -11.0, "laser": -11.0, "charge": -10.0, "sirene": 3.0, "niveau": -7.0}
+const HACHES := {"rire": 8.0, "os": 13.0, "crisse": 21.0, "craque": 17.0, "coasse": 24.0, "maracas": 6.0, "grogne": 30.0, "croa": 3.4, "bip": 9.0, "couine": 26.0, "bourdonne": 60.0}
+const VOLUME := {"rire": -8.0, "hurle": -6.0, "bloup": -9.0, "cristal": -13.0, "os": -10.0, "crisse": -13.0, "murmure": -9.0, "spores": -8.0, "pas": -20.0, "saut": -12.0, "dash": -11.0, "lame": -9.0, "gemme": -15.0, "boum": 2.0, "grogne": -7.0, "craque": -9.0, "coasse": -8.0, "maracas": -13.0, "croa": -9.0, "couine": -14.0, "bourdonne": -11.0, "rugit": 4.0, "souffle_feu": -2.0, "tonnerre": 0.0, "impact": -3.0, "incante": -9.0, "servo": -15.0, "bip": -12.0, "metal": -11.0, "laser": -11.0, "charge": -10.0, "sirene": 3.0, "niveau": -7.0}
 
 static var _flux := {}
 static var _dernier := {}

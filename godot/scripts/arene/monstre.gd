@@ -23,12 +23,21 @@ const ESPECES := {
 	"tortue": [150.0, 2.0, 16.0, 0.62, 20.0, "batisseur"],
 	"feu_follet": [38.0, 5.0, 9.0, 0.36, 11.0, "magicien"],
 	"corbeau": [26.0, 7.0, 8.0, 0.34, 7.0, "hors_la_loi"],
+	"chauve_souris": [30.0, 6.4, 7.0, 0.34, 7.0, "artiste"],
+	"araignee": [88.0, 4.8, 14.0, 0.5, 15.0, "hors_la_loi"],
+	"taupe": [74.0, 3.6, 12.0, 0.44, 14.0, "batisseur"],
+	"abeille": [24.0, 7.2, 6.0, 0.32, 6.0, "athlete"],
+	"crabe": [92.0, 4.2, 13.0, 0.5, 13.0, "combattant"],
+	"meduse": [50.0, 3.0, 11.0, 0.45, 12.0, "magicien"],
+	"mimique": [130.0, 5.8, 17.0, 0.5, 34.0, "hors_la_loi"],
 	"gardien": [620.0, 3.0, 30.0, 1.0, 160.0, "batisseur"],
 }
 const NOMS := {"guetteur": "Guetteur", "limier": "Limier", "milicien": "Milicien", "tisseuse": "Tisseuse", "gobelin": "Gobelin", "champignon": "Champignon", "oeil_volant": "Œil volant", "cristallin": "Golem de cristal", "slime": "Gelée des marais",
 	"loup": "Loup d'ombre", "scorpion": "Scorpion des dunes", "squelette": "Squelette des neiges", "epouvantail": "Épouvantail", "gardien": "Gardien du sanctuaire",
 	"sanglier": "Sanglier furieux", "souche": "Souche hargneuse", "crapaud": "Crapaud glouton", "cactus": "Cactus danseur", "bonhomme": "Bonhomme de givre",
-	"tortue": "Tortue volcan", "feu_follet": "Feu follet", "corbeau": "Corbeau pillard"}
+	"tortue": "Tortue volcan", "feu_follet": "Feu follet", "corbeau": "Corbeau pillard",
+	"chauve_souris": "Chauve-souris", "araignee": "Araignée des givres", "taupe": "Taupe dynamiteuse", "abeille": "Abeille vexée", "crabe": "Crabe des berges",
+	"meduse": "Méduse des brumes", "mimique": "Coffre mimique"}
 ## l'attaque propre à chaque espèce : [durée, repos avant la suivante, distance mini, distance maxi]
 const NUMEROS := {
 	"gobelin": [1.5, 5.0, 0.0, 5.0],            # toupie
@@ -48,21 +57,30 @@ const NUMEROS := {
 	"tortue": [2.9, 6.5, 2.0, 16.0],            # éruption
 	"feu_follet": [2.1, 4.5, 2.0, 14.0],        # disparaît, revient dans ton dos
 	"corbeau": [1.7, 3.8, 2.0, 12.0],           # piqué
+	"chauve_souris": [2.0, 4.5, 2.0, 12.0],     # trois cris qu'on voit arriver
+	"araignee": [2.7, 5.5, 2.0, 13.0],          # remonte sur son fil, tombe sur toi
+	"taupe": [2.3, 5.0, 3.0, 15.0],             # deux bâtons de dynamite
+	"abeille": [1.7, 3.4, 1.8, 8.0],            # dard en avant
+	"crabe": [1.7, 4.2, 0.0, 3.4],              # la grosse pince s'abat
+	"meduse": [2.4, 5.0, 0.0, 8.0],             # décharge
+	"mimique": [1.6, 3.2, 1.5, 7.5],            # bond, gueule ouverte
 }
 const CRIS := {"gobelin": ["rire", 1.0], "champignon": ["bloup", 1.5], "oeil_volant": ["cristal", 0.6], "cristallin": ["roule", 1.0], "slime": ["bloup", 0.7],
 	"loup": ["hurle", 1.0], "scorpion": ["crisse", 1.0], "squelette": ["os", 1.0], "epouvantail": ["murmure", 1.0], "gardien": ["roule", 0.7],
 	"sanglier": ["grogne", 1.2], "souche": ["craque", 0.8], "crapaud": ["coasse", 1.0], "cactus": ["maracas", 1.0], "bonhomme": ["cristal", 0.5], "tortue": ["grogne", 0.7],
-	"feu_follet": ["murmure", 1.5], "corbeau": ["croa", 1.0]}
+	"feu_follet": ["murmure", 1.5], "corbeau": ["croa", 1.0], "chauve_souris": ["couine", 1.0], "araignee": ["crisse", 0.7], "taupe": ["grogne", 1.7],
+	"abeille": ["bourdonne", 1.0], "crabe": ["maracas", 0.7], "meduse": ["cristal", 0.8], "mimique": ["rire", 0.6]}
 const ARME := 0.7           # secondes d'élan avant un coup ordinaire : le temps de voir venir et de parer
 ## Alertes au sol des numéros qui frappent de près : espèce -> [moment du numéro où le coup part (0 à 1), rayon, ou 0 et : longueur, demi-largeur, vitesse × la sienne]
 ## (les autres lancent des projectiles ou des zones, qui s'annoncent tout seuls)
 const ALERTES := {"gobelin": [0.24, 1.8], "cactus": [0.55, 2.2], "champignon": [0.5, 2.9], "epouvantail": [0.24, 3.5], "loup": [0.28, 0.0, 7.0, 1.2, 1.9], "sanglier": [0.34, 0.0, 13.0, 1.4, 3.0],
-	"oeil_volant": [0.33, 0.0, 9.0, 1.0, 2.3], "corbeau": [0.35, 0.0, 10.0, 1.0, 2.4], "cristallin": [0.2, 0.0, 12.0, 1.4, 4.0], "squelette": [0.3, 0.0, 9.0, 1.0, 3.0], "crapaud": [0.36, 0.0, 9.0, 0.9, 6.0]}
+	"oeil_volant": [0.33, 0.0, 9.0, 1.0, 2.3], "corbeau": [0.35, 0.0, 10.0, 1.0, 2.4], "cristallin": [0.2, 0.0, 12.0, 1.4, 4.0], "squelette": [0.3, 0.0, 9.0, 1.0, 3.0], "crapaud": [0.36, 0.0, 9.0, 0.9, 6.0],
+	"abeille": [0.4, 0.0, 7.5, 0.9, 2.4], "crabe": [0.49, 3.1], "chauve_souris": [0.38, 0.0, 9.0, 0.7, 0.0], "meduse": [0.54, 4.4], "mimique": [0.36, 0.0, 7.5, 1.2, 2.2]}
 const ELAN_MIN := 0.7       # un numéro laisse au moins ce temps avant son premier coup
 const DUREE_TAS := 2.4       # squelette : temps en tas d'os avant de se relever
 const LOURDS := ["cristallin", "gardien", "tortue"]
-const AGILES := ["loup", "gobelin", "scorpion", "corbeau", "feu_follet", "oeil_volant", "squelette", "limier"]
-const VOLANTS := ["oeil_volant", "feu_follet", "corbeau"]
+const AGILES := ["loup", "gobelin", "scorpion", "corbeau", "feu_follet", "oeil_volant", "squelette", "limier", "chauve_souris", "abeille"]
+const VOLANTS := ["oeil_volant", "feu_follet", "corbeau", "chauve_souris", "abeille", "meduse"]
 
 ## Monde du dessus : relief, éveil quand le héros approche, retour à la maison ; null dans l'arène
 var monde: GenMonde
@@ -128,6 +146,8 @@ func preparer(esp: String, niv: int, j: Node3D) -> void:
 	_vitesse = float(d[1]) * randf_range(0.9, 1.1)
 	_degats = float(d[2]) * Difficulte.degats(niv)
 	_xp = float(d[4]) * Difficulte.xp(niv)
+	if esp == "mimique" and eveil > 0.0:
+		eveil = 4.5                          # on croit à un coffre jusqu'à avoir la main dessus
 	rythme = float(Difficulte.d().rythme)
 	collision_layer = COUCHE
 	collision_mask = 1 | 4
@@ -172,6 +192,8 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 		degats *= 0.4
 	elif _en_numero and espece == "tortue" and _nt > 0.35 and _nt < 2.5:
 		degats *= 0.3                          # rentrée dans sa carapace
+	elif _en_numero and espece == "araignee" and pantin and pantin.leve.y > 3.0:
+		degats *= 0.25                         # tout là-haut, au bout de son fil
 	elif _tournis and _etourdi > 0.0:
 		degats *= 1.4
 	if elite:
@@ -639,9 +661,146 @@ func _numero(dt: float, vers: Vector3, dist: float) -> Vector3:
 				Bruits.jouer(self, "croa", global_position, 1.3)
 			if passe.call(0.35):
 				Bruits.jouer(self, "dash", global_position, 1.2)
+		"chauve_souris":
+			if u < 0.36:
+				_dir = vers if vers != Vector3.ZERO else _dir
+			if passe.call(0.38) or passe.call(0.56) or passe.call(0.74):
+				var o := global_position + Vector3.UP * 1.2 + _dir * 0.4
+				var d := (joueur.global_position + Vector3.UP * 0.9 - o).normalized() if joueur else _dir
+				pantin.impact(0.3)
+				Bruits.jouer(self, "couine", global_position, 0.8 + u * 0.5)
+				Vfx.onde(get_parent(), o, Color(0.85, 0.6, 1.0), 1.4, 0.3)
+				Danger.tir(get_parent(), o, d * 6.5, _degats * 0.8, joueur, Color(0.8, 0.5, 1.0), {"vie": 2.4, "taille": 0.16, "rayon": 0.55, "guide": 0.5})
+				_dir = vers if vers != Vector3.ZERO else _dir
+		"araignee":
+			if passe.call(0.14):
+				Bruits.jouer(self, "dash", global_position, 1.5)
+				Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.2, "poussiere", 10, 0.7)
+			if passe.call(0.3):
+				_bras = _fil()
+			if passe.call(0.38) and joueur:
+				# elle choisit son point de chute : on a le temps d'en sortir
+				var but := Danger.au_sol(joueur.global_position + Vector3(joueur.velocity.x, 0, joueur.velocity.z) * 0.25 if joueur is CharacterBody3D else joueur.global_position)
+				if monde == null or monde.hauteur(but.x, but.z) > GenMonde.NIVEAU_EAU + 0.1:
+					global_position = but + Vector3.UP * 0.1
+				Danger.zone(get_parent(), global_position, 2.4, 0.36 * _nd, _degats * 1.2, joueur, _chuter)
+			if passe.call(0.74) and is_instance_valid(_bras):
+				_bras.queue_free()
+				_bras = null
+			if u >= 1.0:
+				_sonner(0.8)
+		"taupe":
+			if passe.call(0.06):
+				Bruits.jouer(self, "spores", global_position, 1.8)
+			if passe.call(0.38) or passe.call(0.6):
+				var p0 := global_position + Vector3.UP * 1.3
+				var vise := joueur.global_position if joueur else p0 + _dir * 5.0
+				if avant > 0.5 and joueur is CharacterBody3D:
+					vise += Vector3(joueur.velocity.x, 0, joueur.velocity.z) * 0.8      # le second coupe la route
+				var but := Danger.au_sol(vise)
+				Bruits.jouer(self, "lame", global_position, 0.8)
+				Danger.tir(get_parent(), p0, Danger.cloche(p0, but + Vector3.UP * 0.15, 0.85), 0.0, null, Color(1.0, 0.6, 0.15), {"modele": _baton(), "gravite": 18.0, "taille": 0.12, "vie": 0.85})
+				Danger.zone(get_parent(), but, 2.3, 1.25, _degats * 1.25, joueur, func(q: Vector3):
+					Vfx.boule(get_parent(), q + Vector3.UP * 0.3, Color(1.0, 0.55, 0.15), 1.7, 0.3)
+					Vfx.gerbe(get_parent(), q, "fumee", 12, 0.9)
+					Bruits.jouer(self, "impact", q, 1.0))
+		"abeille":
+			if u < 0.4:
+				v = -_dir * _vitesse * 0.3 * _creneau_num(0.0, 0.1, 0.3, 0.4, u)
+				_dir = vers if vers != Vector3.ZERO else _dir
+			elif u < 0.78:
+				v = _dir * _vitesse * 2.4
+				_heurter(1.3, 1.0, 4.0)
+			if passe.call(0.02):
+				Bruits.jouer(self, "bourdonne", global_position, 1.4)
+			if passe.call(0.4):
+				Bruits.jouer(self, "dash", global_position, 1.5)
+		"crabe":
+			if u < 0.4:
+				v = vers * _vitesse * (0.6 if dist > 1.6 else 0.0)
+				_dir = vers if vers != Vector3.ZERO else _dir
+			if passe.call(0.49):
+				pantin.impact(-0.35)
+				Vfx.gerbe(get_parent(), global_position + _dir * 1.3 + Vector3.UP * 0.1, "poussiere", 22, 1.0)
+				Vfx.onde(get_parent(), global_position + Vector3.UP * 0.2, Color(1.0, 0.55, 0.3), 3.1, 0.3)
+				Bruits.jouer(self, "choc", global_position, 1.0)
+				_heurter(1.4, 3.1, 8.0)
+			if u >= 1.0:
+				_sonner(0.7)                     # sa pince est restée coincée
+		"meduse":
+			if passe.call(0.02):
+				Bruits.jouer(self, "charge", global_position, 1.3)
+			if u > 0.1 and u < 0.52 and _poudre <= 0.0:
+				_poudre = 0.12
+				Vfx.gerbe(get_parent(), global_position + Vector3.UP * 1.3, "magie", 5, 0.5, Color(0.5, 0.85, 1.0))
+			if passe.call(0.54):
+				Vfx.onde(get_parent(), global_position + Vector3.UP * 0.3, Color(0.5, 0.85, 1.0), 4.4, 0.35)
+				Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.9, "etincelles", 30, 1.4, Color(0.6, 0.9, 1.0))
+				Bruits.jouer(self, "tonnerre", global_position, 1.9)
+				_heurter(1.4, 4.4, 7.0, global_position + Vector3.UP * 0.8)
+		"mimique":
+			if u < 0.36:
+				_dir = vers if vers != Vector3.ZERO else _dir
+			elif u < 0.72:
+				v = _dir * _vitesse * 2.2
+				_heurter(1.4, 1.35, 8.0)
+			if passe.call(0.36) and is_on_floor():
+				velocity.y = 4.8
+				global_position.y += 0.05
+				Bruits.jouer(self, "porte", global_position, 0.7)
+			if passe.call(0.74):
+				pantin.impact(-0.3)
+				Bruits.jouer(self, "porte", global_position, 1.3)
 	if u >= 1.0:
 		_arreter_numero()
 	return v
+
+
+## L'araignée retombe là où elle l'avait promis
+func _chuter(q: Vector3) -> void:
+	if mort or not is_inside_tree():
+		return
+	pantin.impact(-0.5)
+	Vfx.gerbe(get_parent(), q + Vector3.UP * 0.2, "poussiere", 24, 1.2)
+	Vfx.onde(get_parent(), q + Vector3.UP * 0.2, Color(0.7, 0.9, 1.0), 2.4, 0.3)
+	Bruits.jouer(self, "choc", q, 1.1)
+
+
+## Son fil, tendu vers le haut pendant qu'elle attend
+func _fil() -> Node3D:
+	var a := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.02
+	c.bottom_radius = 0.02
+	c.height = 14.0
+	c.radial_segments = 4
+	a.mesh = c
+	a.position.y = 18.0
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.9, 0.95, 1.0)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	a.material_override = m
+	add_child(a)
+	return a
+
+
+## Un bâton de dynamite et sa mèche allumée
+func _baton() -> Node3D:
+	var n := Node3D.new()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.85, 0.16, 0.12)
+	for k in 3:
+		var a := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.075
+		c.bottom_radius = 0.075
+		c.height = 0.5
+		c.radial_segments = 6
+		a.mesh = c
+		a.material_override = m
+		a.position = Vector3(cos(k * TAU / 3.0), 0, sin(k * TAU / 3.0)) * 0.085
+		n.add_child(a)
+	return n
 
 
 func _creneau_num(a: float, b: float, c: float, d: float, x: float) -> float:
@@ -743,7 +902,7 @@ func _physics_process(dt: float) -> void:
 			_balade_t = randf_range(2.0, 6.0)
 			var but := maison + Vector3(randf_range(-7, 7), 0, randf_range(-7, 7)) - global_position
 			but.y = 0.0
-			_balade = but.normalized() * 0.35 if randf() < 0.6 and not espece in ["epouvantail", "cristallin", "souche"] and but.length() > 1.0 else Vector3.ZERO
+			_balade = but.normalized() * 0.35 if randf() < 0.6 and not espece in ["epouvantail", "cristallin", "souche", "mimique"] and but.length() > 1.0 else Vector3.ZERO
 		vers = _balade
 		dist = 99.0
 	var v := Vector3.ZERO
@@ -797,9 +956,20 @@ func _physics_process(dt: float) -> void:
 					_fixe = maxf(_fixe - dt * 2.0, 0.0) if _fixe < 1.6 or not vu else 1.6
 					if vu and dist < 2.6:
 						_fixe = 0.0
-			"corbeau", "feu_follet":
+			"crabe":
+				# de côté, toujours : il arrive en diagonale et change de bord
+				var bord := vers.cross(Vector3.UP) * (1.0 if fmod(_t, 4.0) < 2.0 else -1.0)
+				v = (vers + bord * (1.3 if dist > 2.5 else 0.3)).normalized() * _vitesse if vers != Vector3.ZERO else Vector3.ZERO
+			"mimique":
+				# par bonds courts
+				_saut = fmod(_saut + dt / 0.5, 1.0)
+				v = vers * _vitesse * 1.6 * sin(_saut * PI)
+			"abeille":
+				# en zigzag, sans jamais tenir en place
+				v = (vers * (1.0 if dist > 3.0 else 0.2) + vers.cross(Vector3.UP) * sin(_t * 4.0 + get_instance_id() % 7) * 1.1) * _vitesse * 0.8
+			"corbeau", "feu_follet", "chauve_souris":
 				# ils tournent autour du héros en gardant leurs distances
-				var loin := 5.5 if espece == "corbeau" else 7.5
+				var loin: float = {"corbeau": 5.5, "chauve_souris": 4.5}.get(espece, 7.5)
 				if chasse and dist < loin + 2.5:
 					v = (vers.cross(Vector3.UP) * (1.0 if get_instance_id() % 2 else -1.0) + vers * clampf((dist - loin) * 0.5, -0.8, 0.8)) * _vitesse * 0.75
 				else:
@@ -851,6 +1021,12 @@ func _physics_process(dt: float) -> void:
 			haut = (1.6 if _nt < _nd * 0.35 else (-0.35 if _nt < _nd * 0.8 else 0.6)) if _en_numero else (1.0 + sin(_t * 1.3) * 0.4) * _eveille
 		elif espece == "feu_follet":
 			haut = 0.25 + sin(_t * 1.7) * 0.25
+		elif espece == "chauve_souris":
+			haut = (0.9 if _en_numero else 0.55 + sin(_t * 2.9) * 0.45) * _eveille
+		elif espece == "meduse":
+			haut = 0.0 if _en_numero else 0.5 + sin(_t * 1.1) * 0.35
+		elif espece == "abeille":
+			haut = -0.15 if _en_numero else sin(_t * 3.3) * 0.25
 		elif _en_numero:
 			haut = 1.0 if _nt < _nd * 0.33 else (-0.3 if _nt < _nd * 0.75 else 0.0)
 		velocity.y = ((monde.hauteur(global_position.x, global_position.z) if monde else 0.0) + haut - global_position.y) * (6.0 if _en_numero else 4.0)
@@ -866,8 +1042,8 @@ func _physics_process(dt: float) -> void:
 	_coup = maxf(_coup - dt, 0.0)
 	if monde == null and (global_position.distance_to(Vector3.ZERO) > 60.0 or global_position.y < -10.0):
 		queue_free()
-	var face := _dir if _en_numero and espece in ["loup", "cristallin", "oeil_volant", "sanglier", "crapaud", "corbeau"] else vers
-	if face.length() > 0.1 and _gel <= 0.0 and _tas <= 0.0 and not _regarde and (espece != "epouvantail" or _eveille > 0.0) and (not espece in ["cristallin", "souche"] or _eveille > 0.3):
+	var face := _dir if _en_numero and espece in ["loup", "cristallin", "oeil_volant", "sanglier", "crapaud", "corbeau", "abeille", "chauve_souris", "crabe", "mimique"] else vers
+	if face.length() > 0.1 and _gel <= 0.0 and _tas <= 0.0 and not _regarde and (espece != "epouvantail" or _eveille > 0.0) and (not espece in ["cristallin", "souche", "mimique"] or _eveille > 0.3):
 		pantin.rotation.y = lerp_angle(pantin.rotation.y, atan2(face.x, face.z), 1.0 - exp(-dt * 10.0))
 	var vl := pantin.global_transform.basis.inverse() * Vector3(velocity.x, 0, velocity.z)
 	pantin.penche_cible = Vector3(clampf(vl.z * 0.04, -0.25, 0.25), 0, clampf(-vl.x * 0.04, -0.2, 0.2))
