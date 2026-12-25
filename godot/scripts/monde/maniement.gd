@@ -246,9 +246,9 @@ const AU_LOIN := {"seisme": [4, 1.5, 0.45], "tourbillon": [5, 1.2, 0.2], "percee
 
 ## Un dragon géant file trop loin pour une lame
 func _geant_loin() -> bool:
-	if Arene.porte_loin() <= 1.0 or not Arene.dedans.boss is BossGeant:
+	if Arene.porte_loin() <= 1.0 or Arene.geant() == null:
 		return false
-	var b := Arene.dedans.boss as BossGeant
+	var b := Arene.geant()
 	return not is_instance_valid(b.museau) and b.point_proche(heros.global_position).distance_to(heros.global_position) > 14.0
 
 
@@ -282,8 +282,8 @@ func _lancer_croissant(f: Dictionary, deg: float, point: Vector3, roulis: float,
 	c.f = f
 	c.deg = deg
 	c.elan = Arene.porte_loin()
-	if c.elan > 1.0 and Arene.dedans.boss is BossGeant:
-		c.proie = Arene.dedans.boss
+	if c.elan > 1.0 and Arene.geant() != null:
+		c.proie = Arene.geant()
 	c.reste = portee if c.elan <= 1.0 else maxf(portee * c.elan, 150.0)
 	c.taille = taille
 	c.roulis = roulis

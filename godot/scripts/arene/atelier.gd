@@ -95,6 +95,7 @@ func _process(dt: float) -> void:
 # ---------------------------------------------------------------- l'arme en cours
 
 func place() -> Array:
+	emplacement = emplacement % nombre_places()      # la classe a pu changer entre-temps (six armes sans magicien, trois avec)
 	return joueur.emplacement_arme(emplacement) if not joueur.avec_magie() else [joueur.duo[0], emplacement]
 
 

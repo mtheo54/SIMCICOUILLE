@@ -249,7 +249,7 @@ class Projectile extends Node3D:
 	## Face à un géant lointain : il va plus vite que lui, et s'infléchit s'il a été tiré à peu près dans sa direction
 	func _allonger(e: float) -> void:
 		_loin = true
-		var g := Arene.dedans.boss as BossGeant if Arene.dedans else null
+		var g := Arene.geant()
 		if e <= 1.0 or g == null or vitesse.length() < 5.0:
 			return
 		vitesse *= clampf(260.0 / vitesse.length(), 1.0, 9.0)

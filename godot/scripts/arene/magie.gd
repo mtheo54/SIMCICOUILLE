@@ -737,6 +737,8 @@ func orbes(depart: Vector3, r: Dictionary, k: float) -> void:
 
 func mur(point: Vector3, dir: Vector3, r: Dictionary, k: float) -> void:
 	var d := Vector3(dir.x, 0, dir.z).normalized()
+	if d == Vector3.ZERO:
+		d = Vector3.FORWARD                    # visé droit vers le haut ou le bas
 	var cote := Vector3.UP.cross(d).normalized()
 	var centre := point
 	if lanceur and centre.distance_to(lanceur.global_position) > 10.0:
@@ -751,7 +753,7 @@ func mur(point: Vector3, dir: Vector3, r: Dictionary, k: float) -> void:
 		var n := Node3D.new()
 		add_child(n)
 		n.global_position = centre
-		n.look_at(centre + d, Vector3.UP)
+		n.basis = Basis.looking_at(d if d.length_squared() > 0.001 else Vector3.FORWARD, Vector3.UP)
 		var g := _flammes(n, Vector3(L * 0.5, 0.05, 0.35), int(120 * L / 6.0), 2.2)
 		Distorsion.chaleur(n, Vector3(0, 1.4, 0), L, 3.2, 0.0, 0.012)
 		var lum := OmniLight3D.new()

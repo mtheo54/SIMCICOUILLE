@@ -126,7 +126,7 @@ func physique(dt: float, appui_saut: bool) -> bool:
 			var l := d.length()
 			if appui_saut:
 				lacher(true)
-			elif l < 3.0 and _cible is BossGeant:      # on se pose sur son dos, sans passer par-dessus
+			elif l < 3.0 and is_instance_valid(_cible) and _cible is BossGeant:      # on se pose sur son dos, sans passer par-dessus
 				lacher()
 				h.velocity = Vector3.DOWN * 2.0
 			elif l < 1.9 or _t > 2.2 or (_t > 0.35 and h.velocity.length() < 3.0):

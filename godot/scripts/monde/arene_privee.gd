@@ -161,6 +161,14 @@ static func porte_loin() -> float:
 	return dedans.elan() if dedans else 1.0
 
 
+## Le géant qu'on affronte ici, ou null. À utiliser partout au lieu de « dedans.boss » : une fois tombé, le boss est libéré alors
+## qu'on reste trois secondes dans son arène ; y toucher ferme le jeu distribué (c'est ce qui arrivait en tirant après la mort de Grosh).
+static func geant() -> BossGeant:
+	if dedans == null or not is_instance_valid(dedans.boss):
+		return null
+	return dedans.boss as BossGeant
+
+
 ## Vitesse du décor lui-même, quand l'arène défile (l'Avenue de Monsieur Soleil) : boss, alertes et tirs suivent le sol
 func derive() -> Vector3:
 	return Vector3.ZERO
@@ -428,6 +436,8 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------- pendant
 
 func _physics_process(dt: float) -> void:
+	if not is_instance_valid(boss):
+		boss = null
 	if dedans != self or _fermee:
 		return
 	_vivre(dt)

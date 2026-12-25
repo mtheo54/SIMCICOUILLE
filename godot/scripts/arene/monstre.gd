@@ -321,7 +321,8 @@ func etre_pare() -> void:
 		_arreter_numero()
 	_frappe = 1.2
 	_n_repos = maxf(_n_repos, 1.5)
-	pantin.impact(-0.5)
+	if pantin:                             # il vient à peine de naître : pas encore de corps
+		pantin.impact(-0.5)
 	_sonner(1.5)
 
 

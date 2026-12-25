@@ -519,8 +519,8 @@ func _finir_double() -> void:
 func _samourai(p: float) -> bool:
 	var o := heros.global_position
 	var l := _ennemis(o, 12.0)
-	if l.is_empty() and Arene.porte_loin() > 1.0 and Arene.dedans.boss is BossGeant:      # un géant dans le ciel : l'entaille va jusqu'à lui
-		l = [Arene.dedans.boss]
+	if l.is_empty() and Arene.porte_loin() > 1.0 and Arene.geant() != null:      # un géant dans le ciel : l'entaille va jusqu'à lui
+		l = [Arene.geant()]
 	if l.is_empty():
 		combat.arene.message("Personne à portée", Color(1.0, 0.45, 0.55))
 		return false
