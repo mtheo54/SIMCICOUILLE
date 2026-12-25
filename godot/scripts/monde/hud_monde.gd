@@ -70,7 +70,7 @@ func _photographier(c: String) -> void:
 	add_child(_portrait)
 	var corps: Node3D = (load("res://assets/heros/heros_%s.glb" % c) as PackedScene).instantiate()
 	_portrait.add_child(corps)
-	Toon.appliquer(corps, 0.012, false)
+	Toon.appliquer(corps, 0.006 if c == "furry" else 0.012, false)
 	corps.rotation.y = 0.35
 	var soleil := DirectionalLight3D.new()
 	soleil.rotation = Vector3(-0.6, 0.7, 0)

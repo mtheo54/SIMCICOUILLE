@@ -1,5 +1,5 @@
 extends Node3D
-## Écran d'accueil. Les cinq héros attendent sur une île flottante, au-dessus d'une mer de nuages au couchant.
+## Écran d'accueil. Les héros attendent sur une île flottante, au-dessus d'une mer de nuages au couchant.
 ##   Principal : jouer, options, arène, ancienne ville, quitter
 ##   Héros : la caméra va vers le héros choisi, qui montre son double saut ; graine du monde ; entrer
 ## Souris, clavier (flèches, Entrée, Échap) ou manette.
@@ -10,6 +10,7 @@ const HEROS := [
 	{"classe": "athlete", "nom": "ATHLÈTE", "role": "Le plus haut, le plus loin", "saut": "Salto arrière", "texte": "Un salto groupé qui monte plus haut que les autres."},
 	{"classe": "scientifique", "nom": "SCIENTIFIQUE", "role": "La gravité est une suggestion", "saut": "Réacteur dorsal", "texte": "Tiens Espace pour voler, les mitrailleuses arrosent le sol."},
 	{"classe": "samourai", "nom": "SAMOURAÏ", "role": "Un sabre, et le vent se coupe en deux", "saut": "Vrille", "texte": "Chacun de ses coups lance une lame d'air."},
+	{"classe": "furry", "nom": "FURRY", "role": "Six griffes et neuf vies", "saut": "Bond félin", "texte": "Choisis une direction en plein vol pour bondir. Après un dash, frappe dans les 2 s pour infliger 50 % de dégâts en plus."},
 ]
 const TITRE := """shader_type canvas_item;
 void fragment() {
@@ -44,7 +45,7 @@ var _ligne_deux: LigneReglage
 var _duo_texte: Label
 var _un := "combattant"
 var _deux := "magicien"
-## classes que porte l'aventurier (les quatre autres héros ont la leur)
+## classes que porte l'aventurier (les autres héros ont la leur)
 const METIERS := ["combattant", "policier", "survivaliste", "medecin", "ingenieur", "batisseur", "pilote", "artiste", "hors_la_loi", "entrepreneur"]
 var _graine: LineEdit
 var _noir: ColorRect
@@ -147,9 +148,9 @@ func _decor() -> void:
 	corps.add_child(cs)
 	add_child(corps)
 	for d in [["cerisier", Vector3(5.6, -0.05, -3.0), 1.0, 0.4], ["arbre_rond", Vector3(0.9, -0.05, -5.6), 0.85, 1.0], ["sapin", Vector3(3.1, -0.05, -6.2), 0.6, 0.0],
-			["rocher", Vector3(5.6, 0.0, 0.6), 0.7, 0.5], ["buisson_fleuri", Vector3(4.4, -0.05, 1.4), 0.6, 0.0], ["champignons", Vector3(-1.9, -0.02, 2.5), 1.4, 0.0],
-			["fougere", Vector3(-2.6, -0.02, -1.6), 1.0, 0.0], ["souche", Vector3(-3.9, -0.02, 0.4), 0.8, 0.0], ["lanterne", Vector3(4.9, -0.02, -0.6), 0.75, 2.6],
-			["fleurs", Vector3(1.4, 0.0, 2.6), 0.8, 0.0], ["fleurs", Vector3(3.2, 0.0, 2.3), 0.7, 1.0], ["fleurs", Vector3(-0.6, 0.0, -2.0), 0.8, 2.0]]:
+			["rocher", Vector3(5.6, 0.0, 0.6), 0.7, 0.5], ["buisson_fleuri", Vector3(4.95, -0.05, 1.25), 0.6, 0.0], ["champignons", Vector3(-2.55, -0.02, 2.5), 1.4, 0.0],
+			["fougere", Vector3(-2.6, -0.02, -1.6), 1.0, 0.0], ["souche", Vector3(-3.9, -0.02, 0.4), 0.8, 0.0], ["lanterne", Vector3(5.8, -0.02, -0.6), 0.75, 2.6],
+			["fleurs", Vector3(1.4, 0.0, 2.6), 0.8, 0.0], ["fleurs", Vector3(4.05, 0.0, 2.3), 0.7, 1.0], ["fleurs", Vector3(-0.6, 0.0, -2.0), 0.8, 2.0]]:
 		_objet(d[0], d[1], d[2], d[3])
 	# au loin : îles, château
 	for d in [[Vector3(-30, -3.5, -62), 1.3], [Vector3(34, -1.5, -80), 1.5], [Vector3(2, 1.5, -118), 1.6], [Vector3(66, 6, -120), 1.8], [Vector3(-66, 5, -112), 1.8]]:
@@ -215,7 +216,7 @@ func _decor() -> void:
 		h.actif = false
 		h.changer_classe(HEROS[i].classe)
 		h.position = _place(i) + Vector3.UP * 0.1
-		h._cap = [0.25, 0.1, -0.05, -0.2, -0.3][i]
+		h._cap = [0.25, 0.1, -0.05, -0.14, -0.22, -0.35][i]
 		h._t = i * 1.7
 		_heros.append(h)
 	_cam = Camera3D.new()
@@ -227,7 +228,7 @@ func _decor() -> void:
 
 
 func _place(i: int) -> Vector3:
-	return Vector3([-1.5, -0.1, 1.2, 2.5, 3.8][i], 0.0, [0.7, 0.1, -0.1, 0.2, 0.8][i])
+	return Vector3(-2.35 + 1.14 * i, 0.0, [0.8, 0.2, -0.1, -0.1, 0.2, 0.85][i])
 
 
 func _regler() -> void:
@@ -252,7 +253,7 @@ func _interface() -> void:
 	cl.add_child(r)
 	var g := ThemeOnirique.degrade(Color(ThemeOnirique.NUIT, 0.88), Color(ThemeOnirique.NUIT, 0.0))
 	g.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	g.offset_right = 950
+	g.offset_right = 1100
 	r.add_child(g)
 	var b := ThemeOnirique.degrade(Color(ThemeOnirique.NUIT, 0.0), Color(ThemeOnirique.NUIT, 0.75), true)
 	b.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -361,17 +362,20 @@ func _interface() -> void:
 	h.add_child(_entrer)
 	h.add_child(ItemMenu.new("RETOUR", _aller.bind("principal"), 38))
 	_ecrans["heros"] = h
-	# repères des quatre héros, en bas à droite
+	# Les noms doivent tenir, y compris le décalage quand le bouton a le focus.
 	_points = Control.new()
 	_points.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_points.position = Vector2(-760, -112)
-	r.add_child(_points)
+	var largeur := 0.0
 	for i in HEROS.size():
-		var im := ItemMenu.new(HEROS[i].nom, _choisir.bind(i), 26)
-		im.custom_minimum_size = Vector2(170, 40)
-		im.position = Vector2(i * 180, 0)
+		var im := ItemMenu.new(HEROS[i].nom, _choisir.bind(i), 24)
+		var w := ThemeOnirique.gras().get_string_size(HEROS[i].nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 48.0
+		im.custom_minimum_size = Vector2(w, 40)
+		im.position = Vector2(largeur, 0)
+		largeur += w
 		im.focus_entered.connect(_choisir.bind(i))
 		_points.add_child(im)
+	_points.position = Vector2(-largeur - 44, -112)
+	r.add_child(_points)
 	# --- options
 	var o := EcranReglages.new()
 	r.add_child(o)

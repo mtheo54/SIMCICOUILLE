@@ -33,7 +33,7 @@ const GENS := {
 		"causer": [
 			["Il y a quoi, là-haut ?", ["Des lumières. Bien alignées, bien droites. Trop droites.", "On dirait des fenêtres. Des milliers de fenêtres allumées, toute la nuit.", "Ne le dis à personne, on me prend déjà pour une folle."]],
 			["Les élites, c'est quoi ?", ["Les monstres qui brillent ? Des bêtes qui ont avalé un rêve trop gros pour elles.", "Bleu, elles foudroient. Orange, elles explosent en mourant. Rouge, elles te boivent. Et le doré commande aux autres : commence par lui !"]],
-			["Et la double classe ?", ["Deux métiers dans une seule tête ! Chacun a son talent à lui.", "Regarde ta fiche, change de duo, essaie-les. Il y en a quatorze. Statistiquement, un des tiens te va mal."]]]},
+			["Et la double classe ?", ["Deux métiers dans une seule tête ! Chacun a son talent à lui.", "Regarde ta fiche, change de duo, essaie-les. Il y en a quinze. Statistiquement, un des tiens te va mal."]]]},
 	"berthe": {"nom": "Berthe", "metier": "capitaine de la garde", "modele": "berthe", "droit": ["main_d"], "couleur": Color(0.95, 0.3, 0.28), "voix": 240.0,
 		"bonjour": ["Halte. Ah, c'est toi. Repos.", "Rien à signaler. C'est justement ça que j'aime pas.", "La garde, c'est moi. Oui, toute la garde."],
 		"causer": [

@@ -34,7 +34,7 @@ const ROULADE := 0.5                       # la roulade finit après l'élan, sa
 const DASH_CHARGES := 3
 const DASH_RECHARGE := 0.9
 const CARBURANT := 1.3                    # secondes de réacteur (scientifique)
-const CLASSES := ["aventurier", "athlete", "magicien", "scientifique", "combattant", "policier", "medecin", "ingenieur", "batisseur", "pilote", "survivaliste", "artiste", "hors_la_loi", "entrepreneur", "samourai"]
+const CLASSES := ["aventurier", "athlete", "magicien", "scientifique", "combattant", "policier", "medecin", "ingenieur", "batisseur", "pilote", "survivaliste", "artiste", "hors_la_loi", "entrepreneur", "samourai", "furry"]
 
 var classe := "aventurier"
 var gen: GenMonde
@@ -227,7 +227,7 @@ func changer_classe(c: String) -> void:
 	salto.add_child(corps)
 	corps.position.y = -0.85
 	# armes à la texture sale et pixelisée, comme les monstres
-	Toon.appliquer(corps, 0.012, false, true, 0.03, ["h_metal", "h_metal_f", "h_bois"])
+	Toon.appliquer(corps, 0.006 if c == "furry" else 0.012, false, true, 0.03, ["h_metal", "h_metal_f", "h_bois"])
 	for mi in corps.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	squelette = corps.find_children("*", "Skeleton3D", true, false)[0]
@@ -977,6 +977,17 @@ func _double_saut() -> void:
 	if combat:
 		combat.xp_saut()
 	match classe:
+		"furry":
+			# Le bond suit la direction choisie. Sans direction on peut sauter sur place.
+			var vers := _souhait()
+			if vers.length_squared() > 0.01:
+				var elan := maxf(15.5, Vector2(velocity.x, velocity.z).length())
+				velocity = vers.normalized() * elan
+				_cap = atan2(vers.x, vers.z)
+			velocity.y = DOUBLE * sqrt(mult_saut)
+			_anim_en("saut")
+			impact(0.35)
+			Vfx.gerbe(get_parent(), global_position + grav.y * 0.2, "magie", 16, 0.55, Specialites.LISTE.furry.couleur)
 		"athlete":
 			velocity.y = (DOUBLE + 1.5) * sqrt(mult_saut)
 			_salto_t = 0.0
@@ -1862,6 +1873,11 @@ func _animer(dt: float, souhait: Vector3) -> void:
 		if u >= 1.0:
 			_salto_t = -1.0
 			salto.rotation.x = 0.0
+	if classe == "furry":
+		# La queue se redresse dans le saut, la pointe suit le bassin avec du retard.
+		for i in 3:
+			var onde_queue := _t * 2.4 - i * 0.7 + 0.5 * k * sin(_t * 6.0)
+			_p("queue_%d" % i, Vector3(0.09 * cos(onde_queue) - (0.13 if not au_sol else 0.0), 0.19 * sin(onde_queue), 0))
 	# ressorts des os
 	dt = minf(dt, 1.0 / 30.0)
 	for n in _etat:

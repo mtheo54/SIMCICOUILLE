@@ -1,6 +1,6 @@
 # Spécialités
 
-À sa **première connexion**, chaque joueur choisit **deux spécialités différentes** parmi les 14. Ce duo lui donne un **titre** (par exemple Magicien + Scientifique = Technomancien) et un **bonus de duo**.
+À sa **première connexion**, chaque joueur choisit **deux spécialités différentes** parmi les 15. Ce duo lui donne un **titre** (par exemple Magicien + Scientifique = Technomancien) et un **bonus de duo**.
 
 Tout le monde peut conduire, tirer, construire un peu et utiliser des objets magiques ou scientifiques simples. Les spécialités donnent :
 - des **bonus** ;
@@ -36,6 +36,7 @@ Chaque niveau de chaque spécialité ajoute de la vie (PV) et de la mana :
 | Artiste | +4 | +8 | |
 | Athlète | +8 | +2 | +25 % de vitesse |
 | Samouraï | +7 | +3 | son katana tranche l'air à chaque coup |
+| FURRY | +7 | +4 | le premier coup simple dans les 2 s après un dash inflige 50 % de dégâts en plus |
 
 - **Vie maximale** = 100 + somme des (PV par niveau × niveau) des deux spécialités, puis le bonus.
 - **Mana maximale** = 40 + somme des (mana par niveau × niveau), puis le bonus ; elle remonte de 4 + 2,5 % du maximum par seconde.
@@ -49,12 +50,18 @@ Chaque niveau de chaque spécialité ajoute de la vie (PV) et de la mana :
 - **L'atelier d'armes** marche comme la Forge, avec le noyau au centre : un cœur (l'élément), une technique, puis des pièces autour. Le **scientifique** fabrique des armes légendaires sans parchemin.
 - Sorts, techniques et talents ont tous un **temps de recharge**. Le mode développeur peut l'enlever.
 
+### FURRY · n° 13
+
+Choisis **FURRY** dans le menu des héros ou sur la fiche **I**. En première classe, le chat porte le maillot 13. Utilise une direction au double saut pour déclencher son **Bond félin**. Les deux griffes évoluent avec la maîtrise et commencent avec la technique **Percée**. À l’atelier, leur plan légendaire donne **La treizième griffe**.
+
+**Neuf vies** touche les ennemis à 8 m et rend 3 % des PV maximum par cible, jusqu’à 9 % avant bonus de soin. Il faut une cible pour dépenser la charge. La recharge initiale dure 16 s. Utilise **T** en première classe, **G** en seconde. Le duo avec le magicien s’appelle **Chat de lune**.
+
 ### Changer de spécialité
 - **Gratuit une fois** pendant la première semaine.
 - Ensuite, il faut réussir une quête difficile, et la spécialité abandonnée retombe au niveau 1.
 
 ### Écran de choix
-- 13 cartes avec une illustration, une phrase d'accroche et les compétences.
+- 15 cartes dans la fiche de personnage (I).
 - Dès qu'on en sélectionne deux, le titre du duo s'affiche.
 - On passe ensuite au créateur de personnage.
 

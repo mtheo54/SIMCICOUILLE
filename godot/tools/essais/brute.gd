@@ -2,7 +2,7 @@ extends "arenes.gd"
 # Les morts au mauvais moment : le boss (ou le héros) tombe pendant qu'un sort, une arme ou une technique est en l'air.
 # Dans la version distribuée, la moindre erreur « objet déjà libéré » ferme le jeu : ici elles se lisent (SCRIPT ERROR).
 # GR = graine, SECS = secondes de jeu, LIEU = arene | place (sur place, comme à plusieurs), BOSS = liste
-const CL = ["magicien", "scientifique", "ingenieur", "batisseur", "combattant", "pilote", "medecin", "hors_la_loi", "policier", "entrepreneur", "survivaliste", "artiste", "athlete", "samourai"]
+const CL = ["magicien", "scientifique", "ingenieur", "batisseur", "combattant", "pilote", "medecin", "hors_la_loi", "policier", "entrepreneur", "survivaliste", "artiste", "athlete", "samourai", "furry"]
 func scenario():
 	var r = RandomNumberGenerator.new(); r.seed = int(env("GR", "1")); seed(r.seed); var secs = float(env("SECS", "240")); var place = env("LIEU", "arene") == "place"
 	Arene.actives = not place; m.menaces.actif = place; h.fige = false; c.boss_vaincus.clear(); var l = env("BOSS", "roi_gobelin,chene,hydre,ver,yeti,kitsune,colosse").split(","); var t0 = Engine.get_physics_frames(); var n = 0

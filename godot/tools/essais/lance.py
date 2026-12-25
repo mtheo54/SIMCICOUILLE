@@ -9,6 +9,7 @@ import os, re, shutil, subprocess, sys, tempfile, time
 ICI = os.path.dirname(os.path.abspath(__file__)); JEU = os.path.dirname(os.path.dirname(ICI))
 # nom : (scène, variables, contrôles attendus, temps réel)
 T = {
+    "furry": ("furry", {}, 12, False), "furry_menu": ("furry", {"PART": "menu"}, 3, False),
     "ca": ("ca", {}, 7, False), "ecrans": ("ecrans", {}, 16, False), "cr": ("cr", {}, 15, False), "ct2": ("ct2", {}, 10, False), "sk1": ("sk1", {}, 17, False),
     "cb_colosse": ("cb", {"BOSS": "colosse"}, 11, False), "cb_dragon": ("cb", {"BOSS": "dragon"}, 11, False),
     "q2": ("q2", {}, 29, False), "b2": ("b2", {}, 31, False), "b3": ("b3", {"ESP": "ryu,ver"}, 16, False),
@@ -22,9 +23,9 @@ T = {
     **{"parade_%d" % i: ("parade", {"PART": "haut", "SUR": "5", "MOI": str(i)}, 10, False) for i in range(5)},
     "gens_haut": ("gens", {"PARTIE": "haut"}, 19, False), "gens_chaque": ("gens", {"PARTIE": "chaque"}, 15, False), "gens_bas": ("gens", {"PARTIE": "bas"}, 13, False),
     "talents_a": ("talents", {"CLASSES": "magicien,scientifique,ingenieur"}, 3, False), "talents_b": ("talents", {"CLASSES": "batisseur,combattant,pilote"}, 3, False), "talents_c": ("talents", {"CLASSES": "medecin,hors_la_loi,policier"}, 3, False),
-    "talents_d": ("talents", {"CLASSES": "entrepreneur,survivaliste,artiste,athlete,samourai"}, 5, False), "talents_regles": ("talents", {"CLASSES": "regles"}, 13, False),
+    "talents_d": ("talents", {"CLASSES": "entrepreneur,survivaliste,artiste,athlete,samourai,furry"}, 6, False), "talents_regles": ("talents", {"CLASSES": "regles"}, 13, False),
     "armes_regles": ("armes", {"PART": "regles"}, 26, False), "armes_a": ("armes", {"PART": "coups", "CLASSES": "magicien,scientifique,ingenieur,batisseur,combattant"}, 5, False),
-    "armes_b": ("armes", {"PART": "coups", "CLASSES": "pilote,medecin,hors_la_loi,policier,entrepreneur"}, 5, False), "armes_c": ("armes", {"PART": "coups", "CLASSES": "survivaliste,artiste,athlete,samourai"}, 4, False),
+    "armes_b": ("armes", {"PART": "coups", "CLASSES": "pilote,medecin,hors_la_loi,policier,entrepreneur"}, 5, False), "armes_c": ("armes", {"PART": "coups", "CLASSES": "survivaliste,artiste,athlete,samourai,furry"}, 5, False),
     "armes_rares": ("armes", {"PART": "rares"}, 12, False), "livre": ("livre", {}, 14, False),
     **{"delires_%d" % i: ("delires", {"PART": str(i)}, (11, 9, 10, 12)[i], False) for i in range(4)},
     **{"mine_%d" % i: ("mines", {"MINE": str(i)}, 23, False) for i in range(4)},

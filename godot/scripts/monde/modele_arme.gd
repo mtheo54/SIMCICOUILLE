@@ -36,6 +36,8 @@ static func lame(famille: String, forme: int) -> Array:
 			return [Vector3(0, 0.45, 0), Vector3(0, 0.95 + 0.06 * forme, 0)]
 		"athlete":
 			return [Vector3(0, 0.05, 0.0), Vector3(0, 0, 0.2 + 0.04 * forme)]
+		"furry":
+			return [Vector3(0, 0.03, 0.08), Vector3(0, -0.035, 0.27 + 0.045 * forme)]
 		"samourai":
 			return [Vector3(0, 0, 0.25), Vector3(0, 0.14, [0.85, 1.05, 1.15, 1.25, 1.5][forme])]
 		"combattant":
@@ -199,7 +201,7 @@ func _choix(l: Array) -> Variant:
 	return l[_f]
 
 
-# ================================================================ les quatorze familles
+# ================================================================ les familles
 
 func _poignee(l := 0.22, mat := "cuir", r := 0.024) -> void:
 	_tube(mat, Vector3(0, 0, -l * 0.55), Vector3(0, 0, l * 0.45), r, r * 0.92)
@@ -409,6 +411,28 @@ func _un_gant(s: float) -> PackedScene:
 
 func _athlete() -> Array:
 	return [_un_gant(1.0), _un_gant(-1.0)]
+
+
+func _furry() -> Array:
+	return [_griffes(1.0), _griffes(-1.0)]
+
+
+func _griffes(s: float) -> PackedScene:
+	var metal: String = _choix(["fer", "acier", "gris", "nuit", "or"])
+	var bout := 0.27 + 0.045 * _f
+	_tube("noir", Vector3(0, 0.025, 0), Vector3(0, 0.115, 0), 0.085, 0.078, 8)
+	_tube(metal, Vector3(0, 0.09, 0), Vector3(0, 0.116, 0), 0.084, -1.0, 8)
+	_bloc(metal, Vector3(0, 0.014, 0.069), Vector3(0.165, 0.064, 0.074))
+	_boule("lueur", Vector3(-s * 0.078, 0.067, 0.012), 0.028)
+	for i in range(-1, 2):
+		var fin := Vector2(bout - absf(i) * 0.036, -0.035)
+		var t := Transform3D(Basis(Vector3.UP, i * 0.12), Vector3(i * 0.047, 0, 0))
+		_lame(metal, [Vector2(0.074, 0.045), Vector2(bout * 0.65, 0.062), fin],
+			[Vector2(0.074, -0.011), Vector2(bout * 0.65, 0.017), fin], 0.014, t, "lueur")
+	if _f >= 2:
+		for i in _f - 1:
+			_tube("lueur", Vector3(0, 0.138 + i * 0.03, 0), Vector3(0, 0.148 + i * 0.03, 0), 0.078, -1.0, 8)
+	return _finir()
 
 
 func _scientifique() -> Array:

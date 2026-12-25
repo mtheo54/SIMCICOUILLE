@@ -1,6 +1,6 @@
 class_name Specialites
 extends RefCounted
-## Les 14 spécialités (docs/SPECIALITES.md) et ce qu'elles donnent en vie (PV) et en mana à chaque niveau.
+## Les 15 spécialités (docs/SPECIALITES.md) et ce qu'elles donnent en vie (PV) et en mana à chaque niveau.
 ## Un personnage a deux spécialités (un duo), chacune avec son niveau de 1 à 20 :
 ##   PV max   = 100 + Σ (gain de PV de la spécialité × son niveau),   puis le passif (Combattant +20 %)
 ##   mana max = 40  + Σ (gain de mana de la spécialité × son niveau), puis le passif (Magicien +50 %)
@@ -27,6 +27,7 @@ const LISTE := {
 	"artiste": {"nom": "Artiste", "pv": 4.0, "mana": 8.0, "couleur": Color(1.0, 0.45, 0.8), "affinites": ["lumiere", "arcane", "lune"], "passif": "maîtrise +25 %, varier ses sorts ou ses armes donne +25 % de puissance"},
 	"athlete": {"nom": "Athlète", "pv": 8.0, "mana": 2.0, "couleur": Color(0.3, 1.0, 0.85), "affinites": ["vent"], "passif": "+25 % de vitesse, coups enchaînés de plus en plus forts"},
 	"samourai": {"nom": "Samouraï", "pv": 7.0, "mana": 3.0, "couleur": Color(0.92, 0.16, 0.3), "affinites": ["feu", "vent"], "passif": "son katana tranche l'air à chaque coup ; une parade nette rend sa technique prête"},
+	"furry": {"nom": "FURRY", "pv": 7.0, "mana": 4.0, "couleur": Color(1.0, 0.43, 0.57), "affinites": ["vent", "lune"], "passif": "après un dash, ton prochain coup simple dans les 2 s inflige 50 % de dégâts en plus"},
 }
 
 ## Titres de quelques duos (docs/SPECIALITES.md, section 3)
@@ -45,13 +46,17 @@ const TITRES := {
 	"athlete+samourai": "Vent d'acier",
 	"scientifique+samourai": "Forgelame",
 	"athlete+scientifique": "Surhomme",
+	"furry+magicien": "Chat de lune",
+	"athlete+furry": "Félin de tête",
+	"furry+samourai": "Patte de velours",
+	"furry+hors_la_loi": "Chat de gouttière",
 }
 
 
 ## Double classe : chaque classe appartient à une famille, et la rencontre des deux familles donne un avantage
 ## de plus, propre au duo (en plus des deux passifs).
 const FAMILLES := {"magicien": "arcane", "artiste": "arcane", "scientifique": "savoir", "ingenieur": "savoir", "medecin": "savoir",
-	"combattant": "corps", "athlete": "corps", "survivaliste": "corps", "policier": "corps", "samourai": "corps",
+	"combattant": "corps", "athlete": "corps", "survivaliste": "corps", "policier": "corps", "samourai": "corps", "furry": "corps",
 	"batisseur": "metier", "pilote": "metier", "entrepreneur": "metier", "hors_la_loi": "metier"}
 const SYNERGIES := {
 	"arcane+arcane": ["Résonance", "Sorts et techniques coûtent 30 % de mana en moins."],

@@ -1,5 +1,6 @@
 ## Nouveau dans cette version
 
+- Nouvelle classe : FURRY, le chat n° 13. Six griffes, un bond félin et le talent Neuf vies.
 - Le launcher se met à jour tout seul, et ne télécharge plus que ce qui a changé.
 - Jusqu'à huit joueurs. Clans (touche O) : fonde le tien, plante ton camp où tu veux.
 - Duels, équipes contre équipes, assauts de camp : tous au même niveau, ou au vôtre.

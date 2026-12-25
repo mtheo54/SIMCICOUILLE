@@ -61,7 +61,7 @@ func _regles():
 		var g = Armes.grille_de(Armes.plans(f)[-1], f)
 		var x = Armes.compiler(f, g, 10)
 		if not x.legende or g.size() != 10 or x.forme != 4 or Armes.FAMILLES[f].noms.size() != 5: v("plan légendaire de " + f, false)
-	v("quatorze familles, cinq formes, quatorze légendes", Armes.FAMILLES.size() == 14 and Armes.LEGENDES.size() == 14 and Specialites.LISTE.keys().all(func(s): return Armes.FAMILLES.has(s) and Talents.LISTE.has(s) and Heros.CLASSES.has(s)))
+	v("quinze familles, cinq formes, quinze légendes", Armes.FAMILLES.size() == 15 and Armes.LEGENDES.size() == 15 and Specialites.LISTE.keys().all(func(s): return Armes.FAMILLES.has(s) and Talents.LISTE.has(s) and Heros.CLASSES.has(s)))
 	# évolution
 	_duo("athlete", "pilote", 5); var avant = h.arme_cle.duplicate(); c._dernier = c.nom_arme()
 	c._xp_arme(5000.0); v("la maîtrise fait évoluer l'arme dans sa main", h.arme_cle[1] > avant[1] and c.arme().nom != "Gants de boxe")

@@ -10,7 +10,7 @@ extends Node
 ## Le transport est interchangeable : Steam (salon.gd) entre amis, ou une adresse IP. Rien ici ne dépend de Steam.
 ## Mode d'emploi : docs/PORTAGE_GODOT.md, « Jeu en ligne ».
 
-const VERSION := 5                        # à augmenter dès que les messages ou la génération du monde changent
+const VERSION := 6                        # à augmenter dès que les messages ou la génération du monde changent
 const PORT := 24555
 const PLACES := 8
 const COULEURS := [Color(1.0, 0.78, 0.25), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.6), Color(0.55, 1.0, 0.5),

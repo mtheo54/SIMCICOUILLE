@@ -57,6 +57,7 @@ var _coup_t := 0.0
 var _combo := 0
 var _combo_t := 0.0
 var _pacte := 0.0
+var _affut := 0.0                       # FURRY, premier coup simple après un dash
 var _adrenaline := 0.0
 var _boule: MeshInstance3D             # l'astre qui grossit dans la main
 var _boule_l: OmniLight3D
@@ -820,6 +821,10 @@ func frapper() -> void:
 	_dernier = nom_arme()
 	_dernier_t = 3.0
 	var deg := degats_arme(f)
+	if _affut > 0.0 and a("furry"):
+		deg *= 1.5
+		_affut = 0.0
+		Vfx.gerbe(heros, heros.bout_arme(), "etincelles", 12, 0.6, Specialites.LISTE.furry.couleur)
 	var v := visee()
 	heros.regarder(v.point)
 	if f.genre in ["tir", "obus", "arc"]:
@@ -1174,6 +1179,8 @@ func armure(montant: float, duree: float) -> void:
 
 
 func a_dashe() -> void:
+	if a("furry"):
+		_affut = 2.0
 	if syn("arcane+metier"):
 		_pacte = 3.0
 
@@ -1222,6 +1229,7 @@ func _process(dt: float) -> void:
 	_combo_t = maxf(_combo_t - dt, 0.0)
 	_dernier_t = maxf(_dernier_t - dt, 0.0)
 	_pacte = maxf(_pacte - dt, 0.0)
+	_affut = maxf(_affut - dt, 0.0) if a("furry") else 0.0
 	_adrenaline = maxf(_adrenaline - dt, 0.0)
 	_serie_coups_t -= dt
 	if _serie_coups_t <= 0.0:

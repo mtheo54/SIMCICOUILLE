@@ -27,6 +27,7 @@ const FAMILLES := {
 	"artiste": {"noms": ["Gros pinceau", "Pinceau de maître", "Brosse arc-en-ciel", "Plume des mondes", "Pinceau de la Création"], "degats": 19.0, "portee": 3.0, "duree": 0.4, "genre": "lame", "art": "vague"},
 	"athlete": {"noms": ["Gants de boxe", "Gantelets d'acier", "Gantelets de titan", "Poings du tonnerre", "Gantelets divins"], "degats": 16.0, "portee": 2.0, "duree": 0.27, "genre": "poings", "art": "salve"},
 	"samourai": {"noms": ["Sabre de bois", "Katana d'acier", "Katana noir", "Lame du crépuscule", "Tranche-monde"], "degats": 22.0, "portee": 2.9, "duree": 0.35, "genre": "lame", "art": "croissant"},
+	"furry": {"noms": ["Griffes de rue", "Griffes d’acier", "Serres de lynx", "Griffes lunaires", "Griffes de l’éclipse"], "degats": 15.0, "portee": 2.15, "duree": 0.25, "genre": "poings", "art": "percee"},
 }
 ## maîtrise demandée pour chaque forme, et ce qu'elle multiplie
 const FORMES := [1, 3, 5, 7, 10]
@@ -111,6 +112,7 @@ const LEGENDES := {
 	"artiste": ["Toile du monde", "turbine", "vague"],
 	"athlete": ["Poings de l'orage", "dynamo", "salve"],
 	"samourai": ["Dix mille soleils", "braise", "vague"],
+	"furry": ["La treizième griffe", "rubis", "tourbillon"],
 }
 
 

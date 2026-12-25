@@ -17,7 +17,7 @@ const MANCHE := 120.0
 const ASSAUT := 240.0
 const RETOUR := [7.0, 11.0]              # assaut : secondes avant de revenir, attaquants puis défenseurs
 ## Dégâts par seconde mesurés sur des monstres (tools/essais/duel.gd), rapportés à la moyenne : chacun est ramené au même point
-const FORCE := {"combattant": 1.05, "policier": 1.0, "athlete": 1.03, "medecin": 0.85, "samourai": 0.75, "ingenieur": 1.17, "batisseur": 1.0, "entrepreneur": 0.95, "pilote": 1.2, "scientifique": 1.0, "hors_la_loi": 1.2, "artiste": 0.76, "survivaliste": 1.0, "magicien": 1.7}
+const FORCE := {"combattant": 1.05, "policier": 1.0, "athlete": 1.03, "medecin": 0.85, "samourai": 0.75, "furry": 1.0, "ingenieur": 1.17, "batisseur": 1.0, "entrepreneur": 0.95, "pilote": 1.2, "scientifique": 1.0, "hors_la_loi": 1.2, "artiste": 0.76, "survivaliste": 1.0, "magicien": 1.7}
 const BLEU := Color(0.35, 0.68, 1.0)
 const ROUGE := Color(1.0, 0.36, 0.3)
 

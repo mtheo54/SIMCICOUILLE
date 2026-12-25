@@ -23,6 +23,7 @@ const LISTE := {
 	"artiste": ["Doublure", "Peint un double de toi : les ennemis l'attaquent pendant 6 s, puis il explose en couleurs.", 18.0],
 	"athlete": ["Enchaînement", "Tu bondis d'un ennemi à l'autre, cinq coups de suite, intouchable.", 14.0],
 	"samourai": ["Mille entailles", "Le sabre rentre au fourreau, le temps se suspend : tout ce que tu vois à douze mètres est tranché d'un coup.", 18.0],
+	"furry": ["Neuf vies", "Griffe les ennemis à 8 m et récupère 3 % de ta vie par cible, jusqu’à 9 %.", 16.0],
 }
 const SOL_Y := 0.12
 
@@ -206,7 +207,7 @@ func _devant(d: float, cote := 0.0) -> Vector3:
 	return magie.sol_pres(heros.global_position + av * d + av.cross(Vector3.UP) * cote, heros.global_position.y)
 
 
-# ================================================================ les quatorze talents
+# ================================================================ les talents
 
 func _magicien(p: float) -> bool:
 	concentre = 3
@@ -513,6 +514,29 @@ func _finir_double() -> void:
 	Distorsion.choc(magie, o, 5.0, 0.6)
 	sorts.souffle(o + Vector3.UP * 0.5, 6.0, 10.0, (30.0 + minf(leurre.recus, 60.0)) * _double_p, true, 0.5, true)
 	Bruits.jouer(heros, "impact", o, 1.2, 4.0)
+
+
+func _furry(p: float) -> bool:
+	var o := heros.global_position + heros.grav.y * 0.9
+	var proches := _ennemis(o, 8.0)
+	var col: Color = Specialites.LISTE.furry.couleur
+	if proches.is_empty():
+		combat.arene.message("Personne à portée", col)
+		return false
+	heros.art("tourbillon", 0.52, "poings")
+	combat._coup_t = maxf(combat._coup_t, 0.42)
+	Bruits.jouer(heros, "lame", o, 1.4)
+	var cote := combat.cam.global_basis.x
+	var entaille := cote * 0.6 + heros.grav.y * 0.8
+	for cible in proches:
+		var c := cible as Cible
+		var point := c.point_proche(o) if c is Boss else c.milieu()
+		for i in range(-1, 2):
+			var centre := point + cote * i * 0.23
+			magie.faisceau(centre - entaille, centre + entaille, 0.045, col if i == 0 else Color.WHITE, 0.28, 3.0)
+		sorts.toucher(c, 44.0 * p, (point - o).normalized() * 4.0, point)
+	combat.soigner(combat.pv_max * 0.03 * mini(proches.size(), 3))
+	return true
 
 
 ## Le temps se fige, il a déjà rengainé : les entailles s'ouvrent toutes ensemble, dans une pluie de pétales
@@ -1077,3 +1101,8 @@ static func icone(ci: CanvasItem, id: String, c: Vector2, r: float, col: Color) 
 			ci.draw_colored_polygon(P.call([-0.95, 0.8, -0.8, 0.55, 0.2, -0.15, 0.95, -0.95, 0.55, 0.0, -0.45, 0.72]), col)
 			ci.draw_line(c + Vector2(-0.75, 0.1) * r, c + Vector2(-0.2, 0.75) * r, col, e)
 			ci.draw_circle(c + Vector2(0.55, 0.6) * r, r * 0.17, col)
+		"furry":
+			ci.draw_circle(c + Vector2(0, 0.32) * r, r * 0.47, col)
+			for i in 4:
+				var x := (i - 1.5) * 0.47
+				ci.draw_circle(c + Vector2(x, -0.72 + x * x) * r, r * 0.21, col)

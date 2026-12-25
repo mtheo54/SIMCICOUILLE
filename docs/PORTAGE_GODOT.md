@@ -113,9 +113,13 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
 
 ### Héros en troisième personne (`scripts/monde/heros.gd`, `tools/blender/make_heros.py`)
 - **Héros low poly avec squelette** (16 os : hanches, torse, tête, écharpe, bras / avant-bras / mains, cuisses /
-  jambes / pieds) fait dans Blender ; chaque morceau est attaché à un os (peau rigide, facettes nettes). Quatre
-  tenues : aventurier (toutes les autres classes), magicien (chapeau, robe, bâton à cristal), athlète (bandeau,
-  baskets), scientifique (blouse, lunettes, réacteur dorsal et deux mini-mitrailleuses).
+  jambes / pieds). Chaque classe a sa tenue. FURRY utilise les 16 os communs et ajoute trois os pondérés
+  pour la queue. Les griffes sont créées et attachées en jeu par `ModeleArme`.
+- **FURRY** se régénère avec `tools/blender/make_heros.py` en définissant la variable d’environnement
+  `SEUL=furry`. Pour exporter aussi les pièces modifiables en FBX et Blender, définir `FURRY_SOURCES`
+  avec le chemin absolu d’un dossier en dehors du projet. Après retouche du modèle, exporter le maillage
+  et son armature en GLB vers `assets/heros/heros_furry.glb` en conservant les noms des os et leur pose de repos.
+  Relancer le générateur écrasera les retouches du GLB.
 - **Animation par les os, en code** : poses de repos, course, glissade, saut, chute, dash, écrasement, impact,
   atterrissage, saut mural, salto, frappe magique, réacteur ; chaque os suit sa pose par un ressort (fluide, léger
   dépassement ; l'écharpe et la tête traînent) ; bassin qui monte et descend, écrasement-étirement de tout le corps,
@@ -127,7 +131,7 @@ Scène `res://scenes/arene.tscn` (la ville `main.tscn` n'est pas touchée). Pour
   la chute était haute.
 - **Double saut selon la classe** : athlète, salto arrière groupé ; magicien, un sort part du bâton et frappe le sol
   là où l'on vise (onde de choc, dégâts aux cibles proches) ; scientifique, réacteur dorsal tant qu'on tient Espace
-  (1,3 s de carburant, rechargé au sol) avec les mini-mitrailleuses qui arrosent le sol ; autres classes, vrille.
+  (1,3 s de carburant, rechargé au sol) avec les mini-mitrailleuses qui arrosent le sol). FURRY effectue un bond orientable. Les autres classes font une vrille.
 - Caméra orbitale à la souris (bras à ressort qui évite les murs, champ de vision qui s'élargit avec la vitesse,
   secousses aux impacts). Troncs et rochers solides. K : changer de classe (essai), F1 : caméra libre.
 - Captures : `-- --graine=1234 --captures=<dossier> --heros`.
@@ -446,7 +450,7 @@ Captures : `docs/captures/godot/maitrise/` (rendu toon, planche d'animations, ch
 | `scripts/arene/cible.gd` | Mannequins et ennemis : vie, chiffres de dégâts, gel, ragdoll, relevé, réapparition |
 | `scripts/arene/objets.gd` | Caisses, tonneaux (dont explosifs en chaîne), tours de briques, vitres qui éclatent en morceaux |
 | `scripts/arene/distorsion.gd` | Distorsions de la vision et de la carte, lentilles gravitationnelles, réglage global |
-| `scripts/arene/specialites.gd`, `fiche.gd` | 13 spécialités : vie et mana par niveau, coût des sorts, affinités ; fiche personnage (touche C) |
+| `scripts/arene/specialites.gd`, `fiche.gd` | 15 spécialités : vie et mana par niveau, coût des sorts, affinités ; fiche personnage (touche C) |
 | `scripts/arene/vue_fps.gd`, `pantin.gd`, `monstre.gd`, `horde.gd` | Vue première personne animée ; pantins low poly ; monstres ; vagues |
 | `scripts/arene/hud.gd` | Barre des 6 sorts (runes de chaque sort), fiche du sort avec sa répartie, vie, surcharge, viseur |
 | `shaders/` | `distorsion_ecran`, `refraction`, `faille`, `runes_cercle`, `couronne`, `tornade`, `bouclier`, `rayon`, `lame`, `etoile`, `impact`, `trou_noir`, `disque`, `champignon` |

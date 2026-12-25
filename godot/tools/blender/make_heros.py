@@ -69,7 +69,7 @@ class Os:
             ATTACHES[o.name] = self.nom
 
 
-def squelette():
+def squelette(supplement=None):
     bpy.ops.object.armature_add(enter_editmode=True, location=(0, 0, 0))
     arm = bpy.context.object
     arm.name = "squelette"
@@ -77,12 +77,13 @@ def squelette():
     eb = arm.data.edit_bones
     for b in list(eb):
         eb.remove(b)
-    for nom, (t, q, p) in OS.items():
+    os_du_modele = {**OS, **(supplement or {})}
+    for nom, (t, q, p) in os_du_modele.items():
         b = eb.new(nom)
         b.head = t
         b.tail = q
         b.roll = 0.0
-    for nom, (t, q, p) in OS.items():
+    for nom, (t, q, p) in os_du_modele.items():
         if p:
             eb[nom].parent = eb[p]
             eb[nom].use_connect = False
@@ -410,8 +411,13 @@ def samourai():
             lp_tube("lien", (s * 0.19, -0.03, 1.57), (s * 0.05, -0.12, 1.3), 0.012, "h_carmin", n=4)
 
 
+def furry():
+    from chat_furry import creer
+    return creer(Os)
+
+
 VARIANTES = {"heros_" + f.__name__: f for f in (aventurier, magicien, athlete, scientifique, combattant, policier, medecin, ingenieur, batisseur, pilote,
-             survivaliste, artiste, hors_la_loi, entrepreneur, samourai)}
+             survivaliste, artiste, hors_la_loi, entrepreneur, samourai, furry)}
 SEUL = os.environ.get("SEUL", "")
 if SEUL:
     VARIANTES = {k: f for k, f in VARIANTES.items() if k[6:] in SEUL.split(",")}
@@ -422,12 +428,18 @@ for nom, fn in VARIANTES.items():
     mats_heros()
     PARTS.clear()
     ATTACHES.clear()
-    fn()
+    extra = fn()
     morceaux = list(PARTS)
     # chaque morceau : un groupe de sommets au nom de son os, poids 1
     for o in morceaux:
+        if o.vertex_groups:  # queue souple, déjà pondérée
+            continue
         vg = o.vertex_groups.new(name=ATTACHES[o.name])
         vg.add([v.index for v in o.data.vertices], 1.0, "REPLACE")
+    arm = squelette(extra)
+    if fn == furry and os.environ.get("FURRY_SOURCES"):
+        from chat_furry import sources
+        morceaux = sources(arm, morceaux, os.environ["FURRY_SOURCES"])
     bpy.ops.object.select_all(action="DESELECT")
     for o in morceaux:
         o.select_set(True)
@@ -435,7 +447,6 @@ for nom, fn in VARIANTES.items():
     bpy.ops.object.join()
     corps_obj = bpy.context.active_object
     corps_obj.name = "corps"
-    arm = squelette()
     corps_obj.parent = arm
     md = corps_obj.modifiers.new("squelette", "ARMATURE")
     md.object = arm
