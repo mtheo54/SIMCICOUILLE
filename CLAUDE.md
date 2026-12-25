@@ -9,6 +9,7 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 - Travailler sur la branche `claude/bold-cori-v1a1lp` (branche par défaut), commit et push après chaque morceau. Quand un travail est fini et contrôlé, **publier aussi la version pour ses amis** (étiquette `v0.1.N`, demandé le 24/12/2026), sans redemander. **Faire `git pull` avant de commencer** : deux sessions ne doivent pas modifier les mêmes fichiers en même temps.
 - **Dépôt public** : aucun secret, aucune clé, aucune donnée personnelle ; seulement des ressources redistribuables (CC0, MIT, Apache, OFL). Les sons Cymatics ne se versent pas : `godot/tools/import_cymatics.py` les copie depuis le pack du créateur, le jeu marche sans.
 - **Les fenêtres d'essai s'ouvrent sur son deuxième écran, l'Asus** (`--position -1860,60`), jamais sur le principal.
+- **Collaborateurs** (25/12/2026) : un ami du créateur va ajouter des choses, dont une classe Fury. Chacun sur sa branche, par pull request, voir `docs/COLLABORER.md`. Seul le créateur pousse sur la branche par défaut et publie.
 - S'inspirer d'un genre, jamais recopier un jeu, un personnage ou un style d'artiste précis.
 
 ## Le jeu en bref
