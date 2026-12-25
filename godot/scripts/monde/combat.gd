@@ -1113,6 +1113,7 @@ func _tomber() -> void:
 	pv = 0.0
 	surcharge = 0.0
 	heros.mourir()
+	Reseau.salle.je_tombe()
 	mort = Mort.jouer(self, _qui_ma_eu())
 
 

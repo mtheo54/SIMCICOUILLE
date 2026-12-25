@@ -890,11 +890,13 @@ func _creer_boss() -> Boss:
 
 
 ## Tombé au combat : on reprend au début de la phase où l'on était. En Cauchemar, on recommence tout.
-func recommencer() -> void:
-	var ph := (boss as BossSoleil).heure if is_instance_valid(boss) and etat == "combat" else 0
-	super()
-	if etat != "gagne" and ph > 0 and int(Qualite.o.difficulte) < 3 and is_instance_valid(boss):
-		(boss as BossSoleil).reprendre_a(ph)
+func _phase() -> int:
+	return (boss as BossSoleil).heure
+
+
+func _reprendre(n: int) -> void:
+	if n > 0:
+		(boss as BossSoleil).reprendre_a(n)
 
 
 func _vivre(dt: float) -> void:

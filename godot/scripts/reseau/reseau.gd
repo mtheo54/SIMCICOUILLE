@@ -10,13 +10,16 @@ extends Node
 ## Le transport est interchangeable : Steam (salon.gd) entre amis, ou une adresse IP. Rien ici ne dépend de Steam.
 ## Mode d'emploi : docs/PORTAGE_GODOT.md, « Jeu en ligne ».
 
-const VERSION := 6                        # à augmenter dès que les messages ou la génération du monde changent
+const VERSION := 7                        # à augmenter dès que les messages ou la génération du monde changent
 const PORT := 24555
 const PLACES := 8
 const COULEURS := [Color(1.0, 0.78, 0.25), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.6), Color(0.55, 1.0, 0.5),
 	Color(0.75, 0.55, 1.0), Color(1.0, 0.55, 0.2), Color(0.3, 1.0, 0.85), Color(0.95, 0.95, 1.0)]
 ## Les seules décisions qu'un directeur peut faire rejouer aux autres
-const ORDRES := ["commencer_numero", "_agir", "_commencer", "_nouvelle", "_ordonner", "enrager"]
+const ORDRES := ["commencer_numero", "_agir", "_commencer", "_nouvelle", "_ordonner", "enrager",
+	"lancer", "briser", "ouvrir", "_casser", "_nuit", "_changer", "_faire_la_morte", "_avaler", "_lancer_renvoi"]      # les boss de duel, dans la galerie
+## Ce qu'un joueur fait à un boss qu'il ne dirige pas : le directeur le joue pour tous
+const DEMANDES := ["se_blesser", "etre_paree", "briser", "ouvrir", "_lancer_renvoi", "_ailleurs"]
 const ACTES := ["incanter", "rate", "sort", "coup", "tirer", "salto", "talent", "art"]
 
 signal change                             # liste des joueurs, état de la connexion
@@ -30,15 +33,17 @@ var port := PORT
 var monde: Node
 var joueurs := {}                         # id -> {nom, classe, niveau, zone, teinte}
 var compagnons := {}                      # id -> Compagnon
-const ZONES := 7                          # en haut, ville du dessous, les quatre mines, puis la lice des duels
+const ZONES := 8                          # en haut, ville du dessous, les quatre mines, la lice des duels, puis l'arène de la galerie
 const LICE := 6
-var directeurs := [0, 0, 0, 0, 0, 0, 0]                  # zone -> id
+const SALLE := 7
+var directeurs := [0, 0, 0, 0, 0, 0, 0, 0]                # zone -> id
 var ma_zone := 0                          # 0 : en haut, 1 : ville du dessous, −1 : seul (face cachée)
 var en_menu := false                      # un écran est ouvert : en ligne le jeu ne se fige pas, le héros attend
 var sans_credit := false                  # un coup porté par un autre : ni expérience ni maîtrise pour nous
 var salon: Salon
 var course: CourseAmis                    # courses de skate, départ commun
 var clans: Clans                          # clans et camps (servent aussi quand on joue seul)
+var salle: Salle                          # la galerie des boss à plusieurs
 var duel: Duel                            # combats entre joueurs
 var etat := ""                            # ce qui se passe, pour l'écran « En ligne »
 var _a_heberger := ""
@@ -78,6 +83,9 @@ func _ready() -> void:
 	duel = Duel.new()
 	duel.name = "Duel"
 	add_child(duel)
+	salle = Salle.new()
+	salle.name = "Salle"
+	add_child(salle)
 
 
 func invite() -> bool:
@@ -118,7 +126,7 @@ func ouvert(p: MultiplayerPeer) -> void:
 	moi = 1
 	etat = ""
 	ma_zone = _zone_actuelle()
-	directeurs = [0, 0, 0, 0, 0, 0, 0]
+	directeurs = [0, 0, 0, 0, 0, 0, 0, 0]
 	joueurs = {1: _fiche_moi()}
 	_elire()
 	_recenser()
@@ -251,7 +259,7 @@ func _bonjour(version: int, nom: String) -> void:
 	if monde:
 		monde.ecran.message("%s arrive…" % nom.left(24), COULEURS[1])
 	_bienvenue.rpc_id(id, {"graine": monde.gen.graine, "quetes": monde.quetes.etat(), "hote": _nom(),
-		"sanctuaires": monde.sanctuaires.map(func(s): return [s.etat, s.vague]), "camps": clans.camps.values()})
+		"sanctuaires": monde.sanctuaires.map(func(s): return [s.etat, s.vague]), "camps": clans.camps.values(), "galerie": Partie.galerie})
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -271,10 +279,14 @@ func _bienvenue(info: Dictionary) -> void:
 	etat = ""
 	clans.recevoir_tout(info.get("camps", []))
 	ma_zone = 0
-	directeurs = [0, 0, 0, 0, 0, 0, 0]
+	directeurs = [0, 0, 0, 0, 0, 0, 0, 0]
 	monde = null
+	Partie.galerie = false
+	Partie.dev = false
 	Partie.visiter(int(info.graine), info.quetes)
-	_voiler("Tu entres dans le monde de %s…" % String(info.hote).left(24))
+	if info.get("galerie", false):
+		Partie.preparer_galerie()             # on y vient au niveau maximum, et rien ne s'écrit
+	_voiler(("Tu entres dans la galerie de %s…" if Partie.galerie else "Tu entres dans le monde de %s…") % String(info.hote).left(24))
 	get_tree().paused = false
 	en_menu = false
 	await get_tree().create_timer(0.1).timeout      # le temps d'afficher la phrase
@@ -295,7 +307,7 @@ func monde_pret(m: Node) -> void:
 		_attente = true
 		_pret.rpc_id(1, _fiche_moi())
 		_voiler("")
-		m.interface.annoncer("EN LIGNE", COULEURS[1], "LE MONDE DE %s" % String(_info.hote).to_upper().left(24))
+		m.interface.annoncer("EN LIGNE", COULEURS[1], ("LA GALERIE DE %s" if Partie.galerie else "LE MONDE DE %s") % String(_info.hote).to_upper().left(24))
 
 
 func monde_ferme(m: Node) -> void:
@@ -392,6 +404,9 @@ func _ma_zone(z: int) -> void:
 ## L'hôte : chaque zone garde son directeur tant qu'il y est
 func _elire() -> void:
 	for z in ZONES:
+		if z == SALLE:                        # dans la galerie, c'est toujours l'hôte
+			directeurs[z] = 1 if joueurs.has(1) and joueurs[1].zone == SALLE else 0
+			continue
 		if not joueurs.has(directeurs[z]) or joueurs[directeurs[z]].zone != z:
 			var l := joueurs.keys().filter(func(i): return joueurs[i].zone == z)
 			directeurs[z] = l.min() if not l.is_empty() else 0
@@ -426,8 +441,8 @@ func _appliquer_liste() -> void:
 		compagnons[id].fiche(joueurs[id])
 	if _attente and joueurs.has(moi) and joueurs[moi].zone == ma_zone:
 		_attente = false
-		if ma_zone == LICE:
-			pass                             # ni monstres ni directeur : chacun ne juge que ses propres coups
+		if ma_zone == LICE or ma_zone == SALLE:
+			pass                             # la lice : ni monstres ni directeur ; la galerie : son boss s'inscrit tout seul (Salle)
 		elif ma_zone >= 0 and directeurs[ma_zone] != moi:
 			# on arrive chez un directeur : nos monstres laissent la place aux siens
 			_balayer(ma_zone)
@@ -449,11 +464,15 @@ func dirige(m: Node) -> bool:
 
 
 func _zone_de(m: Node) -> int:
+	if m is Boss and m.get_parent() is Arene:
+		return (m.get_parent() as Arene).zone_reseau()
 	return 1 if m.horde is Rondes else (2 + (m.horde as Mine.Garde).mine.numero if m.horde is Mine.Garde else 0)
 
 
 ## Ceux qui peuplent une zone
 func _horde(z: int) -> Menaces:
+	if z == SALLE:
+		return null
 	if z >= 2:
 		return (Arene.dedans as Mine).garde if Arene.dedans is Mine else null
 	return monde.envers.rondes if z == 1 else monde.menaces
@@ -477,8 +496,10 @@ func heros_de(z: int) -> Array:
 		if ma_zone == z or not actif:
 			l.append(monde.heros)
 		if actif and ma_zone >= 0:
+			if z == SALLE and salle.terre.has(moi):
+				l.clear()                    # un boss ne s'acharne pas sur celui qui est à terre
 			for id in compagnons:
-				if joueurs.has(id) and joueurs[id].zone == z:
+				if joueurs.has(id) and joueurs[id].zone == z and not (z == SALLE and salle.terre.has(id)):
 					l.append(compagnons[id])
 	return l
 
@@ -702,6 +723,30 @@ func retenir(m: Cible, nom: String, args := []) -> bool:
 	return false
 
 
+## Ce que nous faisons à un boss dirigé par un autre (parade nette, coup retourné contre lui…). Vrai : c'est parti, il en décidera.
+func demander(m: Cible, nom: String, args := []) -> bool:
+	if not actif or _ordre or ma_zone < 0 or dirige(m):
+		return false
+	if m.has_meta("numero") and directeurs[ma_zone] > 0:
+		_demande.rpc_id(directeurs[ma_zone], ma_zone, m.get_meta("numero"), nom, args)
+	return true
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _demande(z: int, n: int, nom: String, args: Array) -> void:
+	var m = _betes.get(n)
+	if _emet(z) and nom in DEMANDES and m != null and is_instance_valid(m) and not m.mort and m.has_method(nom):
+		m.callv(nom, args)
+
+
+## Faire la même chose chez tout le monde en même temps, sans se l'envoyer
+func en_silence(f: Callable) -> void:
+	var avant := _ordre
+	_ordre = true
+	f.call()
+	_ordre = avant
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func _decision(z: int, n: int, nom: String, args: Array, p: Vector3, cible: int) -> void:
 	var m = _betes.get(n)
@@ -811,7 +856,7 @@ func _diriger(dt: float) -> void:
 		for n in _betes:
 			var m = _betes[n]
 			# il ne change pas de proie au milieu d'une attaque
-			if is_instance_valid(m) and m.joueur and not (m._en_numero or m._armer > 0.0):
+			if is_instance_valid(m) and m.joueur and not (m._en_numero or m._armer > 0.0 or (m is BossDuel and m.action != "")):
 				m.joueur = plus_pres(m.global_position, ma_zone, monde.heros)
 	_t_etats -= dt
 	if _t_etats > 0.0 or voisins.is_empty():

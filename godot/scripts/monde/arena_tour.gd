@@ -32,6 +32,8 @@ func _eclairer(so: DirectionalLight3D) -> void:
 func _poser_boss() -> void:
 	super()
 	var b := _dragon()
+	if b == null:
+		return
 	b.cote = Vector3.LEFT                   # de l'autre côté, la tour voisine est trop près
 	b.tour = Vector3(38, 0, -60)            # sa ronde fait le tour de tous les gratte-ciel voisins
 	b.tour_r = 292.0

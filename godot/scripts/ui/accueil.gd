@@ -63,6 +63,7 @@ static var _dev_ouvert := false
 
 func _ready() -> void:
 	Partie.dev = false
+	Partie.galerie = false
 	Lanceur.ranger(get_tree().root)
 	Qualite.charger()
 	Qualite.fenetre()
@@ -280,7 +281,7 @@ func _interface() -> void:
 	v.add_child(ThemeOnirique.texte("Le monde du dessus t'attend", 30, ThemeOnirique.DOUX))
 	v.add_child(_espace(26 if Intro.a_voir() else 14))
 	var d := Partie.lire()
-	var taille := 39 if d.is_empty() else 33      # avec une partie, le menu a deux lignes de plus
+	var taille := 37 if d.is_empty() else 30      # avec une partie, le menu a deux lignes de plus
 	if not d.is_empty():
 		var item := ItemMenu.new("CONTINUER", _continuer, 58)
 		v.add_child(item)
@@ -294,6 +295,7 @@ func _interface() -> void:
 	else:
 		v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 58))
 	v.add_child(ItemMenu.new("JOUER EN LIGNE", _en_ligne, taille))
+	v.add_child(ItemMenu.new("GALERIE DES BOSS", _galerie, taille))
 	v.add_child(ItemMenu.new("PARAMÈTRES", _aller.bind("options"), taille))
 	if not Intro.a_voir():
 		v.add_child(ItemMenu.new("REVOIR L'INTRODUCTION", _revoir, taille))
@@ -501,6 +503,12 @@ func _developper() -> void:
 		Partie.continuer()
 	Partie.dev = true
 	_partir("res://scenes/monde.tscn", "Mode développeur…")
+
+
+## Choisir un boss, son niveau, sa phase, et le combattre avec tout ce qui existe ; rien ne s'enregistre dans la partie
+func _galerie() -> void:
+	Partie.entrer_galerie()
+	_partir("res://scenes/monde.tscn", "Galerie des boss…")
 
 
 ## Pas encore de partie : on choisit d'abord son héros

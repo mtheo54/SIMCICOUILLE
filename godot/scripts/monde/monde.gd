@@ -123,6 +123,7 @@ var porte_bleue: Node3D
 var reverberes: Array[Node3D] = []
 var lieux_nuit := {}                   # tom, rosalie, baptiste (et leur façade)
 var _lieux: Array[Vector2] = []        # emplacements des sanctuaires
+var galerie: Galerie                   # galerie des boss (Partie.galerie)
 var dev: ModeDev                       # mode développeur (Partie.dev)
 var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
 var cam_cote: Camera3D                 # captures : vue de côté sur le héros
@@ -160,23 +161,29 @@ func _ready() -> void:
 		dev = ModeDev.new()
 		add_child(dev)
 		dev.preparer(self)
+	elif Partie.galerie:
+		galerie = Galerie.new()
+		add_child(galerie)
+		galerie.preparer(self)
 	if dossier != "":
 		_captures(dossier)
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		if Prechauffe.utile(self):
 			await Prechauffe.new().jouer(self)
-			if not Eveil.a_jouer(self) and (Partie.dev or not envers.chez_soi()):
+			if not Eveil.a_jouer(self) and (Partie.libre() or not envers.chez_soi()):
 				envers.voile.aller(2.0, 0.8)
 		if Eveil.a_jouer(self):
 			var ev := Eveil.new()
 			add_child(ev)
 			ev.jouer(self)
 			envers.voile.k = 2.0
-		elif envers.chez_soi() and not Partie.dev:
+		elif envers.chez_soi() and not Partie.libre():
 			trame.commencer_en_bas()
 		elif Partie.dev:
 			_essayer()
+		elif galerie:
+			galerie.ouvrir()
 	Partie.nouvelle = false
 
 
@@ -1596,7 +1603,7 @@ func ecran_ouvert() -> bool:
 	for x in [menu, forge, fiche, journal, dialogue, grimoire, ecran_clan]:
 		if x and x.visible:
 			return true
-	return false
+	return galerie != null and galerie.ecran.visible
 
 
 func _unhandled_input(e: InputEvent) -> void:

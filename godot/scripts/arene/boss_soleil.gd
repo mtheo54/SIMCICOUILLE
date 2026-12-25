@@ -198,6 +198,8 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 
 ## Sa vie a baissé : est-il temps de changer de tableau, ou de partie ?
 func _voir_la_vie() -> void:
+	if not Reseau.dirige(self):
+		return
 	var k := pv / pv_max
 	if heure < 4 and k <= PART * (4 - heure):
 		pv = pv_max * PART * (4 - heure)
@@ -210,6 +212,8 @@ func _voir_la_vie() -> void:
 
 ## Un tableau s'en va, un autre arrive
 func _changer(i: int) -> void:
+	if i < 0 or i > 14 or Reseau.retenir(self, "_changer", [i]):
+		return
 	var neuve := i / 3 != heure
 	acte = i
 	heure = i / 3
@@ -279,7 +283,7 @@ func _surveiller(dt: float) -> void:
 		if _avale_t <= 0.0:
 			_rendre()
 	var c := _combat()
-	if c == null or etat != "combat":
+	if c == null or etat != "combat" or not Reseau.dirige(self):
 		return
 	# il reprend des forces à chaque coup qu'il te met
 	if _pv_vu >= 0.0 and c.pv < _pv_vu - 0.5 and c._sans_coup < 0.05 and heros_vivant():
@@ -358,6 +362,8 @@ func esquiver(_dir_: Vector3) -> void:
 
 ## Il lève un disque noir : tout ce qui le touche pendant un instant est avalé
 func _avaler(c: Color) -> void:
+	if Reseau.retenir(self, "_avaler", [c]):
+		return
 	_renvoi_r = [8.0, 6.5, 5.5, 5.0, 4.0][heure]
 	_avale_t = 1.15
 	_avale_n = 0
@@ -379,6 +385,8 @@ func _rendre() -> void:
 
 
 func _lancer_renvoi(p: Vector3, vit: float, k: float, echanges: int) -> void:
+	if Reseau.demander(self, "_lancer_renvoi", [p, vit, k, echanges]) or Reseau.retenir(self, "_lancer_renvoi", [p, vit, k, echanges]):
+		return
 	var m := Node3D.new()
 	for x in [[1.9, _avale_c, 1.0], [1.15, Color(1, 1, 1), 1.0]]:
 		var mi := MeshInstance3D.new()
@@ -415,6 +423,8 @@ func rejouer(t: Danger.Tir) -> bool:
 
 ## Déséquilibré : un court instant sans parade ni esquive, où il encaisse davantage. Ce n'est pas de la fatigue, c'est ta réussite.
 func ouvrir(d: float) -> void:
+	if Reseau.demander(self, "ouvrir", [d]) or Reseau.retenir(self, "ouvrir", [d]):
+		return
 	_ouvert_t = d
 	_seau = 0.0
 	_garde_t = 0.0
@@ -434,6 +444,8 @@ func ouvrir(d: float) -> void:
 
 
 func briser() -> void:
+	if Reseau.demander(self, "briser") or Reseau.retenir(self, "briser"):
+		return
 	garde = 0
 	_balayer_menaces()
 	ouvrir(1.8)
@@ -608,7 +620,7 @@ func _a_comete(_dt: float, _vers: Vector3, _plat: float) -> void:
 		disparaitre()
 	for i in n:
 		if _passe(0.3 + 1.05 * i):
-			var a := randf() * TAU
+			var a := _sort.randf() * TAU
 			var h := joueur.global_position
 			h.y = maison.y
 			var d := Vector3(cos(a), 0, sin(a))
@@ -621,7 +633,7 @@ func _a_comete(_dt: float, _vers: Vector3, _plat: float) -> void:
 				Bruits.jouer(self, "laser", h, 0.7, 5.0)
 				_trembler(0.5, h))
 	if _passe(0.35 + 1.05 * n):
-		reparaitre(joueur.global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 9.0)
+		reparaitre(joueur.global_position + Vector3(_sort.randf_range(-1, 1), 0, _sort.randf_range(-1, 1)).normalized() * 9.0)
 
 
 ## Un soleil entier tombe du ciel. Longtemps annoncé ; il emporte le sol avec lui.
@@ -661,7 +673,7 @@ func _a_spirale(_dt: float, vers: Vector3, _plat: float) -> void:
 	if _passe(0.0):
 		_ad = 0.7 + 0.16 * n + 0.4
 		corps.art("tourbillon", 1.4 / tempo, "lame")
-		set_meta("s", [-1.0, 1.0][randi() % 2])
+		set_meta("s", [-1.0, 1.0][_sort.randi() % 2])
 		Bruits.jouer(self, "charge", milieu(), 1.0, 2.0)
 	for i in n:
 		if _passe(0.7 + 0.16 * i):
@@ -682,9 +694,9 @@ func _a_mirages(_dt: float, _vers: Vector3, _plat: float) -> void:
 		disparaitre()
 		_creer_doubles()
 	if _passe(0.45):
-		var a0 := randf() * TAU
+		var a0 := _sort.randf() * TAU
 		var c := joueur.global_position
-		var vrai := randi() % 4
+		var vrai := _sort.randi() % 4
 		var j := 0
 		for i in 4:
 			var a := a0 + i * TAU / 4.0
@@ -697,7 +709,7 @@ func _a_mirages(_dt: float, _vers: Vector3, _plat: float) -> void:
 				_montrer_double(j, p, atan2(c.x - p.x, c.z - p.z))
 				j += 1
 	if _passe(0.5):
-		dire(["« Lequel ? »", "« Ici. »", "« Non, ici. »"][randi() % 3])
+		dire(["« Lequel ? »", "« Ici. »", "« Non, ici. »"][_sort.randi() % 3])
 	for v in 2:
 		for i in 4:
 			if _passe(1.0 + v * 1.7 + i * 0.3):
@@ -881,7 +893,7 @@ func _a_contrejour(_dt: float, vers: Vector3, _plat: float) -> void:
 			if i % 3 == 2:
 				cercle(h, 4.2, 0.85, 1.0, _tombe)
 			else:
-				var a := randf() * TAU
+				var a := _sort.randf() * TAU
 				var d := Vector3(cos(a), 0, sin(a))
 				_elan_d = []
 				reparaitre(h - d * 9.0)
@@ -936,7 +948,8 @@ func _a_traque(_dt: float, vers: Vector3, _plat: float) -> void:
 			Vfx.boule(get_parent(), milieu(), Color(0.6, 0.35, 1.0), 6.0, 0.4)
 			(x[0] as Danger.Tir)._finir()
 			corps.touche(20.0)
-			se_blesser(0.0035)
+			if Reseau.dirige(self):           # à plusieurs, chacun voit les siens : un seul compte
+				se_blesser(0.0035)
 			if action != "traque":           # il vient de changer d'heure
 				return
 
@@ -949,7 +962,7 @@ func _a_roulent(_dt: float, vers: Vector3, _plat: float) -> void:
 		corps.art("seisme", 1.4 / tempo, "lame")
 	for i in 3:
 		if _passe(0.2 + 0.95 * i):
-			var libre := randi() % 3
+			var libre := _sort.randi() % 3
 			for f in 3:
 				if f != libre:
 					var p := Vector3(maison.x + (f - 1) * 6.4, joueur.global_position.y, joueur.global_position.z - 46.0)
@@ -1025,7 +1038,7 @@ func _a_ombres(_dt: float, vers: Vector3, _plat: float) -> void:
 	if _passe(0.0):
 		_ad = 1.5
 		corps.art("tourbillon", 1.4 / tempo, "lame")
-		var n := balai(global_position, [15.0, 15.0, 15.0] if heure == 2 else [17.0, 17.0, 17.0, 17.0], (0.95 if heure == 2 else 0.8) * [-1.0, 1.0][randi() % 2], 7.0, 1.4, 0.75, _ombre)
+		var n := balai(global_position, [15.0, 15.0, 15.0] if heure == 2 else [17.0, 17.0, 17.0, 17.0], (0.95 if heure == 2 else 0.8) * [-1.0, 1.0][_sort.randi() % 2], 7.0, 1.4, 0.75, _ombre)
 		n.suit = true
 
 

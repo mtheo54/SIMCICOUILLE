@@ -131,6 +131,8 @@ func _sorties() -> int:
 
 
 func _voir_la_vie() -> void:
+	if not Reseau.dirige(self):
+		return
 	var seuil := pv_max * (PARTIES - nuit) / float(PARTIES)
 	if nuit < PARTIES and pv <= seuil:
 		pv = maxf(seuil, 1.0)
@@ -145,6 +147,8 @@ func _voir_la_vie() -> void:
 
 
 func _nuit(n: int) -> void:
+	if Reseau.retenir(self, "_nuit", [n]):
+		return
 	nuit = n
 	tempo = ALLURES[n]
 	garde_max = 7
@@ -170,6 +174,8 @@ func _nuit(n: int) -> void:
 
 
 func _changer(nom: String) -> void:
+	if not nom in MondeNuit.NOMS or Reseau.retenir(self, "_changer", [nom]):
+		return
 	_monde_t = 0.0
 	if _nuit_blanche():
 		_nuit_blanche().aller(nom)
@@ -186,6 +192,8 @@ func reprendre_a(n: int) -> void:
 
 ## Elle tombe. « BOSS VAINCU ». Trois secondes de bonheur.
 func _faire_la_morte() -> void:
+	if Reseau.retenir(self, "_faire_la_morte"):
+		return
 	_fausse = 0.0
 	suite.clear()
 	action = ""
@@ -296,7 +304,7 @@ func _a_bascule(_dt: float, _vers: Vector3, _plat: float) -> void:
 		_i_monde += 1
 		_changer(n)
 	if _passe(0.75):
-		var a := randf() * TAU
+		var a := _sort.randf() * TAU
 		reparaitre(_borne(joueur.global_position + Vector3(cos(a), 0, sin(a)) * 9.0))
 
 
@@ -318,7 +326,7 @@ func _a_envoi(_dt: float, vers: Vector3, plat: float) -> void:
 			Bruits.jouer(self, "lame", de, 0.5, 7.0)
 			if magie:
 				magie.faisceau(de + Vector3.UP * _g, de + d * 15.0 + Vector3.UP * _g, 0.35, _eclat(), 0.35)
-			var h := joueur as Heros
+			var h := victime() as Heros
 			if h and h.combat and h.combat._sans_coup < 0.05 and h.combat.pv > 0.0:      # il vient d'être touché
 				_jeter(h, d))
 
@@ -328,8 +336,14 @@ func _jeter(h: Heros, d: Vector3) -> void:
 	# il vole loin, mais il retombe quelque part : au-dessus de l'arène, pas à côté
 	var but := (h.global_position + d * 26.0 - maison).slide(Vector3.UP).limit_length(15.0) + maison
 	h.velocity = (but - h.global_position).slide(Vector3.UP).limit_length(28.0) / 1.25 + Vector3.UP * 17.0
-	_changer(l[randi() % l.size()])
+	_ailleurs(l[randi() % l.size()])
 	_dire(["« Ailleurs. »", "« Pas ici. »", "« Encore ailleurs. »"][randi() % 3])
+
+
+func _ailleurs(nom: String) -> void:
+	if Reseau.demander(self, "_ailleurs", [nom]):
+		return
+	_changer(nom)
 	if MONDES[nuit][1] <= 0.0:                # elle te laisse y goûter, puis te ramène
 		get_tree().create_timer(9.0, false).timeout.connect(func() -> void:
 			if is_instance_valid(self) and etat == "combat" and not mort and _fausse < 0.0 and not _fureur_finale and MONDES[nuit][1] <= 0.0:
@@ -344,8 +358,8 @@ func _a_reflets(_dt: float, _vers: Vector3, _plat: float) -> void:
 		disparaitre()
 	for t in tours:
 		if _passe(0.4 + 1.75 * t):
-			var a0 := randf() * TAU
-			var vrai := randi() % 6
+			var a0 := _sort.randf() * TAU
+			var vrai := _sort.randi() % 6
 			var j := 0
 			for i in 6:
 				var a := a0 + i * TAU / 6.0
@@ -429,7 +443,8 @@ func _dissiper() -> void:
 
 
 func briser() -> void:
-	_dissiper()
+	if Reseau.dirige(self) or Reseau._ordre:
+		_dissiper()
 	super()
 
 
@@ -461,8 +476,8 @@ func _la_ou_il_va(t: float) -> Vector3:
 
 
 func _au_hasard(r0 := 4.0) -> Vector3:
-	var a := randf() * TAU
-	return maison + Vector3(cos(a), 0, sin(a)) * randf_range(r0, rayon_arene - 3.0)
+	var a := _sort.randf() * TAU
+	return maison + Vector3(cos(a), 0, sin(a)) * _sort.randf_range(r0, rayon_arene - 3.0)
 
 
 # ---------------------------------------------------------------- la fin du monde
@@ -477,7 +492,7 @@ func _a_regard(_dt: float, vers: Vector3, _plat: float) -> void:
 	for i in 4:
 		if _passe(0.1 + 0.72 * i):
 			var h := _la_ou_il_va(0.25 if i % 2 else 0.0)
-			var d := Vector3.BACK.rotated(Vector3.UP, randf_range(-0.35, 0.35))
+			var d := Vector3.BACK.rotated(Vector3.UP, _sort.randf_range(-0.35, 0.35))
 			var a := h - d * 34.0
 			couloir(a, d, 68.0, 2.3, 0.95, 1.1, func(_q: Vector3) -> void:
 				if magie:
@@ -503,7 +518,7 @@ func _maison(i: int) -> Node3D:
 	var a := _nuit_blanche()
 	var n: Node3D = a.objet(["maison_a", "maison_b", "charrette", "maison_c", "puits"][i % 5]) if a else Node3D.new()
 	n.scale = Vector3.ONE * 0.9
-	n.rotation = Vector3(randf_range(-0.4, 0.4), randf() * TAU, randf_range(-0.4, 0.4))
+	n.rotation = Vector3(_sort.randf_range(-0.4, 0.4), _sort.randf() * TAU, _sort.randf_range(-0.4, 0.4))
 	return n
 
 
@@ -515,7 +530,7 @@ func _a_grille(_dt: float, vers: Vector3, _plat: float) -> void:
 	if _passe(0.0):
 		_ad = 3.3
 		corps.art("croissant", 1.0, "lame")
-		set_meta("ang", randf() * PI)
+		set_meta("ang", _sort.randf() * PI)
 	for v in 4:
 		if _passe(0.1 + 0.72 * v):
 			var d := Vector3.BACK.rotated(Vector3.UP, float(get_meta("ang")) + (PI * 0.5 if v % 2 else 0.0))
@@ -602,7 +617,7 @@ func _a_rex(_dt: float, vers: Vector3, _plat: float) -> void:
 	for i in 2:
 		if _passe(0.1 + 1.9 * i):
 			var d := (joueur.global_position - maison).slide(Vector3.UP)
-			d = (-d if d.length() > 6.0 else Vector3(randf_range(-1, 1), 0, 1)).normalized()
+			d = (-d if d.length() > 6.0 else Vector3(_sort.randf_range(-1, 1), 0, 1)).normalized()
 			if i == 1:
 				d = d.rotated(Vector3.UP, PI * 0.5)
 			var o := Node3D.new()
@@ -622,7 +637,7 @@ func _a_pietine(_dt: float, vers: Vector3, _plat: float) -> void:
 		_ad = 3.2
 	for i in 7:
 		if _passe(0.1 + 0.4 * i):
-			_du_ciel(_la_ou_il_va(0.35) if i % 2 == 0 else _la_ou_il_va(0.0) + Vector3(randf_range(-7, 7), 0, randf_range(-7, 7)), 4.4, 0.95, 1.15, _patte(), 34.0, 0.35, func(q: Vector3) -> void:
+			_du_ciel(_la_ou_il_va(0.35) if i % 2 == 0 else _la_ou_il_va(0.0) + Vector3(_sort.randf_range(-7, 7), 0, _sort.randf_range(-7, 7)), 4.4, 0.95, 1.15, _patte(), 34.0, 0.35, func(q: Vector3) -> void:
 				_trembler(0.7, q)
 				if i == 6:
 					onde(q))
@@ -676,7 +691,7 @@ func _a_planeurs(_dt: float, vers: Vector3, _plat: float) -> void:
 	if _passe(0.0):
 		_ad = 3.0
 		Bruits.jouer(self, "hurle", maison + Vector3.UP * 20.0, 1.4, 4.0)
-		set_meta("a", randf() * TAU)
+		set_meta("a", _sort.randf() * TAU)
 	for i in 5:
 		if _passe(0.1 + 0.42 * i):
 			var a := float(get_meta("a")) + i * 2.3
@@ -700,7 +715,7 @@ func _a_gomme(_dt: float, vers: Vector3, _plat: float) -> void:
 		corps.art("seisme", 1.2 / tempo, "lame")
 	for i in 2:
 		if _passe(0.1 + 1.25 * i):
-			var d := vers.rotated(Vector3.UP, PI * 0.5 * i + randf_range(-0.2, 0.2))
+			var d := vers.rotated(Vector3.UP, PI * 0.5 * i + _sort.randf_range(-0.2, 0.2))
 			var h := joueur.global_position
 			_foncer(h, d, d.cross(Vector3.UP), _gomme(), 4.0, 3.0, 44.0, 1.1, 1.15, 38.0)
 			if _nuit_blanche():
@@ -746,12 +761,12 @@ func _a_blocs(_dt: float, vers: Vector3, _plat: float) -> void:
 			var h := joueur.global_position - maison
 			var x0 := roundi(h.x / 8.0)
 			var z0 := roundi(h.z / 8.0)
-			var libre := Vector2i([1, -1, 0, 0][randi() % 4], 0)
+			var libre := Vector2i([1, -1, 0, 0][_sort.randi() % 4], 0)
 			if libre.x == 0:
-				libre = Vector2i(0, [1, -1][randi() % 2])
+				libre = Vector2i(0, [1, -1][_sort.randi() % 2])
 			for x in range(x0 - 2, x0 + 3):
 				for z in range(z0 - 2, z0 + 3):
-					if Vector2i(x - x0, z - z0) == libre or absi(x) > 3 or absi(z) > 3 or (Vector2i(x - x0, z - z0) != Vector2i.ZERO and randf() < 0.3):
+					if Vector2i(x - x0, z - z0) == libre or absi(x) > 3 or absi(z) > 3 or (Vector2i(x - x0, z - z0) != Vector2i.ZERO and _sort.randf() < 0.3):
 						continue
 					var c := Color.from_hsv(fmod((x * 3 + z * 5 + 40) * 0.11, 1.0), 0.75, 0.95)
 					_du_ciel(maison + Vector3(x * 8.0, 0, z * 8.0), 4.6, 1.05, 1.1, _cube(c), 40.0, 0.25)
@@ -773,7 +788,7 @@ func _a_rangees(_dt: float, vers: Vector3, _plat: float) -> void:
 	_dir = vers
 	if _passe(0.0):
 		_ad = 2.9
-		set_meta("s", randi() % 2)
+		set_meta("s", _sort.randi() % 2)
 	for v in 3:
 		if _passe(0.1 + 0.85 * v):
 			var d := Vector3.RIGHT if (v + int(get_meta("s"))) % 2 else Vector3.BACK

@@ -271,7 +271,7 @@ func _amis() -> void:
 		_repere(Vector2(34, y), -0.03)
 		var l := Decoupe.etiquette(self, Vector2.ZERO, "%s  %d" % [c.nom.to_upper().left(16), c.niv], 22, NOIR, c.couleur, 0.0, 60 + int(id % 7), 0, NOIR)
 		if c.ou != Reseau.ma_zone:
-			Decoupe.etiquette(self, Vector2(l + 8, 0), ["EN HAUT", "EN BAS", "DANS UNE MINE", "DANS LA LICE", "AILLEURS"][0 if c.ou == 0 else (1 if c.ou == 1 else (3 if c.ou == Reseau.LICE else (2 if c.ou > 1 else 4)))], 18, BLANC, NOIR, 0.0, 61, 0)
+			Decoupe.etiquette(self, Vector2(l + 8, 0), ["EN HAUT", "EN BAS", "DANS UNE MINE", "DANS LA LICE", "AILLEURS", "DANS L'ARÈNE"][0 if c.ou == 0 else (1 if c.ou == 1 else (3 if c.ou == Reseau.LICE else 5 if c.ou == Reseau.SALLE else (2 if c.ou > 1 else 4)))], 18, BLANC, NOIR, 0.0, 61, 0)
 		draw_colored_polygon(Decoupe.biais(Vector2(2, 9), 190, 9, 4), Color(NOIR, 0.8))
 		draw_colored_polygon(Decoupe.biais(Vector2(2, 9), maxf(190.0 * clampf(c.pv, 0.0, 1.0), 1.0), 9, 4), _vie)
 		y += 54.0

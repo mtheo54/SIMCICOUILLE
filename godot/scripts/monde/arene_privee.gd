@@ -55,7 +55,7 @@ static func entrer(m: Node, nom: String) -> void:
 ## Ce qui manque au héros pour défier ce boss : [niveau requis, missions requises], ou [] s'il est prêt.
 ## Un boss déjà battu se défie toujours ; en mode développeur, tout est ouvert.
 static func manque(m: Node, nom: String) -> Array:
-	if Partie.dev or not MISSIONS.has(nom) or m.combat.boss_vaincus.has(nom):
+	if Partie.libre() or not MISSIONS.has(nom) or m.combat.boss_vaincus.has(nom):
 		return []
 	var niv := int(Boss.fiche_de(nom).niveau)
 	var n: int = MISSIONS[nom]
@@ -152,9 +152,9 @@ func en_ville() -> bool:
 	return false
 
 
-## Où l'on est pour les autres joueurs : −1, on y va seul
+## Où l'on est pour les autres joueurs : −1, on y va seul ; dans la galerie, tout le monde y est
 func zone_reseau() -> int:
-	return -1
+	return Reseau.SALLE if Partie.galerie and Reseau.actif else -1
 
 
 func elan() -> float:
@@ -273,10 +273,14 @@ func _ouvrir() -> void:
 	heros.gravite_nette(Vector3.UP)
 	_placer()
 	_poser_boss()
+	if Partie.galerie:
+		Reseau.en_silence(func() -> void: _reprendre(Galerie.phase()))
+		_placer()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await _decouvrir()
-	await _presenter()
+	if not Partie.galerie:
+		await _presenter()
 	heros.fige = false
 	heros.cam.make_current()
 	e.occupe = false
@@ -318,22 +322,41 @@ func _poser_boss() -> void:
 	boss.attend = true
 	add_child(boss)
 	boss.global_position = centre()
-	boss.preparer(id, int(Boss.fiche_de(id).niveau) + int(monde.combat.boss_vaincus.get(id, 0)) * 3, heros)
+	boss.preparer(id, Galerie.niveau(id, int(Boss.fiche_de(id).niveau) + int(monde.combat.boss_vaincus.get(id, 0)) * 3), heros)
 	boss.vaincu.connect(monde.combat.ennemi_vaincu)
 	boss.vaincu.connect(func(_c: Cible) -> void: _gagne())
 	boss.enrage.connect(func(x: Boss) -> void: monde.ecran.message("%s s'enrage !" % x.fiche.nom, x.fiche.couleur))
 	etat = "attente"
+	if zone_reseau() == Reseau.SALLE:
+		Reseau.salle.inscrire(boss)
 
 
-## Tombé : on se relève à l'entrée, le boss se remet en place
+## Où en est ce combat, de 0 à… : le numéro de la partie, pour y revenir après une chute. 0 : on recommence du début.
+func _phase() -> int:
+	return 0
+
+
+## Remettre le boss à la partie n. Ici, sa vie seule compte : aux deux tiers, puis au dernier tiers (le décor suit).
+func _reprendre(n: int) -> void:
+	if n > 0 and is_instance_valid(boss):
+		boss.pv = boss.pv_max * [1.0, 0.655, 0.325][mini(n, 2)]
+
+
+## Tombé : on se relève à l'entrée, le boss se remet en place, au début de la partie où l'on était (en Cauchemar, au tout début)
 func recommencer() -> void:
 	if etat == "gagne":
 		_placer()
 		return
+	if Reseau.salle.releve(self):
+		return                               # à plusieurs, le combat continue sans nous un instant
+	var n := _phase() if is_instance_valid(boss) and etat == "combat" and int(Qualite.o.difficulte) < 3 else 0
+	if Partie.galerie:
+		n = maxi(n, Galerie.phase()) if not Reseau.salle.en_reprise else Reseau.salle.phase
 	essais += 1
 	monde.combat.pv = monde.combat.pv_max
 	monde.combat.mana = monde.combat.mana_max
 	_poser_boss()
+	_reprendre(n)
 	_placer()
 	monde.ecran.flash_ecran(0.5)
 
@@ -341,6 +364,9 @@ func recommencer() -> void:
 func _gagne() -> void:
 	etat = "gagne"
 	heros.face_boss = false
+	if Partie.galerie:
+		await monde.galerie.vaincu(self)
+		return
 	monde.repaires.recompenser(id)
 	if is_instance_valid(boss) and (id in Boss.FICHES or id in ["colosse", "dragon"]):
 		monde.combat.gagner_xp(boss._xp)
@@ -467,7 +493,12 @@ func _physics_process(dt: float) -> void:
 		return
 	var pres := pres_de_l_entree()
 	monde.interface.invite = "SORS DU CERCLE POUR COMMENCER     %s : RENONCER" % Touches.nom("agir") if etat == "attente" and pres and not monde.ecran_ouvert() else ""
-	if etat == "attente" and is_instance_valid(boss) and (not pres or boss.etat == "combat"):
+	var ensemble := zone_reseau() == Reseau.SALLE
+	if ensemble and etat == "attente" and not Reseau.salle.tous_la():
+		monde.interface.invite = Reseau.salle.attente()
+	if ensemble and Reseau.salle._attend:
+		return
+	if etat == "attente" and is_instance_valid(boss) and (boss.etat == "combat" or (Reseau.salle.commence(not pres) if ensemble else not pres)):
 		etat = "combat"
 		boss.attend = false
 		if boss.etat == "dort":

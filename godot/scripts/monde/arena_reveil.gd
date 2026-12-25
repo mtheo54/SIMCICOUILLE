@@ -204,12 +204,12 @@ func _repecher(h: Vector3) -> void:
 	_ramener((m.n.global_position if m else centre()) + Vector3.UP * 1.2)
 
 
-func recommencer() -> void:
-	var n := (boss as BossReveil).nuit if is_instance_valid(boss) and etat == "combat" else 0
-	super()
-	if etat != "gagne" and n > 0 and int(Qualite.o.difficulte) < 3 and is_instance_valid(boss):
-		(boss as BossReveil).reprendre_a(n)
-		_placer()
+func _phase() -> int:
+	return (boss as BossReveil).nuit
+
+
+func _reprendre(n: int) -> void:
+	(boss as BossReveil).reprendre_a(n)
 
 
 func _poser(m: Mesh, mat: Material, p: Vector3) -> MeshInstance3D:

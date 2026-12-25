@@ -10,6 +10,7 @@ static var duo: Array = ["combattant", "magicien"]      # double classe
 static var graine := -1                                 # −1 : au hasard
 static var reprise := {}                                # sauvegarde à recharger (vide : nouvelle partie)
 static var dev := false                                 # mode développeur : la sauvegarde est lue, jamais écrite
+static var galerie := false                             # galerie des boss : tout est ouvert, rien ne s'écrit dans la partie (Galerie)
 static var nouvelle := false                            # une partie qui commence : le héros se réveille (Eveil)
 static var en_visite := false                           # dans le monde d'un autre : seul notre héros s'enregistre
 ## ce qui appartient au héros, et le suit de monde en monde ; le reste (graine, quêtes, tournée) appartient au monde
@@ -43,6 +44,9 @@ static func _lue(chemin: String) -> Dictionary:
 
 
 static func ecrire(d: Dictionary) -> void:
+	if galerie:
+		_garder_equipement(d)
+		return
 	if dev:
 		return
 	if en_visite:
@@ -67,6 +71,53 @@ static func ecrire(d: Dictionary) -> void:
 	if not _lue(FICHIER).is_empty():
 		DirAccess.copy_absolute(FICHIER, FICHIER + ".avant")
 	DirAccess.rename_absolute(neuf, FICHIER)
+
+
+## Mode développeur ou galerie : les portes sont ouvertes, et l'histoire ne nous emmène nulle part
+static func libre() -> bool:
+	return dev or galerie
+
+
+# ---------------------------------------------------------------- la galerie des boss
+
+const EQUIPEMENT := "user://galerie.json"
+const PORTE := ["duo", "grilles", "armes", "choix", "choix_arme"]      # ce qu'on y retrouve d'une fois sur l'autre
+
+
+static func entrer_galerie() -> void:
+	if lire().is_empty():
+		reprise = {}
+		graine = -1
+		en_visite = false
+		nouvelle = false
+	else:
+		continuer()
+	preparer_galerie()
+
+
+## Les classes, les sorts et les armes de la dernière fois, à part de ceux de l'aventure
+static func preparer_galerie() -> void:
+	galerie = true
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(EQUIPEMENT)) if FileAccess.file_exists(EQUIPEMENT) else null
+	if not d is Dictionary or not (d as Dictionary).has_all(PORTE) or (d.duo as Array).size() != 2:
+		return
+	for s in d.duo:
+		if not Specialites.LISTE.has(s):
+			return
+	duo = (d.duo as Array).duplicate()
+	classe = tenue(duo[0])
+	if not reprise.is_empty():
+		for k: String in PORTE:
+			reprise[k] = d[k]
+
+
+static func _garder_equipement(d: Dictionary) -> void:
+	var x := {}
+	for k: String in PORTE:
+		x[k] = d.get(k, [])
+	var f := FileAccess.open(EQUIPEMENT, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(x))
 
 
 static func continuer() -> void:

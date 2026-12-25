@@ -28,6 +28,7 @@ var _y_su := false
 var esquives := 0                        # ses propres coups qui l'ont blessé
 var _dash_vu := 9.0                      # secondes depuis la dernière esquive du héros
 var _retour_r := 0.0
+var _sort := RandomNumberGenerator.new()    # le hasard de ses coups : à plusieurs, le même chez tous (voir lancer)
 var _absent := false                     # disparu un instant : on ne peut pas le toucher
 
 
@@ -103,7 +104,7 @@ func protege() -> bool:
 
 ## Un de ses coups vient de tomber à côté du héros : si c'était de justesse, il se blesse avec
 func esquivee(h: Node3D, p: Vector3) -> void:
-	if retour() <= 0.0 or h != joueur or _dash_vu > 0.5 or _retour_r > 0.0 or (h.global_position - p).slide(Vector3.UP).length() > 16.0:
+	if retour() <= 0.0 or h != victime() or _dash_vu > 0.5 or _retour_r > 0.0 or (h.global_position - p).slide(Vector3.UP).length() > 16.0:
 		return
 	_retour_r = 0.3
 	if magie:
@@ -115,13 +116,16 @@ func se_blesser(part: float) -> void:
 	if mort or etat != "combat" or protege():
 		return
 	esquives += 1
-	pv = maxf(pv - pv_max * part, 1.0)
+	var ici := not Reseau.demander(self, "se_blesser", [part])
+	if ici:
+		pv = maxf(pv - pv_max * part, 1.0)
 	_coup = 0.2
 	Vfx.nombre(get_parent(), milieu() + Vector3.UP * 2.0, pv_max * part, Color(1.0, 0.75, 0.3))
 	Vfx.onde(get_parent(), milieu(), _eclat(), 4.5, 0.25)
 	Vfx.gerbe(get_parent(), milieu(), "etincelles", 24, 1.4)
 	Bruits.jouer(self, "metal", milieu(), 1.6, 4.0)
-	_voir_la_vie()
+	if ici:
+		_voir_la_vie()
 
 
 ## Sa vie a baissé : faut-il changer de partie ?
@@ -131,9 +135,10 @@ func _voir_la_vie() -> void:
 
 ## Un boss final : un grand coup laisse à peine debout (en Cauchemar il tue), le reste fait très mal aussi
 func _frapper_fort(k: float, d: Vector3) -> void:
-	if joueur is Heros and (joueur as Heros).intouchable():      # il est passé au travers, sur l'élan
+	var h := victime()
+	if h is Heros and (h as Heros).intouchable():      # il est passé au travers, sur l'élan
 		_dash_vu = 0.0
-		esquivee(joueur, joueur.global_position)
+		esquivee(h, h.global_position)
 		return
 	var avant := _degats
 	_degats = _cruaute(k)
@@ -142,7 +147,7 @@ func _frapper_fort(k: float, d: Vector3) -> void:
 
 
 func etre_paree() -> void:
-	if action == "repos" or etat != "combat":
+	if action == "repos" or etat != "combat" or Reseau.demander(self, "etre_paree"):
 		return
 	garde += 1
 	_coup = 0.2
@@ -151,6 +156,8 @@ func etre_paree() -> void:
 
 
 func briser() -> void:
+	if Reseau.demander(self, "briser") or Reseau.retenir(self, "briser"):
+		return
 	garde = 0
 	suite.clear()
 	_elan_d = []
@@ -193,7 +200,8 @@ func _cruaute(k: float) -> float:
 
 
 func _mesure(k: float, grands: Array, petits: Array) -> float:
-	var c := joueur.get("combat") as Combat if joueur else null
+	var j := victime()
+	var c := j.get("combat") as Combat if j else null
 	if c == null:
 		return _degats
 	var part: float = (grands if k >= 1.1 else petits)[clampi(int(Qualite.o.difficulte), 0, 3)]
@@ -271,7 +279,7 @@ func _physics_process(dt: float) -> void:
 		else:
 			_attente -= dt
 			_guetter(dt, vers, plat)
-			if _attente <= 0.0:
+			if _attente <= 0.0 and Reseau.dirige(self):
 				if suite.is_empty():
 					suite = _choix(plat)
 					_depuis += 1
@@ -279,7 +287,13 @@ func _physics_process(dt: float) -> void:
 	_deplacer(dt)
 
 
-func lancer(a: String, d := 0.0) -> void:
+## graine : le hasard de ce coup, tiré par celui qui dirige
+func lancer(a: String, d := 0.0, graine := -1) -> void:
+	if graine < 0:
+		graine = randi()
+	if not has_method("_a_" + a) or Reseau.retenir(self, "lancer", [a, d, graine]):
+		return
+	_sort.seed = graine
 	action = a
 	_derniere = a
 	_at = 0.0
@@ -311,7 +325,8 @@ func _sommeil(_dt: float) -> void:
 
 func _deplacer(dt: float) -> void:
 	_retour_r -= dt
-	_dash_vu = 0.0 if joueur is Heros and (joueur as Heros).intouchable() else _dash_vu + dt
+	var h := victime()
+	_dash_vu = 0.0 if h is Heros and (h as Heros).intouchable() else _dash_vu + dt
 	_seau = maxf(_seau - debit() * dt, 0.0)
 	var c := Arene.courant() * dt
 	var p := global_position + c
@@ -570,8 +585,8 @@ func _a_pluie(_dt: float, vers: Vector3, _plat: float) -> void:
 		if _passe(0.35 + 0.33 * i):
 			var va: Vector3 = (joueur as CharacterBody3D).velocity.slide(Vector3.UP).limit_length(12.0) if joueur is CharacterBody3D else Vector3.ZERO
 			cercle(joueur.global_position + va * (0.45 if i % 2 else 0.0), 2.3, 0.85, 0.9, _tombe)
-			var a := randf() * TAU
-			cercle(maison + Vector3(cos(a), 0, sin(a)) * randf_range(3.0, rayon_arene - 3.0), 2.3, 0.85, 0.9, _tombe)
+			var a := _sort.randf() * TAU
+			cercle(maison + Vector3(cos(a), 0, sin(a)) * _sort.randf_range(3.0, rayon_arene - 3.0), 2.3, 0.85, 0.9, _tombe)
 
 
 func _tombe(p: Vector3) -> void:

@@ -185,6 +185,8 @@ Un pilote automatique frappe sans arrêt, pare une attaque sur deux et n'esquive
 | Le Réveil et la Nuit blanche (magicien) | environ 10 min | 13 min 30 |
 | La vraie Nuit blanche (samouraï, 90 % de parades) | 13 à 40 min selon la partie, parfois bien plus | 15 min |
 
+Les lignes « Le Réveil et la Nuit blanche » datent d'avant le 25/12/2026. Depuis, elle n'a plus que deux parties et se bat en 200 secondes au plus vite (`BossReveil.DUREE`), plus le balancier. À remesurer.
+
 Certaines estimations passent sous le minimum : la mesure est courte, et une garde brisée laisse passer 1,7 fois plus. Leur vie ne peut pas descendre plus vite que `DUREE`, quoi qu'on leur inflige (`BossDuel.debit`).
 Un grand coup enlève 55, 88, 97 ou 108 % de la vie selon la difficulté ; un petit, 18, 30, 40 ou 50 % (`BossDuel.GRAND`, `PETIT`). Le pilote perd environ 3 à 5 vies par minute contre la Nuit blanche. On reprend au début de la partie atteinte, sauf en Cauchemar.
 

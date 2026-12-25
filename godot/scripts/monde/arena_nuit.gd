@@ -216,11 +216,13 @@ func _creer_boss() -> Boss:
 
 
 ## Tombé : on reprend à la partie où l'on était. En Cauchemar, on recommence tout.
-func recommencer() -> void:
-	var n := (boss as BossNuit).nuit if is_instance_valid(boss) and etat == "combat" else 0
-	super()
-	if etat != "gagne" and n > 1 and int(Qualite.o.difficulte) < 3 and is_instance_valid(boss):
-		(boss as BossNuit).reprendre_a(n)
+func _phase() -> int:
+	return maxi((boss as BossNuit).nuit - 1, 0)
+
+
+func _reprendre(n: int) -> void:
+	if n > 0:
+		(boss as BossNuit).reprendre_a(n + 1)
 
 
 func _vivre(dt: float) -> void:
@@ -248,7 +250,7 @@ func _vivre(dt: float) -> void:
 
 ## Rien ne s'éteint : c'est l'image du monde où l'on était qui reste à l'écran pendant que tout se bâtit derrière
 func _couvrir() -> void:
-	if monde.envers.voile.k > 0.01 and monde.envers.voile.k < 1.99:
+	if Partie.galerie or monde.envers.voile.k > 0.01 and monde.envers.voile.k < 1.99:
 		await super()
 		return
 	_image = await Dechirure.figer(monde, 5, true)

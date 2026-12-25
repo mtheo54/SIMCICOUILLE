@@ -59,6 +59,10 @@ T = {
     "clans": ("clans", {}, 29, False),
     # deux jeux ouverts en même temps, en temps réel
     "lice_duel": ("lice", {"PART": "duel", "ROLE": "hote"}, 43, True), "lice_equipes": ("lice", {"PART": "equipes", "ROLE": "hote", "JOUEURS": "4"}, 34, True), "lice_assaut": ("lice", {"PART": "assaut", "ROLE": "hote"}, 27, True),
+    "gal_ecran": ("galerie", {"PART": "ecran", "ARENES": "1"}, 27, False), "gal_a": ("galerie", {"PART": "a", "ARENES": "1"}, 40, False), "gal_b": ("galerie", {"PART": "b", "ARENES": "1"}, 40, False),
+    "gal_c": ("galerie", {"PART": "c", "ARENES": "1"}, 24, False), "gal_d": ("galerie", {"PART": "d", "ARENES": "1"}, 22, False), "gal_e": ("galerie", {"PART": "e", "ARENES": "1"}, 4, False),
+    "salle_a": ("galigne", {"QUI": "reveil", "ROLE": "hote", "ARENES": "1"}, 33, True), "salle_b": ("galigne", {"QUI": "yeti,ryu", "ROLE": "hote", "ARENES": "1"}, 54, True), "salle_c": ("galigne", {"QUI": "soleil", "ROLE": "hote", "ARENES": "1"}, 33, True),
+    "salle_d": ("galigne", {"QUI": "nuit", "ROLE": "hote", "ARENES": "1"}, 33, True), "salle_e": ("galigne", {"QUI": "hydre,dragon", "ROLE": "hote", "ARENES": "1"}, 54, True),
     "ligne_combat": ("ligne", {"PART": "combat", "ROLE": "hote", "SORT": "Tempête"}, 42, True), "ligne_monde": ("ligne", {"PART": "monde", "ROLE": "hote"}, 34, True), "ligne_serpents": ("ligne", {"PART": "serpents", "ROLE": "hote"}, 31, True),
     "ligne_course": ("ligne", {"PART": "course", "ROLE": "hote"}, 32, True), "ligne_grille": ("ligne", {"PART": "grille", "ROLE": "hote"}, 29, True),
 }

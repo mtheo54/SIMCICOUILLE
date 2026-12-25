@@ -185,6 +185,8 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 
 
 func _voir_la_vie() -> void:
+	if not Reseau.dirige(self):
+		return
 	var seuil := pv_max * PART * (NUITS - nuit)
 	if phase == 1 and pv <= seuil:
 		_casser()
@@ -230,6 +232,8 @@ func _dire(t: String, c := ANGE) -> void:
 
 ## La nuit avance : le cadran s'abîme, elle va plus vite
 func _nuit(n: int) -> void:
+	if Reseau.retenir(self, "_nuit", [n]):
+		return
 	nuit = n
 	tempo = TEMPOS[n]
 	garde_max = 3
@@ -249,8 +253,9 @@ func _nuit(n: int) -> void:
 		Bruits.jouer(self, "sonnette", milieu(), 0.3, 8.0)
 		_trembler(0.7)
 		_dire(PAROLES[n])
-	if joueur is Heros and (joueur as Heros).combat:      # on reprend son souffle
-		var c := (joueur as Heros).combat as Combat
+	var h := victime()
+	if h is Heros and (h as Heros).combat and (h as Heros).combat.pv > 0.0:      # on reprend son souffle
+		var c := (h as Heros).combat as Combat
 		c.pv = minf(c.pv + c.pv_max * 0.5, c.pv_max)
 	if _arene():
 		_arene().tableau(n)
@@ -365,7 +370,7 @@ func _a_balancier(_dt: float, _vers: Vector3, _plat: float) -> void:
 	for i in 3:
 		if _passe(0.1 + 1.6 * i):
 			var h := (joueur.global_position - maison).slide(Vector3.UP)
-			var d := h.normalized() if h.length() > 1.5 else Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+			var d := h.normalized() if h.length() > 1.5 else Vector3.RIGHT.rotated(Vector3.UP, _sort.randf() * TAU)
 			if d.dot(_p) > 0.0:
 				d = -d                           # il repart du côté où il se trouve déjà
 			_p_but = -d * rayon_arene
@@ -380,7 +385,7 @@ func _a_balancier(_dt: float, _vers: Vector3, _plat: float) -> void:
 func _a_aiguilles(_dt: float, _vers: Vector3, _plat: float) -> void:
 	if _passe(0.0):
 		_ad = 9.0
-		var s: float = [-1.0, 1.0][randi() % 2]
+		var s: float = [-1.0, 1.0][_sort.randi() % 2]
 		balai(maison, [rayon_arene, rayon_arene * 0.62], 1.25 * s, 3.2, 1.3, 0.9, _bras_aiguille)
 		Bruits.jouer(self, "metal", maison, 0.5, 6.0)
 		set_meta("sens", s)
@@ -487,6 +492,8 @@ func enrager() -> void:
 
 
 func _casser() -> void:
+	if Reseau.retenir(self, "_casser"):
+		return
 	fureur = true
 	phase = 0
 	pv = pv_max * (1.0 - PART)
@@ -536,7 +543,7 @@ func _tomber_balancier(dt: float) -> void:
 		_lever()
 		corps.art("titan", 2.4, "lame")
 	elif avant < 3.0 and _chute >= 3.0:
-		var j := joueur as Heros
+		var j := victime() as Heros
 		if j and j.combat and j.combat.arene and Arene.dedans:
 			Arene.dedans.monde.interface.annoncer("LA NUIT BLANCHE", ANGE, "CELLE QUI NE FERME JAMAIS LES YEUX")
 	elif _chute >= 4.6:
@@ -604,10 +611,10 @@ func _a_failles(_dt: float, _vers: Vector3, _plat: float) -> void:
 		_ad = 1.7 + 0.5 * n
 		_faille(global_position, _dir, 0.4)
 		disparaitre()
-		set_meta("a", randf() * TAU)
+		set_meta("a", _sort.randf() * TAU)
 	for i in n:
 		if _passe(0.3 + 0.5 * i):
-			var a: float = float(get_meta("a")) + randf_range(1.9, 3.6)
+			var a: float = float(get_meta("a")) + _sort.randf_range(1.9, 3.6)
 			set_meta("a", a)
 			var h := joueur.global_position
 			var de := _borne(h + Vector3(cos(a), 0, sin(a)) * 10.0)
@@ -667,7 +674,7 @@ func _a_clin(_dt: float, vers: Vector3, _plat: float) -> void:
 			_paupieres()
 			Bruits.jouer(self, "murmure", joueur.global_position, 1.0 + 0.2 * i, 2.0)
 		if _passe(0.35 + 0.62 * i):          # pendant que tout est noir
-			var a := randf() * TAU
+			var a := _sort.randf() * TAU
 			var dir := Vector3(cos(a), 0, sin(a))
 			if i == 2 and joueur is Heros:
 				dir = -(joueur as Heros).avant_monde().slide(Vector3.UP).normalized()
@@ -708,7 +715,7 @@ func _a_piege(_dt: float, vers: Vector3, plat: float) -> void:
 
 
 func esquivee(h: Node3D, p: Vector3) -> void:
-	if _piegee and action == "piege" and _at > 0.5 and _dash_vu < 0.3 and h == joueur:
+	if _piegee and action == "piege" and _at > 0.5 and _dash_vu < 0.3 and h == victime():
 		_piegee = false
 		set_meta("prise", true)
 		return

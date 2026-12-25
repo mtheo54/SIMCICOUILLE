@@ -38,7 +38,7 @@
 >
 > **Monsieur Lune** : un combat calme. Deux ou trois gestes lents, puis il vient poser son menton au bord du cratère : c'est là qu'on le frappe. Le reste du temps il a la peau dure, et le frapper ne fait que l'énerver.
 >
-> **Le Réveil** : d'abord le balancier (une barre sur cinq), puis **la Nuit blanche**, aussi dure que Monsieur Soleil, en quatre parties. Le cadran s'abîme : entier, puis les heures tombent une à une, puis des îles à toutes les hauteurs, puis les heures en orbite, et à la fin un dernier carré. Elle passe par des failles, fend le sol, change de place quand tu clignes des yeux, et fait sonner minuit (tout y passe, sauf un rond de lumière). Quand elle charge, l'esquiver au tout dernier moment la fait tomber dans sa propre faille.
+> **Le Réveil** : d'abord le balancier, puis **la Nuit blanche** en deux parties seulement (demandé le 25/12/2026 : c'est la première fois qu'on la rencontre). La battre ouvre le chemin de Monsieur Soleil ; la vraie Nuit blanche, la dure, l'attend derrière lui. Elle passe par des failles, fend le sol, change de place quand tu clignes des yeux, et fait sonner minuit (tout y passe, sauf un rond de lumière). Quand elle charge, l'esquiver au tout dernier moment la fait tomber dans sa propre faille.
 >
 > Les boss finaux sont des **duels** : des pastilles sous leur barre de vie comptent les parades nettes (4 pour le balancier, 6 pour la Nuit blanche, 8 pour Monsieur Soleil) ; la dernière brise leur garde, et c'est le moment de tout donner. Un grand coup laisse à peine debout ; en Cauchemar, il tue.
 

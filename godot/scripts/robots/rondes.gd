@@ -200,7 +200,7 @@ func appeler(id: String) -> Boss:
 	var f := Boss.fiche_de(id)
 	add_child(b)
 	b.global_position = b.maison
-	b.preparer(id, int(f.niveau) + int(combat.boss_vaincus.get(id, 0)) * 3, heros)
+	b.preparer(id, Galerie.niveau(id, int(f.niveau) + int(combat.boss_vaincus.get(id, 0)) * 3), heros)
 	if seul:
 		b.porte = Arene.seuil.bind(envers.monde, id, b)
 		if b is BossGeant:

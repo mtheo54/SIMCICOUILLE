@@ -73,6 +73,7 @@ func _ready() -> void:
 		["CARTE", "carte", Color(0.1, 0.72, 0.42), "Voir tout le monde du dessus", _ouvrir_carte, 1198, 176, 296, 216],
 		["PARAMÈTRES", "reglages", Color(0.2, 0.45, 1.0), "Graphismes, écran, son, touches, jeu et confort", _voir_reglages, 578, 408, 296, 222],
 		["QUÊTES", "quetes", Color(0.93, 0.66, 0.05), "Tes quêtes en cours et les avis de la place du marché", _ouvrir_journal, 888, 408, 296, 222],
+		["GALERIE", "banc", Color(0.95, 0.2, 0.15), "Choisir un autre boss, changer tes classes, tes sorts ou tes armes, quitter le combat", _ouvrir_galerie, 1198, 408, 296, 222] if Partie.galerie else
 		["NOUVEAU MONDE", "monde", Color(0.0, 0.68, 0.75), "Partir dans un autre monde généré, avec tes sorts et tes niveaux", _nouveau_monde, 1198, 408, 296, 222],
 		["FLUIDITÉ", "banc", Color(0.42, 0.5, 0.62), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 172, 160],
 		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 764, 646, 172, 160],
@@ -265,6 +266,8 @@ func _input(e: InputEvent) -> void:
 	if echap or start or rond:
 		if monde and monde.dev and monde.dev.ecran.visible:
 			return                     # le panneau du développeur se ferme lui-même
+		if monde and monde.galerie and monde.galerie.ecran.visible:
+			return
 		if monde and (monde.forge.visible or monde.fiche.visible or monde.journal.visible or monde.grimoire.visible or monde.ecran_clan.visible):
 			return                     # Échap ferme d'abord la Forge ou la fiche
 		if _reglages._choisie and is_instance_valid(_reglages._choisie) and _reglages._choisie._ecoute:
@@ -294,6 +297,12 @@ func _notification(n: int) -> void:
 		Qualite.son(false)
 	elif n == NOTIFICATION_APPLICATION_FOCUS_IN:
 		Qualite.son(true)
+
+
+func _ouvrir_galerie() -> void:
+	fermer()
+	if monde and monde.galerie:
+		monde.galerie.ouvrir()
 
 
 func _ouvrir_dev() -> void:

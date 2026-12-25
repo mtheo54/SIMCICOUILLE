@@ -34,12 +34,16 @@ func niveau() -> float:
 
 func _creer_boss() -> Boss:
 	super()
+	if Reseau.salle.nombre() > 1:
+		return Boss.creer(id)                # à plusieurs, il se bat comme dans le monde : au-dessus de nous, sans qu'on monte dessus
 	return BossGeant.new()
 
 
 func _poser_boss() -> void:
 	super()
 	var b := _dragon()
+	if b == null:
+		return
 	b.pv_max *= 2.4
 	b.pv = b.pv_max
 	b.ile = centre()
@@ -72,7 +76,7 @@ func _vivre(dt: float) -> void:
 
 ## Le grappin est prêté par le combat : sans lui, on n'atteindrait jamais Tetsuryū
 func elan() -> float:
-	return 4.5 if is_instance_valid(boss) and not boss.mort and not (boss as BossGeant).porte_h else 1.0
+	return 4.5 if is_instance_valid(boss) and not boss.mort and not (_dragon() and _dragon().porte_h) else 1.0
 
 
 func grappin_prete() -> bool:
