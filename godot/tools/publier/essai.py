@@ -50,7 +50,7 @@ def paquet(version, piege=False):
         z.writestr("../dehors.txt" if piege else "onirique.exe", b"MZ" + version.encode()); z.writestr("onirique.pck", os.urandom(60 << 20)); z.writestr("version.txt", version)
     etat["zip"] = p.read_bytes()
     m = io.BytesIO()
-    with zipfile.ZipFile(m, "w") as z: z.writestr("addons/godotsteam/win64/steam_api64.dll", b"valve")
+    with zipfile.ZipFile(m, "w") as z: z.writestr(zipfile.ZipInfo("addons/godotsteam/win64/steam_api64.dll"), b"valve")      # heure fixe : le même module a toujours la même empreinte
     etat["module"] = m.getvalue()
     etat["fiche"] = {"steam_url": "http://127.0.0.1:8765/module.zip", "steam_taille": len(etat["module"]), "steam_sha256": hashlib.sha256(etat["module"]).hexdigest(), "steam_dll": hashlib.sha256(b"valve").hexdigest(), "version": version, "fichier": "Onirique-windows.zip", "taille": len(etat["zip"]), "sha256": hashlib.sha256(etat["zip"]).hexdigest(), "installe": 60 << 20}
 
