@@ -75,7 +75,7 @@ const ARME := 0.7           # secondes d'élan avant un coup ordinaire : le temp
 ## (les autres lancent des projectiles ou des zones, qui s'annoncent tout seuls)
 const ALERTES := {"gobelin": [0.24, 1.8], "cactus": [0.55, 2.2], "champignon": [0.5, 2.9], "epouvantail": [0.24, 3.5], "loup": [0.28, 0.0, 7.0, 1.2, 1.9], "sanglier": [0.34, 0.0, 13.0, 1.4, 3.0],
 	"oeil_volant": [0.33, 0.0, 9.0, 1.0, 2.3], "corbeau": [0.35, 0.0, 10.0, 1.0, 2.4], "cristallin": [0.2, 0.0, 12.0, 1.4, 4.0], "squelette": [0.3, 0.0, 9.0, 1.0, 3.0], "crapaud": [0.36, 0.0, 9.0, 0.9, 6.0],
-	"abeille": [0.4, 0.0, 7.5, 0.9, 2.4], "crabe": [0.49, 3.1], "chauve_souris": [0.38, 0.0, 9.0, 0.7, 0.0], "meduse": [0.54, 4.4], "mimique": [0.36, 0.0, 7.5, 1.2, 2.2]}
+	"abeille": [0.4, 0.0, 7.5, 0.9, 2.4], "crabe": [0.49, 3.1], "meduse": [0.54, 4.4], "mimique": [0.36, 0.0, 7.5, 1.2, 2.2]}
 const ELAN_MIN := 0.7       # un numéro laisse au moins ce temps avant son premier coup
 const DUREE_TAS := 2.4       # squelette : temps en tas d'os avant de se relever
 const LOURDS := ["cristallin", "gardien", "tortue"]

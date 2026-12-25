@@ -246,6 +246,10 @@ func _ouvrir() -> void:
 			await e.batir()
 		e.visible = true
 		Danger.ville = true
+		if id == "dragon":
+			e.montrer_circuits(false)        # il vole à leur hauteur : il passerait au travers
+			await monde.get_tree().physics_frame
+			await monde.get_tree().physics_frame
 	else:
 		e.visible = false
 	RenderingServer.global_shader_parameter_set("cite_pluie", e.pluie() if en_ville() else 0.0)
@@ -396,6 +400,7 @@ func sortir() -> void:
 func ranger() -> void:
 	var e: Envers = monde.envers
 	dedans = null
+	e.montrer_circuits(true)
 	_seuils[id] = [Time.get_ticks_msec() + 5000, true]      # il ne nous reprend pas à peine revenus chez lui
 	Alerte.etage = 0.0
 	heros.face_boss = false

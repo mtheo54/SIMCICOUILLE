@@ -290,6 +290,19 @@ func _circuits() -> void:
 		_etoiles_skate[id] = true
 
 
+## Le temps d'un combat dans le ciel de la ville, les circuits de skate s'effacent, obstacles compris
+func montrer_circuits(oui: bool) -> void:
+	for r in circuits:
+		r.visible = oui
+		for b: StaticBody3D in r.find_children("*", "StaticBody3D", true, false):
+			if not oui and not b.has_meta("couche"):
+				b.set_meta("couche", b.collision_layer)
+				b.collision_layer = 0
+			elif oui and b.has_meta("couche"):
+				b.collision_layer = int(b.get_meta("couche"))
+				b.remove_meta("couche")
+
+
 func _circuit(id: String) -> void:
 	var r := RouteSkate.new()
 	add_child(r)

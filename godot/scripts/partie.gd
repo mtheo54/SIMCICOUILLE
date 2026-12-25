@@ -26,9 +26,14 @@ static func existe() -> bool:
 
 
 static func lire() -> Dictionary:
-	if not existe():
+	var d := _lue(FICHIER)
+	return d if not d.is_empty() else _lue(FICHIER + ".avant")       # abîmée (coupure de courant…) : celle d'avant
+
+
+static func _lue(chemin: String) -> Dictionary:
+	if not FileAccess.file_exists(chemin):
 		return {}
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FICHIER))
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(chemin))
 	if not (d is Dictionary) or not d.has("duo") or not d.has("graine"):
 		return {}
 	for s in d.duo:
@@ -49,9 +54,19 @@ static func ecrire(d: Dictionary) -> void:
 			if d.has(k):
 				a_nous[k] = d[k]
 		d = a_nous
-	var f := FileAccess.open(FICHIER, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d))
+	# écrite à côté, relue, puis mise à sa place : le jeu peut se fermer n'importe quand sans abîmer la partie
+	var neuf := FICHIER + ".neuf"
+	var texte := JSON.stringify(d)
+	var f := FileAccess.open(neuf, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(texte)
+	f.close()
+	if FileAccess.get_file_as_string(neuf) != texte:
+		return                              # disque plein : l'ancienne reste
+	if not _lue(FICHIER).is_empty():
+		DirAccess.copy_absolute(FICHIER, FICHIER + ".avant")
+	DirAccess.rename_absolute(neuf, FICHIER)
 
 
 static func continuer() -> void:

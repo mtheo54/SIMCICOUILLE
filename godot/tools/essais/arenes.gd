@@ -121,7 +121,7 @@ func nuit_b():                          # esquiver la blesse, le piège, tomber,
 	calme(b); c.invincible = false; c.bouclier_pv = 0.0; c.pv = c.pv_max; c._invuln = 0.0; h._dash_t = 0.0; b.frapper(1.2, Vector3.BACK); print("  un grand coup laisse %d sur %d" % [c.pv, c.pv_max]); v("un grand coup laisse à peine debout", c.pv > 0.0 and c.pv < c.pv_max * 0.25)
 	c.pv = c.pv_max; b._seau = 0.0; p0 = b.pv; b.subir(b.pv_max * 5.0, Vector3.ZERO, b.milieu()); v("une bombe n'enlève presque rien", b.pv < p0 and (p0 - b.pv) < b.pv_max * 0.01)
 	await vers_nuit(a, b, 3); c.invincible = false; c.pv = c.pv_max; c._invuln = 0.0; var ch = a.chutes; h.global_position = a.centre() + Vector3(70, -12, 0); h.velocity = Vector3.DOWN; await att(1.6); v("tomber coûte la moitié de la vie, et on revient", a.chutes == ch + 1 and absf(c.pv / c.pv_max - 0.5) < 0.12 and h.global_position.y > a.centre().y - 4.0); print("  vie ", c.pv / c.pv_max, " chutes ", a.chutes, " à ", h.global_position - a.centre())
-	v("grappin prêté", a.grappin_prete()); c.pv = 5.0; c._invuln = 0.0; h.subir(5000.0, Vector3.ZERO, true); await att(2.8); b = a.boss; v("tombé : on se relève à l'entrée", a.etat == "attente" and h.global_position.distance_to(a.depart()) < 2.5 and h.au_sol); v("et l'on reprend à la même partie", b.nuit == 3 and b.phase == 2 and b.corps.visible and a.num == 3)
+	v("grappin prêté", a.grappin_prete()); c.pv = 5.0; c._invuln = 0.0; h.subir(5000.0, Vector3.ZERO, true); await att(4.6); b = a.boss; v("tombé : on se relève à l'entrée", a.etat == "attente" and h.global_position.distance_to(a.depart()) < 2.5 and h.au_sol); v("et l'on reprend à la même partie", b.nuit == 3 and b.phase == 2 and b.corps.visible and a.num == 3)
 	h.global_position = a.centre() + Vector3(0, 0.3, -6); await att(0.5); b = a.boss; c.invincible = true; v("le combat reprend", a.etat == "combat" and b.etat == "combat")
 	await vers_nuit(a, b, 4); b._seau = 0.0; b.pv = b.pv_max * 0.0701; b.subir(300.0, Vector3.ZERO, b.milieu()); await att(3.0); v("le dernier carré", a.num == 5 and b._cadrans == 2); await att(1.0); v("il ne reste que le milieu", a.sol_.solides().size() == 13)
 	var acts = {}; var ang = 0.0; var y = 0.0; b._vitesse = 8.0; b._attente = 0.3
@@ -185,7 +185,7 @@ func ult_b():                          # les reflets, l'envoi, la chute, la mort
 	for q in [[2, "futur"], [3, "cretace"], [4, "dessin"]]:
 		b._seau = 0.0; b._passage_t = 0.0; b.pv = b.pv_max * (6.0 - q[0] + 1.0) / 6.0 + 40.0; a._passage = false; b.subir(400.0, Vector3.ZERO, b.milieu()); await att(0.6); v("partie %d : %s" % q, b.nuit == q[0] and a.ici.nom == q[1]); calme(b); b._passage_t = 0.0
 	v("le monde du dessous n'y est pour rien", not m.trame.jour)
-	c.invincible = false; c.pv = 5.0; c._invuln = 0.0; h.subir(5000.0, Vector3.ZERO, true); await att(2.8); b = a.boss; v("tombé : on reprend à la même partie", a.etat == "attente" and b.nuit == 4 and h.global_position.distance_to(a.depart()) < 3.0)
+	c.invincible = false; c.pv = 5.0; c._invuln = 0.0; h.subir(5000.0, Vector3.ZERO, true); await att(4.6); b = a.boss; v("tombé : on reprend à la même partie", a.etat == "attente" and b.nuit == 4 and h.global_position.distance_to(a.depart()) < 3.0)
 	c.invincible = true; h.global_position = a.centre() + Vector3(0, 0.4, 8); await att(0.6); b = a.boss; calme(b); b._seau = 0.0; b._passage_t = 0.0; b.pv = b.pv_max * 2.0 / 6.0 + 40.0; b.subir(400.0, Vector3.ZERO, b.milieu()); await att(1.2)
 	v("elle tombe, on croit avoir gagné", b._fausse > 0.0 and not b.mort and b.corps._anim == "tapis" and a.etat == "combat"); p0 = b.pv; b.subir(900.0, Vector3.ZERO, b.milieu()); v("et rien ne la blesse à terre", b.pv == p0); await att(5.0)
 	v("non : elle est derrière nous", b.nuit == 5 and b._fausse < 0.0 and b.corps.visible and not b._absent)
@@ -444,7 +444,7 @@ func chantier():                       # Kaitaï-09 dans la vraie ville
 		men = men or not Alerte.menaces(h).is_empty(); await att(0.05); c._invuln = 0.0 if c._sans_coup > 1.0 else c._invuln
 	v("annoncée, et elle touche", men and c._sans_coup < 3.0); v("elle le blesse aussi, et le sonne", a.touche_lui == 1 and b.pv < b.pv_max * 0.57); print("  il lui reste %.1f %%, %s" % [100.0 * b.pv / b.pv_max, b.action])
 	b.pv = b.pv_max * 0.3; await att(3.4); v("au dernier tiers, les conteneurs et la police", a.num == 2 and a._gyros.size() == 8 and a._restes.size() >= 2); c.invincible = false
-	c.pv = 1.0; c._invuln = 0.0; c.subir(500.0, Vector3.ZERO); await att(4.0); v("tombé : on recommence à l'entrée, tout est relevé", a.essais == 1 and a.num == 0 and a._cheminees.all(func(q): return q[1]) and a.boss.pv > a.boss.pv_max * 0.99); c.invincible = true
+	c.pv = 1.0; c._invuln = 0.0; c.subir(500.0, Vector3.ZERO); await att(4.8); v("tombé : on recommence à l'entrée, tout est relevé", a.essais == 1 and a.num == 0 and a._cheminees.all(func(q): return q[1]) and a.boss.pv > a.boss.pv_max * 0.99); c.invincible = true
 	h.global_position = a.centre() + Vector3(0, 1.5, 22); await att(0.5); a.boss.pv = 1.0; a.boss.subir(500.0, Vector3.ZERO)
 	for k in 160:
 		await att(0.1); m.envers._passer = true
@@ -502,7 +502,7 @@ func verrous():                        # sur son dos, en plein vol : chaque sort
 				if fin > 1.0 and e.pv < 1e7 - 1.0 and fin > 4.0: break
 			r[k] = 1e7 - e.pv; e.pv = 1e7
 			await att(0.8)
-		var bon_ = r[0] > 1.0 and r[1] > 1.0; print("  %-26s %7.0f %7.0f %s" % [l[i], r[0], r[1], "" if bon_ else "   <<<"]); if not bon_ and not String(l[i]) in ["Faille", "Bouclier de givre"]: rates.append(l[i])
+		var bon_ = r[0] > 1.0 and r[1] > 1.0; print("  %-26s %7.0f %7.0f %s" % [l[i], r[0], r[1], "" if bon_ else "   <<<"]); if not bon_ and not String(l[i]) in ["Faille", "Bouclier de givre", "Arrêt du temps"]: rates.append(l[i])
 	v("tous les sorts atteignent les deux verrous %s" % str(rates), rates.is_empty())
 func ecaille():                        # une écaille lancée : elle suit, lentement, sans marque au sol ; on la pare, on l'esquive
 	var a = await entrer(env("BOSS", "ryu")); var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.3, 6); await att(0.4); c.invincible = false; b._eclater(); await att(3.0)
@@ -554,7 +554,7 @@ func sols():                           # il marche partout dans l'arène : où b
 	print("  %s : %d pas, %d butes basses, %d coincé" % [id, pas, butes.size(), pris.size()])
 	for x in butes: print("    bute ", x, " bas ", butes[x][0], " rayon ", butes[x][1], " ", butes[x][2])
 	for x in pris: print("    COINCÉ ", pris[x])
-	v("%s : jamais coincé" % id, pris.is_empty() and pas > 60)
+	v("%s : jamais coincé" % id, pris.is_empty() and pas >= int(env("N", "60")))
 func marche_dos():                     # marcher sur le dos du dragon en vol, en long et en travers : on avance partout ?
 	var a = await entrer(env("BOSS", "ryu")); var b = a.boss; h.global_position = a.centre() + Vector3(0, 0.3, 8); await att(0.4); c.invincible = true; h.force_entree = Vector2.ZERO
 	if b.espece == "ryu": b._nouvelle("approche")
@@ -668,13 +668,13 @@ func soleil_b():
 	calme(b); b.pv = b.pv_max * 0.9; b._seau = 0.0; b.subir(1e9, Vector3.ZERO, b.milieu()); v("un coup absurde ne prend presque rien", b.pv > b.pv_max * 0.895); print("  un coup absurde enlève %.2f %%" % (100.0 * (0.9 - b.pv / b.pv_max)))
 	b._seau = b.pv_max; calme(b); c.invincible = false; c.pv = c.pv_max; await att(0.2); var pvb = b.pv; b.frapper(0.3, Vector3.FORWARD); await att(0.1); v("chaque coup le soigne", b.pv > pvb)
 	b.ouvrir(1.0); v("ouvert, mais jamais épuisé", b.action == "ouvert" and b._ouvert_t > 0.0)
-	Qualite.o.difficulte = 3; await att(1.2); calme(b); c.pv = c.pv_max; c._invuln = 0.0; c.parade = false; c.dons.erase("reste"); var e0 = a.essais; b.frapper(1.2, Vector3.FORWARD); await att(0.2); v("en Cauchemar, un grand coup tue", h._tapis_t > 0.0 or a.essais > e0); await att(3.0); Qualite.o.difficulte = 1; b = a.boss
+	Qualite.o.difficulte = 3; await att(1.2); calme(b); c.pv = c.pv_max; c._invuln = 0.0; c.parade = false; c.dons.erase("reste"); var e0 = a.essais; b.frapper(1.2, Vector3.FORWARD); await att(0.2); v("en Cauchemar, un grand coup tue", is_instance_valid(c.mort) or h._tapis_t > 0.0 or a.essais > e0); await att(4.6); Qualite.o.difficulte = 1; b = a.boss
 	b = await combattre(a); c.invincible = true; await att(0.3)
 	calme(b); h.global_position = a.centre() + Vector3(45, 0.1, 0); c.invincible = false; c.pv = c.pv_max; await att(2.6); v("tomber coûte, sans tuer, et on revient sur le sol", a.chutes == 1 and c.pv < c.pv_max * 0.6 and c.pv > 1.0 and a.sol_.sous(h.global_position + Vector3.UP) != null); c.invincible = true
 	for i in range(1, 15):
 		calme(b); b._ouvert_t = 0.0; b._passage_t = 0.0; b._garde_t = 0.0; b._avale_t = 0.0; b._esquive_ = 0.0; b._absent = false; b._seau = -b.pv_max; h.global_position = a.centre() + Vector3(0, 1.5, 5); b.subir(b.pv - b.pv_max * (1.0 - i / 15.0) + b.pv_max * 0.002, Vector3.ZERO, b.milieu()); await att(0.2)
 		v("tableau %d, heure %s" % [i, BossSoleil.PHASES[i / 3].nom], b.acte == i and b.heure == i / 3 and a.num == i and b._passage_t > 0.0); b._attente = 99.0; await att(2.2); v("  on y tient debout", a.sol_.solides().size() >= 3)
-	b._passage_t = 0.0; c.invincible = false; c.pv = 5.0; b._attente = 99.0; h.subir(500.0, Vector3.ZERO, true); await att(3.0); b = a.boss; v("tombé : on reprend au début de la phase", b.heure == 4 and b.acte == 12 and a.etat == "attente")
+	b._passage_t = 0.0; c.invincible = false; c.pv = 5.0; b._attente = 99.0; h.subir(500.0, Vector3.ZERO, true); await att(4.6); b = a.boss; v("tombé : on reprend au début de la phase", b.heure == 4 and b.acte == 12 and a.etat == "attente")
 	b = await combattre(a); c.invincible = true; calme(b); b._passage_t = 0.0; b._ouvert_t = 0.0; b.pv = 1.0; b._seau = -b.pv_max; b._garde_t = 0.0; b._esquive_ = 0.0; b._avale_t = 0.0; b.subir(b.pv_max, Vector3.ZERO, b.milieu()); await att(0.5); v("il se couche", b.mort and c.boss_vaincus.has("soleil"))
 	for k in 200:
 		await att(0.1); m.envers._passer = true

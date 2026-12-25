@@ -8,6 +8,7 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 - Donner un avis honnête, dire ce qui n'a pas été vérifié.
 - Travailler sur la branche `claude/bold-cori-v1a1lp` (branche par défaut), commit et push après chaque morceau. Quand un travail est fini et contrôlé, **publier aussi la version pour ses amis** (étiquette `v0.1.N`, demandé le 24/12/2026), sans redemander. **Faire `git pull` avant de commencer** : deux sessions ne doivent pas modifier les mêmes fichiers en même temps.
 - **Dépôt public** : aucun secret, aucune clé, aucune donnée personnelle ; seulement des ressources redistribuables (CC0, MIT, Apache, OFL). Les sons Cymatics ne se versent pas : `godot/tools/import_cymatics.py` les copie depuis le pack du créateur, le jeu marche sans.
+- **Les fenêtres d'essai s'ouvrent sur son deuxième écran, l'Asus** (`--position -1860,60`), jamais sur le principal.
 - S'inspirer d'un genre, jamais recopier un jeu, un personnage ou un style d'artiste précis.
 
 ## Le jeu en bref
@@ -29,7 +30,8 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 - `godot/tools/essais/lance.py` : tous les contrôles automatiques et les bancs de capture (mode d'emploi en tête du fichier).
 - `godot/scripts/reseau/` : le jeu en ligne.
 - `godot/tools/intro/film.gd` : l'intro, tournée dans le jeu. `godot/tools/intro/encre/` : ancien essai en style encre, abandonné.
-- `godot/tools/publier/` : fabrique le jeu Windows à distribuer et son téléchargeur (« Donner le jeu à des amis » dans `docs/PORTAGE_GODOT.md`).
+- `godot/scripts/clans/` : les clans et leurs camps ; les combats entre joueurs sont dans `reseau/duel.gd` et `lice.gd`.
+- `godot/tools/publier/` : fabrique le jeu Windows à distribuer et son launcher (« Donner le jeu à des amis » dans `docs/PORTAGE_GODOT.md`).
 - `godot/tools/blender/`, `tools/cite/`, `tools/mouvements/` : scripts qui fabriquent modèles, ville et mouvements capturés.
 
 Première ouverture : `godot --headless --path godot --import`, puis `godot --path godot`. Scène de départ : l'accueil.
@@ -54,5 +56,6 @@ Voir « Mode développeur » dans `docs/PORTAGE_GODOT.md`.
 6. Demandé le 24/12/2026 au soir, fait, en attente de son avis : Monsieur Soleil contrôlé par la Nuit blanche, fausse victoire et écran qui se déchire, combat ultime à travers six mondes au rendu différent, le jour qui se lève en bas, dormir chez soi pour rêver du monde du dessus. Personne n'a encore joué ce combat à la main ; sa difficulté est à régler avec lui.
 7. Demandé le 24/12/2026 au soir après avoir joué, fait, en attente de son avis : dragons qui contournent les bâtiments, boss qu'on défie d'un bouton avec niveau et missions requis, niveaux plus longs, plus de distorsion quand le terrain change, tout se charge à l'ouverture. À suivre, évoqué par lui : de meilleurs effets sonores.
 8. Demandé le 24/12/2026 au soir, fait, en attente de son avis : duel des dragons adapté aux armes de mêlée (samouraï, ingénieur…), museau planté dans le sol, écailles à renvoyer.
-9. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
+9. Demandé le 25/12/2026, fait, en attente de son avis : huit joueurs, clans et camps à attaquer, duels et équipes, quatre mines, armes et formules à trouver, grand livre (B), balises de lumière à la place du fil d'or, circuits de skate 200 m plus haut avec téléporteurs, nouvelles créatures, passants et pêcheurs, parade plus large et possible en chargeant, difficulté à changer n'importe quand, vraie mort qu'on peut passer, écailles lentes qui suivent, sorts accrochés au dragon, dos des dragons sans accroc, launcher qui se met à jour tout seul. Personne n'a encore joué à huit pour de vrai.
+10. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
 Pas de nouveaux essais du multijoueur sauf demande de sa part.

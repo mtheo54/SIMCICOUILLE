@@ -85,7 +85,7 @@ func dessous():
 	bons = 0
 	for e in Robot.MODELES:
 		d.apparaitre(e, 1); await pas(3); bons += int(get_tree().get_nodes_in_group("monstres").any(func(x): return x.espece == e))
-	v("chaque robot apparaît (%d)" % bons, bons == 4)
+	v("chaque robot apparaît (%d)" % bons, bons == Robot.MODELES.size())
 	d.vider()
 	for r in m.envers.circuits:
 		d.aller_bas(func(): return r.depart() + Vector3.UP * 0.5); await voyage(); print("  ", r.phase, " ", m.envers.to_local(h.global_position).distance_to(r.depart()), " ", r.depart(), m.envers.to_local(h.global_position)); v("au départ de « %s »" % r.nom, r.au_depart(m.envers.to_local(h.global_position)))

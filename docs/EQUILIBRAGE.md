@@ -147,6 +147,8 @@ Le créateur a atteint le premier dragon en 15 à 20 minutes : beaucoup trop vit
 
 Temps estimé par calcul (2 à 5 monstres par minute, 4 à 6 minutes par mission, en suivant l'histoire), **pas encore vérifié par un vrai joueur** : Grosh vers 17 à 33 min, l'Hydre vers 50 à 65 min, Kokuryū vers 1 h 45 à 2 h 30, le Réveil vers 2 h 10 à 3 h 10.
 
+**Niveau maximal** (20 dans les deux classes, par le même calcul, le 25/12/2026) : il reste environ neuf niveaux par classe après l'histoire, à trois dixièmes de niveau par contrat de cinq minutes, soit 2 h 30 à 3 h de plus. Donc **5 à 6 h pour un duo au maximum**, en Normale. Les quatorze classes au maximum : plutôt 30 à 40 h (environ 5 h par duo). Avec les étoiles, les mines, les armes et les formules en plus, personne n'a mesuré.
+
 ## Les classes face aux dragons (24/12/2026 au soir)
 Part de la vie du dragon enlevée en un duel de 24 s, par un pilote automatique qui vise parfaitement (héros 10 + 10, maîtrise 5). Un vrai joueur fera moins. Un duel ne peut pas dépasser 24 % (`PART_DUEL`).
 

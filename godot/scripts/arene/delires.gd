@@ -792,10 +792,14 @@ static func geysers(m: Magie, r: Dictionary, point: Vector3, k: float) -> void:
 	var n: int = 4 + 2 * int(r.nombre)
 	var pas := clampf(e.length() * 1.25 / n, 2.0, 5.0)
 	var ici := m.marque(o)
+	var but := m.marque(point)
+	var pile := clampi(roundi(e.length() / pas) - 1, 0, n - 1)      # celui-là jaillit exactement où l'on vise
 	for i in n:
 		_apres(m, 0.12 + 0.13 * i, func() -> void:
 			var la := m.depuis(ici, o + d * pas * (i + 1))
 			var q := m.sol_pres(la, la.y + e.y * minf(pas * (i + 1) / maxf(e.length(), 1.0), 1.0))
+			if i == pile:
+				q = m.depuis(but, point)
 			var pres := m.sorts._plus_proche(q + Vector3.UP, 3.6, {})     # il jaillit sous les pieds
 			if pres and not pres is Boss:
 				q = m.sol_pres(pres.global_position, pres.global_position.y)

@@ -509,16 +509,19 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 
 ## Coups annoncés et parade (`scripts/arene/alerte.gd`, `scripts/monde/combat.gd`)
 - Toute attaque de monstre ou de robot est annoncée (`Alerte.prevenir`, ou une zone de `danger.gd`). `alerte_sol.gdshader` peint la zone sur le terrain :
-  trait fin = limite du coup, **bordure rouge épaisse qui grandit du centre vers cette limite** ; quand elles se rejoignent, le coup part. Dans les 0,35 s qui
-  précèdent (`Alerte.SIGNAL`), tout devient doré : c'est le moment de parer. `alerte_ecran.gdshader` borde l'écran de rouge du côté d'où vient le coup.
+  trait fin = limite du coup, **bordure rouge épaisse qui grandit du centre vers cette limite** ; quand elles se rejoignent, le coup part. Juste
+  avant (`Alerte.SIGNAL`, réglé sur la fenêtre de parade par `Difficulte.regler_alertes`), tout devient doré : c'est le moment de parer. `alerte_ecran.gdshader` borde l'écran de rouge du côté d'où vient le coup.
 - Une nouvelle attaque : la prévenir au début de l'élan (0,7 s au moins, `Monstre.ELAN_MIN`), et l'objet doit être dans le groupe « menace » avec `presse(h)` et `origine()`.
-- **Parer : R, ou LB à la manette.** Tenu : garde (30 % des dégâts, on marche lentement). Appuyé dans les 0,3 s avant le coup (`PARADE_NETTE`) : parade nette, aucun dégât,
+- **Parer : R, ou LB à la manette.** Tenu : garde (30 % des dégâts, on marche lentement). Appuyé juste avant le coup : parade nette, aucun dégât,
   l'attaquant chancelle (`etre_pare`), +12 % de mana, un projectile repart chez celui qui l'a tiré, un nuage de spores est dispersé. 0,8 s entre deux parades.
+- **Fenêtre de parade** (`Combat.fenetre_parade`, élargie le 25/12/2026 à sa demande) : 0,62 s en Paisible, 0,5 en Normale, 0,42 en Corsée, 0,34 en Cauchemar, 0,36 entre joueurs, plus 0,11 s de rattrapage après le coup. Marteler la touche la réduit beaucoup.
+- On peut parer **en chargeant ou en frappant** : réussie, on garde sa charge ; ratée, ou un coup reçu, on la perd.
 - À la manette, « sort précédent » est passé sur la croix droite ; la fiche s'ouvre par le menu pause.
 - En ligne, la pose de garde n'est pas encore envoyée aux amis.
 
 ## Sorts qui suivent leur cible (`sorts.gd`, `magie.gd`)
 - `magie.viser()` choisit la cible au lancer ; les projectiles s'infléchissent vers elle, et un sort de zone s'accroche à elle par `Ancre` et avance avec elle.
+- **Sur le dos d'un dragon**, tout bouge : `Magie.emporter(mouvement)` déplace les sorts en cours avec l'anneau du dragon le plus proche. Un sort qui retient un point plus tard doit garder `var x := marque(point)` puis lire `depuis(x, point)`, jamais le point lui-même. Contrôle : `lance.py verrous` (chaque recette doit toucher les deux verrous).
 
 ## Objets devant le héros (`shaders/devant.gdshaderinc`, `Heros._degager`)
 - Ce qui se trouve entre la caméra et le héros devient une trame de points. Tout nouveau shader de décor doit inclure le fichier et appeler `DEVANT` dans `fragment()`.
@@ -533,7 +536,7 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 
 ## Talents, difficulté et élites (`scripts/monde/talents.gd`, `difficulte.gd`, `elite.gd`)
 - Chaque classe a **un talent à elle**, et le héros a ceux de ses deux classes : T et G, ou LB maintenu + RB / Y. Recharge de 14 à 24 s. Paliers de niveau dans la classe : 5 (recharge plus courte), 10 (moitié plus fort), 15 (deux charges). Les listes (nom, phrase, recharge) sont dans `Talents.LISTE`, les passifs dans `Specialites.LISTE`.
-- Quatre difficultés (réglages) : Paisible, Normale, Corsée, Cauchemar. Elles changent la vie, les dégâts, le rythme des attaques, la taille des groupes et la chance de croiser une élite.
+- Quatre difficultés : Paisible, Normale, Corsée, Cauchemar, à changer quand on veut (pause, réglages), même devant ou pendant un boss (`Difficulte.changer`). L'expérience suit : × 0,7, 1,4, 1,9, 2,6. Un ennemi déjà blessé ne rapporte jamais plus si l'on monte la difficulté en cours de route. Elles changent la vie, les dégâts, le rythme des attaques, la taille des groupes et la chance de croiser une élite.
 - Sept sortes d'élites, à partir du niveau 3. La blindée ne craint presque rien tant qu'on n'a pas paré deux de ses coups.
 - **Lassitude** : répéter le même grand sort le rend jusqu'à 45 % moins puissant ; il se repose tout seul.
 - Après une parade nette, la fenêtre de parade reste ouverte une demi-seconde (`PARADE_SUITE`) : une rafale se pare en entier.
@@ -598,11 +601,14 @@ Les héros se déplacent avec de vrais mouvements d'acteurs (Universal Animation
 - Contrôles : `soleil_b ryu_ile ryu_dos tetsu_toit tetsu_dos theme_a … theme_g seuil_haut seuil_bas eveil`. Images : `PART=theme_vues BOSS=…`, `geant_vues`, `tableaux`, `entree`, `eveil_vues`.
 
 ## Donner le jeu à des amis (`godot/tools/publier/`)
-- `publier.py <travail>` fabrique le jeu Windows : `<travail>/Onirique/` (prêt à lancer) et, dans `<travail>/envoi/`, `Onirique-windows.zip` et `version.json`. Il travaille sur une copie du dernier enregistrement Git : rien de non versé ne part, donc pas les sons Cymatics : cette version n'a pas ces bruitages. Il y ajoute le module GodotSteam (libre), mais pas `steam_api64.dll`, qui est à Valve : **le téléchargeur prend ce fichier dans l'archive officielle du module, chez chaque joueur** (adresse et empreintes dans `version.json`), et réessaie au lancement suivant si le site ne répond pas. Il faut dans `<travail>/modeles/` : `windows_release_x86_64.exe` (modèles d'export officiels de Godot 4.8) et `godotsteam.zip` (l'archive de `tools/import_steam.py`).
-- `telechargeur.py <travail>/envoi` compile `Onirique-Telechargeur.exe` (`Telechargeur.cs`, avec le compilateur fourni avec Windows). C'est le seul fichier à envoyer aux gens : il installe le jeu dans `%LOCALAPPDATA%\Onirique`, reprend un téléchargement coupé, vérifie l'empreinte, met à jour, lance.
-- `essai.py` l'essaie contre un faux serveur (16 contrôles avec le vrai jeu).
+- `publier.py <travail>` fabrique le jeu Windows : `<travail>/Onirique/` (prêt à lancer) et, dans `<travail>/envoi/`, le launcher, `Onirique-windows.zip`, `Onirique-contenu.bin`, `contenu.json` et `version.json`. Il travaille sur une copie du dernier enregistrement Git : rien de non versé ne part, donc pas les sons Cymatics : cette version n'a pas ces bruitages. Il y ajoute le module GodotSteam (libre), mais pas `steam_api64.dll`, qui est à Valve : **le téléchargeur prend ce fichier dans l'archive officielle du module, chez chaque joueur** (adresse et empreintes dans `version.json`), et réessaie au lancement suivant si le site ne répond pas. Il faut dans `<travail>/modeles/` : `windows_release_x86_64.exe` (modèles d'export officiels de Godot 4.8) et `godotsteam.zip` (l'archive de `tools/import_steam.py`).
+- `telechargeur.py <travail>/envoi version=0.1.N` compile `Onirique-Telechargeur.exe` (`Telechargeur.cs`, avec le compilateur fourni avec Windows). C'est le seul fichier à envoyer aux gens. **C'est le launcher** (demandé le 25/12/2026) : le raccourci l'ouvre, il demande à GitHub s'il y a du nouveau à chaque ouverture puis toutes les cinq minutes, met à jour sans rien demander, affiche les nouveautés (les tirets du début de `NOTES.md`) et lance le jeu. Sans connexion, ou si la mise à jour échoue, on peut jouer quand même.
+- **Mises à jour par morceaux** (`morceaux.py`) : chaque fichier est coupé en morceaux de 16 Ko, en suivant les fichiers rangés dans le `.pck`. Le launcher compare `contenu.json` à celui du jeu installé et ne prend dans `Onirique-contenu.bin` que ce qui manque (mesuré entre 0.1.149 et 0.1.159 : 12,5 Mo au lieu de 905). Chaque fichier refait est vérifié ; au moindre écart, il reprend le zip entier.
+- **Il se remplace lui-même** : le jeu contient `lanceur.exe`, le launcher de sa version. Les tout premiers téléchargeurs ne savaient pas le faire : le jeu s'en charge à son démarrage (`scripts/lanceur.gd`).
+- `essai.py` l'essaie contre un faux serveur (27 contrôles avec le vrai jeu).
 - **Mettre en ligne** : pousser une étiquette, `git tag v0.1.N && git push origin v0.1.N` (N : `git rev-list --count HEAD`). GitHub Actions (`.github/workflows/publier.yml`) fabrique tout sur ses machines, essaie le téléchargeur, puis publie la « Release » ; le texte affiché est `NOTES.md`. Le téléchargeur lit toujours la dernière. Le créateur veut que la dernière version soit publiée à chaque fois (24/12/2026) : quand un travail est fini et que les contrôles sont bons, pousser l'étiquette sans redemander.
 - Les programmes ne sont pas signés : Windows affiche « Windows a protégé votre ordinateur » au premier lancement (« Informations complémentaires », puis « Exécuter quand même »).
+- La partie s'écrit à côté puis se met en place, avec une copie d'avant (`partie.json.avant`) : une coupure ne l'abîme plus.
 - La sauvegarde de cette version est à part (`app_userdata/Onirique`), celle du projet reste dans `app_userdata/Simcicouille`.
 
 ## Mode développeur
@@ -625,7 +631,7 @@ la sauvegarde ne change pas d'un octet. Le jeu en ligne n'y est pas proposé. D�
 
 ## Jeu en ligne
 
-`scripts/reseau/` : quatre joueurs au plus dans le monde de celui qui héberge. Accueil > JOUER EN LIGNE, ou pause > EN LIGNE.
+`scripts/reseau/` : huit joueurs au plus (`Reseau.PLACES`) dans le monde de celui qui héberge. Accueil > JOUER EN LIGNE, ou pause > EN LIGNE.
 
 - **Transport.** `salon.gd` : Steam (salon réservé aux amis, invitations, relais de Valve). Sinon adresse IP, port 24555. Le reste du jeu ne connaît que `Reseau`.
 - **Module Steam.** GodotSteam 4.24, hors du dépôt (il contient un fichier de Valve non libre) : `tools/import_steam.py` l'installe depuis l'archive officielle. Chaque joueur doit l'avoir. `Salon.APPLI` vaut 480, le jeu d'essai public de Valve (Steam affiche « Spacewar ») : à remplacer par le numéro d'Onirique. Steam n'est réveillé qu'en ouvrant l'écran « En ligne ».
@@ -640,8 +646,18 @@ la sauvegarde ne change pas d'un octet. Le jeu en ligne n'y est pas proposé. D�
 
 Essais : `lance.py ligne` ouvre deux jeux en même temps sur 127.0.0.1. `ligne_film.tscn` puis `ligne_film.py` filment les deux joueurs côte à côte. `PART=course` avec `ligne_film.tscn` filme une course. `steam.tscn` vérifie que le module contient tout ce que `salon.gd` appelle.
 
+## Clans et combats entre joueurs (`scripts/clans/`, `scripts/reseau/duel.gd`, `lice.gd`, `adversaire.gd`)
+- **Clan** (touche O, ou pause > CLAN) : nom, blason, couleur. On plante sa bannière où l'on veut, puis on bâtit autour (`Clans.BATIS`, `Camp`, `PoseCamp`). Les camps se voient sur la carte et chez les amis ; notre clan suit notre héros (`Partie.HEROS`).
+- **Combats** : `Duel.proposer({mode, egal, manches, contre})`, modes `duel`, `equipes`, `clans`, `assaut` (attaquer le camp d'un clan : ses tours tirent, sa bannière est à abattre). `egal` met tout le monde au même niveau ; sinon chacun garde le sien. Toutes les classes y vont.
+- L'arène est `Lice`. Les adversaires y sont des `Adversaire` (une `Cible`) posés sur les compagnons : un sort les touche comme un monstre, et chacun juge les coups reçus par son propre héros. La vie y est multipliée (`Duel.VIE`) pour qu'une manche dure.
+- Essais : `lance.py lice_duel lice_equipes lice_assaut` ouvrent de deux à huit jeux ensemble.
+
+## Mort du héros (`scripts/monde/mort.gd`, `shaders/mort.gdshader`)
+- 3,7 s : il s'écroule, la caméra tourne, les couleurs s'en vont, on lit ce qui l'a eu, l'image se referme. « Sauter » ou « Agir » passe tout dès le premier quart de seconde. En ligne le temps ne ralentit pas. Entre joueurs, on tombe sans cette mise en scène.
+- Un essai qui fait mourir le héros doit attendre 4,4 s, ou appeler `combat.mort.passer()`.
+
 ## Fluidité
-- **Tout se charge à l'ouverture d'une partie** (`scripts/monde/prechauffe.gd`) : derrière une barre, la ville du dessous se construit, puis chaque matière, créature, robot, grand boss et sort passe une fois devant une caméra. La carte graphique fabrique alors ses shaders, au lieu de figer l'image en plein jeu. Environ 21 s sur l'ordinateur du créateur, 26 s la toute première fois. Pas en ligne, ni dans les essais (sauf `PRECHAUFFE=1`). **Un nouvel effet, une nouvelle créature ou un nouveau sort doit y passer.**
+- **Tout se charge à l'ouverture d'une partie** (`scripts/monde/prechauffe.gd`) : derrière une barre, la ville du dessous se construit, puis chaque matière, créature, robot, grand boss et sort passe une fois devant une caméra. La carte graphique fabrique alors ses shaders, au lieu de figer l'image en plein jeu. Environ 21 s sur l'ordinateur du créateur, 26 s la toute première fois. Pas en ligne, ni dans les essais (sauf `PRECHAUFFE=1`). **Un nouvel effet, une nouvelle créature, un nouveau sort ou un nouveau bâtiment de clan doit y passer.**
 - **Qualité de départ selon la carte** (`Qualite.selon_carte`, `Materiel.puissance`) : une petite carte (GTX 860M, 1050…) commence en Bas, une moyenne en Moyen, au lieu de Haut pour tout le monde. Une seule fois par carte, jamais contre un choix du joueur. Sur une petite carte, l'anticrénelage « Selon le niveau » est toujours FXAA : en passant d'ultra performance à natif sur une GTX 1050, l'image se cassait (cause supposée : mémoire vidéo pleine). Mémoire vidéo mesurée après le chargement : 1,0 Go en Bas, 1,3 Go en Haut.
 - **Portrait du héros** (`hud_monde.gd`) : la photo est reprise toutes les deux secondes ; prise une seule fois, elle pouvait rester vide sur une carte lente. Contrôle : `lance.py --image portrait`, avec `PERDU=1` pour l'effacer exprès.
 - `tools/essais/gels.gd` mesure les images figées et les shaders fabriqués pendant ce temps (`PART=haut|bas|sorts|arenes|rien`). Avec un cache vide, l'entrée dans la ville figeait 13,8 s ; après le préchargement, plus aucun gel dû aux shaders ne dépasse 0,4 s, et seulement derrière un rideau.

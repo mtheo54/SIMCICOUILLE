@@ -1,11 +1,15 @@
 ## Nouveau dans cette version
 
-- Plus de grosse distorsion de l'image quand le terrain change : le décor pousse petit à petit.
-- Tout se charge à l'ouverture de la partie, pour éviter les gels en jouant.
-- La qualité de départ s'adapte aux cartes graphiques anciennes.
-- Le portrait du héros ne reste plus vide sur certaines cartes graphiques.
-- Un boss se défie d'un bouton, avec le niveau et les missions qu'il faut. La progression est plus longue.
-- Les dragons contournent les bâtiments, et leurs combats sont adaptés aux armes de mêlée.
+- Le launcher se met à jour tout seul, et ne télécharge plus que ce qui a changé.
+- Jusqu'à huit joueurs. Clans (touche O) : fonde le tien, plante ton camp où tu veux.
+- Duels, équipes contre équipes, assauts de camp : tous au même niveau, ou au vôtre.
+- Quatre mines à explorer, des armes et des formules à découvrir, le grand livre (touche B).
+- Parade bien plus large, possible en pleine charge. Difficulté à changer quand tu veux.
+- Dragons : écailles lentes qui te suivent, sorts qui restent sur les verrous, dos sans accroc.
+- Vraie animation de mort, à passer d'une touche. Le jeu ne plante plus après un boss vaincu.
+- Circuits de skate bien plus haut, avec téléporteurs. Balises de lumière au lieu du fil.
+
+**Si tu as déjà le jeu** : ouvre-le comme d'habitude et accepte la mise à jour. Cette fois-ci elle est encore complète (environ 910 Mo) ; ensuite, seulement les morceaux qui changent.
 
 ## Jouer
 
@@ -13,7 +17,7 @@
 2. Windows affichera sans doute « Windows a protégé votre ordinateur », parce que le programme n'est pas signé : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 3. Clique sur **INSTALLER** (environ 910 Mo à télécharger, 1,1 Go sur le disque), puis sur **JOUER**.
 
-Le téléchargeur reprend un téléchargement coupé et propose les nouvelles versions tout seul. Il ne demande pas de droits d'administrateur.
+C'est le launcher : ouvre-le à chaque fois pour jouer (il pose un raccourci sur le Bureau). Il vérifie s'il y a du nouveau, met le jeu à jour et reprend un téléchargement coupé. Il ne demande pas de droits d'administrateur.
 Sans téléchargeur : prends `Onirique-windows.zip`, décompresse-le, lance `onirique.exe` (sans le jeu en ligne par Steam, que seul le téléchargeur installe).
 
 **Il faut** : Windows 10 ou 11 en 64 bits et une carte graphique avec au moins 2 Go de mémoire. Le jeu choisit sa qualité selon la carte ; s'il rame encore, baisse-la dans PARAMÈTRES.
