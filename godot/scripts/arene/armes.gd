@@ -43,6 +43,13 @@ const COEURS := {
 	"pesanteur": {"nom": "Pesanteur", "element": "vide", "couleur": Color(0.58, 0.25, 1.0), "desc": "Le coup fort aspire tout.", "suite": "du vide"},
 	"rubis": {"nom": "Rubis", "element": "sang", "couleur": Color(1.0, 0.1, 0.16), "desc": "Le coup fort te rend de la vie.", "suite": "de sang"},
 	"soleil": {"nom": "Soleil", "element": "lumiere", "couleur": Color(1.0, 0.78, 0.25), "desc": "La lumière, et 20 % de dégâts en plus.", "suite": "du dernier jour", "secret": true},
+	# les cœurs rares : ils viennent avec les armes trouvées (RELIQUES)
+	"venin": {"nom": "Venin", "element": "", "couleur": Color(0.5, 0.95, 0.2), "desc": "Le coup fort empoisonne : la blessure continue toute seule.", "suite": "empoisonné", "secret": true},
+	"savon": {"nom": "Savon", "element": "", "couleur": Color(0.55, 0.95, 0.92), "desc": "Le coup fort enferme dans une bulle qui monte.", "suite": "à bulles", "secret": true},
+	"fete": {"nom": "Fête", "element": "", "couleur": Color(1.0, 0.35, 0.75), "desc": "Ceux que touche le coup fort se mettent à danser.", "suite": "de fête", "secret": true},
+	"magnetite": {"nom": "Magnétite", "element": "", "couleur": Color(0.75, 0.3, 0.35), "desc": "Le coup fort rassemble tout le monde au même endroit.", "suite": "aimanté", "secret": true},
+	"echo": {"nom": "Écho", "element": "", "couleur": Color(0.7, 0.75, 1.0), "desc": "Le coup fort retentit une deuxième fois, tout seul.", "suite": "à écho", "secret": true},
+	"sagesse": {"nom": "Sagesse", "element": "", "couleur": Color(1.0, 0.85, 0.35), "desc": "Chaque coup fort qui porte rapporte un peu d'expérience.", "suite": "du vieux sage", "secret": true},
 }
 const ARTS := {
 	"croissant": {"nom": "Lame d'air", "desc": "Tranche l'air : des croissants filent et traversent tout.", "force": 3.2, "repos": 5.0},
@@ -52,6 +59,15 @@ const ARTS := {
 	"seisme": {"nom": "Séisme", "desc": "Le sol éclate devant toi et étourdit.", "force": 3.4, "repos": 7.5},
 	"titan": {"nom": "Titan", "desc": "Une arme géante tombe du ciel là où tu vises.", "force": 5.4, "repos": 11.0},
 	"vague": {"nom": "Grande vague", "desc": "Une déferlante immense, à la couleur du noyau, balaie tout devant.", "force": 4.4, "repos": 9.0},
+	# les techniques rares : elles viennent avec les armes trouvées
+	"boomerang": {"nom": "Boomerang", "desc": "Tu lances ton arme. Elle fauche tout à l'aller, et encore au retour.", "force": 3.8, "repos": 5.5, "secret": true},
+	"harpon": {"nom": "Harpon", "desc": "Des chaînes attrapent les ennemis devant toi et les ramènent à tes pieds.", "force": 3.0, "repos": 6.5, "secret": true},
+	"ombres": {"nom": "Ombres", "desc": "Des copies de ton arme apparaissent autour de la cible et frappent seules.", "force": 4.6, "repos": 8.0, "secret": true},
+	"averse": {"nom": "Averse", "desc": "Une averse de lames se plante dans le sol, là où tu vises.", "force": 4.8, "repos": 9.0, "secret": true},
+	"vortex": {"nom": "Vortex", "desc": "L'arme tourne en l'air, aspire tout, puis éclate.", "force": 4.2, "repos": 9.5, "secret": true},
+	"ricochet": {"nom": "Ricochet", "desc": "Un éclat saute d'ennemi en ennemi, sept fois.", "force": 3.9, "repos": 6.0, "secret": true},
+	"cage": {"nom": "Cage", "desc": "Des barreaux sortent du sol et enferment tout ce qui s'y trouve.", "force": 3.4, "repos": 10.0, "secret": true},
+	"plongeon": {"nom": "Plongeon", "desc": "Tu bondis au ciel et tu retombes sur la cible comme une enclume.", "force": 4.4, "repos": 8.0, "secret": true},
 }
 const PIECES := {
 	"tranchant": {"nom": "Tranchant", "desc": "Dégâts +14 %."},
@@ -161,6 +177,44 @@ static func grille_de(plan: Dictionary, famille: String) -> Dictionary:
 	return g
 
 
+## Les armes que l'on trouve plantées dans le monde ou au fond des mines. Toutes les classes savent s'en servir : elles prennent la
+## forme de leur famille. En trouver une donne aussi son cœur et sa technique à l'atelier. « ou » : là où elle attend.
+const RELIQUES := [
+	{"nom": "Crochet du passeur", "ou": "prairie", "coeur": "magnetite", "art": "harpon", "pieces": ["allonge", "allonge", "contrepoids"], "desc": "Un passeur ramenait les gens d'une rive à l'autre. Certains ne voulaient pas venir."},
+	{"nom": "Bois-qui-revient", "ou": "foret", "coeur": "turbine", "art": "boomerang", "pieces": ["ressort", "ressort", "doublure"], "desc": "On l'a jetée cent fois au fond des bois. Cent fois, elle est rentrée."},
+	{"nom": "Baiser du marais", "ou": "marais", "coeur": "venin", "art": "ricochet", "pieces": ["viseur", "viseur", "siphon", "siphon"], "desc": "Ne la touche pas du mauvais côté. Il n'y a pas de bon côté."},
+	{"nom": "Dard du soleil bas", "ou": "desert", "coeur": "braise", "art": "averse", "pieces": ["tranchant", "tranchant", "doublure", "allonge"], "desc": "À midi, dans le désert, il pleut des lames. Personne n'y est retourné pour vérifier."},
+	{"nom": "Dernier flocon", "ou": "toundra", "coeur": "givre", "art": "cage", "pieces": ["allonge", "allonge", "condensateur", "condensateur"], "desc": "Le premier hiver l'a oubliée en partant."},
+	{"nom": "Enclume du ciel", "ou": "montagne", "coeur": "basalte", "art": "plongeon", "pieces": ["contrepoids", "contrepoids", "tranchant", "tranchant"], "desc": "Elle est tombée de très haut. Elle a aimé ça."},
+	{"nom": "Farandole", "ou": "enchantee", "coeur": "fete", "art": "tourbillon", "pieces": ["ressort", "ressort", "allonge", "allonge"], "desc": "Les champignons dansaient déjà quand tu es arrivé."},
+	{"nom": "Vieille maîtresse", "ou": "village", "coeur": "sagesse", "art": "salve", "pieces": ["viseur", "viseur"], "desc": "Elle a appris à lire à la moitié du village. À coups de règle."},
+	{"nom": "Le cuivre qui chante", "ou": "mine0", "coeur": "echo", "art": "ricochet", "pieces": ["condensateur", "condensateur", "viseur", "viseur"], "desc": "Les mineurs l'entendaient avant de la voir."},
+	{"nom": "Bulle de savon", "ou": "mine1", "coeur": "savon", "art": "vortex", "pieces": ["allonge", "allonge", "doublure", "condensateur"], "desc": "Une idée stupide. Elle marche très bien."},
+	{"nom": "Mâchoire du fond", "ou": "mine2", "coeur": "rubis", "art": "ombres", "pieces": ["siphon", "siphon", "tranchant", "tranchant", "doublure"], "desc": "Le Rongeur l'avait avalée. Elle avait faim aussi."},
+	{"nom": "Pesante", "ou": "mine3", "coeur": "pesanteur", "art": "vortex", "pieces": ["contrepoids", "contrepoids", "allonge", "allonge", "tranchant", "tranchant"], "desc": "Il a fallu douze mineurs pour la descendre. Aucun n'a voulu la remonter."},
+	{"nom": "Néon", "ou": "ville0", "coeur": "dynamo", "art": "ombres", "pieces": ["ressort", "ressort", "viseur", "viseur"], "desc": "OUVERT TOUTE LA NUIT."},
+	{"nom": "Coupe-circuit", "ou": "ville1", "coeur": "echo", "art": "boomerang", "pieces": ["tranchant", "tranchant", "condensateur", "condensateur"], "desc": "Un quartier entier s'est éteint quand on l'a posée là."},
+	{"nom": "Chute de tension", "ou": "ville2", "coeur": "magnetite", "art": "plongeon", "pieces": ["allonge", "allonge", "doublure", "contrepoids"], "desc": "Le monde du dessous tombe déjà. Autant viser."},
+	{"nom": "Bal des machines", "ou": "ville3", "coeur": "fete", "art": "averse", "pieces": ["doublure", "doublure", "condensateur", "condensateur", "viseur"], "desc": "Même les robots savent danser. Il fallait demander gentiment."},
+]
+const _CASES := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(0, -2), Vector2i(0, 2)]
+
+
+static func grille_relique(x: Dictionary) -> Dictionary:
+	var g := {CENTRE: x.coeur, Vector2i(0, -1): x.art}
+	for i in x.pieces.size():
+		g[_CASES[i]] = x.pieces[i]
+	return g
+
+
+## La relique que forme cette grille, ou {}
+static func relique_de(g: Dictionary) -> Dictionary:
+	for x in RELIQUES:
+		if x.pieces.size() + 2 == g.size() and g.get(CENTRE, "") == x.coeur and g.get(Vector2i(0, -1), "") == x.art and grille_relique(x) == g:
+			return x
+	return {}
+
+
 ## Trois armes de départ par classe : la simple, et deux idées pour commencer
 static func depart(famille: String) -> Array:
 	var a: String = FAMILLES[famille].art
@@ -206,10 +260,13 @@ static func compiler(famille: String, g: Dictionary, maitrise := 1, savant := fa
 		if gp.size() == g.size() and gp.keys().all(func(c: Vector2i) -> bool: return g.get(c, "") == gp[c]):
 			nom = p.nom if p.has("legende") else "%s « %s »" % [f.noms[forme], p.nom]
 			legende = p.has("legende")
+	var rel := relique_de(g)
+	if not rel.is_empty():
+		nom = rel.nom
 	return {
-		"famille": famille, "nom": nom, "forme": forme, "genre": f.genre, "coeur": coeur, "element": COEURS[coeur].element, "couleur": COEURS[coeur].couleur,
+		"famille": famille, "nom": nom, "relique": rel.get("nom", ""), "forme": forme, "genre": f.genre, "coeur": coeur, "element": COEURS[coeur].element, "couleur": COEURS[coeur].couleur,
 		"art": art, "rang": rang, "legende": legende, "equilibre": equilibre, "pieces": n, "maitrise": maitrise,
-		"degats": float(f.degats) * float(FORCE_FORME[forme]) * (1.2 if coeur in ["acier", "soleil"] else 1.0) * (1.0 + 0.14 * k * n.tranchant) * (1.0 + 0.06 * equilibre) * (1.12 if legende else 1.0),
+		"degats": float(f.degats) * float(FORCE_FORME[forme]) * (1.2 if coeur in ["acier", "soleil"] else (1.1 if COEURS[coeur].has("secret") else 1.0)) * (1.0 + 0.14 * k * n.tranchant) * (1.0 + 0.06 * equilibre) * (1.12 if legende else 1.0),
 		"portee": float(f.portee) * (1.0 + (0.15 if f.genre in ["lame", "masse", "poings"] else 0.0) * k * n.allonge),
 		"zone": 1.0 + 0.15 * k * n.allonge + (0.25 if legende else 0.0),
 		"duree": float(f.duree) * pow(0.9, k * n.ressort),
@@ -272,7 +329,28 @@ static func icone(ci: CanvasItem, id: String, c: Vector2, r: float, a := 1.0) ->
 		if COEURS[id].element != "":
 			Runes.icone(ci, COEURS[id].element, c, r * 0.62, a)
 		else:
-			ci.draw_colored_polygon(P.call([-0.4, 0.3, -0.25, -0.3, 0.25, -0.3, 0.4, 0.3]), col)
+			match id:
+				"venin":
+					ci.draw_circle(c + Vector2(0, 0.14) * r, r * 0.34, col)
+					ci.draw_colored_polygon(P.call([-0.3, 0.02, 0.0, -0.58, 0.3, 0.02]), col)
+				"savon":
+					ci.draw_arc(c + Vector2(-0.1, 0.08) * r, r * 0.38, 0, TAU, 20, col, e, true)
+					ci.draw_arc(c + Vector2(0.36, -0.36) * r, r * 0.17, 0, TAU, 14, col, e * 0.8, true)
+				"fete":
+					ci.draw_circle(c + Vector2(-0.24, 0.32) * r, r * 0.2, col)
+					ci.draw_circle(c + Vector2(0.3, 0.2) * r, r * 0.2, col)
+					ci.draw_polyline(P.call([-0.08, 0.32, -0.08, -0.42, 0.46, -0.54, 0.46, 0.2]), col, e, true)
+				"magnetite":
+					ci.draw_arc(c + Vector2(0, -0.08) * r, r * 0.34, PI, TAU, 14, col, e * 1.8, true)
+					for s in [-0.34, 0.34]:
+						ci.draw_line(c + Vector2(s, -0.1) * r, c + Vector2(s, 0.42) * r, col, e * 1.8)
+				"echo":
+					for k in 3:
+						ci.draw_arc(c + Vector2(-0.4, 0) * r, r * (0.2 + 0.26 * k), -0.9, 0.9, 12, col, e, true)
+				"sagesse":
+					ci.draw_colored_polygon(P.call([-0.5, -0.3, 0.0, -0.16, 0.5, -0.3, 0.5, 0.3, 0.0, 0.44, -0.5, 0.3]), col)
+				_:
+					ci.draw_colored_polygon(P.call([-0.4, 0.3, -0.25, -0.3, 0.25, -0.3, 0.4, 0.3]), col)
 		return
 	match id:
 		"croissant":
@@ -299,6 +377,35 @@ static func icone(ci: CanvasItem, id: String, c: Vector2, r: float, a := 1.0) ->
 			for k in 3:
 				ci.draw_arc(c + Vector2(-0.55 + k * 0.55, 0.25) * r, r * (0.3 + 0.12 * k), PI * 0.95, TAU * 0.98, 12, col, e, true)
 			ci.draw_line(c + Vector2(-0.95, 0.6) * r, c + Vector2(0.95, 0.6) * r, col, e)
+		"boomerang":
+			ci.draw_colored_polygon(P.call([-0.75, 0.6, 0.0, -0.8, 0.75, 0.6, 0.45, 0.62, 0.0, -0.2, -0.45, 0.62]), col)
+		"harpon":
+			ci.draw_line(c + Vector2(-0.8, 0.8) * r, c + Vector2(0.4, -0.4) * r, col, e)
+			ci.draw_colored_polygon(P.call([0.9, -0.9, 0.1, -0.6, 0.42, -0.42, 0.6, -0.1]), col)
+		"ombres":
+			for k in 3:
+				ci.draw_line(c + Vector2(-0.6 + k * 0.5, 0.75) * r, c + Vector2(-0.2 + k * 0.5, -0.75) * r, Color(col, a * (0.35 + 0.32 * k)), e * 1.5)
+		"averse":
+			for k in 5:
+				var x := -0.7 + k * 0.35
+				ci.draw_colored_polygon(P.call([x - 0.09, -0.8 + (k % 2) * 0.35, x + 0.09, -0.8 + (k % 2) * 0.35, x, 0.4 + (k % 2) * 0.35]), col)
+		"vortex":
+			var sp := PackedVector2Array()
+			for k in 40:
+				sp.append(c + Vector2.from_angle(k * 0.36) * r * (0.08 + 0.021 * k))
+			ci.draw_polyline(sp, col, e, true)
+		"ricochet":
+			ci.draw_polyline(P.call([-0.9, 0.6, -0.4, -0.5, 0.05, 0.5, 0.45, -0.4, 0.85, 0.35]), col, e * 1.2, true)
+			for q in [Vector2(-0.4, -0.5), Vector2(0.05, 0.5), Vector2(0.45, -0.4)]:
+				ci.draw_circle(c + q * r, r * 0.14, col)
+		"cage":
+			for k in 4:
+				ci.draw_line(c + Vector2(-0.6 + k * 0.4, -0.6) * r, c + Vector2(-0.6 + k * 0.4, 0.75) * r, col, e)
+			ci.draw_arc(c + Vector2(0, -0.45) * r, r * 0.62, PI, TAU, 14, col, e, true)
+			ci.draw_line(c + Vector2(-0.8, 0.75) * r, c + Vector2(0.8, 0.75) * r, col, e)
+		"plongeon":
+			ci.draw_colored_polygon(P.call([-0.25, -0.9, 0.25, -0.9, 0.25, 0.0, 0.6, 0.0, 0.0, 0.62, -0.6, 0.0, -0.25, 0.0]), col)
+			ci.draw_line(c + Vector2(-0.85, 0.82) * r, c + Vector2(0.85, 0.82) * r, col, e)
 		"tranchant":
 			ci.draw_colored_polygon(P.call([-0.75, 0.75, -0.5, 0.35, 0.7, -0.85, 0.85, -0.7, -0.35, 0.5]), col)
 		"allonge":

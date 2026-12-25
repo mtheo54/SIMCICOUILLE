@@ -36,6 +36,11 @@ var _faible_t := 0.0
 var dodo := 0.0                  # secondes de sommeil restantes (rune Lune, veilleuse)
 var _somnole := 0.0              # 0 à 1 : à 1 il s'endort
 var _zzz: Label3D
+var envol := 0.0                 # secondes qu'il lui reste en l'air
+var envol_haut := 2.6
+var danse := 0.0
+var _envol_y := 0.0
+var _suspens := false
 
 
 func setup(look: Dictionary, est_hostile := false, spe := "combattant", niv := 1) -> void:
@@ -154,6 +159,50 @@ func affaiblir(k: float, t: float) -> void:
 	var fin := Time.get_ticks_msec() * 0.001 + t
 	_faible = maxf(k, _faible) if _faible_t > Time.get_ticks_msec() * 0.001 else k
 	_faible_t = maxf(_faible_t, fin)
+
+
+## Soulevé de terre pendant t secondes, à h mètres (bulles, geysers, pesanteur retournée) : il n'agit plus
+func envoler(t: float, h := 2.6) -> void:
+	if mort:
+		return
+	if envol <= 0.0:
+		_envol_y = global_position.y
+	envol = maxf(envol, t)
+	envol_haut = h
+
+
+## Il danse malgré lui (boule à facettes)
+func danser(t: float) -> void:
+	if not mort:
+		danse = maxf(danse, t)
+
+
+## À chaque image, chez ce qui peut décoller ou danser : vrai si le sort décide à sa place
+func _suspendu(dt: float) -> bool:
+	var c := (get("pantin") if get("pantin") else get("corps")) as Node3D
+	if envol <= 0.0 and danse <= 0.0:
+		if _suspens and c:
+			c.rotation.z = 0.0
+			c.position.y = 0.0
+		_suspens = false
+		return false
+	_suspens = true
+	var t := Time.get_ticks_msec() * 0.001 + float(get_instance_id() % 7)
+	_etourdi = maxf(_etourdi, 0.2)
+	if envol > 0.0:
+		envol -= dt
+		velocity = Vector3(0, clampf((_envol_y + envol_haut + sin(t * 2.0) * 0.2 - global_position.y) * 3.5, -5.0, 9.0), 0)
+		if c:
+			c.rotation.z = sin(t * 2.3) * 0.5
+	else:
+		danse -= dt
+		velocity = Vector3(0, velocity.y - 20.0 * dt if not is_on_floor() else -0.5, 0)
+		if c:
+			c.rotation.y += dt * (7.0 if sin(t * 1.1) > 0.0 else -7.0)
+			c.rotation.z = sin(t * 14.0) * 0.28
+			c.position.y = absf(sin(t * 7.1)) * 0.35
+	move_and_slide()
+	return true
 
 
 ## Une dose de sommeil ; à 1 il s'endort. Le prochain coup le réveille, et fait le double.

@@ -104,6 +104,8 @@ func _une(r: Dictionary, depart: Vector3, point: Vector3, collider: Object, k: f
 		var zone := Combat.geste(r) in ["ciel", "sol"] and not _proie is Boss and String(r.forme) != "mur"
 		point = sol_pres(_proie.global_position, _proie.global_position.y) if zone else (_proie.point_proche(depart) if _proie is Boss else _proie.milieu())
 	var dir := (point - depart).normalized()
+	if Delires.lancer(self, r, depart, dir, point, k):
+		return
 	match String(r.combo):
 		"Faille":
 			faille(r, point)

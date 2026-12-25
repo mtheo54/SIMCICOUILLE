@@ -52,7 +52,7 @@ func _process(dt: float) -> void:
 		if n.process_mode != voulu:
 			(n as CollisionObject3D).disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 			n.process_mode = voulu
-	_toile.visible = not (ecran.visible or monde.menu.visible or monde.forge.visible or monde.fiche.visible or monde.journal.visible or monde.carnet.visible)
+	_toile.visible = not (ecran.visible or monde.menu.visible or monde.forge.visible or monde.fiche.visible or monde.journal.visible or monde.grimoire.visible or monde.carnet.visible)
 	_toile.queue_redraw()
 
 
@@ -71,7 +71,7 @@ func _input(e: InputEvent) -> void:
 
 
 func ouvrir() -> void:
-	if occupe or monde.envers.occupe or monde.menu.visible or monde.forge.visible or monde.fiche.visible or monde.journal.visible:
+	if occupe or monde.envers.occupe or monde.menu.visible or monde.forge.visible or monde.fiche.visible or monde.journal.visible or monde.grimoire.visible:
 		return
 	monde.combat.relacher()
 	get_tree().paused = true

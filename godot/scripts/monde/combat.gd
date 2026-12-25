@@ -80,6 +80,7 @@ var _parade_fenetre := PARADE_NETTE
 var _parade_repos := 0.0
 
 
+var phenix: Node3D                      # celui du sort, tant qu'il vole
 var talents: Talents
 var maniement: Maniement
 var armes := {}                         # classe -> trois assemblages (grilles de l'atelier)
@@ -173,7 +174,7 @@ func etat_partie() -> Dictionary:
 		for c in grille:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
-	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme,
+	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "trouvailles": maitrise.trouvailles.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme,
 		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {}, "trame": trame.etat() if trame else {},
 		"etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
@@ -192,6 +193,8 @@ func _charger_partie(d: Dictionary) -> void:
 		maitrise.sorts[nom] = {"niv": int(d.maitrise[nom].niv), "xp": float(d.maitrise[nom].xp)}
 	for nom in d.parchemins:
 		maitrise.parchemins[nom] = true
+	for nom in d.get("trouvailles", []):
+		maitrise.trouvailles[nom] = true
 	_reprendre_armes(d)
 	choix = clampi(int(d.get("choix", 0)), 0, 5)
 	if heros and heros.skate:
@@ -414,6 +417,12 @@ static func geste(r: Dictionary) -> String:
 			return "ciel"
 		"Tornade glacée", "Tornade de feu", "Tornade", "Cercle de lames", "Pilier de roche", "Pics de givre", "Tapis de feu":
 			return "sol"
+		"Boule à facettes", "Poing de géant", "Aimant géant", "Feu d'artifice":
+			return "ciel"
+		"Chute vers le ciel", "Arrêt du temps", "Golem", "Geysers":
+			return "sol"
+		"Meute", "Phénix":
+			return "nova"
 		"Faille":
 			return "dechire"
 	match String(r.forme):
@@ -572,6 +581,10 @@ func _declencher() -> void:
 	heros.secouer(0.12 + 0.05 * int(base.niveau))
 	_dernier = String(base.nom)
 	_dernier_t = 5.0
+	if Runes.est_oubliee(_dernier) and not maitrise.trouvailles.has("page:" + _dernier) and not maitrise.tout_debloque:
+		maitrise.trouvailles["page:" + _dernier] = true      # trouvée en essayant des runes
+		arene.message("Formule oubliée retrouvée : %s. Le grand livre la note." % _dernier, Color(1.0, 0.85, 0.4))
+		sauver()
 	if quetes:
 		for el in base.elements:
 			quetes.compter("lancer", el)
@@ -706,7 +719,7 @@ func _equiper() -> void:
 
 ## Ce qu'il manque pour se servir d'une arme (vide : rien)
 func manque_arme(f: Dictionary) -> String:
-	if maitrise.tout_debloque:
+	if maitrise.tout_debloque or maitrise.trouvailles.has("arme:" + String(f.relique)):
 		return ""
 	return Armes.manque(int(f.rang), niveau_heros(), a("scientifique"), maitrise.parchemins.size())
 
@@ -714,6 +727,21 @@ func manque_arme(f: Dictionary) -> String:
 func cle_technique(i := -1) -> String:
 	var e := emplacement_arme(i)
 	return "@%s%d" % e
+
+
+## Une page de formule ou une arme trouvée dans le monde ; faux si on l'avait déjà
+func trouver(cle: String) -> bool:
+	if maitrise.trouvailles.has(cle):
+		return false
+	maitrise.trouvailles[cle] = true
+	Bruits.jouer(heros, "niveau", heros.global_position)
+	magie.cercle_runes(heros.global_position, 2.4, Color(1.0, 0.8, 0.35), 1.6)
+	Vfx.gerbe(heros.get_parent(), heros.global_position + Vector3.UP, "magie", 60, 1.4, Color(1.0, 0.8, 0.35))
+	var nom := cle.get_slice(":", 1)
+	arene.message("%s : %s     Grand livre : %s" % ["Formule oubliée" if cle.begins_with("page:") else "Arme trouvée", nom, Touches.nom("livre") if not Touches.manette else "menu de pause"], Color(1.0, 0.85, 0.4))
+	gagner_xp(120.0)
+	sauver()
+	return true
 
 
 func repos_technique(f: Dictionary) -> float:
@@ -989,7 +1017,9 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 		magie.cercle_runes(heros.global_position, 4.0, Color(0.72, 0.8, 1.0), 2.4)
 		magie.maree({"zone": 0.7, "puissance": 1.0 + niveau_heros() * 0.08, "couleur": Color(0.72, 0.8, 1.0)}, 1.0)
 		Bruits.jouer(heros, "sonnette", heros.global_position, 0.6)
-	if pv <= 0.0:
+	if pv <= 0.0 and is_instance_valid(phenix):
+		_relever_phenix()
+	elif pv <= 0.0:
 		_tomber()
 	change.emit()
 	return true
@@ -1011,6 +1041,18 @@ func _nuit_blanche() -> void:
 ## Courrier de nuit : à pleine vitesse, les sorts partent deux fois plus vite et coûtent moins
 func en_courrier() -> bool:
 	return dons.has("courrier") and Vector2(heros.velocity.x, heros.velocity.z).length() > VITE
+
+
+## Le phénix brûle à notre place, une fois
+func _relever_phenix() -> void:
+	pv = pv_max * 0.4
+	_invuln = 1.6
+	(phenix as Delires.Chose).finir()
+	phenix = null
+	arene.message("Le phénix te relève", Color(1.0, 0.6, 0.2))
+	arene.flash_ecran(0.4)
+	Bruits.jouer(heros, "souffle_feu", heros.global_position, 0.9, 6.0)
+	magie._element("feu", heros.global_position + Vector3.UP * 0.5, 5.0, 14.0, 20.0 * (1.0 + niveau_heros() * 0.1), true)
 
 
 func _tomber() -> void:

@@ -67,8 +67,43 @@ func eclat(f: Dictionary, p: Vector3, R: float, deg: float, force := 7.0) -> voi
 		tot = magie._element(f.element, p, R, force * float(f.poids), deg, true)
 		if magie.ecoute.is_valid():
 			magie.ecoute.call(p, [f.element])
+	if Armes.COEURS[f.coeur].has("secret"):
+		_coeur_rare(f, p, R, deg, force, tot)
 	if combat and tot > 0.0:
 		combat.soigner(tot * (float(f.siphon) + (0.12 if f.element == "sang" else 0.0)))
+
+
+## Ce que font les cœurs rares, en plus de l'onde de choc
+func _coeur_rare(f: Dictionary, p: Vector3, R: float, deg: float, force: float, tot: float) -> void:
+	var pris := sorts.dans_sphere(p, R * 1.15).filter(func(c: Object) -> bool: return c is Cible and c != heros and not (c as Cible).mort)
+	match String(f.coeur):
+		"venin":
+			for c in pris:
+				for i in 6:
+					_dans(0.4 + 0.4 * i, func() -> void:
+						if is_instance_valid(c) and not (c as Cible).mort:
+							sorts.toucher(c, deg * 0.16, Vector3.ZERO, (c as Cible).milieu())
+							Vfx.gerbe(sorts, (c as Cible).milieu(), "magie", 5, 0.35, f.couleur))
+		"savon":
+			for c in pris:
+				if not c is Boss and (c as Cible).envol <= 0.0:
+					Delires.bulle(magie, c, 1.7, f.couleur)
+		"fete":
+			for c in pris:
+				(c as Cible).danser(1.6)
+			magie.eclats_visuels(p + Vector3.UP, Color.from_hsv(randf(), 0.6, 1.0), 12, R)
+		"magnetite":
+			for c in pris:
+				(c as Cible).attirer((p - (c as Node3D).global_position).slide(Vector3.UP) * 2.2)
+			sorts.puits(p + Vector3.UP * 0.6, R * 1.9, 4.0, 14.0, 0.4, null, true)
+		"echo":
+			if not f.has("deja_echo"):
+				var g := f.duplicate()
+				g.deja_echo = true
+				_dans(0.45, func() -> void: eclat(g, p, R, deg * 0.55, force * 0.5))
+		"sagesse":
+			if combat and tot > 0.0 and not pris.is_empty():
+				combat.gagner_xp(minf(0.4 * pris.size(), 1.6))
 
 
 func _devant(portee: float, angle := 1.0) -> Array:
@@ -227,21 +262,25 @@ func _fleche(f: Dictionary, deg: float, point: Vector3, son := false, depart := 
 
 # ================================================================ les techniques
 
-const DUREES := {"croissant": 0.62, "tourbillon": 0.95, "salve": 0.85, "percee": 0.55, "seisme": 0.8, "titan": 1.05, "vague": 1.15}
+const DUREES := {"croissant": 0.62, "tourbillon": 0.95, "salve": 0.85, "percee": 0.55, "seisme": 0.8, "titan": 1.05, "vague": 1.15,
+	"boomerang": 0.62, "harpon": 0.55, "ombres": 0.62, "averse": 1.05, "vortex": 0.8, "ricochet": 0.62, "cage": 0.8, "plongeon": 0.8}
+## le geste des techniques rares : celui d'une autre
+const GESTES := {"boomerang": "croissant", "harpon": "croissant", "ombres": "croissant", "averse": "titan", "vortex": "seisme", "ricochet": "croissant", "cage": "seisme", "plongeon": "titan"}
 
 
 ## Lance la technique de l'arme. deg : dégâts d'un coup simple ; la force de la technique est dans la fiche.
 func technique(f: Dictionary, deg: float, point: Vector3) -> void:
 	var total := deg * float(f.force_art)
 	heros.regarder(point)
-	heros.art(f.art, DUREES[f.art], f.genre)
+	heros.art(GESTES.get(f.art, f.art), DUREES[f.art], f.genre)
 	call("_art_" + f.art, f, total, point)
 	if _croissant_genre(f) and AU_LOIN.has(f.art) and _geant_loin():
 		_vers_le_geant(f, total * 0.75, point)
 
 
 ## Techniques de mêlée qui, face à un géant hors d'atteinte, partent aussi vers lui : [nombre, taille, décalage]
-const AU_LOIN := {"seisme": [4, 1.5, 0.45], "tourbillon": [5, 1.2, 0.2], "percee": [1, 2.6, 0.2], "salve": [7, 0.8, 0.1], "vague": [3, 2.4, 0.3]}
+const AU_LOIN := {"seisme": [4, 1.5, 0.45], "tourbillon": [5, 1.2, 0.2], "percee": [1, 2.6, 0.2], "salve": [7, 0.8, 0.1], "vague": [3, 2.4, 0.3],
+	"harpon": [3, 1.4, 0.2], "ombres": [6, 1.0, 0.2], "averse": [6, 1.1, 0.5], "vortex": [3, 2.0, 0.6], "ricochet": [6, 0.8, 0.2], "cage": [2, 2.2, 0.4], "plongeon": [1, 2.8, 0.7], "boomerang": [2, 2.0, 0.3]}
 
 
 ## Un dragon géant file trop loin pour une lame
@@ -555,6 +594,294 @@ func _art_vague(f: Dictionary, deg: float, point: Vector3) -> void:
 				v.top_level = true
 				v.global_position = o + d * 1.5
 				v.partir()))
+
+
+# ================================================================ les techniques rares (armes trouvées)
+
+## Une copie de l'arme, nimbée de lumière ; k : sa taille. La lame regarde +Z.
+func _copie(f: Dictionary, k: float, fantome := false) -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	n.top_level = true
+	var paire := ModeleArme.faire(f.famille, f.forme, f.coeur, f.legende)
+	var arme: Node3D = paire[0] if paire[0] else paire[1]
+	if paire[0] and paire[1]:
+		(paire[1] as Node3D).free()
+	n.add_child(arme)
+	if f.famille == "magicien":
+		arme.rotation.x = PI * 0.5
+	var col: Color = f.couleur
+	var mat := Vfx.mat_lumiere(Color(col.r, col.g, col.b), 0.75 if fantome else 0.35)
+	for mi in arme.find_children("*", "MeshInstance3D", true, false):
+		if fantome:
+			(mi as MeshInstance3D).material_override = mat
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			(mi as MeshInstance3D).material_overlay = mat
+	var long: float = (ModeleArme.lame(f.famille, f.forme)[1] as Vector3).length()
+	n.scale = Vector3.ONE * k / maxf(long, 0.6)
+	return n
+
+
+## Où tombe une technique de zone : sur la proie visée, sinon au sol devant
+func _ou(point: Vector3, portee: float) -> Vector3:
+	var but := _vise(point)
+	var o := heros.global_position
+	if is_instance_valid(but):
+		var b := but.point_proche(o) if but is Boss else but.global_position
+		return magie.sol_pres(b + Vector3.UP * 0.5, b.y)
+	return magie.sol_pres(o + (point - o).slide(Vector3.UP).limit_length(portee) + Vector3.UP, maxf(point.y, o.y - 4.0))
+
+
+func _art_boomerang(f: Dictionary, deg: float, point: Vector3) -> void:
+	_dans(0.22, func() -> void:
+		var n: int = 1 + int(f.nombre)
+		for i in n:
+			var o := heros.global_position + heros.grav.y * 1.1
+			var d := (point - o).slide(Vector3.UP).normalized().rotated(Vector3.UP, (i - (n - 1) * 0.5) * 0.5)
+			var a := _copie(f, 1.9 * float(f.zone))
+			a.global_position = o
+			magie.trainee(a, f.couleur, 0.3, 40, 0.35)
+			Bruits.jouer(heros, "lame", o, 0.7, 6.0)
+			var loin := 15.0 * float(f.zone)
+			var c := Delires.chose(self, o, 1.5)
+			var coups := {}
+			c.vivre = func(_x: Delires.Chose, _dt: float, t: float) -> void:
+				var u := t / 1.5
+				var retour := u > 0.5
+				var main := heros.global_position + heros.grav.y * 1.1
+				var bout := o + d * loin + d.cross(Vector3.UP) * sin(u * PI) * 3.0
+				var q := o.lerp(bout, sin(u * PI)) if not retour else main.lerp(bout, sin(u * PI))
+				q.y = maxf(q.y, magie.sol_pres(q, q.y).y + 0.7)
+				if not is_instance_valid(a):
+					return
+				a.global_position = q
+				a.rotation = Vector3(0, t * 26.0, 0.15)
+				if Engine.get_physics_frames() % 7 == 0:
+					Bruits.jouer(heros, "lame", q, 1.5, -6.0)
+				for e in sorts.dans_sphere(q, 1.7 * float(f.zone)):
+					var cle := [e, retour]
+					if e is Cible and not (e as Cible).mort and not coups.has(cle):
+						coups[cle] = true
+						_un_coup(e, f, deg * (0.45 if n == 1 else 0.4 / sqrt(float(n))), (d if not retour else -d) * 6.0 + Vector3.UP * 2.0, (e as Cible).point_proche(q))
+						eclat(f, q, 1.6 * float(f.zone), deg * 0.12, 3.0)
+			c.fin = func(x: Delires.Chose) -> void:
+				if is_instance_valid(a):
+					a.queue_free()
+				Bruits.jouer(heros, "touche", heros.global_position, 1.4)
+				x.queue_free())
+
+
+func _art_harpon(f: Dictionary, deg: float, point: Vector3) -> void:
+	_dans(0.2, func() -> void:
+		var o := heros.bout_arme()
+		var av := (point - heros.global_position).slide(Vector3.UP).normalized()
+		var l := sorts.dans_sphere(heros.global_position + av * 10.0 * float(f.zone), 10.0 * float(f.zone)).filter(func(c: Object) -> bool:
+			return c is Cible and not (c as Cible).mort and ((c as Node3D).global_position - heros.global_position).slide(Vector3.UP).normalized().dot(av) > 0.45)
+		l.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(o) < b.global_position.distance_to(o))
+		l = l.slice(0, 4 + 2 * int(f.nombre))
+		Bruits.jouer(heros, "metal", o, 0.8, 4.0)
+		if l.is_empty():
+			magie.faisceau(o, o + av * 14.0, 0.05, f.couleur, 0.25, 3.0)
+			return
+		for c: Cible in l:
+			var p := c.point_proche(o)
+			var e := (p - heros.global_position).slide(Vector3.UP)
+			for k in 7:                          # la chaîne : des maillons le long du trait
+				var q := o.lerp(p, (k + 0.5) / 7.0)
+				Vfx.gerbe(sorts, q, "etincelles", 3, 0.2)
+			magie.faisceau(o, p, 0.07, f.couleur, 0.4, 3.5)
+			if not c is Boss:
+				c.attirer(-e.normalized() * sqrt(24.0 * maxf(e.length() - 1.8, 0.0)))
+				_dans(0.05, func() -> void:
+					if is_instance_valid(c):
+						etourdir(c, 0.9))
+			_dans(0.55, func() -> void:
+				if is_instance_valid(c) and not c.mort:
+					_un_coup(c, f, deg * 0.62, Vector3.UP * 5.0, c.point_proche(o)))
+		_dans(0.6, func() -> void:
+			heros.secouer(0.45)
+			Bruits.jouer(heros, "choc", heros.global_position, 0.8, 4.0)
+			eclat(f, sorts.sol(heros.global_position + av * 1.8 + Vector3.UP), 2.8 * float(f.zone), deg * 0.35)))
+
+
+func _art_ombres(f: Dictionary, deg: float, point: Vector3) -> void:
+	var n: int = 6 + 2 * int(f.nombre)
+	var but := [_vise(point)]
+	var o := _ou(point, 16.0)
+	for i in n:
+		_dans(0.18 + 0.11 * i, func() -> void:
+			if is_instance_valid(but[0]) and not (but[0] as Cible).mort:
+				o = (but[0] as Cible).point_proche(heros.global_position) if but[0] is Boss else (but[0] as Node3D).global_position
+			var a := i * 2.4 + 0.4
+			var de := o + Vector3(cos(a), 0.0, sin(a)) * 2.6 + Vector3.UP * 1.5
+			var s := _copie(f, 2.4 * float(f.zone), true)
+			s.global_position = de
+			s.look_at_from_position(de, o * 2.0 - de + Vector3.UP * 5.0)
+			s.rotate_object_local(Vector3.UP, PI)
+			var tw := s.create_tween()
+			tw.tween_property(s, "global_position", o + Vector3.UP * 0.9 + (o - de).slide(Vector3.UP).normalized() * 2.2, 0.16).set_ease(Tween.EASE_IN)
+			tw.parallel().tween_property(s, "rotation:x", s.rotation.x + 2.2, 0.16)
+			tw.tween_property(s, "scale", s.scale * 0.05, 0.12)
+			tw.tween_callback(s.queue_free)
+			Bruits.jouer(heros, "lame", o, 0.8 + 0.07 * i, 2.0)
+			_dans(0.12, func() -> void:
+				magie.faisceau(de, o * 2.0 - de + Vector3.UP * 3.0, 0.05, f.couleur, 0.2, 3.5)
+				for c in sorts.dans_sphere(o + Vector3.UP * 0.8, 1.9 * float(f.zone)):
+					if c is Cible and not (c as Cible).mort:
+						_un_coup(c, f, deg * 0.95 / n, Vector3.UP * 1.5, (c as Cible).point_proche(de))
+				if i == n - 1:
+					eclat(f, o, 2.6 * float(f.zone), deg * 0.3, 8.0)))
+
+
+func _art_averse(f: Dictionary, deg: float, point: Vector3) -> void:
+	var n: int = 10 + 4 * int(f.nombre)
+	var o := _ou(point, 26.0)
+	var R := 4.6 * float(f.zone)
+	magie.cercle_runes(o, R, f.couleur, 1.5)
+	Bruits.jouer(heros, "incante", o, 1.3, 2.0)
+	for i in n:
+		_dans(0.4 + 0.07 * i, func() -> void:
+			var q := magie.sol_pres(o + Vector3(cos(i * 2.4), 0.6, sin(i * 2.4)) * R * 0.85 * sqrt((i + 0.4) / n), o.y)
+			var a := _copie(f, 2.6)
+			a.rotation = Vector3(PI * 0.5, i * 1.3, 0)
+			a.global_position = q + Vector3(randf_range(-1, 1), 13.0, randf_range(-1, 1))
+			var tw := a.create_tween()
+			tw.tween_property(a, "global_position", q + Vector3.UP * 1.7, 0.16).set_ease(Tween.EASE_IN)
+			tw.tween_interval(0.9)
+			tw.tween_property(a, "scale", a.scale * 0.02, 0.2)
+			tw.tween_callback(a.queue_free)
+			_dans(0.16, func() -> void:
+				Bruits.jouer(heros, "metal", q, 0.8 + randf() * 0.4, 0.0)
+				Vfx.gerbe(sorts, q + Vector3.UP * 0.2, "poussiere", 8, 0.7)
+				if i % 3 == 0 or i == n - 1:
+					eclat(f, q, 2.8 * float(f.zone), deg * 3.0 / n, 5.0)
+				else:
+					sorts.souffle(q + Vector3.UP * 0.5, 2.2 * float(f.zone), 4.0, deg * 2.8 / n, false, 0.4, true)))
+
+
+func _art_vortex(f: Dictionary, deg: float, point: Vector3) -> void:
+	var o := _ou(point, 20.0)
+	var R := 6.5 * float(f.zone)
+	_dans(0.35, func() -> void:
+		var a := _copie(f, 3.0 * float(f.zone))
+		a.global_position = o + Vector3.UP * 1.8
+		magie.trainee(a, f.couleur, 0.5, 60, 0.5)
+		sorts.puits(o + Vector3.UP * 0.8, R, 5.0, 30.0, 1.5, null, true)
+		Bruits.jouer(heros, "charge", o, 1.4, 4.0)
+		var c := Delires.chose(self, o, 1.55)
+		var n: int = 6 + 2 * int(f.nombre)
+		var fait := [0]
+		c.vivre = func(_x: Delires.Chose, _dt: float, t: float) -> void:
+			if is_instance_valid(a):
+				a.rotation = Vector3(0, t * t * 16.0, 0)
+			if t > fait[0] * 1.5 / n:
+				fait[0] += 1
+				Vfx.onde(sorts, o + Vector3.UP * 1.2, f.couleur, 3.0 * float(f.zone), 0.22)
+				Bruits.jouer(heros, "lame", o, 0.8 + t * 0.4, 0.0)
+				sorts.souffle(o + Vector3.UP * 0.8, 3.0 * float(f.zone), -2.0, deg * 0.75 / n, false, 0.1, true)
+		c.fin = func(x: Delires.Chose) -> void:
+			if is_instance_valid(a):
+				a.queue_free()
+			Bruits.jouer(heros, "boum", o, 1.2, 4.0)
+			heros.secouer(0.6)
+			Distorsion.choc(sorts, o, 4.0, 0.6)
+			eclat(f, o, 4.2 * float(f.zone), deg * 0.65, 13.0)
+			x.queue_free())
+
+
+func _art_ricochet(f: Dictionary, deg: float, point: Vector3) -> void:
+	_dans(0.24, func() -> void:
+		_rebond(f, deg * 0.72, heros.bout_arme(), _vise(point), 7 + 2 * int(f.nombre), {}, point))
+
+
+## Un éclat file vers sa proie, la touche, et repart vers la suivante (ou la même, s'il n'y en a pas d'autre)
+func _rebond(f: Dictionary, deg: float, de: Vector3, but: Cible, reste: int, deja: Dictionary, point := Vector3.INF) -> void:
+	if but == null or not is_instance_valid(but):
+		if point != Vector3.INF:
+			magie.faisceau(de, point, 0.06, f.couleur, 0.2, 3.5)
+			eclat(f, point, 1.8 * float(f.zone), deg)
+		return
+	var p := but.point_proche(de) if but is Boss else but.milieu()
+	magie.faisceau(de, p, 0.09, f.couleur, 0.24, 4.0)
+	Vfx.gerbe(sorts, p, "etincelles", 10, 0.5, f.couleur)
+	Bruits.jouer(heros, "cristal", p, 0.9 + 0.12 * (9 - reste), 6.0)
+	_un_coup(but, f, deg, (p - de).normalized() * 3.0 + Vector3.UP, p)
+	if reste % 3 == 0:
+		eclat(f, p, 1.7 * float(f.zone), deg * 0.35, 3.0)
+	if reste <= 1:
+		return
+	deja[but.get_instance_id()] = true
+	_dans(0.12, func() -> void:
+		var suite := sorts._plus_proche(p, 11.0 * float(f.zone), deja)
+		if suite == null:
+			deja.clear()
+			suite = sorts._plus_proche(p, 11.0 * float(f.zone), {})
+		if suite:
+			_rebond(f, deg * 0.94, p, suite, reste - 1, deja))
+
+
+func _art_cage(f: Dictionary, deg: float, point: Vector3) -> void:
+	var o := _ou(point, 22.0)
+	var R := 3.9 * float(f.zone)
+	_dans(0.42, func() -> void:
+		var c := Delires.chose(self, o, 2.7)
+		var mat := Vfx.mat_lumiere(f.couleur, 0.85)
+		var barres: Array[MeshInstance3D] = []
+		for i in 14:
+			var a := i * TAU / 14.0
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.02
+			cy.bottom_radius = 0.13
+			cy.height = 3.8
+			cy.radial_segments = 6
+			barres.append(Delires.piece(c, cy, mat, Vector3(cos(a) * R, -2.2, sin(a) * R), Vector3(sin(a) * -0.28, 0, cos(a) * 0.28)))
+			c.create_tween().tween_property(barres[i], "position:y", 1.7, 0.14 + 0.012 * i).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		Bruits.jouer(heros, "metal", o, 0.6, 8.0)
+		heros.secouer(0.4)
+		magie.cercle_runes(o, R, f.couleur, 2.6)
+		for e in sorts.dans_sphere(o + Vector3.UP, R):
+			if e is Cible and not (e as Cible).mort:
+				_un_coup(e, f, deg * 0.3, Vector3.UP * 2.0, (e as Cible).point_proche(o))
+		c.vivre = func(_x: Delires.Chose, _dt: float, _t2: float) -> void:
+			if Engine.get_physics_frames() % 10 == 0:
+				for e in sorts.dans_sphere(o + Vector3.UP, R + 0.4):
+					if e is Cible and not (e as Cible).mort:
+						etourdir(e, 0.35)
+						(e as Cible).attirer((o - (e as Node3D).global_position).slide(Vector3.UP) * 0.8)
+		c.fin = func(x: Delires.Chose) -> void:
+			Bruits.jouer(heros, "boum", o, 1.4, 3.0)
+			for b in barres:
+				b.create_tween().tween_property(b, "position", Vector3(0, 0.6, 0), 0.1)
+			_dans(0.1, func() -> void: eclat(f, o, R * 1.1, deg * 0.55, 9.0))
+			get_tree().create_timer(0.16).timeout.connect(x.queue_free))
+
+
+func _art_plongeon(f: Dictionary, deg: float, point: Vector3) -> void:
+	var o := _ou(point, 15.0)
+	var R := 5.0 * float(f.zone)
+	magie.cercle_runes(o, R, f.couleur, 0.9)
+	if combat:
+		combat._invuln = maxf(combat._invuln, 1.0)
+		heros.velocity = Vector3.UP * 15.0
+		heros.au_sol = false
+	Bruits.jouer(heros, "saut", heros.global_position, 0.6, 6.0)
+	_dans(0.5, func() -> void:
+		if combat:
+			var de := heros.global_position
+			var vers := o - (o - de).slide(Vector3.UP).normalized() * 1.2
+			heros.global_position = Vector3(de.x, o.y, de.z)
+			_filer(vers)
+		magie.faisceau(o + Vector3.UP * 12.0, o, 0.5, f.couleur, 0.3, 3.0)
+		Bruits.jouer(heros, "boum", o, 1.0, 7.0)
+		heros.secouer(0.8)
+		Distorsion.choc(sorts, o, R, 0.8)
+		Vfx.gerbe(sorts, o + Vector3.UP * 0.3, "poussiere", 46, 2.0)
+		Danger.piques(sorts, o, R * 0.9, (f.couleur as Color).lerp(Color(0.42, 0.36, 0.3), 0.6), 12, 1.6, 0.7)
+		if combat:
+			combat.arene.hitstop(0.09)
+		for i in 1 + int(f.nombre):
+			_dans(0.22 * i, func() -> void: eclat(f, o, R * (1.0 + 0.25 * i), deg * (0.95 if i == 0 else 0.35), 12.0)))
 
 
 # ================================================================ ce qui part de l'arme

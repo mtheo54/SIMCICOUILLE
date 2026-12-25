@@ -261,14 +261,14 @@ func _sorts(p: Vector3, de: float, a: float) -> void:
 	m.magie.cercle_runes(sol, 1.5, Color.WHITE, 0.5)
 	Distorsion.choc(m.magie, p, 2.0, 0.3)
 	var i := 0
-	for x in Runes.RECETTES:
+	for x in Runes.toutes():
 		var r := Runes.compiler(Runes.grille_de(x.nom))
 		m.magie.lancer(r, cam.global_position + Vector3(0, -0.6, -2.0), sol, null)
 		m.magie.impact(p, r, 1.0)
 		await _image()
 		await _image()
 		i += 1
-		voile.avance = lerpf(de, a, float(i) / Runes.RECETTES.size() * 0.7)
+		voile.avance = lerpf(de, a, float(i) / Runes.toutes().size() * 0.7)
 	for k in 10:
 		await m.get_tree().create_timer(0.2).timeout
 		voile.avance = lerpf(de, a, 0.7 + 0.03 * k)

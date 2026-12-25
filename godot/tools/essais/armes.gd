@@ -11,6 +11,7 @@ func _duo(a, b, n := 1):
 func scenario():
 	Monstre.aveugle = true
 	if OS.get_environment("PART") == "coups": await _coups()
+	elif OS.get_environment("PART") == "rares": await _rares()
 	else: await _regles()
 
 
@@ -91,4 +92,33 @@ func _coups():
 				if is_instance_valid(x) and x.pv >= pv: rate.append(a + "/" + co)
 				if is_instance_valid(x): x.queue_free()
 				await att(0.5)
-		v("%s : ses coups et ses sept techniques portent %s" % [f, rate], rate.is_empty())
+		v("%s : ses coups et ses techniques portent %s" % [f, rate], rate.is_empty())
+
+
+# les seize armes trouvées : reconnues, utilisables par toutes les classes, dégâts comparés aux anciennes techniques (PLUS=numéro de départ, IMAGES=1)
+func _rares():
+	c.mana_illimitee = true; c.sans_repos = true; c.invincible = true; m.menaces.actif = false
+	var noms = Armes.RELIQUES.map(func(x): return x.nom); var a0 = int(OS.get_environment("PLUS"))
+	var l = []
+	if OS.has_environment("TEMOIN"):
+		for a in ["croissant", "tourbillon", "salve", "percee", "seisme", "titan", "vague"]: l.append({"nom": a, "g": {Armes.CENTRE: "acier", Vector2i(0, -1): a, Vector2i(1, 0): "allonge", Vector2i(-1, 0): "allonge"}})
+	else:
+		for x in Armes.RELIQUES.slice(a0, a0 + 4): l.append({"nom": x.nom, "g": Armes.grille_relique(x), "r": x})
+	var fam = Armes.FAMILLES.keys()
+	for i in l.size():
+		var x = l[i]; var f = fam[(a0 + i) % fam.size()]
+		_duo(f, "medecin" if f != "medecin" else "pilote", 8); c.armes_de(f)[0] = x.g; c.recompiler(); c.choisir(0)
+		if x.has("r"):
+			v("%s : reconnue (%s)" % [x.nom, f], c.arme().nom == x.nom and c.arme().relique == x.nom and noms.count(x.nom) == 1)
+			c.maitrise.trouvailles["arme:" + x.nom] = true; c.niveaux_spe = [1, 1]; c.calculer_stats(); v("%s : utilisable dès qu'on la trouve" % x.nom, c.manque_arme(c.arme()) == "")
+			c.niveaux_spe = [8, 8]; c.calculer_stats()
+		place(); h.global_position += Vector3(0, 0, 130); h.global_position.y = m.gen.hauteur(h.global_position.x, h.global_position.z) + 0.3; h.yaw_cam = 0.0; h.pitch_cam = -0.14; await att(0.7)
+		var av = -h.cam.global_basis.z; av.y = 0; av = av.normalized(); var tot = [0.0]; var tas = []
+		for k in 4:
+			var g = m.menaces.apparaitre("gobelin", h.global_position + av * ((6.0 if x.g[Vector2i(0, -1)] != "tourbillon" else 2.0) + (k % 2)) + av.cross(Vector3.UP) * (k - 1.5) * 1.3, 5); g.pv_max = 100000.0; g.pv = g.pv_max; g.touche.connect(func(_c, d): tot[0] += d); g.set_meta("sanctuaire", true); tas.append(g)
+		await att(0.4); h._art = ""; c._coup_t = 0.0; c.vise_force = tas[1].global_position + Vector3.UP * 0.7; c.technique()
+		for k in 9:
+			await att(0.45)
+			if OS.has_environment("IMAGES") and k < 6: await photo("rare_%02d_%d" % [a0 + i, k])
+		print("  %s : %.1f fois la force d'un coup" % [x.nom, tot[0] / float(c.arme().degats) / c._mult_arme() if c.has_method("_mult_arme") else tot[0] / float(c.arme().degats)])
+		v(str(x.nom) + " blesse", tot[0] > 20.0)

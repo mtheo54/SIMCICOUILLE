@@ -367,6 +367,11 @@ static func coins(toile: CanvasItem, r: Rect2) -> void:
 		toile.draw_polyline(PackedVector2Array([p + Vector2(l * c[1], 0), p, p + Vector2(0, l * c[2])]), Color(1, 0.85, 0.4), 3.0)
 
 
+## Les recettes, et les formules oubliées déjà retrouvées
+func _recettes() -> Array:
+	return Runes.RECETTES + (Runes.OUBLIES.filter(func(x: Dictionary) -> bool: return joueur.maitrise.trouvailles.has("page:" + String(x.nom))) if monde else [])
+
+
 ## Un sort de parchemin pas encore trouvé reste un mystère
 func _cache(nom: String) -> bool:
 	if not monde or joueur.maitrise.tout_debloque:
@@ -530,7 +535,8 @@ func _fiche(vp: Vector2) -> void:
 		_texte(Vector2(x, y), ", ".join(rep.slice(2)), 14, rouge, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 36)
 	y += 22
 	# recettes toutes prêtes : toujours en entier au bas de la fiche, c'est la description qui se serre
-	var haut_recettes := ceili(Runes.RECETTES.size() / 2.0) * PAS_RECETTE + 18.0
+	var recettes := _recettes()
+	var haut_recettes := ceili(recettes.size() / 2.0) * PAS_RECETTE + 18.0
 	var y_recettes := r.end.y - haut_recettes
 	var courts: Array[String] = []         # « Ampleur ×2 »… : sur une seule ligne
 	var longs: Array[String] = []
@@ -550,8 +556,8 @@ func _fiche(vp: Vector2) -> void:
 	y += 10
 	_zones_recettes.clear()
 	var col_w := (r.size.x - 36) * 0.5
-	for i in Runes.RECETTES.size():
-		var rr: Dictionary = Runes.RECETTES[i]
+	for i in recettes.size():
+		var rr: Dictionary = recettes[i]
 		var cell := Rect2(x + (i % 2) * col_w, y + int(i / 2) * PAS_RECETTE, col_w - 6, PAS_RECETTE - 1)
 		if cell.end.y > r.end.y - 6:
 			break

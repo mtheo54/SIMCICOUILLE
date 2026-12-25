@@ -689,6 +689,11 @@ func _physics_process(dt: float) -> void:
 		return
 	_t += dt
 	_t_chiffre -= dt
+	if _suspendu(dt):
+		_armer = 0.0
+		if _en_numero:
+			_arreter_numero()
+		return
 	_cri = maxf(_cri - dt, 0.0)
 	_n_repos -= dt * rythme
 	_esquive_t -= dt

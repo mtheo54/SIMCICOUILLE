@@ -67,7 +67,8 @@ func _ready() -> void:
 		["BANC D'ESSAI", "banc", Color(0.42, 0.5, 0.62), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 214, 160],
 		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 806, 646, 214, 160],
 		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 1034, 646, 214, 160],
-		["PROGRESSION", "acces", Color(0.98, 0.7, 0.1), "Ce que tu as déjà accompli, et ce qu'il te reste à faire", _voir_progres, 46, 646, 518, 160],
+		["PROGRESSION", "acces", Color(0.98, 0.7, 0.1), "Ce que tu as déjà accompli, et ce qu'il te reste à faire", _voir_progres, 46, 646, 252, 160],
+		["GRAND LIVRE", "quetes", Color(0.78, 0.2, 0.16), "Toutes les formules, les armes trouvées, et ce que fait chaque rune", _ouvrir_livre, 312, 646, 252, 160],
 		["DÉVELOPPEUR", "banc", Color(0.95, 0.2, 0.15), "Voler, aller partout, faire apparaître des créatures", _ouvrir_dev, 1262, 646, 232, 160] if Partie.dev else
 		["EN LIGNE", "amis", Color(0.1, 0.62, 0.95), "Jouer à plusieurs : ouvrir ton monde à tes amis, ou rejoindre le leur", _voir_ligne, 1262, 646, 232, 160],
 	]:
@@ -78,6 +79,7 @@ func _ready() -> void:
 		_toile.add_child(t)
 		_tuiles.append(t)
 	_tuiles[10].venue = Vector2(-700, 0)
+	_tuiles[11].venue = Vector2(-700, 0)
 	_tuiles[0].image = _photo.get_texture()
 	_reglages = EcranReglages.new()
 	_reglages.visible = false
@@ -241,7 +243,7 @@ func _input(e: InputEvent) -> void:
 	if echap or start or rond:
 		if monde and monde.dev and monde.dev.ecran.visible:
 			return                     # le panneau du développeur se ferme lui-même
-		if monde and (monde.forge.visible or monde.fiche.visible or monde.journal.visible):
+		if monde and (monde.forge.visible or monde.fiche.visible or monde.journal.visible or monde.grimoire.visible):
 			return                     # Échap ferme d'abord la Forge ou la fiche
 		if _reglages._choisie and is_instance_valid(_reglages._choisie) and _reglages._choisie._ecoute:
 			return                     # Échap annule d'abord la touche qu'on redéfinit
@@ -287,6 +289,12 @@ func _ouvrir_journal() -> void:
 	fermer()
 	if monde and not monde.libre:
 		monde.journal.ouvrir(monde.quetes.pres_du_tableau())
+
+
+func _ouvrir_livre() -> void:
+	fermer()
+	if monde and not monde.libre:
+		monde.grimoire.ouvrir()
 
 
 func _ouvrir_carte() -> void:

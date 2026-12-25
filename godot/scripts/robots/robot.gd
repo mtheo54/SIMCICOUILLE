@@ -257,6 +257,10 @@ func _physics_process(dt: float) -> void:
 		return
 	_t += dt
 	_t_chiffre -= dt
+	if _suspendu(dt):
+		if action != "":
+			_finir(0.4)
+		return
 	_cri = maxf(_cri - dt, 0.0)
 	_coup = maxf(_coup - dt, 0.0)
 	_etourdi = maxf(_etourdi - dt, 0.0)

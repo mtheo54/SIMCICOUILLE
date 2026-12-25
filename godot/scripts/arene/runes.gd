@@ -93,11 +93,36 @@ const RECETTES := [
 	{"nom": "Clair de lune", "chemin": [[Vector2i(1, -2), "lune"], [Vector2i(1, -1), "lumiere"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "puissance"], [Vector2i(2, -1), "puissance"], [Vector2i(0, 1), "ampleur"], [Vector2i(1, 1), "ampleur"], [Vector2i(2, 0), "duree"], [Vector2i(-1, 1), "echo"]]},
 ]
 
+## Les formules oubliées (Delires) : leurs pages se trouvent dans les mines et dans la nature ; en les composant soi-même, on les découvre aussi.
+const OUBLIES := [
+	{"nom": "Avalanche", "desc": "Une boule de neige roule, grossit et ramasse tout sur son passage.", "chemin": [[Vector2i(1, -2), "glace"], [Vector2i(1, -1), "terre"], [Vector2i(1, 0), "projectile"], [Vector2i(0, 0), "ampleur"], [Vector2i(2, -1), "duree"]]},
+	{"nom": "Geysers", "desc": "L'eau bouillante jaillit sous les pieds de tes ennemis et les envoie en l'air.", "chemin": [[Vector2i(1, -2), "feu"], [Vector2i(1, -1), "glace"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "multi"], [Vector2i(2, -1), "ampleur"]]},
+	{"nom": "Bulles", "desc": "Elles cherchent les créatures, les enferment, les soulèvent, puis éclatent.", "chemin": [[Vector2i(1, -2), "vent"], [Vector2i(1, -1), "arcane"], [Vector2i(1, 0), "orbes"], [Vector2i(0, 0), "multi"], [Vector2i(2, -1), "duree"]]},
+	{"nom": "Poing de géant", "desc": "Un poing de pierre grand comme une charrette frappe deux fois.", "chemin": [[Vector2i(1, -2), "arcane"], [Vector2i(1, -1), "terre"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "puissance"], [Vector2i(2, -1), "ampleur"]]},
+	{"nom": "Meute", "desc": "Une meute de loups d'ombre chasse pour toi. Leurs morsures te soignent.", "chemin": [[Vector2i(1, -2), "sang"], [Vector2i(1, -1), "arcane"], [Vector2i(1, 0), "orbes"], [Vector2i(0, 0), "multi"], [Vector2i(2, -1), "duree"]]},
+	{"nom": "Aimant géant", "desc": "Il attire tout ce qui traîne, puis la foudre tombe dans le tas.", "chemin": [[Vector2i(1, -2), "foudre"], [Vector2i(1, -1), "terre"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "gravite"], [Vector2i(2, -1), "ampleur"], [Vector2i(0, 1), "puissance"]]},
+	{"nom": "Boule à facettes", "desc": "Tout le monde danse. Personne ne se bat.", "chemin": [[Vector2i(1, -2), "lumiere"], [Vector2i(1, -1), "arcane"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "duree"], [Vector2i(2, -1), "ampleur"], [Vector2i(0, 1), "duree"]]},
+	{"nom": "Feu d'artifice", "desc": "Des fusées montent, sifflent et éclatent au-dessus de la mêlée.", "chemin": [[Vector2i(1, -2), "feu"], [Vector2i(1, -1), "foudre"], [Vector2i(1, 0), "pluie"], [Vector2i(0, 0), "multi"], [Vector2i(2, -1), "multi"], [Vector2i(0, 1), "puissance"]]},
+	{"nom": "Golem", "desc": "Des pierres se lèvent et se battent à tes côtés.", "chemin": [[Vector2i(1, -2), "terre"], [Vector2i(1, -1), "lumiere"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "duree"], [Vector2i(2, -1), "puissance"], [Vector2i(0, 1), "ampleur"]]},
+	{"nom": "Phénix", "desc": "Il tourne autour de toi, pique sur tes ennemis, te soigne, et te relève une fois si tu tombes.", "chemin": [[Vector2i(1, -2), "feu"], [Vector2i(1, -1), "arcane"], [Vector2i(1, 0), "orbes"], [Vector2i(0, 0), "duree"], [Vector2i(2, -1), "puissance"], [Vector2i(0, 1), "vitesse"]]},
+	{"nom": "Chute vers le ciel", "desc": "La pesanteur se retourne. Puis elle revient d'un coup.", "chemin": [[Vector2i(1, -2), "vide"], [Vector2i(1, -1), "vent"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "ampleur"], [Vector2i(2, -1), "puissance"], [Vector2i(0, 1), "duree"]]},
+	{"nom": "Arrêt du temps", "desc": "Une bulle où plus rien ne bouge. Les coups que tu y donnes tombent tous à la fin.", "chemin": [[Vector2i(1, -2), "vide"], [Vector2i(1, -1), "glace"], [Vector2i(1, 0), "cercle"], [Vector2i(0, 0), "duree"], [Vector2i(2, -1), "ampleur"], [Vector2i(0, 1), "puissance"], [Vector2i(1, 1), "duree"]]},
+]
+
 ## Les 6 emplacements de départ (touches 1 à 6)
 const PARCHEMINS := ["Éclipse éternelle", "Ouragan primordial", "Cœur de singularité", "Jugement dernier", "Fusion nucléaire"]
 ## Parchemin de rang Légende laissé par Monsieur Lune : aucun sanctuaire ne le garde
 const PARCHEMIN_LUNE := "Clair de lune"
 const DEPART := ["Boule de feu", "Éclat de givre", "Étincelle", "Rafale", "Missile arcanique", "Pulsion du vide"]
+
+
+## Toutes les recettes, formules oubliées comprises
+static func toutes() -> Array:
+	return RECETTES + OUBLIES
+
+
+static func est_oubliee(nom: String) -> bool:
+	return OUBLIES.any(func(x: Dictionary) -> bool: return x.nom == nom)
 
 
 static func type_de(id: String) -> String:
@@ -211,7 +236,7 @@ static func ordre(grille: Dictionary) -> Array:
 
 
 static func grille_de(recette_nom: String) -> Dictionary:
-	for r in RECETTES:
+	for r in toutes():
 		if r.nom == recette_nom:
 			var g := {}
 			for p in r.chemin:
@@ -258,7 +283,7 @@ static func compiler(grille: Dictionary) -> Dictionary:
 	if runes.size() == 1:
 		r.nom = Maitrise.BASES.get(elements[0], r.nom)
 	# une grille identique à une recette connue garde le nom de la recette
-	for rc in RECETTES:
+	for rc in toutes():
 		if rc.chemin.size() == grille.size():
 			var pareil := true
 			for pc in rc.chemin:
@@ -285,6 +310,20 @@ static func compiler(grille: Dictionary) -> Dictionary:
 static func rayon_apercu(r: Dictionary) -> float:
 	var z: float = r.zone
 	match String(r.combo):
+		"Chute vers le ciel":
+			return 5.5 * z
+		"Boule à facettes":
+			return 7.0 * z
+		"Poing de géant":
+			return 3.6 * z
+		"Aimant géant":
+			return 9.0 * z
+		"Arrêt du temps":
+			return 6.0 * z
+		"Golem":
+			return 2.6
+		"Geysers", "Avalanche", "Phénix", "Meute", "Bulles":
+			return 0.0
 		"Éclipse":
 			return 8.0 * z
 		"Tornade glacée", "Tornade de feu", "Tornade":
@@ -324,6 +363,12 @@ static func _combo(el: Array, forme: String, m: Dictionary) -> String:
 		return "Faille"
 	if forme == "bouclier":
 		return "Bouclier de " + ELEMENTS[el[0]].nom.to_lower()
+	# les formules oubliées : deux éléments, dans une forme précise
+	for x in [["glace", "terre", "projectile", "Avalanche"], ["feu", "glace", "cercle", "Geysers"], ["vent", "arcane", "orbes", "Bulles"], ["arcane", "terre", "cercle", "Poing de géant"],
+			["sang", "arcane", "orbes", "Meute"], ["foudre", "terre", "cercle", "Aimant géant"], ["lumiere", "arcane", "cercle", "Boule à facettes"], ["feu", "foudre", "pluie", "Feu d'artifice"],
+			["terre", "lumiere", "cercle", "Golem"], ["feu", "arcane", "orbes", "Phénix"], ["vide", "vent", "cercle", "Chute vers le ciel"], ["vide", "glace", "cercle", "Arrêt du temps"]]:
+		if forme == x[2] and el.size() == 2 and _a(el, x[0], x[1]):
+			return x[3]
 	if _a(el, "feu", "lumiere") and forme == "cercle" and m.puissance >= 3:
 		return "Fusion nucléaire"
 	if _a(el, "lune", "lumiere"):

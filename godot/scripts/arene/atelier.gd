@@ -307,7 +307,9 @@ func _places_dessin(vp: Vector2) -> void:
 
 ## Un cœur secret n'apparaît que chez celui qui l'a gagné
 func _connu(id: String) -> bool:
-	return id != "soleil" or joueur.boss_vaincus.has("soleil")
+	if id == "soleil":
+		return joueur.boss_vaincus.has("soleil")
+	return joueur.maitrise.tout_debloque or Armes.RELIQUES.any(func(x: Dictionary) -> bool: return (x.coeur == id or x.art == id) and joueur.maitrise.trouvailles.has("arme:" + String(x.nom)))
 
 
 func _palette_armes(vp: Vector2) -> void:

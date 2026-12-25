@@ -132,7 +132,7 @@ func _process(dt: float) -> void:
 		if b != _biome and not monde.en_bas:
 			_biome = b
 			_biome_t = 3.5
-	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible and not monde.carnet.visible and not monde.dialogue.visible
+	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible and not monde.carnet.visible and not monde.grimoire.visible and not monde.dialogue.visible
 	_annonce_t = maxf(_annonce_t - dt, 0.0)
 	queue_redraw()
 

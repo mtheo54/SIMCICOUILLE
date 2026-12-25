@@ -244,6 +244,15 @@ func geler(t: float) -> void:
 	_gel = maxf(_gel, t * 0.18)
 
 
+## Trop lourd pour s'envoler, trop fier pour danser : il perd juste un instant
+func envoler(t: float, _h := 2.6) -> void:
+	geler(t)
+
+
+func danser(t: float) -> void:
+	geler(t)
+
+
 func _rayon() -> float:
 	return fiche.taille[0]
 

@@ -106,6 +106,7 @@ var quetes: Quetes
 var repaires: Repaires
 var rails: Array = []                  # [a, b] : barres à glisser en skate
 var journal: Journal
+var grimoire: Grimoire
 var dialogue: Dialogue
 var habitants: Habitants
 var missions: Missions
@@ -335,6 +336,9 @@ func _combat() -> void:
 	journal = Journal.new()
 	journal.monde = self
 	cl2.add_child(journal)
+	grimoire = Grimoire.new()
+	grimoire.monde = self
+	cl2.add_child(grimoire)
 	carnet = Carnet.new()
 	carnet.monde = self
 	cl2.add_child(carnet)
@@ -1556,7 +1560,7 @@ func ouvrir_carte(oui: bool) -> void:
 
 
 func ecran_ouvert() -> bool:
-	for x in [menu, forge, fiche, journal, dialogue]:
+	for x in [menu, forge, fiche, journal, dialogue, grimoire]:
 		if x and x.visible:
 			return true
 	return false
@@ -1590,6 +1594,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif not libre and Touches.appui(e, "forge"):
 		combat.relacher()
 		forge.ouvrir()
+	elif not libre and Touches.appui(e, "livre"):
+		combat.relacher()
+		grimoire.ouvrir()
 	elif not libre and Touches.appui(e, "journal"):
 		combat.relacher()
 		journal.ouvrir(quetes.pres_du_tableau())

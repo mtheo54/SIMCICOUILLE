@@ -47,6 +47,7 @@ var sorts := {}               # nom -> {"niv": int, "xp": float}
 const NIVEAU_RANG := [0, 1, 2, 4, 6, 9, 12, 16, 20]
 var niveau_heros := -1
 var parchemins := {}
+var trouvailles := {}                  # « page:nom » des formules oubliées, « arme:nom » des armes trouvées
 var lune := false                      # la rune Lune a été donnée (Tournee) ; l'arène l'ignore
 var tout_debloque := false    # essai : tout est permis (touche N)
 
@@ -108,7 +109,7 @@ func manque(r: Dictionary) -> Array:
 			return [["Parchemin de rang %s" % nom_rang(rang), 0, 0]]
 		if niveau_heros < int(NIVEAU_RANG[rang]):
 			res.append(["Héros", NIVEAU_RANG[rang], niveau_heros])
-	if rang <= 1:
+	if rang <= 1 or trouvailles.has("page:" + String(r.nom)):      # une page trouvée dispense de la maîtrise des bases
 		return res
 	for e in r.elements:
 		var base: String = BASES.get(String(e), "")
