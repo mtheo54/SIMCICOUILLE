@@ -275,11 +275,26 @@ func _choisir_en_bas() -> void:
 		if not (x.ou as String).begins_with("ville"):
 			continue
 		for essai in 80:
-			var p := e.to_global(places[rng.randi() % places.size()][0])
+			var p := e.to_global(_sur_trottoir(places[rng.randi() % places.size()][0]))
 			if p.distance_to(e.cab_depart.global_position) > 160.0 and pris.all(func(q: Vector3) -> bool: return q.distance_to(p) > 220.0) and p.distance_to(e.rondes.repaires.colosse) > 80.0 and p.distance_to(e.rondes.repaires.dragon) > 100.0:
 				pris.append(p)
 				plantees[x.nom] = [p, null, false]
 				break
+
+
+## Jamais au milieu d'une rue (les voitures s'y arrêteraient) : sur le trottoir de l'avenue la plus proche, loin des carrefours
+static func _sur_trottoir(p: Vector3) -> Vector3:
+	var v := Plan.ville(p.x, p.z)
+	if v < 0:
+		return p
+	var l := Plan.local(v, p.x, p.z)
+	var av: Array = Plan.VILLES[v][3]
+	var a: Array = av[0]
+	for x: Array in av:
+		if absf(float(x[0]) - l.x) < absf(float(a[0]) - l.x):
+			a = x
+	var k := clampf(floorf(-l.y / Plan.RANG), 0.0, Plan.rangs(v) - 1.0)
+	return Plan.en(v, float(a[0]) + (1.0 if l.x >= float(a[0]) else -1.0) * (float(a[1]) * 0.5 - float(a[2]) * 0.5), -(k + 0.5) * Plan.RANG, Plan.BORD)
 
 
 func _en_bas(nom: String) -> bool:

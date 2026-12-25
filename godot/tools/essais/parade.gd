@@ -1,7 +1,7 @@
 extends "base.gd"
 # chaque créature s'annonce avant de frapper, et chaque coup annoncé se pare. PART=haut|bas|regles ; SUR/MOI pour partager le travail
 var bon := 0; var faux := 0
-const ROBOTS = ["guetteur", "limier", "milicien", "tisseuse"]
+const ROBOTS = ["guetteur", "limier", "milicien", "tisseuse", "boulet", "echassier"]
 func v(t, x):
 	if x: bon += 1; print("OK   ", t)
 	else: faux += 1; print("FAUX ", t)

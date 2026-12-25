@@ -18,7 +18,7 @@ T = {
     "rt_vrille": ("rt", {"PART": "vrille"}, 7, False), "rt_jetons": ("rt", {"PART": "jetons"}, 5, False), "rt_tour": ("rt", {"PART": "tour"}, 8, False), "pad": ("pad", {}, 23, False), "voies_libres": ("voies", {}, 3, False), "voies_croise": ("voies", {"PART": "croise"}, 2, False), "coups": ("coups", {}, 8, False), "forge": ("forge", {}, 11, False), "forge_dev": ("forge", {"DEV": "1"}, 11, False), "devacc": ("devacc", {}, 4, False), "dev_haut": ("dev", {"PART": "haut"}, 19, False), "dev_bas": ("dev", {"PART": "bas"}, 7, False), "vm": ("vm", {}, 1, False), "comp": ("comp", {}, 1, False),
     "tour": ("tour", {}, 1, False), "trous": ("trous", {}, 1, False), "suivi_a": ("suivi", {"PART": "a"}, 8, False), "suivi_b": ("suivi", {"PART": "b"}, 10, False),
     "figurants_haut": ("figurants", {"PART": "haut"}, 5, False), "figurants_bas": ("figurants", {"PART": "bas"}, 9, False),
-    "parade_regles": ("parade", {"PART": "regles"}, 12, False), "parade_bas": ("parade", {"PART": "bas"}, 8, False),
+    "parade_regles": ("parade", {"PART": "regles"}, 12, False), "parade_bas": ("parade", {"PART": "bas"}, 12, False),
     **{"parade_%d" % i: ("parade", {"PART": "haut", "SUR": "5", "MOI": str(i)}, 10, False) for i in range(5)},
     "gens_haut": ("gens", {"PARTIE": "haut"}, 19, False), "gens_chaque": ("gens", {"PARTIE": "chaque"}, 15, False), "gens_bas": ("gens", {"PARTIE": "bas"}, 13, False),
     "talents_a": ("talents", {"CLASSES": "magicien,scientifique,ingenieur"}, 3, False), "talents_b": ("talents", {"CLASSES": "batisseur,combattant,pilote"}, 3, False), "talents_c": ("talents", {"CLASSES": "medecin,hors_la_loi,policier"}, 3, False),

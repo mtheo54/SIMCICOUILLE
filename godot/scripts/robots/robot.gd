@@ -1,7 +1,7 @@
 class_name Robot
 extends Monstre
 ## Les robots de la ville du dessous : guetteur (drone), limier (quadrupède), milicien (bipède à canon), tisseuse (araignée de
-## chantier). Ils partagent les points de vie, le butin et la visée des monstres, mais ni leur corps ni leur façon de bouger.
+## chantier), boulet (une roue qui charge), échassier (veilleur sur trois longues pattes). Ils partagent les points de vie, le butin et la visée des monstres, mais ni leur corps ni leur façon de bouger.
 
 ## pv, vitesse, dégâts, rayon, xp, hauteur
 const MODELES := {
@@ -9,6 +9,8 @@ const MODELES := {
 	"limier": [70.0, 8.6, 10.0, 0.5, 10.0, 1.2],
 	"milicien": [135.0, 3.6, 13.0, 0.5, 17.0, 2.4],
 	"tisseuse": [210.0, 3.8, 16.0, 0.95, 26.0, 1.9],
+	"boulet": [88.0, 7.0, 14.0, 0.62, 13.0, 1.4],
+	"echassier": [175.0, 3.4, 17.0, 0.6, 28.0, 3.7],
 }
 const PLASMA := Color(0.55, 0.3, 1.0)
 const ALERTE := Color(1.0, 0.12, 0.05)
@@ -80,6 +82,13 @@ func _monter() -> void:
 			for x in [-1.0, 1.0]:
 				var n := "g" if x < 0 else "d"
 				corps.patte("cuisse_" + n, "tibia_" + n, Vector3(x * 0.21, -0.04, 0), Vector3(x * 0.24, 0.1, 0), 0.54, 0.52, Vector3(x * 0.12, 0, 1), 0 if x < 0 else 1, "pied_" + n)
+		"echassier":
+			for k in 3:
+				var a := deg_to_rad(-90.0 + 60.0 + k * 120.0)
+				var d := Vector3(cos(a), 0, -sin(a))        # Blender (x, y) devient (x, -z)
+				var p := corps.patte("cuisse_%d" % k, "tibia_%d" % k, d * 0.5 + Vector3(0, 0.02, 0), d * 1.35, 1.5, 1.88, d, k)
+				p.pole = d * 0.8 + Vector3.UP * 0.6
+			corps.portee_rayon = 3.0
 		"tisseuse":
 			for i in 3:
 				var z: float = [0.34, -0.02, -0.36][i]
@@ -183,8 +192,8 @@ func _detruire() -> void:
 func projeter(impulsion: Vector3) -> void:
 	var p := impulsion
 	p.y = 0.0
-	_recul += p * float({"guetteur": 0.8, "limier": 0.6, "milicien": 0.4, "tisseuse": 0.2}[espece])
-	if impulsion.length() > 8.0 and action in ["vise", "bond_prep"]:
+	_recul += p * float({"guetteur": 0.8, "limier": 0.6, "milicien": 0.4, "tisseuse": 0.2, "boulet": 0.55, "echassier": 0.15}[espece])
+	if impulsion.length() > 8.0 and action in ["vise", "bond_prep", "elan"]:
 		_finir(0.8)                            # un gros coup casse sa visée
 	_etourdi = maxf(_etourdi, minf(impulsion.length() * 0.02, 0.35))
 
@@ -231,6 +240,9 @@ func _agir(a: String) -> void:
 		["limier", "bond_prep"]:
 			_annonce = Alerte.prevenir(self, 0.5, {"longueur": 9.5, "large": 1.3, "avance": 12.0, "reste": 0.7, "sens": func() -> Vector3: return joueur.global_position - global_position if joueur else Vector3.FORWARD,
 				"tient": func() -> bool: return action in ["bond_prep", "bond"]})
+		["boulet", "elan"]:
+			_annonce = Alerte.prevenir(self, 0.75, {"longueur": 14.0, "large": 1.3, "avance": 15.0, "reste": 0.95, "sens": func() -> Vector3: return _dir,
+				"tient": func() -> bool: return action in ["elan", "roule"]})
 		["milicien", "coup"]:
 			Alerte.prevenir(self, 0.55, {"rayon": 3.4, "tient": tient, "reste": 0.2})
 		["milicien", "vise"]:
@@ -561,6 +573,99 @@ func _tisseuse(_dt: float, vers: Vector3, dist: float, _e: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 
+## Il tourne autour de sa proie, s'arrête, fait siffler sa roue sur place, puis fonce tout droit. Un mur, et il reste sonné.
+func _boulet(dt: float, vers: Vector3, dist: float, _e: Vector3) -> Vector3:
+	match action:
+		"":
+			if _attente <= 0.0 and dist < 12.0 and _vu and is_on_floor():
+				_dir = vers
+				_agir("elan")
+				Bruits.jouer(self, "charge", milieu(), 1.5)
+				return Vector3.ZERO
+			if dist < 6.0:
+				return (vers.cross(Vector3.UP) * (1.0 if get_instance_id() % 2 else -1.0) - vers * 0.4) * _vitesse * 0.8
+			return (vers + vers.cross(Vector3.UP) * sin(_t * 1.3) * 0.6) * _vitesse
+		"elan":
+			if _at < 0.4:                      # il vise encore un peu, puis sa route est tracée
+				_dir = _dir.slerp(vers, 1.0 - exp(-dt * 9.0)).normalized()
+			_lampe.light_energy = 0.4 + _at * 2.5
+			if fmod(_at, 0.1) < dt:
+				Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.1 - _dir * 0.5, "etincelles", 6, 0.6)
+			if _at > 0.75:
+				_agir("roule")
+				_allure = _dir * 15.0
+				Bruits.jouer(self, "dash", milieu(), 0.7)
+		"roule":
+			if _heurter(1.2, 1.35, 9.0):
+				Bruits.jouer(self, "metal", milieu(), 0.6)
+			if fmod(_at, 0.12) < dt:
+				Vfx.gerbe(get_parent(), global_position + Vector3.UP * 0.1, "etincelles", 4, 0.4)
+			if is_on_wall() and _at > 0.08 and get_wall_normal().dot(_dir) < -0.5:
+				Bruits.jouer(self, "choc", milieu(), 1.2)
+				Vfx.gerbe(get_parent(), milieu() + _dir * 0.6, "etincelles", 26, 1.0)
+				_lampe.light_energy = 0.35
+				_finir(1.6)
+				_etourdi = maxf(_etourdi, 1.5)
+				return Vector3.ZERO
+			if _at > 0.95:
+				_lampe.light_energy = 0.35
+				_finir(randf_range(1.4, 2.4))
+			_allure = _dir * 15.0
+			return _allure
+	return Vector3.ZERO
+
+
+## Il garde ses distances du haut de ses pattes : un long rayon tracé au sol, ou un coup de pied quand on vient dessous
+func _echassier(_dt: float, vers: Vector3, dist: float, _e: Vector3) -> Vector3:
+	match action:
+		"":
+			if _attente <= 0.0 and dist < 3.6:
+				_agir("coup")
+				_dir = joueur.global_position
+				Danger.zone(get_parent(), _dir, 2.0, 0.85, _degats, joueur, _plante)
+				Bruits.jouer(self, "servo", milieu(), 0.45)
+				return Vector3.ZERO
+			if _attente <= 0.0 and dist < 17.0 and _vu:
+				_agir("vise")
+				_ligne(vers, 1.0)
+				Bruits.jouer(self, "charge", milieu(), 0.75)
+				return Vector3.ZERO
+			if dist > 13.0 or not _vu:
+				return vers * _vitesse * (1.5 if dist > 20.0 else 1.0)
+			if dist < 7.0:
+				return -vers * _vitesse
+			return vers.cross(Vector3.UP) * _vitesse * 0.6 * (1.0 if fmod(_t, 9.0) < 4.5 else -1.0)
+		"coup":
+			if _at > 1.5:
+				_finir(randf_range(0.8, 1.6))
+		"vise":
+			_lampe.light_energy = 0.5 + _at * 2.0
+			# un deuxième trait suit le premier, là où l'on s'est réfugié
+			if _suite == 0 and _at > 0.7:
+				_suite = 1
+				_ligne(vers, 1.0)
+			if _at > 2.1:
+				_lampe.light_energy = 0.35
+				_finir(randf_range(1.8, 3.0))
+	return Vector3.ZERO
+
+
+func _ligne(vers: Vector3, delai: float) -> void:
+	var o := global_position + vers * 1.2
+	Danger.bande(get_parent(), o, vers, 18.0, 0.85, delai, _degats * 0.9, joueur, func(_p: Vector3) -> void:
+		if mort or not is_inside_tree():
+			return
+		var fin := Danger.au_sol(o + vers * 17.0)
+		Vfx.eclair(get_parent(), _bouche, Danger.au_sol(o) + Vector3.UP * 0.1, PLASMA, 0.1, 0.25)
+		for k in 5:
+			var p := Danger.au_sol(o + vers * (1.5 + k * 3.6))
+			Vfx.gerbe(get_parent(), p + Vector3.UP * 0.15, "magie", 9, 0.8, PLASMA)
+			Vfx.gerbe(get_parent(), p + Vector3.UP * 0.15, "etincelles", 8, 0.7)
+		Vfx.eclair(get_parent(), _bouche, fin, Color(0.85, 0.8, 1.0), 0.14, 0.28)
+		Vfx.flash(get_parent(), o + vers * 5.0 + Vector3.UP, PLASMA, 4.0, 10.0, 0.2)
+		Bruits.jouer(self, "laser", o + vers * 5.0, 0.45, 2.0))
+
+
 func _plante(p: Vector3) -> void:
 	Vfx.gerbe(get_parent(), p + Vector3.UP * 0.2, "poussiere", 14, 0.6)
 	Vfx.gerbe(get_parent(), p + Vector3.UP * 0.2, "etincelles", 22, 0.9)
@@ -659,7 +764,38 @@ func _animer(dt: float) -> void:
 					p.pos = (corps.global_transform * Vector3(p.repos.x * 0.6, 2.1, 1.6)).lerp(Danger.au_sol(_dir) + corps.global_basis.x * p.repos.x * 0.25, u * u)
 			corps.plier(h, b)
 			corps.placer("corps", Transform3D(b, h))
+		"boulet":
+			var av := loc.z if action != "elan" else 0.0
+			_tour_roue += av * dt / 0.74 + (26.0 * dt * minf(_at * 2.0, 1.0) if action == "elan" else 0.0)
+			_penche = _penche.lerp(Vector3(clampf(loc.z * 0.02, -0.1, 0.3) - (0.2 if action == "elan" else 0.0), 0, clampf(-loc.x * 0.05, -0.35, 0.35)), 1.0 - exp(-dt * 7.0))
+			var o := Vector3(0, 0.74 + (absf(sin(_t * 31.0)) * 0.03 if action == "elan" else 0.0), 0)
+			if _etourdi > 0.4:
+				_penche.z += sin(_t * 9.0) * 0.08
+			var b := Basis(Vector3(0, 0, 1), _penche.z)
+			corps.placer("roue", Transform3D(b * Basis(Vector3.RIGHT, _tour_roue), o))
+			corps.placer("corps", Transform3D(b * Basis.from_euler(Vector3(_penche.x + _regard.x * 0.6, _regard.y * 0.25, 0) + secoue), o))
+		"echassier":
+			corps.marcher(dt, v, 1.2, 0.5, 0.32, 0.0)
+			_penche = _penche.lerp(Vector3(loc.z * 0.02, 0, -loc.x * 0.02), 1.0 - exp(-dt * 5.0))
+			var h := Vector3(0, 2.65 + clampf(corps.hauteur_sol, -0.8, 0.8) * 0.8 + sin(_t * 1.7) * 0.05, 0)
+			var b := Basis.from_euler(_penche + secoue)
+			if action == "coup" and _at < 1.1:
+				# la patte la plus proche se lève haut, puis s'abat
+				var u := clampf((_at - 0.62) / 0.2, 0.0, 1.0)
+				var p := corps.pattes[0]
+				for q in corps.pattes:
+					if (corps.global_transform * q.repos).distance_to(_dir) < (corps.global_transform * p.repos).distance_to(_dir):
+						p = q
+				p.t = 1.0
+				p.pos = (corps.global_transform * (p.repos * 1.1 + Vector3.UP * 2.1 * minf(_at * 3.0, 1.0))).lerp(Danger.au_sol(_dir), u * u)
+			corps.plier(h, b)
+			corps.placer("corps", Transform3D(b, h))
+			var bt := b * Basis(Vector3.UP, _regard.y * 0.8) * Basis(Vector3.RIGHT, _regard.x + 0.1)
+			var ot := h + b * Vector3(0, -0.12, 0.34)
+			corps.placer("tete", Transform3D(bt, ot))
+			_bouche = corps.global_transform * (ot + bt * Vector3(0, -0.02, 0.5))
 
 
+var _tour_roue := 0.0
 var _main_g := Vector3(-0.4, -0.3, 0.2)
 var _main_d := Vector3(0.4, -0.3, 0.2)

@@ -72,7 +72,7 @@ func jouer(m: Node) -> void:
 	voile.mot = "LES CRÉATURES SE RÉVEILLENT"
 	cam.rotation = Vector3.ZERO
 	var p := cam.global_position + Vector3(0, -1.5, -LOIN)
-	for x in ["guetteur", "limier", "milicien", "tisseuse"]:
+	for x in Robot.MODELES:
 		await _montrer(e.rondes.apparaitre(x, p, 3))
 	for x in e.rondes.repaires:
 		await _montrer(e.rondes.appeler(x), 60.0)

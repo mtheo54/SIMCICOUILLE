@@ -7,17 +7,17 @@ const RETOUR := 240.0                    # avant qu'une patrouille revienne
 const RETOUR_BOSS := 600.0
 ## par lieu (Plan.LIEUX) : groupes possibles
 const GROUPES := [
-	[["guetteur", "guetteur"], ["milicien", "guetteur"], ["limier", "limier"]],
-	[["limier", "limier", "limier"], ["milicien", "limier"], ["guetteur", "guetteur", "guetteur"]],
-	[["tisseuse"], ["limier", "limier", "guetteur"], ["guetteur", "guetteur"]],
-	[["tisseuse", "guetteur"], ["milicien", "milicien"], ["tisseuse", "limier"]],
-	[["limier", "limier", "limier", "limier"], ["tisseuse", "limier"], ["guetteur", "guetteur", "milicien"], ["tisseuse", "tisseuse"]],
-	[["milicien", "milicien", "guetteur"], ["limier", "limier", "limier"], ["tisseuse", "guetteur", "guetteur"]],
+	[["guetteur", "guetteur"], ["milicien", "guetteur"], ["limier", "limier"], ["boulet", "boulet"]],
+	[["limier", "limier", "limier"], ["milicien", "limier"], ["guetteur", "guetteur", "guetteur"], ["boulet", "boulet", "guetteur"], ["echassier"]],
+	[["tisseuse"], ["limier", "limier", "guetteur"], ["guetteur", "guetteur"], ["echassier", "boulet"]],
+	[["tisseuse", "guetteur"], ["milicien", "milicien"], ["tisseuse", "limier"], ["echassier", "guetteur"], ["boulet", "boulet"]],
+	[["limier", "limier", "limier", "limier"], ["tisseuse", "limier"], ["guetteur", "guetteur", "milicien"], ["tisseuse", "tisseuse"], ["boulet", "boulet", "boulet"], ["echassier", "echassier"]],
+	[["milicien", "milicien", "guetteur"], ["limier", "limier", "limier"], ["tisseuse", "guetteur", "guetteur"], ["echassier", "milicien"], ["boulet", "boulet", "limier"]],
 	[["milicien", "limier", "limier"], ["guetteur", "guetteur", "milicien"]],
-	[["tisseuse"], ["limier", "limier", "limier"], ["guetteur", "guetteur"], ["tisseuse", "guetteur"]],
-	[["limier", "limier"], ["guetteur", "guetteur"], ["milicien", "limier"]],
-	[["tisseuse", "tisseuse"], ["limier", "limier", "limier", "limier"], ["milicien", "tisseuse"], ["guetteur", "guetteur", "guetteur"]],
-	[["limier", "limier", "limier"], ["milicien", "milicien"], ["tisseuse", "limier"], ["guetteur", "guetteur", "limier"]],
+	[["tisseuse"], ["limier", "limier", "limier"], ["guetteur", "guetteur"], ["tisseuse", "guetteur"], ["echassier"]],
+	[["limier", "limier"], ["guetteur", "guetteur"], ["milicien", "limier"], ["boulet", "boulet"]],
+	[["tisseuse", "tisseuse"], ["limier", "limier", "limier", "limier"], ["milicien", "tisseuse"], ["guetteur", "guetteur", "guetteur"], ["echassier", "boulet", "boulet"]],
+	[["limier", "limier", "limier"], ["milicien", "milicien"], ["tisseuse", "limier"], ["guetteur", "guetteur", "limier"], ["echassier", "echassier"], ["boulet", "boulet", "boulet"]],
 	[["milicien", "milicien", "guetteur"], ["limier", "limier", "limier", "limier"], ["tisseuse", "guetteur"]],
 	[["guetteur", "guetteur", "guetteur"], ["tisseuse"], ["limier", "limier"]],
 ]

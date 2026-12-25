@@ -32,7 +32,7 @@ const ESPECES := {
 	"mimique": [130.0, 5.8, 17.0, 0.5, 34.0, "hors_la_loi"],
 	"gardien": [620.0, 3.0, 30.0, 1.0, 160.0, "batisseur"],
 }
-const NOMS := {"guetteur": "Guetteur", "limier": "Limier", "milicien": "Milicien", "tisseuse": "Tisseuse", "gobelin": "Gobelin", "champignon": "Champignon", "oeil_volant": "Œil volant", "cristallin": "Golem de cristal", "slime": "Gelée des marais",
+const NOMS := {"guetteur": "Guetteur", "limier": "Limier", "milicien": "Milicien", "tisseuse": "Tisseuse", "boulet": "Boulet", "echassier": "Échassier", "gobelin": "Gobelin", "champignon": "Champignon", "oeil_volant": "Œil volant", "cristallin": "Golem de cristal", "slime": "Gelée des marais",
 	"loup": "Loup d'ombre", "scorpion": "Scorpion des dunes", "squelette": "Squelette des neiges", "epouvantail": "Épouvantail", "gardien": "Gardien du sanctuaire",
 	"sanglier": "Sanglier furieux", "souche": "Souche hargneuse", "crapaud": "Crapaud glouton", "cactus": "Cactus danseur", "bonhomme": "Bonhomme de givre",
 	"tortue": "Tortue volcan", "feu_follet": "Feu follet", "corbeau": "Corbeau pillard",
@@ -79,7 +79,7 @@ const ALERTES := {"gobelin": [0.24, 1.8], "cactus": [0.55, 2.2], "champignon": [
 const ELAN_MIN := 0.7       # un numéro laisse au moins ce temps avant son premier coup
 const DUREE_TAS := 2.4       # squelette : temps en tas d'os avant de se relever
 const LOURDS := ["cristallin", "gardien", "tortue"]
-const AGILES := ["loup", "gobelin", "scorpion", "corbeau", "feu_follet", "oeil_volant", "squelette", "limier", "chauve_souris", "abeille"]
+const AGILES := ["loup", "gobelin", "scorpion", "corbeau", "feu_follet", "oeil_volant", "squelette", "limier", "boulet", "chauve_souris", "abeille"]
 const VOLANTS := ["oeil_volant", "feu_follet", "corbeau", "chauve_souris", "abeille", "meduse"]
 
 ## Monde du dessus : relief, éveil quand le héros approche, retour à la maison ; null dans l'arène

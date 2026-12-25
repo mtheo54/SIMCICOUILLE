@@ -378,6 +378,91 @@ def tisseuse():
     return r
 
 
+# ================================================================ boulet : un œil dans une roue qui charge
+def boulet():
+    A = "blindage_o"
+    c = P("corps")
+    c.sphere("noir", (0, 0, 0), 0.36, 28, 18)
+    c.sq(A, (0, 0, 0), (0.4, 0.4, 0.4), 1, 1, u=(-46, 226), v=(24, 66), n=30)
+    c.sq(A, (0, 0, 0), (0.4, 0.4, 0.4), 1, 1, u=(-46, 226), v=(-66, -24), n=30)
+    oeil(c, (0, -0.33, 0), 0.13)
+    for s in (-1, 1):
+        c.axe((s * 0.4, 0, 0), 0.16, 0.14)
+        c.sq(A, (s * 0.52, 0, 0), (0.1, 0.24, 0.24), 0.8, 0.9)
+        c.marque(1, (s * 0.622, 0, 0), (s, 0, 0), (0, 0, 1), 0.2, "marquage_n")
+        c.cyl("neon_v", (s * 0.6, 0.0, 0.15), (s * 0.6, 0.0, 0.18), 0.02, n=8)
+        c.cyl("acier", (s * 0.5, 0.12, 0.2), (s * 0.56, 0.3, 0.72), 0.012, 0.006, n=6)
+    r = P("roue")
+    n = 40
+    for s in (-1, 1):            # deux bandes de roulement et leurs jantes
+        def rang(x, ra):
+            return [(x, ra * math.cos(i * math.tau / n), ra * math.sin(i * math.tau / n)) for i in range(n)]
+        x = s * 0.17
+        l = [rang(x - 0.11, 0.55), rang(x - 0.11, 0.68), rang(x - 0.06, 0.72), rang(x + 0.06, 0.72), rang(x + 0.11, 0.68), rang(x + 0.11, 0.55), rang(x - 0.11, 0.55)]
+        r.grille("noir", l, ferme=True, uv=lambda i, j: (j * 0.11, i * 0.12))
+        l = [rang(x + s * 0.115, 0.5), rang(x + s * 0.125, 0.52), rang(x + s * 0.125, 0.6), rang(x + s * 0.112, 0.62)]
+        r.grille("acier", l if s > 0 else l[::-1], ferme=True, uv=lambda i, j: (j * 0.09, i * 0.05))
+        for k in range(20):      # crampons
+            a = (k + (0.5 if s > 0 else 0)) * math.tau / 20
+            r.pousser(Matrix.Rotation(a, 4, "X"))
+            r.boite("noir", (x, 0, 0.73), (0.2, 0.07, 0.06), ch=0.012)
+            r.tirer()
+    for k in range(6):
+        a = k * math.tau / 6
+        d = V((0, math.cos(a), math.sin(a)))
+        r.cyl("plasma", d * 0.5 + V((-0.27, 0, 0)), d * 0.5 + V((0.27, 0, 0)), 0.022, n=8)
+        r.cyl("alu", d * 0.56 + V((-0.3, 0, 0)), d * 0.56 + V((0.3, 0, 0)), 0.035, n=8)
+    return [c, r]
+
+
+# ================================================================ échassier : veilleur sur trois longues pattes, un projecteur pour tête
+def echassier():
+    A = "blindage"
+    c = P("corps")
+    c.sq("noir", (0, 0, 0), (0.34, 0.34, 0.24), 0.6, 0.9)
+    c.sq(A, (0, 0, 0.1), (0.46, 0.46, 0.3), 0.6, 0.9, v=(6, 90), n=40)
+    c.sq(A, (0, 0, -0.06), (0.36, 0.36, 0.22), 0.6, 0.9, v=(-74, -10), n=36)
+    c.cyl("acier", (0, 0.1, 0.36), (0, 0.1, 0.52), 0.09, 0.06, n=14)
+    for x, h in ((-0.06, 0.95), (0.07, 0.75)):
+        c.cyl("acier", (x, 0.12, 0.45), (x * 1.4, 0.2, h), 0.012, 0.005, n=6)
+    c.boite("feu_ar", (0, 0.45, 0.14), (0.24, 0.02, 0.03))
+    c.ouies((0, 0.36, -0.04), 0.22, 0.12, 5)
+    c.marque(2, (0, -0.1, 0.402), (0, -0.05, 1), (0, 1, 0), 0.28, "marquage_n")
+    for k in range(3):
+        a = math.radians(-90 + 60 + k * 120)
+        c.axe((0.42 * math.cos(a), 0.42 * math.sin(a), 0.02), 0.15, 0.2, (-math.sin(a), math.cos(a), 0))
+    o = P("tete", (0, -0.34, -0.12))
+    o.axe((0, 0, 0), 0.1, 0.34)
+    o.sq("noir", (0, -0.2, -0.02), (0.2, 0.26, 0.17), 0.5, 0.6)
+    o.sq(A, (0, -0.2, 0.01), (0.25, 0.32, 0.2), 0.5, 0.6, v=(0, 90), n=36)
+    oeil(o, (0, -0.44, -0.02), 0.14)
+    for s in (-1, 1):
+        oeil(o, (s * 0.17, -0.4, -0.1), 0.035)
+        o.cyl("noir", (s * 0.22, -0.05, -0.1), (s * 0.22, -0.52, -0.1), 0.03, n=12)
+        o.cyl("plasma", (s * 0.22, -0.52, -0.1), (s * 0.22, -0.54, -0.1), 0.022, n=12)
+    r = [c, o]
+    for k in range(3):
+        a = math.radians(-90 + 60 + k * 120)
+        q = (0.5 * math.cos(a), 0.5 * math.sin(a), 0.02)
+        u = P("cuisse_%d" % k, q)
+        u.sq("noir", (0, 0, -0.7), (0.07, 0.08, 0.72), 0.5, 0.6, n=18)
+        u.sq(A, (0, -0.02, -0.62), (0.11, 0.13, 0.5), 0.4, 0.5, u=(150, 390), n=26)
+        u.axe((0, 0, 0), 0.14, 0.24)
+        u.axe((0, 0, -1.5), 0.12, 0.2)
+        u.verin((0, 0.12, -0.16), (0, 0.12, -1.34), 0.036)
+        u.marque(6, (0.114, -0.02, -0.6), (1, 0, 0), (0, 0, 1), 0.24, "marquage_n")
+        j = P("tibia_%d" % k, (q[0], q[1], q[2] - 1.5))
+        j.sq(A, (0, -0.02, -0.5), (0.085, 0.1, 0.46), 0.5, 0.6, u=(160, 380), n=24)
+        j.cyl("acier", (0, 0, 0), (0, 0, -1.5), 0.055, 0.04, n=14)
+        j.cyl("plasma", (0, 0, -1.1), (0, 0, -1.16), 0.056, n=14)
+        j.verin((0, 0.1, -0.1), (0, 0.05, -1.05), 0.026)
+        j.cyl("alu", (0, 0, -1.5), (0, 0, -1.9), 0.05, 0.012, n=12)
+        for z in (-1.42, -1.5):
+            j.cyl("noir", (0, 0, z), (0, 0, z - 0.04), 0.075, n=16)
+        r += [u, j]
+    return r
+
+
 # ================================================================ colosse : engin de démolition de 17 m qui s'est levé
 def echelle_(p, a, b, l):
     a, b = V(a), V(b)
@@ -920,7 +1005,7 @@ def dragon():
     return r
 
 
-MODELES = {"limier": limier, "milicien": milicien, "guetteur": guetteur, "tisseuse": tisseuse, "colosse": colosse, "dragon": dragon}
+MODELES = {"limier": limier, "milicien": milicien, "guetteur": guetteur, "tisseuse": tisseuse, "boulet": boulet, "echassier": echassier, "colosse": colosse, "dragon": dragon}
 os.makedirs(OUT, exist_ok=True)
 seul = os.environ.get("SEUL", "")
 for nom, f in MODELES.items():
