@@ -4,6 +4,12 @@ var bon := 0; var faux := 0
 func v(t, c):
 	if c: bon += 1; print("OK   ", t)
 	else: faux += 1; print("FAUX ", t)
+# les véhicules : [_, _, voie, distance] à cet instant
+func vs(ci):
+	var l = []
+	for lot in ci._lots:
+		for q in lot[2]: l.append([0, 0, q[0], fposmod(q[1] + ci._voies[q[0]][1] * ci._t, ci._voies[q[0]][3])])
+	return l
 func _ready():
 	var c = Cite.new(); add_child(c); c.construire()
 	var ci = Circulation.new(); add_child(ci); ci.construire(c.rng)
@@ -11,7 +17,7 @@ func _ready():
 	while n0 < 400 and not ci.regle: var t1 = Time.get_ticks_usec(); await get_tree().physics_frame; pire = maxi(pire, Time.get_ticks_usec() - t1); n0 += 1
 	var voies = ci._voies + ci.bus.map(func(x): return x[1]); var km = 0.0
 	for vo in voies: km += vo[3] / 1000.0
-	print("  %d voies, %.1f km, %d véhicules, %d autobus ; détours : %d images, %d ms, pire image %d ms" % [voies.size(), km, ci._v.size(), ci.bus.size(), n0, Time.get_ticks_msec() - t0, pire / 1000])
+	print("  %d voies, %.1f km, %d véhicules, %d autobus ; détours : %d images, %d ms, pire image %d ms" % [voies.size(), km, vs(ci).size(), ci.bus.size(), n0, Time.get_ticks_msec() - t0, pire / 1000])
 	v("les détours sont calculés", ci.regle)
 	if OS.get_environment("PART") == "croise": await croise(ci)
 	else: contacts(ci, voies); await secousse(ci)
@@ -33,7 +39,7 @@ func croise(ci):
 	# deux minutes de circulation
 	var ch = 0
 	for n in 160:
-		ci.rouler(0.75); var cases = {}; var ps = ci._v.map(func(z): return ci._repere(ci._voies[z[2]], z[3])) + ci.bus.map(func(x): return ci._repere(x[1], x[2])); ci.porter(0.75)
+		ci.rouler(0.75); var cases = {}; var ps = vs(ci).map(func(z): return ci._repere(ci._voies[z[2]], z[3])) + ci.bus.map(func(x): return ci._repere(x[1], x[2])); ci.porter(0.75)
 		for i in ps.size():
 			var p = ps[i].origin; var cle = Vector3i((p / 14.0).floor())
 			for dx in [-1, 0, 1]: for dy in [-1, 0, 1]: for dz in [-1, 0, 1]:
@@ -41,20 +47,20 @@ func croise(ci):
 					var e = ps[i].affine_inverse() * ps[j].origin
 					if absf(e.x) < 2.0 and absf(e.y) < 2.2 and absf(e.z) < 6.0:
 						ch += 1
-						if ch < 10: print("  croisement ", i, " et ", j, " voies ", ci._v[i][2] if i < ci._v.size() else "bus", " ", ci._v[j][2] if j < ci._v.size() else "bus", " en ", Vector3i(p))
+						if ch < 10: print("  croisement ", i, " et ", j, " voies ", vs(ci)[i][2] if i < vs(ci).size() else "bus", " ", vs(ci)[j][2] if j < vs(ci).size() else "bus", " en ", Vector3i(p))
 			if not cases.has(cle): cases[cle] = []
 			cases[cle].append(i)
-	v("les véhicules ne se traversent presque jamais (%d chevauchements en 160 relevés)" % ch, ch <= ci._v.size() / 4)
+	v("les véhicules ne se traversent presque jamais (%d chevauchements en 160 relevés)" % ch, ch <= vs(ci).size() / 4)
 func secousse(ci):
 	# écart entre la position réelle et la suite régulière du mouvement, image par image
 	var A = []; var B = []; var se = 0.0; var ro = 0.0; var pire = []
 	for n in 120:
-		ci.rouler(1.0 / 24.0); var C = ci._v.map(func(z): return [ci._repere(ci._voies[z[2]], z[3]), z[3]])
+		ci.rouler(1.0 / 24.0); var C = vs(ci).map(func(z): return [ci._repere(ci._voies[z[2]], z[3]), z[3]])
 		if B.size() and A.size():
 			for i in C.size():
 				if C[i][1] > B[i][1] and B[i][1] > A[i][1]:
 					var x = (C[i][0].origin - B[i][0].origin * 2.0 + A[i][0].origin).length()
-					if x > se: se = x; pire = [ci._v[i][2], Vector3i(C[i][0].origin), int(C[i][1]), int(ci._voies[ci._v[i][2]][3])]
+					if x > se: se = x; pire = [vs(ci)[i][2], Vector3i(C[i][0].origin), int(C[i][1]), int(ci._voies[vs(ci)[i][2]][3])]
 					; ro = maxf(ro, C[i][0].basis.z.angle_to(B[i][0].basis.z))
 		A = B; B = C
 	print("  au pire : voie, lieu, distance, longueur ", pire)

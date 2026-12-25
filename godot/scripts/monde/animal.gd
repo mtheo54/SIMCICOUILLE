@@ -38,6 +38,10 @@ var ecart := 2.2
 var enclos := Vector2.INF          # il ne s'éloigne pas de ce point
 var pilote := false                # mené par autre chose (la charrette)
 var _decal := Vector3.ZERO
+const VUE := [70.0, 120.0, 190.0, 300.0]      # distance où on le voit encore, selon la qualité (oiseaux : moitié plus)
+var _tour := randi() % 12
+var _lent := 1
+var _dette := 0.0
 
 
 func preparer(esp: String, g: GenMonde, obs: Node3D, rng: RandomNumberGenerator) -> void:
@@ -75,7 +79,20 @@ func vole() -> bool:
 func _process(dt: float) -> void:
 	if not is_visible_in_tree():
 		return                                 # le héros est dans la ville du dessous
-	dt = minf(dt, 0.05)
+	# trop loin pour qu'on le distingue : ni dessiné ni animé, il vit au ralenti
+	_dette += dt
+	_tour += 1
+	if _tour % (4 if pantin.visible else 12) == 0 and not pilote:
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var d2 := cam.global_position.distance_squared_to(global_position)
+			var vue: float = VUE[Qualite.niveau] * (1.5 if vole() else 1.0)
+			pantin.visible = d2 < vue * vue
+			_lent = 12 if not pantin.visible else (2 if d2 > 45.0 * 45.0 else 1)
+	if _lent > 1 and _tour % _lent != 0:
+		return
+	dt = minf(_dette, 0.05 * _lent)
+	_dette = 0.0
 	_t += dt
 	if pilote:
 		return

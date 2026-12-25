@@ -59,5 +59,6 @@ Voir « Mode développeur » dans `docs/PORTAGE_GODOT.md`.
 8. Demandé le 24/12/2026 au soir, fait, en attente de son avis : duel des dragons adapté aux armes de mêlée (samouraï, ingénieur…), museau planté dans le sol, écailles à renvoyer.
 9. Demandé le 25/12/2026, fait, en attente de son avis : huit joueurs, clans et camps à attaquer, duels et équipes, quatre mines, armes et formules à trouver, grand livre (B), balises de lumière à la place du fil d'or, circuits de skate 200 m plus haut avec téléporteurs, nouvelles créatures, passants et pêcheurs, parade plus large et possible en chargeant, difficulté à changer n'importe quand, vraie mort qu'on peut passer, écailles lentes qui suivent, sorts accrochés au dragon, dos des dragons sans accroc, launcher qui se met à jour tout seul. Personne n'a encore joué à huit pour de vrai.
 10. Classe FURRY, faite par son ami, ajoutée le 25/12/2026 : essayée par eux, pas repassée dans tous les contrôles à sa demande.
-11. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
+11. Demandé le 25/12/2026, fait, en attente de l'avis de son ami : jeu très allégé en « Bas », choisi tout seul sur les petites cartes (« Alléger le jeu » dans `docs/PORTAGE_GODOT.md`). À confirmer sur la Radeon 860M, où le jeu tournait à 4 images par seconde ; objectif 100 à 120.
+12. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
 Pas de nouveaux essais du multijoueur sauf demande de sa part.

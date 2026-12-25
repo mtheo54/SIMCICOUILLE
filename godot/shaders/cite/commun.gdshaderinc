@@ -1,5 +1,6 @@
 // Commun aux matières de la ville du dessous : bruit, quartiers, pluie.
 global uniform float cite_pluie;          // 0 sec, 1 averse
+global uniform float cite_leger;          // 1 : qualité basse, chaque matière prend son chemin court (une ou deux images lues, presque pas de bruit)
 
 float hach(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 hach2(vec2 p) { return vec2(hach(p), hach(p + 17.7)); }

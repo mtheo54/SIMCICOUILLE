@@ -95,7 +95,7 @@ def main():
     open(os.path.join(dos, ".gdignore"), "a").close()
     if a[:1] == ["--image"]:
         var = dict(x.split("=", 1) for x in a[2:])
-        print(lancer(a[1], var, ["--resolution", var.pop("TAILLE", "1280x720"), "--fixed-fps", "30"] + autre_ecran(), dos, 900)); return
+        print(lancer(a[1], var, ["--resolution", var.pop("TAILLE", "1280x720"), *([] if "REEL" in var else ["--fixed-fps", "30"])] + os.environ.get("OPTIONS", "").split() + autre_ecran(), dos, 900)); return
     rate = 0
     for n in a or T:
         for k in ([n] if n in T else [x for x in T if x.split("_")[0] == n]):

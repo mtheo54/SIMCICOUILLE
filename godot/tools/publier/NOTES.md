@@ -1,5 +1,6 @@
 ## Nouveau dans cette version
 
+- Le jeu est bien plus léger, surtout en qualité « Bas » : ville du dessous, village, voitures, animaux et interface refaits pour les petites cartes graphiques (Radeon 860M, GTX 660M, RX 560…). Elles passent toutes seules en « Bas » à la première ouverture ; tu peux remonter dans PARAMÈTRES.
 - Nouvelle classe : FURRY, le chat n° 13. Six griffes, un bond félin et le talent Neuf vies.
 - Le launcher se met à jour tout seul, et ne télécharge plus que ce qui a changé.
 - Jusqu'à huit joueurs. Clans (touche O) : fonde le tien, plante ton camp où tu veux.
@@ -10,7 +11,7 @@
 - Vraie animation de mort, à passer d'une touche. Le jeu ne plante plus après un boss vaincu.
 - Circuits de skate bien plus haut, avec téléporteurs. Balises de lumière au lieu du fil.
 
-**Si tu as déjà le jeu** : ouvre-le comme d'habitude et accepte la mise à jour. Cette fois-ci elle est encore complète (environ 910 Mo) ; ensuite, seulement les morceaux qui changent.
+**Si tu as déjà le jeu** : ouvre-le comme d'habitude et accepte la mise à jour : seuls les morceaux qui ont changé se téléchargent.
 
 ## Jouer
 

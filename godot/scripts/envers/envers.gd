@@ -13,7 +13,9 @@ const MAUVE := Color(0.85, 0.35, 1.0)
 const DEHORS := 4.75                     # moment du trajet où la caméra sort de la cabine
 const PORTE := Vector3(0, 0.16, 29.6)    # la cabine du haut
 ## par niveau de qualité : reflets, lumière rebondie, brume en volume, portée des lampes, portée des détails
-const NIVEAUX := [[false, false, false, 75.0, 0.55], [false, false, true, 105.0, 0.8], [true, false, true, 145.0, 1.0], [true, true, true, 190.0, 1.4]]
+## portée du décor lourd : [rues, immeubles et roche, brume au moins]. Au-delà la brume a déjà tout mangé
+const PORTEES := [[380.0, 700.0, 0.0042], [650.0, 1100.0, 0.0022], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+const NIVEAUX := [[false, false, false, 48.0, 0.42], [false, false, true, 105.0, 0.8], [true, false, true, 145.0, 1.0], [true, true, true, 190.0, 1.4]]
 
 var monde: Monde
 var heros: Heros
@@ -104,11 +106,51 @@ func regler() -> void:
 			l.distance_fade_length = n[3] * 0.35
 		for d in get_tree().get_nodes_in_group("cite_details"):
 			(d as GeometryInstance3D).visibility_range_end = float(d.get_meta("fin")) * n[4]
+			var mm: MultiMesh = (d as MultiMeshInstance3D).multimesh      # qualité basse : arbres, rochers et objets de rue simplifiés, même de près
+			if not mm.has_meta("fin"):
+				mm.set_meta("fin", mm.mesh)
+			var voulu: Mesh = Leger.maille(mm.get_meta("fin"), 0.3) if Qualite.niveau == 0 else mm.get_meta("fin")
+			if mm.mesh != voulu:
+				mm.mesh = voulu
+		var portee: Array = PORTEES[Qualite.niveau]
+		for k in 2:
+			for d in get_tree().get_nodes_in_group(["cite_rues", "cite_murs"][k]):
+				(d as GeometryInstance3D).visibility_range_end = portee[k] + float(d.get_meta("large", 0.0))
+		env.fog_density = maxf(env.fog_density, portee[2])
+		_lampes_portee = 1e9 if Qualite.niveau == 3 else n[3] * 1.35 + 25.0
+		_trier_lampes(true)
+	RenderingServer.global_shader_parameter_set("cite_leger", 1.0 if Qualite.niveau == 0 else 0.0)
 	if monde.cam:
 		monde.cam.far = 3200.0
 	get_viewport().use_occlusion_culling = visible
 	monde._soleil.directional_shadow_max_distance = minf(monde._soleil.directional_shadow_max_distance, 150.0)
 	_teintes = []
+
+
+## Deux mille lampes : le moteur les passe toutes en revue à chaque image. Seules celles des environs restent allumées ;
+## un quart est revu à chaque passage, tout de suite quand on arrive de loin.
+var _lampes_portee := 1e9
+var _lampes_tour := 0
+var _lampes_t := 0.0
+var _lampes_ici := Vector3.INF
+
+
+func _trier_lampes(toutes := false) -> void:
+	var c := get_viewport().get_camera_3d()
+	if cite == null or c == null:
+		return
+	var ici := cite.to_local(c.global_position)
+	toutes = toutes or ici.distance_squared_to(_lampes_ici) > 900.0
+	_lampes_ici = ici if toutes else _lampes_ici.lerp(ici, 0.25)
+	_lampes_tour = (_lampes_tour + 1) % 4
+	var d2 := _lampes_portee * _lampes_portee
+	for i in range(0 if toutes else _lampes_tour, cite.lampes.size(), 1 if toutes else 4):
+		var l := cite.lampes[i]
+		if not l.has_meta("ou"):
+			l.set_meta("ou", cite.to_local(l.global_position))
+		var oui := (l.get_meta("ou") as Vector3).distance_squared_to(ici) < d2
+		if l.visible != oui:
+			l.visible = oui
 
 
 ## Couleurs du lieu : ciel, brume, lumière ; elles glissent en deux secondes vers celles de l'endroit où l'on est
@@ -408,6 +450,10 @@ func _process(dt: float) -> void:
 		return
 	if visible and construit:
 		circulation.rouler(dt)
+		_lampes_t -= dt
+		if _lampes_t <= 0.0:
+			_lampes_t = 0.12
+			_trier_lampes()
 		lune.visible = jour < 0.98 or occupe
 		lune.suivre(get_viewport().get_camera_3d(), heros.global_position + Vector3.UP, dt)
 		_ciel.set_shader_parameter("presence", 0.08 if cam.current else 0.3)

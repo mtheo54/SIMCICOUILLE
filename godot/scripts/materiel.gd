@@ -62,9 +62,15 @@ static func famille(nom: String) -> String:
 	return "?"
 
 
-## Ce que la carte peut porter : 0 ancienne ou petite (GTX 860M, GTX 1050…), 1 moyenne (GTX 1060, RX 580…), 2 récente ou inconnue
+## Ce que la carte peut porter : 0 ancienne, petite (GTX 860M, GTX 1050…) ou puce dans le processeur (Radeon 860M, Intel Iris…), 1 moyenne (GTX 1060, RX 580…), 2 récente ou inconnue
 static func puissance(nom: String) -> int:
-	var n := nom.to_lower()
+	var n := nom.to_lower().replace("(tm)", "").replace("(r)", "")
+	if RegEx.create_from_string("\\b80[56]0s\\b").search(n):
+		return 1                             # les grosses puces Ryzen AI Max
+	if n.contains("radeon") and (RegEx.create_from_string("\\b\\d{3}m\\b").search(n) or n.contains("vega") or n.contains("graphics") and not n.contains("rx")):
+		return 0
+	if n.contains("intel") and not RegEx.create_from_string("\\b[ab]\\d{3}\\b").search(n):
+		return 0
 	var m := RegEx.create_from_string("\\b(gtx|gt|mx|rx|r5|r7|r9|hd)\\s*(\\d{3,4})").search(n)
 	if m == null:
 		return 0 if n.contains("geforce") and RegEx.create_from_string("\\b\\d{3}m\\b").search(n) else 2      # « GeForce 940M »
@@ -126,9 +132,9 @@ static func conseil() -> Array:
 	if i.logiciel:
 		return [0, "fsr1", 3]
 	if puissance(i.carte) == 0:
-		return [0, "fsr1", 1]
+		return [0, "auto", 1]
 	if i.integree:
-		return [1, "fsr2" if verdict("fsr2")[0] else "natif", 2]
+		return [0 if puissance(i.carte) != 1 else 1, "auto", 1]
 	if puissance(i.carte) == 1:
 		return [1, "auto", 1]
 	if i.famille in ["rdna4", "rdna3", "nvidia"]:

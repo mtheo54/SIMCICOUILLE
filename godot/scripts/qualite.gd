@@ -75,6 +75,7 @@ const DEFAUTS := {
 	"sensibilite": 1.0, "sens_manette": 1.0, "inverser_y": false, "vibrations": true,
 	"secousses": 1.0, "arret_image": true, "chiffres": true, "apercu": true, "epaule": 0, "distance_cam": 4.6, "afficher_ips": true, "boussole": true, "fil_or": true,
 	"difficulte": 1,
+	"allege": false,                      # la qualité « Bas », refaite très légère, a été proposée d'office à cette petite carte
 	"carte_vue": "",                      # la carte graphique pour laquelle la qualité a été choisie (voir selon_carte)
 	"taille_hud": 1.0, "flashs": true, "distorsion": 1.0, "fremissement": true, "couleurs": 0,
 }
@@ -135,12 +136,20 @@ static func selon_carte(carte := "", conseil := []) -> void:
 		if DisplayServer.get_name() == "headless" or OS.has_environment("ONIRIQUE_ESSAI"):
 			return
 		carte = Materiel.info().carte
+	var c := conseil if not conseil.is_empty() else Materiel.conseil()
+	if int(c[0]) == 0 and not o.allege:
+		o.allege = true
+		o.carte_vue = carte
+		detail.clear()
+		niveau = 0
+		o.methode = c[1]
+		o.taille_rendu = c[2]
+		return
 	if o.carte_vue == carte:
 		return
 	o.carte_vue = carte
 	if niveau != 2 or not detail.is_empty() or o.methode != "auto":
 		return
-	var c := conseil if not conseil.is_empty() else Materiel.conseil()
 	if int(c[0]) < 2:
 		niveau = c[0]
 		o.methode = c[1]
@@ -162,6 +171,7 @@ static func fenetre() -> void:
 	son(true)
 	Distorsion.reglage = o.distorsion
 	Engine.max_fps = IPS[clampi(o.ips_max, 0, IPS.size() - 1)]
+	Engine.max_physics_steps_per_frame = 4     # machine lente : sous 15 images par seconde le jeu ralentit, au lieu de rattraper son retard et de s'écrouler
 	if DisplayServer.get_name() == "headless" or OS.has_environment("ONIRIQUE_ESSAI"):     # les bancs d'essai choisissent leur taille
 		return
 	var mode: int = [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][o.fenetre]
@@ -200,11 +210,38 @@ static func son(active: bool) -> void:
 static func echelle() -> Array:
 	var m: String = o.methode
 	if m == "auto":
-		var e: float = VALEURS.echelle_rendu[niveau]
+		var e: float = VALEURS.echelle_rendu[niveau] * (finesse if niveau == 0 else 1.0)
 		return ["fsr1" if e < 1.0 and Materiel.verdict("fsr1")[0] else "natif", e]
 	if m == "natif" or not Materiel.verdict(m)[0]:
 		return ["natif", 1.0]
 	return [m, TAILLES[o.taille_rendu]]
+
+
+## En « Bas » et en automatique, la finesse du rendu suit la carte : si une image lui prend plus de 8 ms, on dessine moins de points
+## (jusqu'à la moitié de la largeur) ; dès qu'elle respire, l'image redevient fine. L'interface reste toujours nette.
+static var finesse := 1.0
+static var _carte_ms := 0.0
+static var _depuis := 0.0
+
+
+static func adapter(vp: Viewport, dt: float) -> void:
+	if niveau != 0 or o.methode != "auto":
+		return
+	var id := vp.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(id, true)
+	_carte_ms = lerpf(_carte_ms, RenderingServer.viewport_get_measured_render_time_gpu(id), minf(dt * 3.0, 1.0))
+	_depuis += dt
+	if _depuis < 2.0:
+		return
+	var f := finesse
+	if _carte_ms > 8.0:
+		f = maxf(finesse - (0.17 if _carte_ms > 14.0 else 0.09), 0.66)
+	elif _carte_ms < 5.0:
+		f = minf(finesse + 0.09, 1.0)
+	if f != finesse:
+		finesse = f
+		_depuis = 0.0
+		vp.scaling_3d_scale = echelle()[1]
 
 
 static func _lissage(vp: Viewport) -> void:
@@ -237,6 +274,7 @@ static func appliquer(vp: Viewport, env: Environment, soleil: DirectionalLight3D
 	if vp:
 		_lissage(vp)
 		vp.msaa_2d = Viewport.MSAA_4X if niveau >= 1 else Viewport.MSAA_2X   # interface aux bords nets
+		vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X if niveau >= 1 else Viewport.ANISOTROPY_DISABLED
 		vp.mesh_lod_threshold = v("lod_maillages")
 	if env:
 		env.fog_density = v("brouillard")

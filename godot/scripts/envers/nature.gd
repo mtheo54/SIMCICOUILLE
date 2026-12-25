@@ -119,6 +119,8 @@ func _poser_terrain(c: Vector2i) -> void:
 	m.surface_set_material(0, Matieres.mat("terrain"))
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
+	mi.add_to_group("cite_murs")
+	mi.set_meta("large", m.get_aabb().size.length() * 0.5)
 	add_child(mi)
 	var b := StaticBody3D.new()
 	b.set_meta("relief", true)

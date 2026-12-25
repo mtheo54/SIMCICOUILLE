@@ -8,13 +8,15 @@ extends Node3D
 const PEINTS := ["taxi", "sport", "bus", "camion"]
 const LAQUES := [Color(0.62, 0.36, 0.02), Color(0.03, 0.035, 0.045), Color(0.42, 0.44, 0.47), Color(0.34, 0.02, 0.025), Color(0.02, 0.06, 0.2), Color(0.55, 0.55, 0.53), Color(0.09, 0.02, 0.16), Color(0.01, 0.16, 0.18)]
 const PAS_D := 6.0                       # un point de voie tous les 6 m
-const PRES := 520.0                      # au-delà, un véhicule n'est déplacé qu'une image sur huit
+const PRES := [30.0, 60.0, 100.0, 150.0]  # au-delà, un véhicule est dessiné simplifié
+const PORTEE := [380.0, 620.0, 950.0, 1500.0]   # jusqu'où on les voit, selon la qualité
 
 var bus: Array = []                      # [corps, voie, distance]
 var _voies: Array = []                   # chacune : [points, vitesse, en boucle, longueur]
-var _v: Array = []                       # [multimesh, rang, voie, distance, roulis, dernier endroit]
+var _lots: Array = []                    # par modèle : [lot détaillé, lot simplifié, véhicules, ceux des environs], chacun [voie, départ, roulis, couleur]
 var _t := 0.0
-var _image := 0
+var _tri := 0.0
+var _tri_ici := Vector3.INF
 var regle := false                       # les détours sont calculés
 
 
@@ -139,16 +141,21 @@ func construire(rng: RandomNumberGenerator) -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.mesh = Matieres.modele(nom)[0]
-		mm.instance_count = lots[nom].size()
-		var n := MultiMeshInstance3D.new()
-		n.multimesh = mm
-		n.custom_aabb = AABB(Vector3(-1100, -450, -1800), Vector3(2200, 850, 2200))
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(n)
+		var loin: MultiMesh = mm.duplicate()
+		loin.mesh = Leger.maille(mm.mesh, 0.06)
+		for x: MultiMesh in [mm, loin]:
+			x.instance_count = lots[nom].size()
+			x.visible_instance_count = 0
+			var n := MultiMeshInstance3D.new()
+			n.multimesh = x
+			n.custom_aabb = AABB(Vector3(-1100, -450, -1800), Vector3(2200, 850, 2200))
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # le rang d'un véhicule change d'une image à l'autre
+			add_child(n)
 		for i in lots[nom].size():
 			var q: Array = lots[nom][i]
-			mm.set_instance_color(i, LAQUES[rng.randi() % LAQUES.size()] if nom != "bus" else [Color(0.02, 0.09, 0.3), Color(0.35, 0.03, 0.03), Color(0.5, 0.5, 0.5)][i % 3])
-			_v.append([mm, i, q[0], q[1], q[2], Vector3.INF])
+			q.append(LAQUES[rng.randi() % LAQUES.size()] if nom != "bus" else [Color(0.02, 0.09, 0.3), Color(0.35, 0.03, 0.03), Color(0.5, 0.5, 0.5)][i % 3])
+		_lots.append([mm, loin, lots[nom], []])
 	# autobus que l'on peut prendre
 	# en ville le long de l'avenue centrale, et trois lignes qui font la navette d'un quartier à l'autre par la route
 	for k in 13:
@@ -285,25 +292,59 @@ func _repere(v: Array, d: float) -> Transform3D:
 	return Transform3D(Basis(x, av.cross(x), av), _point(v, d))
 
 
+## Seuls les véhicules devant la caméra et assez proches sont placés et dessinés ; loin, en version simplifiée
 func rouler(dt: float) -> void:
 	_t += dt
-	_image += 1
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var ici := to_local(cam.global_position) if cam else Vector3.ZERO
-	for i in _v.size():
-		var q: Array = _v[i]
-		var v: Array = _voies[q[2]]
-		var long: float = v[3]
-		q[3] = fposmod(q[3] + v[1] * dt, long)
-		if (i + _image) % 8 and (q[5] as Vector3).distance_squared_to(ici) > PRES * PRES:
-			continue
-		var r := _repere(v, q[3])
-		r.origin.y += sin(_t * 0.9 + q[4]) * 0.2
-		q[5] = r.origin
-		# au bout de sa voie, un véhicule s'efface au lieu de disparaître d'un coup
-		var e := 1.0 if v[2] else smoothstep(0.0, 40.0, minf(q[3], long - q[3]))
-		r.basis = r.basis * Basis(Vector3(0, 0, 1), sin(_t * 0.7 + q[4] * 2.0) * 0.025) * Basis.from_scale(Vector3.ONE * maxf(e, 0.001))
-		(q[0] as MultiMesh).set_instance_transform(q[1], r)
+	if cam == null:
+		return
+	var vue := global_transform.affine_inverse() * cam.get_camera_transform()
+	var ici := vue.origin
+	var av := -vue.basis.z
+	var portee: float = PORTEE[Qualite.niveau]
+	# demi-ouverture de l'image dans sa diagonale : hors de ce cône, rien ne se voit
+	var t := tan(deg_to_rad(cam.fov) * 0.5)
+	var r := get_viewport().get_visible_rect().size
+	var bord := cos(atan(t * sqrt(1.0 + pow(r.x / maxf(r.y, 1.0), 2.0))))
+	# les candidats : une fois par seconde, ou quand la caméra saute ailleurs
+	_tri -= dt
+	var refaire := _tri <= 0.0 or ici.distance_squared_to(_tri_ici) > 1600.0
+	if refaire:
+		_tri = 1.0
+		_tri_ici = ici
+	for l in _lots:
+		var n := 0
+		var m := 0
+		if refaire:
+			l[3] = l[2].filter(func(q: Array) -> bool:
+				var w: Array = _voies[q[0]]
+				var a: PackedVector3Array = w[0]
+				return a[mini(int(fposmod(q[1] + w[1] * _t, w[3]) / PAS_D), a.size() - 1)].distance_squared_to(ici) < pow(portee + 60.0, 2.0))
+		for q in l[3]:
+			var v: Array = _voies[q[0]]
+			var long: float = v[3]
+			var d := fposmod(q[1] + v[1] * _t, long)
+			var pts: PackedVector3Array = v[0]
+			var vers := pts[mini(int(d / PAS_D), pts.size() - 1)] - ici
+			var loin := vers.length()
+			if loin > portee or (loin > 30.0 and vers.dot(av) < loin * bord - 14.0):
+				continue
+			var x := _repere(v, d)
+			x.origin.y += sin(_t * 0.9 + q[2]) * 0.2
+			# au bout de sa voie ou de la vue, un véhicule s'efface au lieu de disparaître d'un coup
+			var e := (1.0 if v[2] else smoothstep(0.0, 40.0, minf(d, long - d))) * smoothstep(portee, portee * 0.88, loin)
+			x.basis = x.basis * Basis(Vector3(0, 0, 1), sin(_t * 0.7 + q[2] * 2.0) * 0.025) * Basis.from_scale(Vector3.ONE * maxf(e, 0.001))
+			var pres: bool = loin < PRES[Qualite.niveau]
+			var mm: MultiMesh = l[0] if pres else l[1]
+			var k := n if pres else m
+			mm.set_instance_transform(k, x)
+			mm.set_instance_color(k, q[3])
+			if pres:
+				n += 1
+			else:
+				m += 1
+		(l[0] as MultiMesh).visible_instance_count = n
+		(l[1] as MultiMesh).visible_instance_count = m
 
 
 ## Les autobus que l'on peut prendre bougent au rythme de la physique : ils emportent qui se tient dessus

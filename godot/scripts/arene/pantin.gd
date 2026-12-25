@@ -103,6 +103,7 @@ func secouer(v: Vector3) -> void:
 
 var _saute := randi() % 3
 var _dette := 0.0
+const LOIN := [625.0, 1600.0, 2025.0, 3600.0]      # carré de cette distance, selon la qualité
 
 
 func _physics_process(dt: float) -> void:
@@ -112,7 +113,7 @@ func _physics_process(dt: float) -> void:
 	_saute += 1
 	_dette += dt
 	var cam := get_viewport().get_camera_3d()
-	if cam and _saute % 3 != 0 and cam.global_position.distance_squared_to(global_position) > 45.0 * 45.0 * maxf(global_basis.get_scale().y, 1.0):
+	if cam and _saute % 3 != 0 and cam.global_position.distance_squared_to(global_position) > LOIN[Qualite.niveau] * maxf(global_basis.get_scale().y, 1.0):
 		return
 	dt = minf(_dette, 1.0 / 20.0)
 	_dette = 0.0

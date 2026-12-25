@@ -75,6 +75,10 @@ var _meshes := {}
 var _formes := {}                      # nom -> [[forme de collision, transformation]]
 var _iles: Array = []                  # [noeud, hauteur de base, phase]
 var _pales: Array[Node3D] = []
+## bâtiments et petits objets immobiles : dessinés ensemble, par coin de ville (voir Leger.Fonte)
+const FONDUS := ["rempart", "tour", "donjon", "eglise", "puits", "echoppe_r", "echoppe_b", "tonneau", "caisse", "lanterne", "charrette", "moulin", "porte_ville"]
+var _a_fondre: Array[Node3D] = []
+var _traits: Array[MeshInstance3D] = []     # leurs contours
 var _yaw := 0.0
 var _pitch := -0.3
 var _t := 0.0
@@ -201,6 +205,8 @@ func construire(graine: int) -> void:
 	add_child(_decor)
 	_iles.clear()
 	_pales.clear()
+	_a_fondre.clear()
+	_traits.clear()
 	_batis.clear()
 	rails.clear()
 	reverberes.clear()
@@ -216,6 +222,7 @@ func construire(graine: int) -> void:
 	_eau()
 	_ville()
 	_campagne()
+	_fondre()
 	_choisir_sanctuaires()
 	if repaires == null:
 		repaires = Repaires.new()
@@ -520,6 +527,8 @@ func appliquer_qualite() -> void:
 				mmi.visibility_range_end = ra
 			_:
 				mmi.visibility_range_end = minf(base * sb, ra) if base < 1000.0 else ra
+	for t in _traits:                     # case de 40 m : sa diagonale en plus
+		t.visibility_range_end = float(Qualite.v("contour")) + 45.0
 	if herbe:
 		herbe.regler(Qualite.v("herbe_rayon"), Qualite.v("herbe_densite"))
 	if arbres:
@@ -620,6 +629,8 @@ func poser(nom: String, pos: Vector3, rot_y := 0.0, echelle := 1.0, collision :=
 	n.rotation.y = rot_y
 	n.scale = Vector3.ONE * echelle
 	Toon.appliquer(n, 0.02, false)
+	if nom in FONDUS or nom in MAISONS:
+		_a_fondre.append(n)
 	for p in n.find_children("pales", "Node3D", true, false):
 		_pales.append(p)
 	if collision:
@@ -639,6 +650,17 @@ func poser(nom: String, pos: Vector3, rot_y := 0.0, echelle := 1.0, collision :=
 			corps.add_child(cs)
 		n.add_child(corps)
 	return n
+
+
+func _fondre() -> void:
+	var f := Leger.Fonte.new()
+	var base := _decor.global_transform.affine_inverse()
+	for n in _a_fondre:
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			if not (String(mi.name).begins_with("pales") or String(mi.get_parent().name).begins_with("pales")):
+				f.ajouter(mi, base)
+	_a_fondre.clear()
+	_traits = f.finir(_decor)
 
 
 ## Pose orientée par une base complète (remparts, portes)
@@ -1698,6 +1720,7 @@ func _pietineurs() -> Array:
 
 func _process(dt: float) -> void:
 	_t += dt
+	Qualite.adapter(get_viewport(), dt)
 	for il in _iles:
 		var n: Node3D = il[0]
 		if is_instance_valid(n):

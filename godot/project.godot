@@ -53,6 +53,10 @@ cite_pluie={
 "type": "float",
 "value": 0.0
 }
+cite_leger={
+"type": "float",
+"value": 0.0
+}
 contour_portee={
 "type": "float",
 "value": 140.0

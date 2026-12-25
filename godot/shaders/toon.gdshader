@@ -22,9 +22,11 @@ uniform float recoit_ombres = 1.0;   // 0 pour les bras en vue première personn
 // texture « pixel art en 3D » (monstres, armes) : taille d'un pixel en mètres (0 = sans), et quantité de crasse
 uniform float pixels = 0.0;
 uniform float crasse = 0.6;
+uniform bool fondu = false;          // bâtiments fondus ensemble (Leger.Fonte) : leurs couleurs sont dans les sommets
 
 varying vec3 n_obj;
 varying vec3 p_obj;
+varying vec3 v_nuance;     // teinte des ombres
 varying vec3 v_teinte;     // teinte par instance (MultiMesh : chaque arbre un peu différent), blanc sinon
 varying float v_ombres;
 varying vec3 n_monde;
@@ -47,6 +49,11 @@ void vertex() {
 	p_obj = VERTEX;
 	n_obj = NORMAL;
 	v_teinte = COLOR.rgb;
+	v_nuance = teinte_ombre.rgb;
+	if (fondu) {
+		v_teinte *= COLOR.rgb;
+		v_nuance = CUSTOM0.rgb;
+	}
 	v_ombres = recoit_ombres;
 	n_monde = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
@@ -104,7 +111,7 @@ void light() {
 		l *= ATTENUATION;
 		l /= 1.0 + mix(0.7, 1.6, step(0.5, cite_pluie)) * max(l.r, max(l.g, l.b));
 	}
-	DIFFUSE_LIGHT += l * mix(teinte_ombre.rgb * 0.6 + 0.08, vec3(1.0), bande);
+	DIFFUSE_LIGHT += l * mix(v_nuance * 0.6 + 0.08, vec3(1.0), bande);
 	// reflet de bord, seulement du côté éclairé
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	DIFFUSE_LIGHT += l * smoothstep(0.62, 0.68, fr) * bord * clair;

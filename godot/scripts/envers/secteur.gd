@@ -251,6 +251,7 @@ func batiment(r: int, nom: String, p: Vector3, rot: float) -> void:
 	mi.mesh = a[0]
 	mi.transform = Transform3D(Basis(Vector3.UP, rot), p)
 	var g := rng.randf_range(0.72, 1.12)
+	mi.add_to_group("cite_murs")
 	mi.set_instance_shader_parameter("variante", Vector4(g * rng.randf_range(0.92, 1.08), g, g * rng.randf_range(0.92, 1.1), rng.randf()))
 	add_child(mi)
 	_solide(r, a[1], mi.transform)
@@ -333,6 +334,8 @@ func _finir(n: Nappe, r: int) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group("cite_rues")
+	mi.set_meta("large", m.get_aabb().size.length() * 0.5)
 	add_child(mi)
 	var f := ConcavePolygonShape3D.new()
 	f.set_faces(n.f)

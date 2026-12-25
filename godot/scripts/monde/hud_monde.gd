@@ -43,6 +43,14 @@ var _pas := 0                           # frémissement du papier (huit découpe
 var _mal := 0.0                         # secousse quand on est blessé
 var _gonfle: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # agrandissement de chaque carte de sort
 var _elan: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+## Tout redessiner à chaque image coûtait plus cher que le monde entier : ce qui ne suit pas la caméra (cartes de sorts, vie, radar)
+## est confié à une copie de cette interface, qui prend ses valeurs ici et ne se redessine que CADENCE fois par seconde.
+const CADENCE := [20.0, 30.0, 30.0, 40.0]
+const A_SOI := ["source", "_calme", "_calme_t", "_noms", "monde", "_gras", "_fin"]
+var source: HudMonde                    # la copie : celle dont elle prend les valeurs
+var _calme: HudMonde
+var _calme_t := 0.0
+static var _noms := []
 var _portrait: SubViewport
 var _portrait_de := ""
 var _portrait_t := 0.0                    # avant de reprendre la photo
@@ -53,6 +61,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gras = ThemeOnirique.gras()
 	_fin = ThemeOnirique.normal()
+	if source:
+		set_process(false)
+		return
+	_calme = HudMonde.new()
+	_calme.source = self
+	_calme.monde = monde
+	add_child(_calme)
 
 
 ## Le portrait : la tête du vrai héros, photographiée une seule fois à chaque changement de classe
@@ -135,6 +150,32 @@ func _process(dt: float) -> void:
 	visible = combat != null and not monde.libre and not monde.forge.visible and not monde.fiche.visible and not monde.journal.visible and not monde.carnet.visible and not monde.grimoire.visible and not monde.dialogue.visible and not monde.ecran_clan.visible
 	_annonce_t = maxf(_annonce_t - dt, 0.0)
 	queue_redraw()
+	_calme.visible = trajet < 0.0 and not carte_ouverte and not Arene.dedans is Lice
+	_calme_t -= dt
+	if visible and (_calme_t <= 0.0 or _mal > 0.0):        # blessé, tout tremble : là, à chaque image
+		_calme_t = 1.0 / CADENCE[Qualite.niveau]
+		_calme.queue_redraw()
+
+
+func _copier() -> void:
+	if _noms.is_empty():
+		for p in get_script().get_script_property_list():
+			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not p.name in A_SOI:
+				_noms.append(p.name)
+	for n in _noms:
+		set(n, source.get(n))
+
+
+## Ce qui ne suit pas la caméra
+func _dessiner_calme(vp: Vector2) -> void:
+	_amis()
+	_etat_heros(vp)
+	_sorts(vp)
+	if monde.en_bas:
+		_envers(vp)
+	else:
+		_radar_haut(vp)
+		_lieu(vp)
 
 
 func _texte(p: Vector2, t: String, taille: int, c := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT, larg := -1.0, gras := false) -> void:
@@ -166,9 +207,14 @@ func _losange(c: Vector2, r: float, col: Color, plein := true) -> void:
 
 
 func _draw() -> void:
+	if source:
+		_copier()
 	if combat == null:
 		return
 	var vp := get_viewport_rect().size / _ech
+	if source:
+		_dessiner_calme(vp)
+		return
 	if trajet >= 0.0:
 		_trajet(vp)
 		return
@@ -190,16 +236,8 @@ func _draw() -> void:
 	_monstres(vp)
 	_viseur(vp * 0.5)
 	_parade(vp)
-	_amis()
-	_etat_heros(vp)
-	_sorts(vp)
-	if monde.en_bas:
-		_envers(vp)
-	else:
-		if Qualite.o.boussole:
-			_boussole(vp)
-		_radar_haut(vp)
-		_lieu(vp)
+	if not monde.en_bas and Qualite.o.boussole:
+		_boussole(vp)
 	_epreuve(vp)
 	_trame(vp)
 	_quete(vp)
