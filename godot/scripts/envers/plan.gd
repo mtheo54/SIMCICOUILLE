@@ -462,7 +462,7 @@ static func calculer() -> void:
 		var pts: PackedVector3Array = (pistes[id] as Piste).pos.duplicate()
 		for i in pts.size():
 			# en vrille ou en virage relevé, un bord descend plus bas que l'axe
-			pts[i].y -= 2.6 + absf((pistes[id] as Piste).droite[i].y) * Piste.LARGE
+			pts[i].y -= (pistes[id] as Piste).eleve + 2.6 + absf((pistes[id] as Piste).droite[i].y) * Piste.LARGE
 		_trancher(pts, 30.0)
 	# 4. le vide au bout, et le dessous des quartiers
 	for j in NZ:

@@ -24,6 +24,7 @@ var sauts: Array = []
 var elans: Array = []
 var barres: Array = []
 var ferme := false                       # circuit : la fin rejoint le début
+var eleve := 0.0                         # toute la route est montée d'autant ; le relief et les quartiers sont dessinés pour son tracé d'en bas
 var ouvertures: Array = []               # [début, fin, côté (+1 : droite)] : pas de parapet, on entre par là
 
 
@@ -39,6 +40,7 @@ func _init(d: Dictionary) -> void:
 	elans = d.elans
 	barres = d.barres
 	ferme = d.get("ferme", false)
+	eleve = d.get("eleve", 0.0)
 	ouvertures = d.get("ouvertures", [])
 	var l := _ligne(d)                           # points à plat, avec la hauteur voulue au-dessus du sol
 	n = l.size()
@@ -91,7 +93,7 @@ func _init(d: Dictionary) -> void:
 			y[i] = maxf(y[i], bas + 0.015 * minf((n - 1 - i) * PAS, 3.0) * 0.0)
 		y = Plan.lisser(y, 6, 3, false)
 	for i in n:
-		pos.append(Vector3(l[i].x, y[i], l[i].z))
+		pos.append(Vector3(l[i].x, y[i] + eleve, l[i].z))
 	var caps := PackedFloat32Array()
 	var c0 := PackedFloat32Array()
 	for i in n - 1:
@@ -380,6 +382,11 @@ func proche(p: Vector3, depuis := -1.0) -> float:
 
 
 ## Vrai si le point p (vu de dessus) est à moins de r mètres de la route
+## Le même point, au niveau de la rue
+func trace(i: int) -> Vector3:
+	return pos[i] - Vector3(0, eleve, 0)
+
+
 func gene(p: Vector3, r: float) -> bool:
 	for i in range(0, n, 3):
 		if Vector2(pos[i].x - p.x, pos[i].z - p.z).length_squared() < r * r:

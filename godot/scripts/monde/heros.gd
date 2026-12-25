@@ -832,8 +832,44 @@ func avant_monde() -> Vector3:
 	return grav * _avant()
 
 
+const PALIER := 0.45                     # une marche plus basse se monte en marchant, sans sauter
+
+
+## Une petite marche devant lui (seuil d'ascenseur, trottoir, perron) : il monte dessus au lieu de buter
+func _franchir(haut: float) -> void:
+	var v := grav * Vector3(velocity.x, 0, velocity.z)
+	if v.length() < 0.6 or velocity.y > 2.0:
+		return
+	var pas := v * get_physics_process_delta_time()
+	if pas.length() < 0.06:
+		pas = pas.normalized() * 0.06
+	var col := KinematicCollision3D.new()
+	var t := global_transform
+	if not test_move(t, pas, col) or col.get_normal().dot(grav.y) > 0.6 or col.get_collider() is CharacterBody3D:
+		return                              # rien devant, ou une simple pente, ou quelqu'un
+	var mur := col.get_normal().slide(grav.y).normalized()
+	if mur.dot(-pas.normalized()) < 0.35:
+		return                              # il longe un mur
+	if test_move(t, grav.y * haut):
+		return
+	var dessus := t.translated(grav.y * haut)
+	var plus := pas.normalized() * maxf(pas.length(), 0.18)
+	if test_move(dessus, plus):
+		return                              # trop haut : c'est un mur
+	var bas := KinematicCollision3D.new()
+	if not test_move(dessus.translated(plus), -grav.y * (haut + 0.05), bas) or bas.get_normal().dot(grav.y) < 0.7 or bas.get_collider() is CharacterBody3D:
+		return
+	var monte := haut - bas.get_travel().length()
+	if monte > 0.02:
+		global_position += grav.y * (monte + 0.01) + pas.normalized() * 0.04
+
+
 ## move_and_slide, la vitesse étant exprimée dans le repère de la pesanteur
 func bouger() -> void:
+	if skate.sur:
+		_franchir(0.3)
+	elif au_sol:
+		_franchir(PALIER)
 	if droit:
 		up_direction = Vector3.UP
 		move_and_slide()

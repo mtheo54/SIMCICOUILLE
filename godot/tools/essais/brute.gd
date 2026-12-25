@@ -12,7 +12,7 @@ func scenario():
 		c.changer_duo(0, CL[r.randi() % CL.size()]); c.changer_duo(1, CL[r.randi() % CL.size()] if r.randf() < 0.5 else "magicien"); c.pv = c.pv_max; n += 1
 		var a = null; var b = null
 		if place:
-			h.global_position = m.repaires.lieux[id] + Vector3(0, 3, 14); await att(0.3); b = m.repaires.vivants.get(id); if not is_instance_valid(b): b = m.repaires.appeler(id)
+			h.global_position = sol_a(m.repaires.lieux[id] + Vector3(0, 0, 14)); await att(0.3); b = m.repaires.vivants.get(id); if not is_instance_valid(b): b = m.repaires.appeler(id)
 			await att(0.2); if b.etat == "dort": b._reveil()
 		else:
 			a = await entrer(id); if a == null: print("PAS ENTRÉ ", id); continue
@@ -39,3 +39,5 @@ func scenario():
 			if Arene.dedans: Arene.dedans.sortir(); await att(3.0)
 		else: await att(r.randf_range(0.5, 4.0)); m.repaires._morts.clear()
 	print("BRUTE FINI : %d combats, nœuds %d, orphelins %d, mémoire %d Mo" % [n, get_tree().get_node_count(), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), OS.get_static_memory_usage() / 1048576])
+
+func sol_a(p: Vector3) -> Vector3: return Vector3(p.x, m.gen.hauteur(p.x, p.z) + 1.0, p.z)

@@ -550,6 +550,12 @@ func _invites() -> void:
 		t = monde.habitants.invite()
 	if tr == "" and t == "":
 		t = Reseau.course.invite()           # un ami lance une course
+	for r in circuits:
+		match r.hauteurs.ici(to_local(heros.global_position)):
+			"monter":
+				tr = "%s : MONTER À « %s »" % [Touches.nom("agir"), r.nom]
+			"descendre":
+				tr = "%s : REDESCENDRE EN VILLE" % Touches.nom("agir")
 	var seuil := Arene.invite_seuil(monde)
 	monde.interface.invite = seuil if seuil != "" else (tr if tr != "" else t)
 
@@ -809,6 +815,11 @@ func agir() -> bool:
 	if _a_la_lunette():
 		regarder()
 		return true
+	if visible and construit and not chez_lune:
+		for r in circuits:
+			if r.teleporter(to_local(heros.global_position)):
+				route = r
+				return true
 	if visible and construit and not chez_lune and route.agir(to_local(heros.global_position)):
 		return true
 	for a in [gare, cab_depart, cab_village, cab_retour]:

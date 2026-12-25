@@ -9,10 +9,11 @@ extends Node3D
 ## Chaque défi réussi donne une étoile. La géométrie est dans Piste.
 
 const DUREE_DECOMPTE := 3.0
+const HAUT := 190.0                      # les circuits passent haut au-dessus des rues, entre des tours suspendues (voir Hauteurs)
 ## points, boucles, vrilles, creux : voir Piste ; jetons : [distance, place en travers, hauteur] ; defis : [étoile, nom affiché, sorte, valeur]
 ## rivaux : temps (en secondes) que visent les trois adversaires ; grille : distance du départ arrêté ; ligne : le portique
 const CIRCUITS := {
-	"vrille": {"nom": "LA VRILLE", "tours": 1, "ligne": 6.0, "grille": 2.0,
+	"vrille": {"nom": "LA VRILLE", "tours": 1, "ligne": 6.0, "grille": 2.0, "eleve": HAUT, "portes": [["depart", Vector3(17, 0, 12)], ["belvedere", Vector3(-24, 0, 40)]],
 		"points": [[-1, 56, 13, 0.18], [-1, 136, 13, 4.0], [0, 136, -200, 11.0], [0, 0, -200, 11.0], [-1, 0, -470, 11.0], [-1, 90, -570, 10.0], [3, 225, -72, 10.0], [3, 0, -72, 11.0], [3, 0, -430, 11.0],
 			[-1, 345, -985, 20.0], [-1, 290, -1200, 8.0], [-1, 262, -1298, 5.0], [-1, 150, -1298, 0.1]],
 		"boucles": [[9, 0.3, 40.0, 1]], "vrilles": [[1110.0, 1194.0, 180.0], [1266.0, 1350.0, 180.0]], "creux": [[1620.0, 1860.0, 0.85]],
@@ -23,7 +24,7 @@ const CIRCUITS := {
 		"defis": [["vrille_bout", "ALLER AU BOUT", "finir", 0], ["vrille_temps", "EN MOINS DE 80 SECONDES", "temps", 80.0], ["vrille_jetons", "LES 10 JETONS EN UNE FOIS", "jetons", 0],
 			["vrille_figures", "5000 POINTS DE FIGURES", "figures", 5000], ["vrille_course", "GAGNER LA COURSE", "gagner", 0]],
 		"rivaux": [76.0, 80.0, 86.0]},
-	"tour": {"nom": "LE TOUR DES TOITS", "tours": 3, "ligne": 27.0, "grille": 20.0, "ferme": true, "depart_ici": Vector2(-150, 9),
+	"tour": {"nom": "LE TOUR DES TOITS", "tours": 3, "ligne": 27.0, "grille": 20.0, "ferme": true, "eleve": HAUT, "portes": [["depart", Vector3(-17, 0, 12)]], "depart_ici": Vector2(-150, 9),
 		"points": [[-1, -420, 9, 7.0], [-1, -420, -136, 12.0], [0, -71, -136, 12.0], [0, -71, 9, 6.5], [-1, -128, 9, 0.18], [-1, -205, 9, 0.18]],
 		"boucles": [], "vrilles": [], "creux": [[438.0, 516.0, 0.7]],
 		"sauts": [[561.0, 15.0, 0.0]],
@@ -45,6 +46,7 @@ var tours := 1
 var envers: Envers
 var heros: Heros
 var piste: Piste
+var hauteurs: Hauteurs
 var rails: Array = []
 var etoiles := {}                        # défis réussis (tous circuits), gardés dans la sauvegarde
 var records := {}                        # circuit → meilleur temps (meilleur tour sur le circuit fermé)
@@ -97,7 +99,6 @@ func construire(e: Envers, quoi: String) -> void:
 	liste_jetons = c.jetons
 	piste = Plan.pistes[id]
 	_chaussee()
-	_seuils()
 	_plaques()
 	_barres()
 	_supports()
@@ -106,6 +107,9 @@ func construire(e: Envers, quoi: String) -> void:
 		_portique(piste.longueur - 15.0, "ARRIVÉE")
 	_jetons()
 	_lumieres()
+	hauteurs = Hauteurs.new()
+	add_child(hauteurs)
+	hauteurs.construire(self)
 	allumer()
 	heros.skate.combo_encaisse.connect(func(n: int, _noms: Array) -> void:
 		if phase == "course" and en_route:
@@ -172,42 +176,6 @@ func _chaussee() -> void:
 	rails.append_array(piste.barres_parapets())
 
 
-## Le bord de la route descend en biseau jusqu'à la rue : on y entre et on en sort sans marche
-func _seuils() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bords := []                          # [a, b, vers le dehors]
-	if piste.ferme:
-		for o in piste.ouvertures:
-			var k := o[0] as float
-			while k < o[1] - 0.1:
-				bords.append([piste.point(k, o[2]), piste.point(k + 3.0, o[2]), (piste.repere(k)[2] as Vector3) * o[2]])
-				k += 3.0
-	else:
-		bords.append([piste.point(0.0, -1.0), piste.point(0.0, 1.0), -piste.avant[0]])
-		bords.append([piste.point(piste.longueur, -1.0), piste.point(piste.longueur, 1.0), piste.avant[piste.n - 1]])
-	for b in bords:
-		# le biseau descend jusqu'au vrai sol, d'autant plus long que la route est haute
-		var dir := (b[2] as Vector3).slide(Vector3.UP).normalized()
-		var bas := []
-		for k in 2:
-			var p: Vector3 = b[k]
-			var long := clampf((p.y - Cite.sol(p.x + dir.x * 3.2, p.z + dir.z * 3.2)) * 4.5, 3.2, 9.0)
-			var f := p + dir * long
-			bas.append(Vector3(f.x, minf(Cite.sol(f.x, f.z) - 0.06, p.y - 0.03), f.z))
-		var q := [b[0], b[1], bas[1], bas[0]]
-		if (q[1] - q[0]).cross(q[2] - q[0]).y > 0.0:
-			q.reverse()
-		for t in [0, 1, 2, 0, 2, 3]:
-			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2((q[t] as Vector3).x, (q[t] as Vector3).z))
-			st.add_vertex(q[t])
-	var m := st.commit()
-	var f := m.create_trimesh_shape()
-	f.backface_collision = true
-	_poser(m, _acier(), f)
-
-
 func _plaques() -> void:
 	var me := ShaderMaterial.new()
 	me.shader = load("res://shaders/elan.gdshader")
@@ -259,43 +227,10 @@ func _barres() -> void:
 			a0 = a1
 
 
-## Vrai si un mât planté en p (vers le bas) ne traverse la route nulle part
-func _mat_libre(p: Vector3) -> bool:
-	for i in piste.n:
-		var q := piste.pos[i]
-		if q.y < p.y + 1.0 and Vector2(q.x - p.x, q.z - p.z).length() < Piste.LARGE + 2.2:
-			return false
-	return true
-
-
-## Ce qui tient la route : des mâts sur le côté, des anneaux dans la vrille, une tour au milieu de la spirale
 func _supports() -> void:
-	var acier := _acier()
 	var lum := [_lueur(Color(0.12, 0.62, 1.0), 5.0), _lueur(Color(0.6, 0.16, 1.0), 5.0)]
 	var va: Array = c.anneaux
-	var vs: Array = c.get("spirale", [-100.0, -100.0])
-	var d := 48.0
-	while d < piste.longueur - 45.0:
-		if (d < va[0] or d > va[1]) and (d < vs[0] - 6.0 or d > vs[1] + 6.0) and not piste.dans_vide(d, 8.0):
-			var r := piste.repere(d)
-			# du côté extérieur du virage, et sous le niveau de la route : rien ne passe devant la caméra
-			var sens := 1.0 if piste.courbe[int(d / Piste.PAS)] >= 0.0 else -1.0
-			for essai in [sens, -sens]:
-				var lat: Vector3 = (r[2] as Vector3).slide(Vector3.UP).normalized() * essai
-				var p: Vector3 = r[0] + lat * (Piste.LARGE + 3.4)
-				p.y = piste.point(d, essai).y - 1.6
-				if Cite.dans_ilot(p.x, p.z) and Cite.sol(p.x, p.z) < p.y:
-					# entre deux immeubles : une console plantée dans la façade
-					_tige(r[0] - r[3] * 1.8, p - Vector3(0, 1.2, 0), 0.5, acier)
-					_tige(r[0] - r[3] * 1.8, p - Vector3(0, 5.0, 0), 0.35, acier)
-					break
-				var bas := Cite.sol(p.x, p.z) - 1.5
-				if _mat_libre(p) and p.y > bas + 2.0 and Plan.route_en(p.x, p.z)[0] > 7.0:
-					_tige(p, Vector3(p.x, bas, p.z), 0.9, acier, lat)
-					_tige(r[0] - r[3] * 1.8 + lat * 2.0, p - Vector3(0, 1.2, 0), 0.5, acier)
-					break
-		d += 48.0
-	d = va[0]
+	var d: float = va[0]
 	var k := 0
 	while d <= va[1]:
 		var r := piste.repere(d)
@@ -308,38 +243,8 @@ func _supports() -> void:
 		var a: Vector3 = r[1]
 		var x := a.cross(Vector3.UP).normalized()
 		mi.transform = Transform3D(Basis(x, a, x.cross(a)), r[0])
-		var pied: Vector3 = r[0] - Vector3(0, 12.0, 0)
-		var seul := true
-		for i in piste.n:
-			if absf(i * Piste.PAS - d) > 30.0 and piste.pos[i].y < pied.y + 1.0 and Vector2(piste.pos[i].x - pied.x, piste.pos[i].z - pied.z).length() < 10.5:
-				seul = false
-		if seul:
-			_tige(pied, pied - Vector3(0, 158.0, 0), 0.9, acier, x)
 		d += 26.0
 		k += 1
-	if not c.has("spirale"):
-		return
-	var centre := centre_spirale()
-	var modele := Matieres.modele("tour_e")
-	var haut := piste.point(vs[0], 0.0).y
-	var base := Transform3D(Basis.IDENTITY, Vector3(centre.x, haut - 104.0, centre.z))
-	var mt := MeshInstance3D.new()
-	mt.mesh = modele[0]
-	mt.transform = base
-	mt.set_instance_shader_parameter("variante", Vector4(0.95, 0.95, 1.0, 0.4))
-	add_child(mt)
-	_solide(modele[1], base)
-	for q in 8:
-		var r := piste.repere(lerpf(vs[0] + 14.0, vs[1] - 14.0, q / 7.0))
-		var p: Vector3 = r[0] + r[2] * 5.0 - r[3] * 1.8
-		var vers := Vector3(centre.x, p.y - 5.0, centre.z)
-		_tige(p, vers + (p - vers).normalized() * 7.0, 0.55, acier)
-
-
-func centre_spirale() -> Vector3:
-	var a := piste.point(c.spirale[0] + 60.0, 0.0)
-	var b := piste.point(c.spirale[0] + 186.0, 0.0)
-	return (a + b) * 0.5
 
 
 ## Un maillage d'étoile à cinq branches, bombé
@@ -472,6 +377,9 @@ func sous_la_planche(p: Vector3, vit: float) -> Array:
 func vivre(dt: float, p: Vector3) -> bool:
 	_t += dt
 	bilan_t = maxf(bilan_t - dt, 0.0)
+	_rattrape = maxf(_rattrape - dt, 0.0)
+	if phase == "fini" and not piste.ferme and heros.skate.sur and s > piste.longueur - 8.0:
+		heros.skate.vit *= exp(-dt * 2.6)    # la plate-forme d'arrivée freine toute seule
 	_elan_libre = maxf(_elan_libre - dt, 0.0)
 	if not liste_jetons.is_empty():
 		_tourner_jetons()
@@ -495,7 +403,7 @@ func vivre(dt: float, p: Vector3) -> bool:
 				_avant_s = 0.0 if s < 12.0 else s
 			_sol_s = s
 		elif en_route:
-			# en pleine course, tomber de la route ramène dessus ; à pied, ou sorti au ras du sol, on la quitte
+			# en pleine course, tomber de la route ramène dessus ; sinon on la quitte pour de bon
 			if phase == "course" and heros.skate.sur and dessus < -2.0 and (piste.ferme or s < piste.longueur - 12.0):
 				relever()
 				return true
@@ -515,9 +423,10 @@ func vivre(dt: float, p: Vector3) -> bool:
 		_decompter(dt)
 		return true
 	if not heros.au_sol and (o.dot(h) < -13.0 or o.length() > 45.0):
-		if not piste.ferme and s > piste.longueur - 12.0:
-			_quitter()
+		if phase != "course" or not heros.skate.sur or not piste.ferme and s > piste.longueur - 12.0:
+			_quitter()                     # hors course, on saute où l'on veut : rien ne nous ramène
 			return false
+		_rattrape = 6.0
 		relever()
 		return true
 	_courir(dt, p, r)
@@ -526,6 +435,7 @@ func vivre(dt: float, p: Vector3) -> bool:
 
 
 var _fin_t := 0.0
+var _rattrape := 0.0                     # il vient d'être relevé : on lui propose d'arrêter là
 
 
 func _entrer() -> void:
@@ -757,6 +667,9 @@ func agir(p: Vector3) -> bool:
 	if phase == "grille":
 		Reseau.course.partir()
 		return true
+	if _peut_arreter():
+		redescendre()
+		return true
 	if peut_refaire():
 		if amis:
 			Reseau.course.proposer(self)
@@ -772,6 +685,52 @@ func agir(p: Vector3) -> bool:
 			defier()
 		return true
 	return false
+
+
+## En course : à pied, presque arrêté ou juste relevé, on peut tout arrêter et retrouver la rue
+func _peut_arreter() -> bool:
+	return phase == "course" and en_route and (_rattrape > 0.0 or not heros.skate.sur or heros.skate.vit < 3.0)
+
+
+## Le téléporteur du sol emmène sur la ligne de départ
+func monter_ici() -> void:
+	_ranger()
+	oublier()
+	phase = "pret"
+	_placer(maxf(float(c.grille) - (1.0 if not piste.ferme else 6.0), 1.0), 0.0, false)
+	envers.monde.interface.annoncer(nom, Envers.CYAN, "%s : COURSE     %s : CHRONO" % [Touches.nom("agir"), Touches.nom("skate")])
+
+
+## Retour dans la rue, au pied du téléporteur le plus proche
+func redescendre() -> void:
+	var p := hauteurs.en_bas(envers.to_local(heros.global_position))
+	oublier()
+	if heros.skate.sur:
+		heros.skate.descendre()
+	heros.velocity = Vector3.ZERO
+	heros.pique = false
+	heros.gravite_nette(Vector3.UP)
+	heros.global_position = envers.to_global(p)
+	heros.yaw_cam = 0.0
+	heros.pivot_cam.global_position = heros.global_position + Vector3.UP * 1.55
+	heros.sans_lissage()
+	envers.monde.ecran.flash_ecran(0.6)
+	Bruits.jouer(heros, "cristal", heros.global_position)
+	Vfx.gerbe(envers, heros.global_position + Vector3.UP, "magie", 40, 1.2, Envers.VIOLET)
+
+
+## Un téléporteur sous ses pieds ? La touche « agir » le prend
+func teleporter(p: Vector3) -> bool:
+	if phase in ["grille", "decompte"]:
+		return false
+	match hauteurs.ici(p):
+		"monter":
+			monter_ici()
+		"descendre":
+			redescendre()
+		_:
+			return false
+	return true
 
 
 func recommencer() -> void:
@@ -822,6 +781,8 @@ func invite(p: Vector3) -> String:
 		if Reseau.course.orga != Reseau.moi:
 			return "EN ATTENTE DU DÉPART"
 		return "%s : PARTIR MAINTENANT" % Touches.nom("agir") + (" CONTRE 3 ADVERSAIRES" if combien() < 2 else "")
+	if _peut_arreter():
+		return "%s : ARRÊTER ET REDESCENDRE EN VILLE" % Touches.nom("agir")
 	if peut_refaire():
 		return "%s : %s" % [Touches.nom("agir"), "REVANCHE" if duel else "REFAIRE " + nom]
 	if au_depart(p) and Reseau.course.possible():

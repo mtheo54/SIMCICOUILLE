@@ -143,7 +143,7 @@ func _clairieres() -> void:
 					var k := _k(p.pos[i].x + dx, p.pos[i].z + dz)
 					if not _circuit.has(k):
 						_circuit[k] = []
-					_circuit[k].append(p.pos[i])
+					_circuit[k].append(p.trace(i))
 	var z := Plan.COIN.y + 130.0
 	while z < 150.0:
 		var x := -880.0

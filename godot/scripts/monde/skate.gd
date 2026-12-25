@@ -219,8 +219,8 @@ func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_
 		if combo_t <= 0.0:
 			_encaisser()
 	# lancé dans la ville du dessous, il décolle au sommet des rues au lieu d'y rester collé
-	var libre := h.dessous and vit > 15.0 and not colle
-	h.floor_snap_length = 0.05 if libre else 0.6
+	var libre := h.dessous and vit > 15.0 and not colle and _crete(pente * vit)
+	h.floor_snap_length = 0.05 if libre else 0.6 + vit * 0.012
 	h.velocity = pente * vit
 	h.velocity.y -= 0.0 if libre else 1.5
 	if appui_saut:
@@ -308,6 +308,14 @@ func _en_l_air(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, app
 		_chercher_barre(brut)
 
 
+## Vrai au sommet d'une vraie bosse : là où l'élan l'emmène, le sol s'est dérobé d'au moins un mètre
+func _crete(v: Vector3) -> bool:
+	var t := 0.32
+	var la := h.global_position + h.grav * (v * t + Vector3.DOWN * PESANTEUR * 0.5 * t * t)
+	var q := PhysicsRayQueryParameters3D.create(la + h.grav.y * 1.5, la - h.grav.y * 1.0, 1)
+	return h.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 ## Sur une route de skate : posé exactement sur sa surface, sans crête ni accroc ; au bord d'un vide, l'envol est calculé
 func _suivre_route() -> bool:
 	var q := route.sous_la_planche(h.global_position, vit)
@@ -333,6 +341,10 @@ func _apres_glisse(avant: Vector3) -> void:
 		if not sol:
 			# petite bosse : on reste collé ; vraie rampe : on s'envole avec l'élan de la pente
 			var d := h._haut_du_sol()
+			if _n.y > 0.7 and d < 0.5 + vit * 0.02 and not _crete(avant):
+				# creux, joint, plaque ou trottoir : il reste sur ses roues
+				h.move_and_collide(-h.grav.y * d)
+				return
 			if d > 0.35 or avant.y > 3.0:
 				h.velocity = _av().slide(_n).normalized() * vit
 				_decoller()

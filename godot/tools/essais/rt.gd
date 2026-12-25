@@ -75,18 +75,35 @@ func scenario():
 func vrille():
 	var pi_ = r.piste; geometrie()
 	var bout = pi_.pos[pi_.n - 1]
-	v("arrive à plat, au ras de la rue", absf(bout.y - Cite.sol(bout.x, bout.z)) < 0.6 and pi_.haut[pi_.n - 1].y > 0.999)
+	v("arrive à plat, %d m au-dessus de la rue" % (bout.y - Cite.sol(bout.x, bout.z)), absf(bout.y - Cite.sol(bout.x, bout.z) - RouteSkate.HAUT) < 0.6 and pi_.haut[pi_.n - 1].y > 0.999)
 	print("  bout ", bout, " sol ", Cite.sol(bout.x, bout.z), " haut ", pi_.haut[pi_.n - 1])
-	# depuis la rue, sans être placé : il entre par le bord et ne trébuche pas
-	h.global_position = Vector3(48.0, Envers.FOND + 0.4, 11.0); h.velocity = Vector3.ZERO; h._cap = PI * 0.5; await im(30)
-	h.skate.monter(); h.skate.cap = PI * 0.5; h.skate.vit = 9.0; var pire = ""
+	# depuis la rue : le téléporteur, puis la planche
+	await a_pied(r.hauteurs.montee[0]); v("on rejoint à pied le téléporteur, qui se propose (%s)" % m.interface.invite, r.hauteurs.ici(e.to_local(h.global_position)) == "monter" and "MONTER" in m.interface.invite)
+	v("il emmène au départ", e.agir() and r.en_route and r.phase == "pret"); await im(30)
+	h.skate.monter(); h.skate.vit = 9.0; var pire = ""
 	for k in 260: guider(0.0); await im(1); pire = "chute" if h.skate.etat == "chute" else pire
-	v("entre depuis la place sans trébucher (%d m)" % r.s, pire == "" and r.en_route and r.phase == "course" and r.s > 20.0)
+	v("part sans trébucher (%d m)" % r.s, pire == "" and r.en_route and r.phase == "course" and r.s > 20.0)
 	r.etoiles.clear(); r.records.clear()
 	var c1 = await course("seul"); propre(c1, 3)
 	v("tête en bas pendant la vrille", c1.inv > 1.5)
 	v("étoile du parcours", r.etoiles.has("vrille_bout") and c.etat_partie().etoiles.has("vrille_bout") and c.etat_partie().circuits_2.vrille > 0.0)
 	v("on peut refaire", r.peut_refaire() and e.agir() and r.en_route and r.s < 10.0)
+	# on peut descendre quand on veut : hors course en sautant, en course avec la touche, au bout par l'anneau
+	r._placer(300.0, 0.0, true); await im(10); r.phase = "pret"; var rp = pi_.repere(300.0); h.global_position = e.to_global(rp[0] + rp[2] * 13.0 + rp[3]); h.velocity = Vector3.ZERO
+	for k in 600:
+		await im(1)
+		if h.au_sol: break
+	v("hors course, on saute et rien ne nous ramène", h.au_sol and not r.en_route and e.to_local(h.global_position).y < rp[0].y - 60.0)
+	r.recommencer(); r._placer(500.0, 0.0, false); r.avance = 500.0; r._avant_s = 500.0; r.phase = "course"; await im(20); v("à pied en course, on peut arrêter", "ARRÊTER" in r.invite(e.to_local(h.global_position)) and e.agir() and not r.en_route); await im(60)
+	v("et l'on se retrouve dans la rue", h.au_sol and absf(e.to_local(h.global_position).y - Cite.sol(e.to_local(h.global_position).x, e.to_local(h.global_position).z)) < 1.0)
+	h.global_position = e.to_global(r.hauteurs.descente[1] + Vector3(0, 0.3, 2.0)); h.velocity = Vector3.ZERO; await im(40); await a_pied(r.hauteurs.descente[1]); v("l'anneau d'arrivée redescend", e.agir() and e.to_local(h.global_position).y < bout.y - 100.0)
+func a_pied(but: Vector3):
+	if h.skate.sur: h.skate.descendre()
+	if e.to_local(h.global_position).distance_to(but) > 20.0: h.global_position = e.to_global(but + Vector3(3.0, 0.5, 9.0)); h.velocity = Vector3.ZERO; await im(30)
+	for k in 200:
+		var d = e.to_global(but) - h.global_position; h.yaw_cam = atan2(-d.x, -d.z); h.force_entree = Vector2(0, 1); await im(1)
+		if Vector2(d.x, d.z).length() < 1.0: break
+	h.force_entree = Vector2.ZERO; await im(10)
 func jetons():
 	var pi_ = r.piste; r.etoiles.clear(); r.records.clear()
 	r._placer(r.depart_s() if r.has_method("depart_s") else 2.0, 0.0, false); await im(10)
@@ -104,19 +121,19 @@ func chutes():
 		var rp = pi_.repere(d); h.global_position = e.to_global(rp[0] + rp[2] * 13.0 + rp[3] * 1.0); h.velocity = Vector3.ZERO
 		for k in 10: await im(20); print("  chute ", e.to_local(h.global_position).snapped(Vector3.ONE * 0.1), " ", h.skate.sur, " sol ", h.au_sol, " route ", r.en_route, " s ", int(r.s), " ", r.phase)
 		v("relevé sur la route après une chute à %d m" % d, r.phase == "course" and r.en_route and absf(r.s - d) < 60.0 and h.au_sol)
-	# retour à la normale en quittant la route
+	r.phase = "pret"      # retour à la normale en quittant la route
 	h.global_position = Vector3(8.0, Envers.FOND + 0.5, 6.0); h.velocity = Vector3.ZERO; h.gravite_nette(Vector3.UP); await im(60)
 	v("la pesanteur redevient normale en ville", not r.en_route and h.grav.y.distance_to(Vector3.UP) < 0.001 and not h.skate.colle)
 func tour_du_vide():
 	geometrie()
 	v("la boucle se referme", r.piste.pos[r.piste.n - 1].distance_to(r.piste.pos[0]) < 0.05 and absf(r.piste.pos[7].y - r.piste.pos[0].y) < 0.1)
-	h.global_position = Vector3(-162.0, Envers.FOND + Cite.sol(-162, 2) + 0.5, -8.0); h.velocity = Vector3.ZERO; await im(30)
-	h.skate.monter(); h.skate.cap = -0.7; h.skate.vit = 8.0
+	await a_pied(r.hauteurs.montee[0]); v("le téléporteur du sol emmène au départ", e.agir() and r.en_route); await im(20)
+	h.skate.monter(); h.skate.vit = 8.0
 	for k in 300:
 		if r.en_route: guider(0.0)
 		else: h.skate.vit = maxf(h.skate.vit, 7.0)
 		await im(1)
-	v("entre par la rue et le chrono part (%d m)" % r.s, r.en_route and r.phase == "course")
+	v("le chrono part (%d m)" % r.s, r.en_route and r.phase == "course")
 	r.etoiles.clear(); r.records.clear()
 	var c1 = await course("seul"); propre(c1, 3)
 	v("trois tours, étoile et meilleur tour gardé", r.etoiles.has("tour_bout") and r.records.tour > 0.0 and r.records.tour < r.chrono)

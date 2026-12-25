@@ -1024,7 +1024,7 @@ func _reperes(e: Envers, sur: Callable, k: float) -> void:
 		draw_rect(Rect2(p - Vector2(8, 8) * k, Vector2(16, 16) * k), NOIR)
 		draw_rect(Rect2(p - Vector2(5, 5) * k, Vector2(10, 10) * k), BLANC)
 	for c in e.circuits:
-		var p: Vector2 = sur.call(c.piste.pos[0])
+		var p: Vector2 = sur.call(c.hauteurs.montee[0])
 		draw_circle(p, 10.0 * k, NOIR)
 		_etoile(p, 8.0 * k, OR)
 	for id in e.rondes.repaires:
@@ -1070,7 +1070,7 @@ func _carte_dessous(vp: Vector2) -> void:
 	_reperes(e, sur, 1.15)
 	for i in e.circuits.size():
 		var c: RouteSkate = e.circuits[i]
-		Decoupe.etiquette(self, sur.call(c.piste.pos[0]) + Vector2(24 if i == 0 else -24, 34), c.nom, 14, NOIR, OR, 0.0 if i == 0 else 1.0, 220, 0)
+		Decoupe.etiquette(self, sur.call(c.hauteurs.montee[0]) + Vector2(24 if i == 0 else -24, 34), c.nom, 14, NOIR, OR, 0.0 if i == 0 else 1.0, 220, 0)
 	_but_trame(sur, true)
 	for h: Habitant in monde.habitants.gens.values():
 		if h.bas and (e.visites.has(int(h.fiche.zone)) or int(h.fiche.zone) == 0):

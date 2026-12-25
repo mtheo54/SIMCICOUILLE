@@ -63,7 +63,7 @@ func preparer() -> void:
 	for id in Plan.pistes:
 		var p: Piste = Plan.pistes[id]
 		for i in p.n:
-			var q := inv * p.pos[i]
+			var q := inv * p.trace(i)
 			if absf(q.x) < Plan.demi(k) + 30.0 and q.z < 80.0 and q.z > -Plan.fond(k) - 130.0:
 				_pistes.append(q)
 
@@ -440,12 +440,11 @@ func _avenue(r: int, i: int) -> void:
 			if rng.randf() < 0.55:
 				var c := 1.0 if rng.randf() < 0.5 else -1.0
 				var z := z0 - 8.0 - k * 22.0 - rng.randf_range(0.0, 10.0)
-				var d := (pente(z - 2.0) - pente(z + 2.0)) / 4.0
 				if sale.randf() < (0.85 if q == 4 else 0.0):
 					_penche(r, "epave", x + c * (w - t - 1.5), z, 0.0, PI if c > 0.0 else 0.0)
 					rng.randf()
 					continue
-				pose(r, "taxi" if rng.randf() < 0.6 else "sport", Vector3(x + c * (w - t - 1.55), pente(z) + 0.22, z), PI if c > 0.0 else 0.0, atan(d) * (-1.0 if c > 0.0 else 1.0) * -1.0)
+				_penche(r, "taxi" if rng.randf() < 0.6 else "sport", x + c * (w - t - 1.55), z, 0.22, PI if c > 0.0 else 0.0)
 	_salir_avenue(r, i, q)
 	# élan supplémentaire en haut de certaines pentes
 	if (r * 3 + i) % 4 == 1:
