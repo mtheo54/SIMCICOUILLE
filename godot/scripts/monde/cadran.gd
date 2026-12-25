@@ -4,6 +4,8 @@ extends Node3D
 ## signale, ni carte, ni journal, ni habitant ; il ne dit que ce qui est gravé dessus. Les quatre heures sont dans le monde :
 ## l'aube au plus haut du pays, midi au plus profond de l'eau, le soir au milieu du désert, minuit devant la porte bleue, pour
 ## celui-là seulement qui a su endormir quelqu'un. Toutes remises, on redresse l'aiguille, et on monte (ArenaSoleil).
+## L'autre chemin, le plus simple : battre le Réveil et la Nuit blanche. Minuit passé, l'aiguille se redresse toute seule, et la
+## balise de l'histoire se rallume au-dessus du cadran (Trame.cible).
 
 const HEURES := ["aube", "midi", "soir", "minuit"]
 const GRAVURES := {
@@ -22,6 +24,7 @@ var _places := {}                        # heure -> position
 var _pieces := {}                        # heure -> nœud
 var _cases := {}                         # heure -> nœud sur le cadran
 var _aiguille: Node3D
+var _debout := false                     # l'aiguille est à sa place
 var _t := 0.0
 var _faille: Node3D
 var _chante := 0.0
@@ -40,6 +43,18 @@ func etat() -> Dictionary:
 
 func complet() -> bool:
 	return trouvees.size() == HEURES.size()
+
+
+## Peut-on monter ?
+func pret() -> bool:
+	return complet() or monde.combat.boss_vaincus.has("reveil")
+
+
+## Il reste quelqu'un à voir ici, et on a mérité de le savoir
+func appelle() -> bool:
+	if lieu == Vector3.INF or Reseau.actif or not monde.combat.boss_vaincus.has("reveil"):
+		return false
+	return dechire() if monde.combat.boss_vaincus.has("soleil") else true
 
 
 ## Appelé quand le monde est bâti
@@ -214,10 +229,10 @@ func _mettre_a_jour() -> void:
 	if _aiguille == null:
 		return
 	# cassée, elle est couchée au pied de la table ; redressée, elle fait de l'ombre
-	var fait: bool = monde.combat.boss_vaincus.has("soleil")
-	_aiguille.position = Vector3(0, 0.1, 0.35) if complet() or fait else Vector3(1.2, -0.95, 0.5)
-	_aiguille.rotation = Vector3.ZERO if complet() or fait else Vector3(1.4, 0.4, 0.3)
-	_aiguille.scale = Vector3.ONE * (0.42 if complet() or fait else 0.6)
+	_debout = pret() or monde.combat.boss_vaincus.has("soleil")
+	_aiguille.position = Vector3(0, 0.1, 0.35) if _debout else Vector3(1.2, -0.95, 0.5)
+	_aiguille.rotation = Vector3.ZERO if _debout else Vector3(1.4, 0.4, 0.3)
+	_aiguille.scale = Vector3.ONE * (0.42 if _debout else 0.6)
 
 
 ## Peut-on prendre cette heure-là ?
@@ -232,6 +247,8 @@ func _process(dt: float) -> void:
 	var ici: bool = not monde.en_bas and Arene.dedans == null
 	visible = ici
 	_fendre(ici and dechire())
+	if _debout != (pret() or monde.combat.boss_vaincus.has("soleil")):
+		_mettre_a_jour()
 	var h: Vector3 = monde.heros.global_position
 	for x in _places:
 		var p: Vector3 = _places[x]
@@ -347,7 +364,7 @@ func invite() -> String:
 		return ""
 	if dechire():
 		return "%s : PASSER DERRIÈRE L'IMAGE" % Touches.nom("agir")
-	return "%s : REDRESSER L'AIGUILLE" % Touches.nom("agir") if complet() else "%s : LIRE LE CADRAN" % Touches.nom("agir")
+	return "%s : TOUCHER L'AIGUILLE" % Touches.nom("agir") if pret() else "%s : LIRE LE CADRAN" % Touches.nom("agir")
 
 
 func agir() -> bool:
@@ -355,7 +372,7 @@ func agir() -> bool:
 		return false
 	if dechire():
 		Arene.entrer(monde, "nuit")
-	elif complet():
+	elif pret():
 		_monter()
 	else:
 		_lire()

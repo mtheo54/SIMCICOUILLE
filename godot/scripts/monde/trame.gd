@@ -261,8 +261,10 @@ func cible() -> Vector3:
 	var c := chapitre()
 	if jour and reves == 0 and monde.en_bas and _lit:      # la première nuit : le fil montre où l'on habite
 		return _lit_ou
-	if c.is_empty() or c.genre == "fin" or monde.envers == null:
+	if monde.envers == null:
 		return Vector3.INF
+	if c.is_empty() or c.genre == "fin":                  # l'histoire est finie ; pas tout à fait
+		return Vector3.INF if not cadran.appelle() else (_ascenseur() if monde.en_bas else cadran.lieu)
 	if manque() != "" and (_aide != Vector3.INF or monde.missions.en_cours() != null):
 		return _aide
 	var bas := _en_bas(c)

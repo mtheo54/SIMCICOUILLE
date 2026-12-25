@@ -76,11 +76,10 @@ func scenario():
 					if is_instance_valid(x) and not x.mort and x.global_position.distance_to(h.global_position) < mieux: mieux = x.global_position.distance_to(h.global_position); pr = x
 				if pr: var w = pr.global_position - h.global_position; h.yaw_cam = lerp_angle(h.yaw_cam, atan2(-w.x, -w.z), 0.08); h.force_entree = Vector2(0, 1) if w.length() > 5.0 else Vector2.ZERO; c.vise_force = pr.global_position; if w.length() < 7.0: c.frapper()
 				h.pitch_cam = -0.14; await image()
-		"nuit":                                # les quatre parties de la Nuit blanche, puis le dernier carré
+		"nuit":                                # les deux parties de la Nuit blanche
 			equiper("samourai", "combattant", 24); var a = await entrer("reveil"); var b = await combattre(a)
-			for x in [[1, ["failles", "piege"]], [2, ["tranche", "clin"]], [3, ["minuit", "failles"]], [4, ["failles", "clin"]]]:
+			for x in [[1, ["failles", "piege"]], [2, ["tranche", "clin"]], [2, ["failles", "couronne"]]]:
 				b.reprendre_a(x[0]); await att(2.6); h.global_position = a.centre() + Vector3(0, 0.3, 6); h.velocity = Vector3.ZERO; b.suite = x[1]; b.action = ""; b._attente = 0.2; await film(8.0, b)
-			b._dernier_carre(); await film(7.0, b)
 		"soleil5":                             # l'Avenue, les toits, la Tour, le ciel à l'envers, minuit
 			c.boss_vaincus.lune = 1; equiper("samourai", "combattant"); var a = await entrer("soleil"); var b = await combattre(a)
 			for x in [[3, 8.0], [4, 6.0], [9, 9.0], [11, 5.0], [13, 6.0]]:

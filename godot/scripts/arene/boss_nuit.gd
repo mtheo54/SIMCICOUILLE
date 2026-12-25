@@ -123,11 +123,11 @@ func _fragilite() -> float:
 
 
 func _cruaute(k: float) -> float:
-	var c := joueur.get("combat") as Combat if joueur else null
-	if c == null:
-		return _degats
-	var part: float = ([0.68, 0.94, 0.98, 1.1] if k >= 1.1 else [0.24, 0.4, 0.5, 0.58])[clampi(int(Qualite.o.difficulte), 0, 3)]
-	return maxf(_degats, (c.pv_max * part + c.bouclier_pv) / k / (0.85 if c.a("batisseur") else 1.0))
+	return _mesure(k, [0.68, 0.94, 0.98, 1.1], [0.24, 0.4, 0.5, 0.58])
+
+
+func _sorties() -> int:
+	return 3 + nuit
 
 
 func _voir_la_vie() -> void:

@@ -4,9 +4,10 @@ extends BossDuel
 ##   1. son balancier pend au milieu du cadran : il fauche, les aiguilles balaient, les heures sonnent une à une, les engrenages
 ##      roulent, la sonnerie fait des vagues ; toutes les quelques attaques il s'arrête, l'œil grand ouvert : c'est là qu'on frappe.
 ##   2. le balancier casse et ce qu'il y avait dedans se lève : LA NUIT BLANCHE. Elle a ta silhouette et se bat avec les deux aiguilles.
-##      Quatre parties, chacune sur un cadran plus abîmé (ArenaReveil.tableau) : elle passe par des failles, fend le sol, te fait
-##      cligner des yeux et change de place pendant ce temps. Aussi dure que Monsieur Soleil ; ses coups esquivés de justesse la
-##      blessent, et si elle charge à travers toi (« piege ») elle tombe dans sa propre faille.
+##      C'est la première fois qu'on la rencontre : deux parties seulement, des enchaînements courts, et on reprend son souffle entre
+##      les deux. Elle passe par des failles, puis fend le sol et te fait cligner des yeux. Ses coups esquivés de justesse la blessent,
+##      et si elle charge à travers toi (« piege ») elle tombe dans sa propre faille.
+##      La vraie, la difficile, est derrière Monsieur Soleil (BossNuit) : elle reprend d'ici ses gestes.
 
 const FIL := 110.0                       # longueur du balancier : il pend de tout là-haut
 const BAS := 3.4                         # hauteur de son centre, à la verticale
@@ -23,23 +24,23 @@ var _p_vif := 2.0
 var _passage := []                       # [départ, arrivée, temps, durée]
 var _chute := 0.0
 var _voile := false
-var _cadrans := 0                        # fois où le cadran s'est remis à tourner (phase 2)
-var nuit := 0                            # partie de la Nuit blanche, de 1 à 4
+var nuit := 0                            # partie de la Nuit blanche, 1 ou 2
 var _passage_t := 0.0
 var _piegee := false                     # elle charge : l'esquiver l'envoie dans sa faille
 var _prevenu := false
 
-const PART := 0.2                        # le balancier, puis les quatre parties de la Nuit blanche
-const DUREE := 720.0                     # secondes qu'il faut, au mieux, pour venir à bout de la Nuit blanche
-const RETOUR := 0.0016
-const TEMPOS := [1.0, 1.24, 1.34, 1.45, 1.56]
+const NUITS := 2                         # les parties de la Nuit blanche
+const PART := 1.0 / (NUITS + 1)          # la vie de chacune, et celle du balancier
+const DUREE := 200.0                     # secondes qu'il faut, au mieux, pour venir à bout de la Nuit blanche
+const RETOUR := 0.008
+const TEMPOS := [1.0, 1.0, 1.14]
+const FORTS := [0.3, 0.42, 0.55, 0.75]   # ce qu'enlève un grand coup, selon la difficulté : bien moins qu'un boss final (BossDuel.GRAND)
+const FAIBLES := [0.12, 0.18, 0.25, 0.33]
 const VIOLET := Color(0.55, 0.62, 1.0)
-const PAROLES := ["", "", "« Tu ne dors toujours pas. »", "« Ferme les yeux, si tu veux. C'est pareil. »", "« Minuit. Encore. »"]
+const PAROLES := ["", "", "« Tu ne dors toujours pas. »"]
 const SUITES := [
-	[["fente", "fente"], ["triple"], ["derriere", "triple"], ["failles"], ["clin"], ["lames", "fente"], ["saut", "couronne"], ["piege"]],
-	[["tranche", "fente"], ["tranche"], ["failles", "derriere"], ["clin", "triple"], ["pluie", "saut"], ["piege"], ["lames", "lames"], ["fente", "derriere", "triple"]],
-	[["failles", "clin"], ["minuit"], ["derriere", "derriere", "couronne"], ["tranche", "derriere"], ["lames", "saut"], ["piege", "triple"], ["fente", "fente", "fente"]],
-	[["minuit", "failles"], ["clin", "derriere", "triple"], ["tranche", "tranche"], ["failles", "failles"], ["saut", "couronne", "fente"], ["piege"], ["pluie", "clin"], ["fente", "derriere", "fente", "derriere"]]]
+	[["fente"], ["fente", "fente"], ["triple"], ["derriere"], ["failles"], ["saut"], ["piege"], ["couronne"]],
+	[["tranche"], ["fente", "triple"], ["clin"], ["failles"], ["lames", "fente"], ["saut", "couronne"], ["piege"], ["derriere", "triple"]]]
 
 
 func _monter() -> void:
@@ -157,14 +158,14 @@ func _fragilite() -> float:
 	return _part_qui_passe(2.5 if ouvert else 1.0) * (1.7 if ouvert else 0.8)
 
 
-## Le balancier se laisse casser en une minute et demie au plus vite ; elle, non
+## Le balancier se laisse casser en un peu plus d'une minute au plus vite ; elle, non
 func debit() -> float:
-	return pv_max * PART / 90.0 if phase == 1 else pv_max * (1.0 - PART) / DUREE
+	return pv_max * PART / 75.0 if phase == 1 else pv_max * (1.0 - PART) / DUREE
 
 
 func barres() -> Array:
-	var bas := PART * (4 - nuit)
-	return [clampf((pv / pv_max - bas) / PART, 0.0, 1.0), 5, 5 - nuit]
+	var bas := PART * (NUITS - nuit)
+	return [clampf((pv / pv_max - bas) / PART, 0.0, 1.0), NUITS + 1, NUITS + 1 - nuit]
 
 
 func retour() -> float:
@@ -184,14 +185,12 @@ func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 
 
 func _voir_la_vie() -> void:
-	var seuil := pv_max * PART * (4 - nuit)
+	var seuil := pv_max * PART * (NUITS - nuit)
 	if phase == 1 and pv <= seuil:
 		_casser()
-	elif phase == 2 and nuit < 4 and pv <= seuil:
+	elif phase == 2 and nuit < NUITS and pv <= seuil:
 		pv = seuil
 		_nuit(nuit + 1)
-	elif phase == 2 and nuit == 4 and pv <= pv_max * PART * 0.35:
-		_dernier_carre()
 
 
 func frapper(k: float, d: Vector3) -> void:
@@ -199,6 +198,10 @@ func frapper(k: float, d: Vector3) -> void:
 		_frapper_fort(k, d)
 	else:
 		super(k, d)
+
+
+func _cruaute(k: float) -> float:
+	return _mesure(k, FORTS, FAIBLES)
 
 
 func _arene() -> ArenaReveil:
@@ -229,7 +232,7 @@ func _dire(t: String, c := ANGE) -> void:
 func _nuit(n: int) -> void:
 	nuit = n
 	tempo = TEMPOS[n]
-	garde_max = 6
+	garde_max = 3
 	garde = 0
 	_passage_t = 2.6 if n > 1 else 0.0
 	_piegee = false
@@ -246,21 +249,11 @@ func _nuit(n: int) -> void:
 		Bruits.jouer(self, "sonnette", milieu(), 0.3, 8.0)
 		_trembler(0.7)
 		_dire(PAROLES[n])
-	if n == 2:
-		suite = ["cadran"]
+	if joueur is Heros and (joueur as Heros).combat:      # on reprend son souffle
+		var c := (joueur as Heros).combat as Combat
+		c.pv = minf(c.pv + c.pv_max * 0.5, c.pv_max)
 	if _arene():
 		_arene().tableau(n)
-
-
-## Il ne reste presque plus rien du cadran : elle non plus
-func _dernier_carre() -> void:
-	if _cadrans >= 2:
-		return
-	_cadrans = 2
-	_dire("« Reste. S'il te plaît. »")
-	suite = ["cadran", "saut"]
-	if _arene():
-		_arene().tableau(5)
 
 
 ## Reprendre le combat à une partie déjà atteinte
@@ -271,7 +264,7 @@ func reprendre_a(n: int) -> void:
 	phase = 0
 	_lever()
 	phase = 2
-	pv = pv_max * PART * (5 - n)
+	pv = pv_max * PART * (NUITS + 1 - n)
 	_nuit(n)
 	_passage_t = 0.0
 	_attente = 1.0
@@ -299,7 +292,7 @@ func _choix(plat: float) -> Array:
 
 
 func _pause() -> float:
-	return super() if phase == 1 else randf_range(0.15, 0.45) / tempo
+	return super() if phase == 1 else randf_range(0.5, 0.95) / tempo
 
 
 # ---------------------------------------------------------------- la vie du balancier
@@ -581,27 +574,6 @@ func _eclat() -> Color:
 	return Color(0.82, 0.9, 1.0) if phase == 2 else Color(1.0, 0.6, 0.25)
 
 
-# ---------------------------------------------------------------- phase 2 : le cadran se remet à tourner sous elle
-
-func _a_cadran(_dt: float, vers: Vector3, _plat: float) -> void:
-	_dir = vers
-	if _passe(0.0):
-		_ad = 2.0
-		disparaitre()
-	if _passe(0.4):
-		reparaitre(maison)
-		corps.art("titan", 1.6, "lame")
-		var h := horloge()
-		if h:
-			h.vie = 0.8
-		var s: float = [-1.0, 1.0][randi() % 2]
-		if _cadrans < 2:
-			_cadrans = 1
-			balai(maison, [24.0, 15.0], 0.95 * s, 16.0, 1.4, 0.8, _bras_aiguille)
-		else:
-			balai(maison, [15.0], 1.05 * s, 90.0, 1.4, 0.8, _bras_aiguille)
-
-
 # ---------------------------------------------------------------- ses façons à elle
 
 func _a_repos(dt: float, vers: Vector3, plat: float) -> void:
@@ -620,9 +592,14 @@ func _faille(p: Vector3, d: Vector3, duree := 0.9) -> void:
 	EcranClair.poser(f.get_child(0) as GeometryInstance3D, 1.8 * _g, joueur)
 
 
+## Combien de fois elle sort des failles
+func _sorties() -> int:
+	return 2 + nuit
+
+
 ## Des failles s'ouvrent autour de toi, l'une après l'autre ; elle sort de chacune, lame en avant, et rentre dans la suivante
 func _a_failles(_dt: float, _vers: Vector3, _plat: float) -> void:
-	var n := 3 + nuit
+	var n := _sorties()
 	if _passe(0.0):
 		_ad = 1.7 + 0.5 * n
 		_faille(global_position, _dir, 0.4)
@@ -696,7 +673,7 @@ func _a_clin(_dt: float, vers: Vector3, _plat: float) -> void:
 				dir = -(joueur as Heros).avant_monde().slide(Vector3.UP).normalized()
 			reparaitre(_borne(joueur.global_position + dir * [9.0, 5.5, 1.0 * _g + 1.2][i]))
 			_dir = (joueur.global_position - global_position).slide(Vector3.UP).normalized()
-			if i < 2 and nuit >= 2:
+			if i < 2 and nuit > NUITS:
 				cercle(joueur.global_position, 2.6, 0.95, 0.9, _tombe)
 			if i == 2:
 				lame(2, 0.62, 1.9 * _g + 1.6, 1.2)

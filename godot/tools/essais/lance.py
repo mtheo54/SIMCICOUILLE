@@ -30,7 +30,7 @@ T = {
     **{"delires_%d" % i: ("delires", {"PART": str(i)}, (11, 9, 10, 12)[i], False) for i in range(4)},
     **{"mine_%d" % i: ("mines", {"MINE": str(i)}, 23, False) for i in range(4)},
     **{"rues_%s" % p: ("rues", {"PART": p}, n, False) for p, n in (("skate_bas", 1), ("skate_haut", 1), ("cabines", 9))},
-    "reveil": ("arenes", {"PART": "reveil"}, 20, False), "soleil": ("arenes", {"PART": "soleil"}, 22, False), "soleil_b": ("arenes", {"PART": "soleil_b"}, 42, False), "cadran": ("arenes", {"PART": "cadran"}, 14, False),
+    "reveil": ("arenes", {"PART": "reveil"}, 20, False), "soleil": ("arenes", {"PART": "soleil"}, 22, False), "soleil_b": ("arenes", {"PART": "soleil_b"}, 42, False), "cadran": ("arenes", {"PART": "cadran"}, 18, False),
     "eveil": ("arenes", {"PART": "eveil"}, 9, False),
     "theme_a": ("arenes", {"PART": "theme", "BOSS": "roi_gobelin"}, 9, False),
     "theme_b": ("arenes", {"PART": "theme", "BOSS": "chene"}, 9, False),
@@ -49,7 +49,7 @@ T = {
     "ryu_marche": ("arenes", {"PART": "marche_dos", "BOSS": "ryu"}, 1, False), "tetsu_marche": ("arenes", {"PART": "marche_dos", "BOSS": "dragon"}, 1, False),
     "ryu_ecaille": ("arenes", {"PART": "ecaille", "BOSS": "ryu"}, 6, False), "tetsu_ecaille": ("arenes", {"PART": "ecaille", "BOSS": "dragon"}, 6, False),
     "ryu_murs": ("arenes", {"PART": "murs", "BOSS": "ryu"}, 1, False), "tetsu_murs": ("arenes", {"PART": "murs", "BOSS": "dragon"}, 1, False), "ryu_plonge": ("arenes", {"PART": "plonge", "BOSS": "ryu"}, 24, False), "tetsu_plonge": ("arenes", {"PART": "plonge", "BOSS": "dragon"}, 24, False),
-    "nuit_a": ("arenes", {"PART": "nuit", "N": "1-2"}, 16, False), "nuit_c": ("arenes", {"PART": "nuit", "N": "3-4"}, 16, False), "nuit_b": ("arenes", {"PART": "nuit_b"}, 15, False),
+    "nuit_a": ("arenes", {"PART": "nuit"}, 18, False), "nuit_b": ("arenes", {"PART": "nuit_b"}, 14, False),
     # la vraie Nuit blanche, derrière Monsieur Soleil, puis le jour en bas
     "ult_a": ("arenes", {"PART": "ult_a", "MONDES": "fin,futur"}, 6, False), "ult_d": ("arenes", {"PART": "ult_a", "MONDES": "cretace"}, 5, False), "ult_e": ("arenes", {"PART": "ult_a", "MONDES": "dessin,pixels,blanc"}, 6, False),
     "ult_b": ("arenes", {"PART": "ult_b"}, 23, False), "ult_c": ("arenes", {"PART": "ult_c"}, 10, False), "jour": ("arenes", {"PART": "jour"}, 14, False),

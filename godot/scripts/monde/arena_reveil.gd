@@ -1,8 +1,8 @@
 class_name ArenaReveil
 extends Arene
 ## Au pied du Réveil : un cadran de pierre et de laiton posé dans le vide, l'horloge géante juste derrière, des engrenages partout.
-## Le cadran est en vingt-cinq morceaux (Morceaux) : entier contre le balancier, il s'abîme à chaque partie de la Nuit blanche.
-##   0-1 entier   2 les heures tombent une à une   3 des îles, à toutes les hauteurs   4 les douze heures en orbite   5 le dernier carré
+## Le cadran est en vingt-cinq morceaux (Morceaux) : entier contre le balancier et au début de la Nuit blanche (0 et 1), puis les
+## heures tombent une à une (2).
 
 var horloge: Reveil
 var _roues: Array = []
@@ -141,24 +141,9 @@ func _forme(m: Morceaux.Morceau, t: float, n: int) -> Array:
 	var b: Vector3 = m.n.get_meta("base")
 	var an: float = m.n.get_meta("angle")
 	var k := roundi(an / TAU * 12.0)
-	if m.genre == "moyeu" or n < 2:
+	if m.genre != "heure" or n < 2:
 		return [b, 0.0, true]
-	match n:
-		2:                                   # quatre heures manquent toujours, et le trou tourne
-			var trou := posmod(k - int(t / 2.6), 12) < 4 and t > 2.0
-			return [b, 0.0, m.genre == "milieu" or not trou]
-		3:                                   # une part sur deux, chacune à sa hauteur, qui dérive
-			var dehors := m.genre == "heure"
-			var a := t * (-0.045 if dehors else 0.06)
-			var p := (b * (1.09 if dehors else 1.06)).rotated(Vector3.UP, a)
-			p.y = (2.4 * sin(t * 0.4 + k * 1.3) + 1.2) if dehors else 0.9 * sin(t * 0.5 + k * 2.1)
-			return [p, a, k % 2 == int(dehors)]
-		4:                                   # les heures tournent autour du moyeu ; trois manquent
-			var a := t * 0.09
-			var p := (b * 0.86).rotated(Vector3.UP, a) if m.genre == "heure" else b
-			p.y = 0.7 * sin(t * 0.6 + k * TAU / 4.0) if m.genre == "heure" else 0.0
-			return [p, a if m.genre == "heure" else 0.0, m.genre == "heure" and posmod(k + int(t / 4.0), 4) != 0]
-	return [b, 0.0, m.genre == "milieu"]
+	return [b, 0.0, posmod(k - int(t / 2.6), 12) >= 3 or t <= 2.0]      # trois heures manquent toujours, et le trou tourne
 
 
 func tableau(n: int) -> void:
@@ -167,10 +152,9 @@ func tableau(n: int) -> void:
 	rayon = 24.0 if n < 2 else 60.0         # le bord n'arrête plus : on peut tomber
 	Alerte.etage = 0.0 if n < 2 else 9.0
 	sol_.changer(_forme.bind(n), 2.4, 0.09 if n > 1 and n != avant else 0.0)
-	sol_.agite = [0.0, 0.0, 0.3, 0.3, 0.5, 0.8][n]
-	reve.fond = [{}, {}, {}, {}, {"delave": 0.25}, {"delave": 0.55}][n]
+	sol_.agite = [0.0, 0.0, 0.3][n]
 	if is_instance_valid(boss):
-		(boss as BossReveil).rayon_arene = [24.0, 24.0, 25.0, 28.0, 24.0, 15.4][n]
+		(boss as BossReveil).rayon_arene = [24.0, 24.0, 25.0][n]
 	if n > 1 and n != avant:
 		monde.ecran.secousse(0.35)
 		Bruits.jouer(heros, "boum", centre(), 0.45, 6.0)
@@ -178,7 +162,7 @@ func tableau(n: int) -> void:
 
 ## Ce que l'aiguille a touché se détache ; il reste toujours de quoi tenir debout
 func fendre(p: Vector3, d: Vector3) -> void:
-	if num < 2 or num > 4:
+	if num < 2:
 		return
 	var reste := sol_.solides().size()
 	for m: Morceaux.Morceau in sol_.solides():
@@ -262,7 +246,7 @@ func _vivre(dt: float) -> void:
 
 
 	_ciel.set_shader_parameter("blanc", clampf(num / 2.0, 0.0, 1.0))
-	_yeux = move_toward(_yeux, 1.0 if num >= 3 else 0.0, dt * 0.35)
+	_yeux = move_toward(_yeux, 1.0 if num >= 2 else 0.0, dt * 0.2)
 	_ciel.set_shader_parameter("yeux", _yeux)
 	_paup_t += dt
 	var x := clampf(minf(_paup_t / 0.07, (0.26 - _paup_t) / 0.08), 0.0, 1.0)
@@ -287,4 +271,9 @@ func _presenter() -> void:
 
 func _finir() -> void:
 	await monde.trame.denouement()
-	sortir()
+	var m := monde
+	await sortir()
+	if m.trame.cadran.appelle():
+		await m.get_tree().create_timer(3.0).timeout
+		if is_instance_valid(m):
+			m.interface.annoncer("MINUIT EST PASSÉ", Cadran.OR, "AU VILLAGE, UN VIEUX CADRAN DONNE L'HEURE")

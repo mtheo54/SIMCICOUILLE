@@ -189,10 +189,14 @@ const PETIT := [0.18, 0.3, 0.4, 0.5]
 
 ## Les dégâts de base qu'il faut pour qu'un coup de force k soit à la hauteur d'un boss final
 func _cruaute(k: float) -> float:
+	return _mesure(k, GRAND, PETIT)
+
+
+func _mesure(k: float, grands: Array, petits: Array) -> float:
 	var c := joueur.get("combat") as Combat if joueur else null
 	if c == null:
 		return _degats
-	var part: float = (GRAND if k >= 1.1 else PETIT)[clampi(int(Qualite.o.difficulte), 0, 3)]
+	var part: float = (grands if k >= 1.1 else petits)[clampi(int(Qualite.o.difficulte), 0, 3)]
 	return maxf(_degats, (c.pv_max * part + c.bouclier_pv) / k / (0.85 if c.a("batisseur") else 1.0))
 
 
