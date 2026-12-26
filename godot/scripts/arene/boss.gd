@@ -169,6 +169,8 @@ func preparer(esp: String, niv: int, j: Node3D) -> void:
 	floor_snap_length = _g
 	ragdoll = Ragdoll.new(null, self)
 	_monter()
+	if forme >= 2 and not espece in ["roi_gobelin", "titan"]:
+		_habiller_forme()
 	_t = randf() * 10.0
 	add_to_group("cibles")
 	add_to_group("monstres")
@@ -193,6 +195,118 @@ func _modeler() -> void:
 	add_child(pantin)
 	pantin.charger(espece, true, "res://assets/arsenal/lowpoly/boss", 0.075 / (_g * 0.6))
 	pantin.scale = Vector3.ONE * _g
+
+
+## Habillage visuel évolutif des formes II -> V pour tous les autres boss (teinte + armure/pics + couronne + anneaux + ailes)
+func _habiller_forme() -> void:
+	var c: Color = fiche.couleur
+	var teinte_k := clampf(0.22 + 0.14 * float(forme - 2), 0.22, 0.65)
+	var em_k := 0.15 * float(forme - 1)
+	# 1. Teinte évolutive des matériaux du modèle vers la couleur de la forme
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m_inst := mi as MeshInstance3D
+		if m_inst.mesh == null:
+			continue
+		for s in m_inst.mesh.get_surface_count():
+			var src := m_inst.get_active_material(s)
+			if src is StandardMaterial3D:
+				var m := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+				m.albedo_color = m.albedo_color.lerp(c, teinte_k)
+				if forme >= 3:
+					m.emission_enabled = true
+					m.emission = c
+					m.emission_energy_multiplier = maxf(m.emission_energy_multiplier, em_k)
+				m_inst.set_surface_override_material(s, m)
+	# 2. Ornements 3D cumulatifs (façon Grosh) ancrés sur le corps du boss
+	var ancre: Node3D = pantin if pantin != null else self
+	var h_corps := float(fiche.taille[1]) / maxf(_g, 1.0)
+	var r_corps := float(fiche.taille[0]) / maxf(_g, 1.0)
+	var m_armure := StandardMaterial3D.new()
+	m_armure.albedo_color = c.darkened(0.35) if forme < 4 else Color(0.95, 0.78, 0.28).lerp(c, 0.35)
+	m_armure.metallic = 0.65
+	m_armure.roughness = 0.28
+	var m_lum := Vfx.mat_lumiere(c, 2.2 + 0.5 * float(forme - 2))
+	var orn := Node3D.new()
+	ancre.add_child(orn)
+	# Forme II+ : épaulettes / plaques d'armure + pointes latérales
+	for sx: float in [-1.0, 1.0]:
+		var ep := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(r_corps * 0.55, r_corps * 0.38, r_corps * 0.65)
+		ep.mesh = bm
+		ep.material_override = m_armure
+		ep.position = Vector3(sx * r_corps * 0.92, h_corps * 0.66, 0.0)
+		ep.rotation = Vector3(0, 0, sx * -0.35)
+		orn.add_child(ep)
+		var pic := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.02
+		cm.bottom_radius = r_corps * 0.16
+		cm.height = r_corps * 0.75
+		cm.radial_segments = 6
+		pic.mesh = cm
+		pic.material_override = m_lum
+		pic.position = Vector3(sx * r_corps * 1.08, h_corps * 0.80, 0.0)
+		pic.rotation = Vector3(0, 0, sx * -0.65)
+		orn.add_child(pic)
+	# Forme III+ : couronne de cornes lumineuses + anneau orbital
+	if forme >= 3:
+		for k in 5:
+			var a := (float(k) - 2.0) * 0.48
+			var corne := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.02
+			cm.bottom_radius = r_corps * 0.11
+			cm.height = r_corps * (0.55 + 0.15 * float(forme - 2))
+			cm.radial_segments = 6
+			corne.mesh = cm
+			corne.material_override = m_lum
+			corne.position = Vector3(sin(a) * r_corps * 0.45, h_corps * 0.96, cos(a) * r_corps * 0.35)
+			corne.rotation = Vector3(cos(a) * 0.25, 0, -sin(a) * 0.35)
+			orn.add_child(corne)
+		var anneau := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = r_corps * 1.15
+		tm.outer_radius = r_corps * 1.28
+		anneau.mesh = tm
+		anneau.material_override = m_lum
+		anneau.position = Vector3(0, h_corps * 0.62, 0)
+		anneau.rotation = Vector3(0.28, 0, 0.18)
+		orn.add_child(anneau)
+	# Forme IV+ : 4 orbes élémentaires en couronne autour du boss
+	if forme >= 4:
+		for k in 4:
+			var a := float(k) * TAU / 4.0
+			var orbe := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = r_corps * 0.18
+			sm.height = r_corps * 0.36
+			sm.radial_segments = 8
+			sm.rings = 4
+			orbe.mesh = sm
+			orbe.material_override = m_lum
+			orbe.position = Vector3(cos(a) * r_corps * 1.35, h_corps * 0.72, sin(a) * r_corps * 1.35)
+			orn.add_child(orbe)
+	# Forme V (ultime) : grandes ailes d'énergie dans le dos + double halo royal
+	if forme >= 5:
+		for sx: float in [-1.0, 1.0]:
+			for k in 3:
+				var aile := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(r_corps * (1.5 - 0.25 * float(k)), r_corps * 0.16, r_corps * 0.08)
+				aile.mesh = bm
+				aile.material_override = m_lum
+				aile.position = Vector3(sx * r_corps * (1.25 - 0.12 * float(k)), h_corps * (0.86 - 0.18 * float(k)), -r_corps * 0.55)
+				aile.rotation = Vector3(0.15, sx * 0.35, sx * (0.42 - 0.22 * float(k)))
+				orn.add_child(aile)
+		var halo := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = r_corps * 0.72
+		tm.outer_radius = r_corps * 0.84
+		halo.mesh = tm
+		halo.material_override = Vfx.mat_lumiere(Color(1.0, 0.88, 0.35), 3.8)
+		halo.position = Vector3(0, h_corps * 1.12, 0)
+		orn.add_child(halo)
 
 
 ## Ce que montre sa barre : [part de la barre en cours, nombre de barres, barres restantes]

@@ -57,6 +57,8 @@ var _un := "combattant"
 var _deux := "magicien"
 ## classes que porte l'aventurier (les autres héros ont la leur)
 const METIERS := ["combattant", "policier", "survivaliste", "medecin", "ingenieur", "batisseur", "pilote", "artiste", "entrepreneur"]
+const SKINS := [["defaut", "Classique"], ["fkc", "Employé FKC"], ["mcdon", "Employé McDon"], ["gigachad", "Giga Chad"], ["gigachat", "Giga Chat"], ["banane", "Homme-Banane"], ["cone", "Cône de chantier"], ["sus", "Sus (Astronaute)"]]
+var _ligne_skin: LigneReglage
 var _graine: LineEdit
 var _noir: ColorRect
 var _charge: Label
@@ -369,6 +371,11 @@ func _interface() -> void:
 		Partie.classe = _un
 		_maj_duo())
 	_bloc_etape1.add_child(_ligne_un)
+	_ligne_skin = LigneReglage.liste("Skin", SKINS.map(func(s): return s[1]), 0, func(i):
+		Partie.skin = String(SKINS[int(i)][0])
+		for hh in _heros:
+			hh._appliquer_skin(Partie.skin))
+	_bloc_etape1.add_child(_ligne_skin)
 	var actions1 := HBoxContainer.new()
 	actions1.add_theme_constant_override("separation", 24)
 	actions1.alignment = BoxContainer.ALIGNMENT_CENTER

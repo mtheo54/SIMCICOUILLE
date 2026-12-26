@@ -13,6 +13,7 @@ static func fichier() -> String:
 
 
 static var classe := "aventurier"                       # tenue du héros
+static var skin := "defaut"                             # skin cosmétique / troll (fkc, mcdon, gigachad, gigachat, banane, cone, sus)
 static var duo: Array = ["combattant", "magicien"]      # double classe
 static var graine := -1                                 # −1 : au hasard
 static var reprise := {}                                # sauvegarde à recharger (vide : nouvelle partie)

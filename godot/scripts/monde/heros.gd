@@ -237,6 +237,7 @@ func changer_classe(c: String) -> void:
 	_rest_g.clear()
 	_rest_l.clear()
 	_etat.clear()
+	_appliquer_skin(Partie.skin)
 	for i in squelette.get_bone_count():
 		var n := squelette.get_bone_name(i)
 		_idx[n] = i
@@ -2482,3 +2483,146 @@ func _camera(dt: float) -> void:
 	var sx := _secousse * _secousse
 	cam.h_offset = _ecart_libre(_epaule()) + randf_range(-1, 1) * sx * 0.5
 	cam.v_offset = randf_range(-1, 1) * sx * 0.5
+
+
+## Skins cosmétiques / troll (FKC, McDon, Giga Chad, Giga Chat, Banane, Cône, Sus)
+var _skin_noeud: Node3D
+var _skin_nom := "defaut"
+
+
+func _appliquer_skin(id: String) -> void:
+	_skin_nom = id
+	if is_instance_valid(_skin_noeud):
+		_skin_noeud.queue_free()
+		_skin_noeud = null
+	if id == "defaut" or corps == null:
+		return
+	var racine := Node3D.new()
+	corps.add_child(racine)
+	_skin_noeud = racine
+	var mat := func(col: Color, em := 0.0, metal := 0.0) -> StandardMaterial3D:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		m.metallic = metal
+		m.roughness = 0.35 if metal > 0.2 else 0.7
+		if em > 0.0:
+			m.emission_enabled = true
+			m.emission = col
+			m.emission_energy_multiplier = em
+		return m
+	var boite := func(taille: Vector3, pos: Vector3, m: Material, rot := Vector3.ZERO) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = taille
+		mi.mesh = bm
+		mi.material_override = m
+		mi.position = pos
+		mi.rotation = rot
+		racine.add_child(mi)
+	var cyl := func(r1: float, r2: float, h: float, pos: Vector3, m: Material, rot := Vector3.ZERO) -> void:
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.bottom_radius = r1
+		cm.top_radius = r2
+		cm.height = h
+		cm.radial_segments = 12
+		mi.mesh = cm
+		mi.material_override = m
+		mi.position = pos
+		mi.rotation = rot
+		racine.add_child(mi)
+	var boule := func(r: float, pos: Vector3, ech: Vector3, m: Material) -> void:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = r
+		sm.height = r * 2.0
+		sm.radial_segments = 10
+		sm.rings = 6
+		mi.mesh = sm
+		mi.scale = ech
+		mi.material_override = m
+		mi.position = pos
+		racine.add_child(mi)
+	var teinter := func(col: Color, k: float) -> void:
+		for mi in corps.find_children("*", "MeshInstance3D", true, false):
+			var inst := mi as MeshInstance3D
+			if inst.get_parent() == racine or inst.mesh == null:
+				continue
+			for s in inst.mesh.get_surface_count():
+				var src := inst.get_active_material(s)
+				if src is StandardMaterial3D:
+					var dup := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+					dup.albedo_color = dup.albedo_color.lerp(col, k)
+					inst.set_surface_override_material(s, dup)
+	match id:
+		"fkc":
+			teinter.call(Color(0.92, 0.14, 0.14), 0.45)
+			var m_b: Material = mat.call(Color(0.97, 0.97, 0.98))
+			var m_r: Material = mat.call(Color(0.88, 0.10, 0.12))
+			var m_p: Material = mat.call(Color(0.95, 0.72, 0.22), 0.35)
+			boite.call(Vector3(0.42, 0.56, 0.08), Vector3(0, 1.02, 0.22), m_b)
+			boite.call(Vector3(0.32, 0.12, 0.09), Vector3(0, 1.15, 0.23), m_r)
+			cyl.call(0.24, 0.32, 0.46, Vector3(0, 1.88, 0), m_b)
+			for k in 4:
+				var a := float(k) * PI * 0.5
+				boite.call(Vector3(0.09, 0.44, 0.06), Vector3(cos(a) * 0.28, 1.88, sin(a) * 0.28), m_r, Vector3(0, -a, 0))
+			cyl.call(0.33, 0.34, 0.06, Vector3(0, 2.10, 0), m_r)
+			for off: Vector3 in [Vector3(-0.1, 2.16, 0.05), Vector3(0.12, 2.18, -0.04), Vector3(0.0, 2.22, 0.06)]:
+				boule.call(0.11, off, Vector3(1.2, 0.85, 0.9), m_p)
+		"mcdon":
+			teinter.call(Color(0.92, 0.16, 0.12), 0.5)
+			var m_j: Material = mat.call(Color(1.0, 0.82, 0.08), 0.65)
+			var m_r: Material = mat.call(Color(0.88, 0.10, 0.10))
+			cyl.call(0.24, 0.22, 0.14, Vector3(0, 1.70, 0), m_r)
+			boite.call(Vector3(0.28, 0.04, 0.18), Vector3(0, 1.65, 0.22), m_j)
+			for sx: float in [-0.14, 0.14]:
+				cyl.call(0.045, 0.045, 0.36, Vector3(sx, 1.92, 0), m_j)
+			boite.call(Vector3(0.34, 0.08, 0.08), Vector3(0, 2.08, 0), m_j)
+			boite.call(Vector3(0.08, 0.20, 0.08), Vector3(0, 1.96, 0), m_j)
+			boite.call(Vector3(0.38, 0.42, 0.18), Vector3(0, 1.15, -0.28), m_r)
+			for k in 5:
+				boite.call(Vector3(0.05, 0.28 + 0.04 * float(k % 2), 0.05), Vector3(-0.12 + 0.06 * float(k), 1.44, -0.28), m_j)
+		"gigachad":
+			teinter.call(Color(0.42, 0.43, 0.45), 0.88)
+			var m_g: Material = mat.call(Color(0.55, 0.56, 0.58), 0.0, 0.25)
+			var m_n: Material = mat.call(Color(0.08, 0.08, 0.10), 0.0, 0.4)
+			var m_b: Material = mat.call(Color(0.28, 0.28, 0.30))
+			for sx: float in [-0.34, 0.34]:
+				boule.call(0.18, Vector3(sx, 1.24, 0), Vector3(1.25, 0.95, 1.0), m_g)
+			boite.call(Vector3(0.32, 0.20, 0.26), Vector3(0, 1.38, 0.06), m_b)
+			boite.call(Vector3(0.30, 0.09, 0.06), Vector3(0, 1.54, 0.21), m_n)
+			boite.call(Vector3(0.36, 0.14, 0.34), Vector3(0, 1.72, -0.02), m_n)
+		"gigachat":
+			teinter.call(Color(1.0, 0.84, 0.35), 0.55)
+			var m_or: Material = mat.call(Color(1.0, 0.85, 0.32), 0.5, 0.3)
+			var m_bl: Material = mat.call(Color(0.98, 0.96, 0.90))
+			var m_n: Material = mat.call(Color(0.06, 0.06, 0.08), 0.0, 0.5)
+			boule.call(0.32, Vector3(0, 1.56, 0.02), Vector3(1.18, 1.0, 1.05), m_or)
+			for sx: float in [-0.22, 0.22]:
+				cyl.call(0.13, 0.02, 0.32, Vector3(sx, 1.92, 0.0), m_or, Vector3(0, 0, sx * -0.5))
+				for k in 3:
+					boite.call(Vector3(0.24, 0.02, 0.02), Vector3(sx * 1.45, 1.48 + (float(k) - 1.0) * 0.05, 0.26), m_bl, Vector3(0, 0, sx * (float(k) - 1.0) * 0.25))
+			boite.call(Vector3(0.46, 0.11, 0.08), Vector3(0, 1.59, 0.31), m_n)
+		"banane":
+			teinter.call(Color(1.0, 0.88, 0.12), 0.85)
+			var m_j: Material = mat.call(Color(1.0, 0.88, 0.14), 0.2)
+			var m_br: Material = mat.call(Color(0.28, 0.16, 0.06))
+			cyl.call(0.24, 0.32, 0.72, Vector3(0, 1.05, 0), m_j)
+			cyl.call(0.32, 0.20, 0.68, Vector3(0, 1.72, -0.05), m_j, Vector3(-0.18, 0, 0))
+			cyl.call(0.08, 0.05, 0.18, Vector3(0, 2.12, -0.14), m_br, Vector3(-0.35, 0, 0))
+		"cone":
+			var m_o: Material = mat.call(Color(1.0, 0.42, 0.05), 0.45)
+			var m_b: Material = mat.call(Color(0.98, 0.98, 1.0), 0.35)
+			boite.call(Vector3(0.48, 0.46, 0.34), Vector3(0, 1.10, 0), m_o)
+			boite.call(Vector3(0.50, 0.07, 0.36), Vector3(0, 1.04, 0), m_b)
+			boite.call(Vector3(0.46, 0.05, 0.46), Vector3(0, 1.68, 0), m_o)
+			cyl.call(0.22, 0.04, 0.65, Vector3(0, 2.02, 0), m_o)
+			cyl.call(0.16, 0.12, 0.14, Vector3(0, 1.98, 0), m_b)
+		"sus":
+			teinter.call(Color(0.92, 0.12, 0.12), 0.9)
+			var m_r: Material = mat.call(Color(0.92, 0.12, 0.12))
+			var m_v: Material = mat.call(Color(0.58, 0.92, 1.0), 1.4, 0.3)
+			cyl.call(0.34, 0.34, 0.92, Vector3(0, 1.24, 0), m_r)
+			boule.call(0.34, Vector3(0, 1.68, 0), Vector3(1.0, 0.85, 1.0), m_r)
+			boule.call(0.22, Vector3(0, 1.54, 0.28), Vector3(1.15, 0.68, 0.55), m_v)
+			boite.call(Vector3(0.42, 0.64, 0.24), Vector3(0, 1.25, -0.36), m_r)
