@@ -333,27 +333,32 @@ func _interface() -> void:
 	aide.position = Vector2(110, -40)
 	r.add_child(aide)
 	_ecrans["principal"] = v
-	# --- choix du héros (personnage au centre, barre en bas avec petit trait, 2 étapes animées)
+	# --- choix du héros (personnage au centre, barre en bas avec petit trait, 2 étapes animées, sans aucun chevauchement)
 	var h := VBoxContainer.new()
 	h.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	h.offset_top = 34
-	h.add_theme_constant_override("separation", 4)
+	h.offset_top = 18
+	h.add_theme_constant_override("separation", 3)
 	r.add_child(h)
-	_titre_etape = ThemeOnirique.texte("ÉTAPE 1 / 2   ·   CHOISIS TA 1re CLASSE", 20, Color(ThemeOnirique.OR, 0.95), true)
+	_titre_etape = ThemeOnirique.texte("ÉTAPE 1 / 2   ·   CHOISIS TA 1re CLASSE", 17, Color(ThemeOnirique.OR, 0.95), true)
 	_titre_etape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_child(_titre_etape)
-	_nom = ThemeOnirique.texte("", 74, ThemeOnirique.TEXTE, true)
+	_nom = ThemeOnirique.texte("", 54, ThemeOnirique.TEXTE, true)
 	_nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_child(_nom)
-	_role = ThemeOnirique.texte("", 23, ThemeOnirique.OR)
+	_role = ThemeOnirique.texte("", 20, ThemeOnirique.OR)
 	_role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_child(_role)
-	_saut = ThemeOnirique.texte("", 20, ThemeOnirique.TEXTE, true)
+	_saut = ThemeOnirique.texte("", 17, ThemeOnirique.TEXTE, true)
 	_saut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_child(_saut)
-	_saut_texte = ThemeOnirique.texte("", 18, ThemeOnirique.DOUX)
+	_saut_texte = ThemeOnirique.texte("", 15, ThemeOnirique.DOUX)
+	_saut_texte.custom_minimum_size = Vector2(820, 0)
+	_saut_texte.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_saut_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_saut_texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_child(_saut_texte)
+	var largeur_btn := func(txt: String, tp: int) -> Vector2:
+		return Vector2(ThemeOnirique.gras().get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 64.0, tp * 1.35)
 	# Bloc Étape 1 : métier (si Aventurier) + bouton pour passer à la 2e classe
 	_bloc_etape1 = VBoxContainer.new()
 	_bloc_etape1.add_theme_constant_override("separation", 6)
@@ -365,11 +370,14 @@ func _interface() -> void:
 		_maj_duo())
 	_bloc_etape1.add_child(_ligne_un)
 	var actions1 := HBoxContainer.new()
-	actions1.add_theme_constant_override("separation", 28)
+	actions1.add_theme_constant_override("separation", 24)
 	actions1.alignment = BoxContainer.ALIGNMENT_CENTER
-	_btn_suivant = ItemMenu.new("VALIDER LA 1re CLASSE  →", _passer_etape2, 34)
+	_btn_suivant = ItemMenu.new("VALIDER LA 1re CLASSE  →", _passer_etape2, 26)
+	_btn_suivant.custom_minimum_size = largeur_btn.call("VALIDER LA 1re CLASSE  →", 26)
 	actions1.add_child(_btn_suivant)
-	actions1.add_child(ItemMenu.new("RETOUR", _aller.bind("principal"), 26))
+	var btn_ret1 := ItemMenu.new("RETOUR", _aller.bind("principal"), 22)
+	btn_ret1.custom_minimum_size = largeur_btn.call("RETOUR", 22)
+	actions1.add_child(btn_ret1)
 	_bloc_etape1.add_child(actions1)
 	h.add_child(_bloc_etape1)
 	# Bloc Étape 2 : choix de la 2e classe (autre que la 1re) + synergie + mode & départ
@@ -388,8 +396,8 @@ func _interface() -> void:
 		_deux = cand
 		_maj_duo())
 	_bloc_etape2.add_child(_ligne_deux)
-	_duo_texte = ThemeOnirique.texte("", 18, ThemeOnirique.DOUX)
-	_duo_texte.custom_minimum_size = Vector2(760, 72)
+	_duo_texte = ThemeOnirique.texte("", 16, ThemeOnirique.DOUX)
+	_duo_texte.custom_minimum_size = Vector2(760, 56)
 	_duo_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_duo_texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bloc_etape2.add_child(_duo_texte)
@@ -398,13 +406,13 @@ func _interface() -> void:
 	ligne.add_theme_constant_override("separation", 16)
 	ligne.alignment = BoxContainer.ALIGNMENT_CENTER
 	ligne.add_child(_ligne_mode)
-	ligne.add_child(ThemeOnirique.texte("Graine", 22, ThemeOnirique.DOUX))
+	ligne.add_child(ThemeOnirique.texte("Graine", 20, ThemeOnirique.DOUX))
 	_graine = LineEdit.new()
 	_graine.placeholder_text = "au hasard"
 	_graine.max_length = 9
-	_graine.custom_minimum_size = Vector2(180, 42)
+	_graine.custom_minimum_size = Vector2(165, 38)
 	_graine.add_theme_font_override("font", ThemeOnirique.normal())
-	_graine.add_theme_font_size_override("font_size", 22)
+	_graine.add_theme_font_size_override("font_size", 20)
 	for e in [["normal", 0.3], ["focus", 1.0]]:
 		var s := StyleBoxFlat.new()
 		s.bg_color = Color(1, 1, 1, 0.07)
@@ -415,44 +423,54 @@ func _interface() -> void:
 	ligne.add_child(_graine)
 	_bloc_etape2.add_child(ligne)
 	var actions2 := HBoxContainer.new()
-	actions2.add_theme_constant_override("separation", 28)
+	actions2.add_theme_constant_override("separation", 24)
 	actions2.alignment = BoxContainer.ALIGNMENT_CENTER
 	_entrer = ItemMenu.new("ENTRER DANS LE MONDE", func():
 		if _puis_ligne:
 			_aller("ligne")
 		else:
-			_jouer(), 40)
+			_jouer(), 28)
+	_entrer.custom_minimum_size = largeur_btn.call("JOUER EN LIGNE AVEC CE HÉROS", 28)
 	actions2.add_child(_entrer)
-	_btn_retour_e1 = ItemMenu.new("← CHANGER LA 1re CLASSE", _revenir_etape1, 26)
+	_btn_retour_e1 = ItemMenu.new("← CHANGER LA 1re CLASSE", _revenir_etape1, 22)
+	_btn_retour_e1.custom_minimum_size = largeur_btn.call("← CHANGER LA 1re CLASSE", 22)
 	actions2.add_child(_btn_retour_e1)
 	_bloc_etape2.add_child(actions2)
 	h.add_child(_bloc_etape2)
 	_ecrans["heros"] = h
-	# Barre de sélection des héros CENTRÉE en bas, avec son petit trait doré au-dessus
+	# Barre de sélection des héros CENTRÉE en bas, avec son petit trait doré au-dessus (sans chevauchement même au focus)
 	_points = Control.new()
 	_points.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	var largeur := 0.0
 	for i in HEROS.size():
-		var im := ItemMenu.new(HEROS[i].nom, _cliquer_heros.bind(i), 17)
-		var w := ThemeOnirique.gras().get_string_size(HEROS[i].nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 24.0
-		im.custom_minimum_size = Vector2(w, 36)
+		var im := ItemMenu.new(HEROS[i].nom, _cliquer_heros.bind(i), 15)
+		var w := ThemeOnirique.gras().get_string_size(HEROS[i].nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 42.0
+		im.custom_minimum_size = Vector2(w, 34)
+		im.size = Vector2(w, 34)
 		im.position = Vector2(largeur, 0)
-		largeur += w
+		largeur += w + 4.0
 		im.focus_entered.connect(_choisir.bind(i))
 		_points.add_child(im)
-	_points.position = Vector2(-largeur * 0.5, -92)
+	_points.offset_left = -largeur * 0.5
+	_points.offset_right = largeur * 0.5
+	_points.offset_top = -84
+	_points.offset_bottom = -50
 	r.add_child(_points)
 	_points_trait = ColorRect.new()
 	_points_trait.color = Color(ThemeOnirique.OR, 0.7)
 	_points_trait.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_points_trait.position = Vector2(-largeur * 0.5, -100)
-	_points_trait.size = Vector2(largeur, 2.0)
+	_points_trait.offset_left = -largeur * 0.5
+	_points_trait.offset_right = largeur * 0.5
+	_points_trait.offset_top = -92
+	_points_trait.offset_bottom = -90
 	_points_trait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_child(_points_trait)
-	_points_titre = ThemeOnirique.texte("◀  CHOISIS TON HÉROS  ▶", 16, Color(ThemeOnirique.OR, 0.9), true)
+	_points_titre = ThemeOnirique.texte("◀  CHOISIS TON HÉROS  ▶", 15, Color(ThemeOnirique.OR, 0.9), true)
 	_points_titre.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_points_titre.position = Vector2(-largeur * 0.5, -126)
-	_points_titre.size = Vector2(largeur, 22)
+	_points_titre.offset_left = -largeur * 0.5
+	_points_titre.offset_right = largeur * 0.5
+	_points_titre.offset_top = -116
+	_points_titre.offset_bottom = -94
 	_points_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	r.add_child(_points_titre)
 	# --- options

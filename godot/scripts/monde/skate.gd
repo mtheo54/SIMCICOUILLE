@@ -73,6 +73,28 @@ var _vehicule: Node3D
 var _veh_classe := ""
 var _roues: Array[Node3D] = []
 var _etincelles := 0.0
+var _wheelie_t := 0.0
+var _turbo_t := 0.0
+
+
+func _est_moto() -> bool:
+	return _veh_classe in ["ingenieur", "hors_la_loi"]
+
+
+func _est_train() -> bool:
+	return _veh_classe == "conducteur"
+
+
+func _est_face() -> bool:
+	return _veh_classe in ["ingenieur", "hors_la_loi", "conducteur", "policier", "medecin", "pilote"]
+
+
+func _flammes_roues_train() -> void:
+	var cote := Vector3.UP.cross(_av()).normalized()
+	for sx: float in [-0.38, 0.38]:
+		var p: Vector3 = h.global_position + cote * sx + h.grav.y * 0.14 - _av() * 0.35
+		Vfx.gerbe(h.get_parent(), p, "boule", 10, 0.42, Color(1.0, 0.46, 0.08))
+		Vfx.gerbe(h.get_parent(), p, "etincelles", 10, 0.55, Color(1.0, 0.88, 0.3))
 
 
 func _ready() -> void:
@@ -238,7 +260,11 @@ func physique(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu
 	_barre_libre = maxf(_barre_libre - dt, 0.0)
 	_mur_libre = maxf(_mur_libre - dt, 0.0)
 	_apparition = maxf(_apparition - dt, 0.0)
+	_wheelie_t = maxf(_wheelie_t - dt, 0.0)
+	_turbo_t = maxf(_turbo_t - dt, 0.0)
 	dernier_t = maxf(dernier_t - dt, 0.0)
+	if _est_train() and _turbo_t > 0.0 and fmod(_t, 0.07) < dt:
+		_flammes_roues_train()
 	match etat:
 		"sol":
 			_au_sol(dt, souhait, brut, appui_saut, tenu_saut, appui_dash, tenu_c)
@@ -296,13 +322,39 @@ func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_
 	if appui_dash and h.dash_charges >= 1.0:
 		h.dash_charges -= 1.0
 		vit = maxf(vit + 8.0, 21.0 * h.mult_vitesse)
-		_pousse_t = 0.5
+		_pousse_t = 0.0 if _est_face() else 0.5
 		h.secouer(0.12)
 		h.impact(0.2)
 		Bruits.jouer(h, "dash", h.global_position)
 		if h.combat:
 			h.combat.a_dashe()
-		Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.1, "magie", 22, 0.8, Color(0.4, 0.55, 1.0))
+		if _est_moto():
+			_wheelie_t = 0.75
+			_ajouter("Wheelie !", 140)
+			Vfx.gerbe(h.get_parent(), h.global_position - _av() * 0.7 + h.grav.y * 0.15, "fumee", 14, 0.65)
+			Vfx.gerbe(h.get_parent(), h.global_position - _av() * 0.7 + h.grav.y * 0.15, "etincelles", 14, 0.7, Color(1.0, 0.65, 0.2))
+		elif _est_train():
+			_turbo_t = 0.7
+			_ajouter("Turbo Corail", 150)
+			_flammes_roues_train()
+			Bruits.jouer(h, "sonnette", h.global_position, 0.9, 3.0)
+		elif _veh_classe == "policier":
+			_turbo_t = 0.6
+			_ajouter("Intervention", 130)
+			Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.8, "etincelles", 12, 0.6, Color(0.2, 0.5, 1.0))
+			Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.8, "etincelles", 12, 0.6, Color(1.0, 0.2, 0.2))
+		elif _veh_classe in ["scientifique", "pilote"]:
+			_turbo_t = 0.6
+			_ajouter("Post-combustion", 140)
+			var c_jet := Color(0.32, 0.9, 1.0) if _veh_classe == "scientifique" else Color(1.0, 0.55, 0.15)
+			Vfx.gerbe(h.get_parent(), h.global_position - _av() * 0.6 + h.grav.y * 0.2, "boule", 16, 0.55, c_jet)
+		elif _veh_classe == "medecin":
+			_turbo_t = 0.6
+			_ajouter("Code Rouge", 130)
+			Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.3, "magie", 18, 0.7, Color(1.0, 0.2, 0.2))
+		else:
+			var c_sk := Color(Specialites.LISTE[_veh_classe].couleur) if Specialites.LISTE.has(_veh_classe) else Color(0.4, 0.55, 1.0)
+			Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.1, "magie", 22, 0.8, c_sk)
 	# manual : le combo vit tant que l'équilibre tient
 	if _manual > 0.0:
 		_manual -= dt
@@ -379,11 +431,27 @@ func _en_l_air(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, app
 			_ajouter(_fig[0], _fig[1])
 			_fig = []
 	elif appui_dash:
-		_fig = FIGURES[_direction(brut)]
-		_fig_t = 0.0
-		_double = false
-		_grab = ""
-		Bruits.jouer(h, "lame", h.global_position, 1.5, -6.0)
+		if _est_moto():
+			_wheelie_t = 0.7
+			_ajouter("Gros Wheelie", 180)
+			Vfx.gerbe(h.get_parent(), h.global_position - _av() * 0.7 + h.grav.y * 0.15, "etincelles", 16, 0.7, Color(1.0, 0.65, 0.2))
+			Bruits.jouer(h, "dash", h.global_position, 1.1)
+		elif _est_train():
+			_turbo_t = 0.65
+			vit = maxf(vit + 6.0, 20.0)
+			_ajouter("Turbo Rail", 180)
+			_flammes_roues_train()
+			Bruits.jouer(h, "sonnette", h.global_position, 1.0, 2.0)
+		elif _veh_classe in ["policier", "medecin"]:
+			_turbo_t = 0.55
+			_ajouter("Saut Turbo", 150)
+			Bruits.jouer(h, "dash", h.global_position, 1.2)
+		else:
+			_fig = FIGURES[_direction(brut)]
+			_fig_t = 0.0
+			_double = false
+			_grab = ""
+			Bruits.jouer(h, "lame", h.global_position, 1.5, -6.0)
 	elif tenu_c and _air_t > 0.22:
 		if _grab == "":
 			_grab = GRABS[_direction(brut)]
@@ -682,8 +750,87 @@ func _sons(dt: float) -> void:
 
 # ---------------------------------------------------------------- posture et planche
 
-## Os du héros : de profil sur la planche, genoux souples ; appelé à la place des poses à pied
+## Os du héros : adapté au véhicule (assis au guidon sur Vespa/Moto, fier sur BB-26000, de profil sur skate)
 func poser(dt: float) -> void:
+	if _est_moto():
+		var cabre := sin(clampf(_wheelie_t / 0.75, 0.0, 1.0) * PI)
+		h._p("hanches", Vector3(-0.18 - 0.22 * cabre, 0, 0))
+		h._p("torse", Vector3(0.28 - 0.35 * cabre, 0, _penche * -0.25))
+		h._p("tete", Vector3(-0.15 + 0.15 * cabre, _penche * 0.25, 0))
+		for k in ["g", "d"]:
+			var s := 1.0 if k == "g" else -1.0
+			h._p("cuisse_" + k, Vector3(-1.25, 0, s * 0.24))
+			h._p("jambe_" + k, Vector3(1.35, 0, 0))
+			h._p("pied_" + k, Vector3(-0.2, 0, 0))
+			h._p("bras_" + k, Vector3(-1.12 - 0.18 * cabre, 0, s * -0.14))
+			h._p("avbras_" + k, Vector3(-0.45, 0, 0))
+		h._p("echarpe", Vector3(-minf(vit * 0.06, 1.35) + sin(_t * 14.0) * 0.14, 0, 0))
+		h._bassin_cible = -0.34
+		h._incliner_arme(-1.0)
+		return
+	if _est_train():
+		var t_boost := sin(clampf(_turbo_t / 0.7, 0.0, 1.0) * PI)
+		h._p("hanches", Vector3(0.05, 0, 0))
+		h._p("torse", Vector3(0.14 - 0.18 * t_boost, 0, _penche * -0.2))
+		h._p("tete", Vector3(-0.08, _penche * 0.2, 0))
+		for k in ["g", "d"]:
+			var s := 1.0 if k == "g" else -1.0
+			h._p("cuisse_" + k, Vector3(-0.25, 0, s * 0.18))
+			h._p("jambe_" + k, Vector3(0.42, 0, 0))
+			h._p("pied_" + k, Vector3(-0.17, 0, 0))
+		h._p("bras_g", Vector3(-0.35, 0, -0.35))
+		h._p("avbras_g", Vector3(-0.6, 0, 0))
+		h._p("bras_d", Vector3(-0.55 - 1.9 * t_boost, 0, 0.25))
+		h._p("avbras_d", Vector3(-0.4 * (1.0 - t_boost), 0, 0))
+		h._p("echarpe", Vector3(-minf(vit * 0.07, 1.45) + sin(_t * 16.0) * 0.15, 0, 0))
+		h._bassin_cible = -0.06
+		h._incliner_arme(-1.0)
+		return
+	if _veh_classe == "policier":
+		h._p("hanches", Vector3(0.06, 0, 0))
+		h._p("torse", Vector3(0.18, 0, _penche * -0.2))
+		h._p("tete", Vector3(-0.1, _penche * 0.2, 0))
+		for k in ["g", "d"]:
+			var s := 1.0 if k == "g" else -1.0
+			h._p("cuisse_" + k, Vector3(-0.18, 0, s * 0.12))
+			h._p("jambe_" + k, Vector3(0.32, 0, 0))
+			h._p("pied_" + k, Vector3(-0.14, 0, 0))
+			h._p("bras_" + k, Vector3(-0.95, 0, s * -0.15))
+			h._p("avbras_" + k, Vector3(-0.55, 0, 0))
+		h._bassin_cible = -0.04
+		h._incliner_arme(-1.0)
+		return
+	if _veh_classe == "medecin":
+		# posture accroupie aérodynamique sur le brancard turbo
+		h._p("hanches", Vector3(0.32, 0, 0))
+		h._p("torse", Vector3(0.68, 0, _penche * -0.3))
+		h._p("tete", Vector3(-0.55, _penche * 0.25, 0))
+		for k in ["g", "d"]:
+			var s := 1.0 if k == "g" else -1.0
+			h._p("cuisse_" + k, Vector3(-1.35, 0, s * 0.18))
+			h._p("jambe_" + k, Vector3(1.65, 0, 0))
+			h._p("pied_" + k, Vector3(-0.35, 0, 0))
+			h._p("bras_" + k, Vector3(-1.25, 0, s * -0.22))
+			h._p("avbras_" + k, Vector3(-0.4, 0, 0))
+		h._bassin_cible = -0.38
+		h._incliner_arme(-1.0)
+		return
+	if _veh_classe == "pilote":
+		# posture aile delta : penché en avant, bras écartés comme des ailes
+		h._p("hanches", Vector3(0.18, 0, 0))
+		h._p("torse", Vector3(0.52, 0, _penche * -0.45))
+		h._p("tete", Vector3(-0.42, _penche * 0.3, 0))
+		for k in ["g", "d"]:
+			var s := 1.0 if k == "g" else -1.0
+			h._p("cuisse_" + k, Vector3(-0.45, 0, s * 0.22))
+			h._p("jambe_" + k, Vector3(0.75, 0, 0))
+			h._p("pied_" + k, Vector3(-0.3, 0, 0))
+			h._p("bras_" + k, Vector3(0.35, 0, s * -1.15))
+			h._p("avbras_" + k, Vector3(-0.2, 0, 0))
+		h._p("echarpe", Vector3(-1.35 + sin(_t * 16.0) * 0.15, 0, 0))
+		h._bassin_cible = -0.16
+		h._incliner_arme(-1.0)
+		return
 	var c := -1.0 if switch else 1.0               # +1 : pied gauche devant
 	var av := "g" if c > 0.0 else "d"
 	var ar := "d" if c > 0.0 else "g"
@@ -768,8 +915,8 @@ func poser(dt: float) -> void:
 func placer(dt: float) -> void:
 	var base_sol := _base_pente(cap)
 	var sa := -1.0 if switch else 1.0
-	# le corps est de profil ; de face quand il pousse ou lance un sort
-	var profil := PI * 0.42 * -sa
+	# le corps est de profil sur skate ; de face sur Vespa, Moto, BB-26000, Gyropode, Brancard
+	var profil := 0.0 if _est_face() else PI * 0.42 * -sa
 	if etat == "sol" and _pousse_t > 0.0:
 		profil *= 0.3
 	var yaw := cap + vrille + profil
@@ -790,20 +937,26 @@ func placer(dt: float) -> void:
 		salto = (1.0 - clampf(_chute_t / 0.95, 0.0, 1.0)) * TAU
 	var tourne := Basis(cote, salto)
 	var haut := H_PLANCHE + (0.07 if etat != "chute" else 0.0)
+	if _est_train():
+		haut = 0.68
+	elif _est_moto():
+		haut = 0.34
 	h.modele.basis = tourne * corps
 	h.modele.position = pivot + tourne * (Vector3.UP * haut - pivot)
-	# planche
+	# planche / véhicule
 	visible = _apparition < 0.3
 	var pb := Basis(Vector3.UP, cap + vrille)
 	if etat != "air":
 		pb = base_sol
-	if etat == "sol" and _frein > 0.0:
+	if etat == "sol" and _frein > 0.0 and not _est_face():
 		pb = pb * Basis(Vector3.UP, 1.35 * _frein)
 	if etat == "barre" and _barre_nom == "Boardslide":
 		pb = pb * Basis(Vector3.UP, PI * 0.5)
 	_nez = move_toward(_nez, 0.0, dt * 2.2)
 	var pique_ := -_nez * 0.9
-	if _manual > 0.0 or (etat == "barre" and _barre_nom == "5-0"):
+	if _est_moto() and _wheelie_t > 0.0:
+		pique_ = -0.52 * sin(clampf(_wheelie_t / 0.75, 0.0, 1.0) * PI)
+	elif _manual > 0.0 or (etat == "barre" and _barre_nom == "5-0"):
 		pique_ = -0.32 + sin(_t * 9.0) * 0.04
 	elif etat == "barre" and _barre_nom == "Nosegrind":
 		pique_ = 0.32
@@ -811,6 +964,8 @@ func placer(dt: float) -> void:
 		pique_ = -0.06
 	pb = pb * Basis(Vector3.RIGHT, pique_) * Basis(Vector3.BACK, _penche * -0.3)
 	var leve := 0.0
+	if _veh_classe in ["scientifique", "pilote"]:
+		leve += 0.08 + 0.04 * sin(_t * 6.0)
 	var p := Vector3.ZERO
 	if not _fig.is_empty() and _fig[5] == 0.0:
 		var u := clampf(_fig_t / float(_fig[2]), 0.0, 1.0)
