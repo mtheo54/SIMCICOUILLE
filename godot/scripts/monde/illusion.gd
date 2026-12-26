@@ -94,6 +94,7 @@ func _scene() -> void:
 		return
 	monde.ecran.hitstop(0.2)
 	monde.ecran.flash_ecran(0.5)
+	Bruits.jouer(monde.heros, "victoire", monde.heros.global_position, 1.0, 2.0)
 	monde.interface.annoncer("BOSS VAINCU", Color(1.0, 0.8, 0.3), "MONSIEUR SOLEIL")
 	Bruits.jouer(h, "niveau", h.global_position, 1.0, 6.0)
 	Bruits.jouer(h, "maracas", h.global_position, 1.0, 4.0)

@@ -201,6 +201,7 @@ func _repecher(h: Vector3) -> void:
 ## Elle est tombée ! Des confettis, une fanfare, un beau dessin. Elle y met du sien.
 func fausse_victoire() -> void:
 	monde.ecran.hitstop(0.25)
+	Bruits.jouer(monde.heros, "victoire", monde.heros.global_position, 1.0, 2.0)
 	monde.interface.annoncer("BOSS VAINCU", Color(1.0, 0.8, 0.3), "LA NUIT BLANCHE")
 	Bruits.jouer(heros, "niveau", heros.global_position, 1.0, 6.0)
 	Illusion.confettis(self, heros, 4.4)

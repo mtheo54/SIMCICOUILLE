@@ -200,6 +200,7 @@ func recompenser(id: String) -> void:
 		return                              # on ne les a pas battus, on les a couchés : pas de fanfare (Envers.lune_vaincue, ArenaSoleil)
 	monde.ecran.hitstop(0.25)
 	monde.ecran.flash_ecran(0.4)
+	Bruits.jouer(monde.heros, "victoire", monde.heros.global_position, 1.0, 2.0)
 	monde.interface.annoncer("BOSS VAINCU", f.couleur, String(f.nom).to_upper())
 	if premier:
 		get_tree().create_timer(4.2).timeout.connect(func():

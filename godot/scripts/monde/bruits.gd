@@ -1,7 +1,7 @@
 class_name Bruits
 extends RefCounted
-## Bruitages du monde, entièrement fabriqués par code (aucun fichier audio) : souffle filtré, basses qui
-## descendent, tintements. Chaque son est calculé une fois, puis rejoué avec une hauteur légèrement différente.
+## Bruitages du monde. Ils sont calculés à l'avance par tools/bruits/fabrique.py (assets/audio/bruits, libres de droits), en
+## plusieurs variantes tirées au hasard, jamais deux fois la même de suite. S'il en manque un, SONS en donne une version simple.
 
 const HZ := 22050
 ## nom -> [durée, volume du souffle, coupure du souffle au début, à la fin, fréquence au début, à la fin, volume du ton, extinction, attaque]
@@ -51,10 +51,24 @@ const SONS := {
 }
 ## sons hachés : nombre d'éclats par seconde (rire, claquement d'os, crissement)
 const HACHES := {"rire": 8.0, "os": 13.0, "crisse": 21.0, "craque": 17.0, "coasse": 24.0, "maracas": 6.0, "grogne": 30.0, "croa": 3.4, "bip": 9.0, "couine": 26.0, "bourdonne": 60.0}
-const VOLUME := {"rire": -8.0, "hurle": -6.0, "bloup": -9.0, "cristal": -13.0, "os": -10.0, "crisse": -13.0, "murmure": -9.0, "spores": -8.0, "pas": -20.0, "saut": -12.0, "dash": -11.0, "lame": -9.0, "gemme": -15.0, "boum": 2.0, "grogne": -7.0, "craque": -9.0, "coasse": -8.0, "maracas": -13.0, "croa": -9.0, "couine": -14.0, "bourdonne": -11.0, "rugit": 4.0, "souffle_feu": -2.0, "tonnerre": 0.0, "impact": -3.0, "incante": -9.0, "servo": -15.0, "bip": -12.0, "metal": -11.0, "laser": -11.0, "charge": -10.0, "sirene": 3.0, "niveau": -7.0}
+const VOLUME := {"rire": -8.0, "hurle": -6.0, "bloup": -9.0, "cristal": -13.0, "os": -10.0, "crisse": -13.0, "murmure": -9.0, "spores": -8.0, "pas": -20.0, "saut": -12.0, "dash": -11.0, "lame": -9.0, "gemme": -15.0, "boum": 2.0, "grogne": -7.0, "craque": -9.0, "coasse": -8.0, "maracas": -13.0, "croa": -9.0, "couine": -14.0, "bourdonne": -11.0, "rugit": 4.0, "souffle_feu": -2.0, "tonnerre": 0.0, "impact": -3.0, "incante": -9.0, "servo": -15.0, "bip": -12.0, "metal": -11.0, "laser": -11.0, "charge": -10.0, "sirene": 3.0, "niveau": -7.0, "parade": -6.0, "coup_fort": 0.0, "victoire": 0.0}
 
-static var _flux := {}
+## Ceux qui n'ont pas de version simple : le son à prendre à leur place
+const SECOURS := {"parade": "metal", "coup_fort": "boum", "victoire": "niveau"}
+
+static var _flux := {}                      # nom -> ses variantes
 static var _dernier := {}
+static var _tour := {}                      # la dernière variante jouée
+
+
+static func _variantes(nom: String) -> Array:
+	if _flux.has(nom):
+		return _flux[nom]
+	var l := []
+	while l.size() < 8 and ResourceLoader.exists("res://assets/audio/bruits/%s_%d.wav" % [nom, l.size() + 1]):
+		l.append(load("res://assets/audio/bruits/%s_%d.wav" % [nom, l.size() + 1]))
+	_flux[nom] = l if not l.is_empty() else [_fabriquer(SECOURS.get(nom, nom))]
+	return _flux[nom]
 
 
 static func _fabriquer(nom: String) -> AudioStreamWAV:
@@ -95,11 +109,14 @@ static func jouer(parent: Node, nom: String, pos: Vector3, hauteur := 1.0, volum
 	if t - int(_dernier.get(nom, -1000)) < 45 or not parent.is_inside_tree():
 		return                             # jamais dix fois le même son dans la même image
 	_dernier[nom] = t
-	if not _flux.has(nom):
-		_flux[nom] = _fabriquer(nom)
+	var l := _variantes(nom)
+	var k := randi() % l.size()
+	if k == int(_tour.get(nom, -1)):
+		k = (k + 1) % l.size()
+	_tour[nom] = k
 	var a := AudioStreamPlayer3D.new()
 	a.bus = "Effets"
-	a.stream = _flux[nom]
+	a.stream = l[k]
 	a.pitch_scale = hauteur * randf_range(0.93, 1.07)
 	a.volume_db = volume + float(VOLUME.get(nom, -6.0))
 	a.unit_size = 12.0
@@ -112,6 +129,5 @@ static func jouer(parent: Node, nom: String, pos: Vector3, hauteur := 1.0, volum
 
 ## Tous les sons sont préparés pendant le chargement, pas au premier coup d'épée
 static func preparer() -> void:
-	for nom in SONS:
-		if not _flux.has(nom):
-			_flux[nom] = _fabriquer(nom)
+	for nom: String in SONS.keys() + SECOURS.keys():
+		_variantes(nom)

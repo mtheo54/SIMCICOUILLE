@@ -1003,7 +1003,7 @@ func _parade_nette() -> void:
 	Vfx.gerbe(sorts, p, "etincelles", 26, 0.9)
 	Vfx.flash(sorts, p, Color(1.0, 0.85, 0.5), 4.0, 8.0, 0.15)
 	magie.etoile(p, Color(1, 0.92, 0.6), 1.8, 0.18)
-	Bruits.jouer(heros, "metal", p, 1.7, 8.0)
+	Bruits.jouer(heros, "parade", p, 1.0, 5.0)
 	Bruits.jouer(heros, "sonnette", p, 1.9, -6.0)
 	arene.hitstop(0.09)
 	heros.secouer(0.25)

@@ -255,6 +255,7 @@ func vaincu(a: Arene) -> void:
 	resultat = "%s VAINCU EN %s%s" % [String(a.boss.fiche.nom).to_upper(), "%d MIN %02d" % [s / 60, s % 60] if s >= 60 else "%d SECONDES" % s, "" if a.essais == 0 else ", APRÈS %d CHUTE%s" % [a.essais, "S" if a.essais > 1 else ""]]
 	_soigner()
 	monde.ecran.hitstop(0.25)
+	Bruits.jouer(monde.heros, "victoire", monde.heros.global_position, 1.0, 2.0)
 	monde.interface.annoncer("BOSS VAINCU", a.boss.fiche.couleur, String(a.boss.fiche.nom).to_upper())
 	await get_tree().create_timer(3.6, false).timeout
 	if is_instance_valid(a) and Arene.dedans == a:
