@@ -24,6 +24,7 @@ const LISTE := {
 	"athlete": ["Enchaînement", "Tu bondis d'un ennemi à l'autre, cinq coups de suite, intouchable.", 14.0],
 	"samourai": ["Mille entailles", "Le sabre rentre au fourreau, le temps se suspend : tout ce que tu vois à douze mètres est tranché d'un coup.", 18.0],
 	"furry": ["Neuf vies", "Griffe les ennemis à 8 m et récupère 3 % de ta vie par cible, jusqu’à 9 %.", 16.0],
+	"conducteur": ["Phare plein feu", "Un énorme flash aveuglant de lumière frappe et étourdit tout ce qui est devant toi.", 14.0],
 }
 const SOL_Y := 0.12
 
@@ -149,6 +150,8 @@ func amplifie(c: Cible, d: float) -> float:
 		d *= 1.25
 	if combat.a("survivaliste") and combat.pv < combat.pv_max * 0.4:
 		d *= 1.4
+	if combat.a("conducteur") and Sorts.element_courant == "lumiere":
+		d *= 1.25
 	return d
 
 
@@ -572,6 +575,39 @@ func _furry(p: float) -> bool:
 				var ctr := pt2 + cote * i * 0.24
 				magie.faisceau(ctr - entaille_g, ctr + entaille_g, 0.05, Color.WHITE if i == 0 else col, 0.28, 4.0))
 	combat.soigner(combat.pv_max * 0.03 * mini(proches.size(), 3))
+	return true
+
+
+func _conducteur(p: float) -> bool:
+	var o := heros.global_position + heros.grav.y * 1.25
+	var v := combat.visee()
+	heros.regarder(v.point)
+	var d: Vector3 = ((v.point as Vector3) - o).slide(Vector3.UP).normalized()
+	if d == Vector3.ZERO:
+		d = heros.avant_monde()
+	var col := Color(1.0, 0.95, 0.72)
+	heros.art("tir", 0.48, "tir")
+	combat._coup_t = maxf(combat._coup_t, 0.35)
+	# énorme flash aveuglant de lumière devant le conducteur
+	Vfx.flash(sorts, o + d * 1.8, col, 22.0, 28.0, 0.45)
+	Vfx.onde(sorts, o + d * 2.0, col, 14.0, 0.4, d)
+	magie.etoile(o + d * 2.2, col, 4.2, 0.4)
+	magie.faisceau(o + d * 0.6, o + d * 22.0, 1.8, col, 0.32, 6.0)
+	Bruits.jouer(heros, "tonnerre", o, 1.5, 4.0)
+	Bruits.jouer(heros, "sirene", o, 1.35, -4.0)
+	combat.arene.flash_ecran(0.45)
+	heros.secouer(0.35)
+	var avant_el := Sorts.element_courant
+	Sorts.element_courant = "lumiere"
+	for cible in _ennemis(o + d * 9.0, 14.0):
+		var c := cible as Cible
+		var pt := c.point_proche(o) if c is Boss else c.milieu()
+		if (pt - o).normalized().dot(d) < 0.15 and pt.distance_to(o) > 4.5:
+			continue
+		sorts.toucher(c, 78.0 * p, d * 7.0 + Vector3.UP * 2.0, pt)
+		c.geler(2.2)
+		Vfx.gerbe(sorts, pt, "etincelles", 16, 1.1, col)
+	Sorts.element_courant = avant_el
 	return true
 
 
@@ -1142,3 +1178,8 @@ static func icone(ci: CanvasItem, id: String, c: Vector2, r: float, col: Color) 
 			for i in 4:
 				var x := (i - 1.5) * 0.47
 				ci.draw_circle(c + Vector2(x, -0.72 + x * x) * r, r * 0.21, col)
+		"conducteur":
+			ci.draw_circle(c, r * 0.35, col)
+			for i in 8:
+				var a := i * TAU / 8.0
+				ci.draw_line(c + Vector2(cos(a), sin(a)) * r * 0.45, c + Vector2(cos(a), sin(a)) * r * 0.9, col, e)

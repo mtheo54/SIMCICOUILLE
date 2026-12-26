@@ -26,6 +26,8 @@ const HEROS := ["notes", "olympia", "formes", "reliques", "relique", "secrets", 
 
 ## Tenue portée par une première classe
 static func tenue(id: String) -> String:
+	if id == "conducteur":
+		return "policier"
 	return id if id in Heros.CLASSES else "aventurier"
 
 

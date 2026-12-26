@@ -28,6 +28,7 @@ const LISTE := {
 	"athlete": {"nom": "Athlète", "pv": 8.0, "mana": 2.0, "couleur": Color(0.3, 1.0, 0.85), "affinites": ["vent"], "passif": "+25 % de vitesse, coups enchaînés de plus en plus forts"},
 	"samourai": {"nom": "Samouraï", "pv": 7.0, "mana": 3.0, "couleur": Color(0.92, 0.16, 0.3), "affinites": ["feu", "vent"], "passif": "son katana tranche l'air à chaque coup ; une parade nette rend sa technique prête"},
 	"furry": {"nom": "FURRY", "pv": 7.0, "mana": 4.0, "couleur": Color(1.0, 0.43, 0.57), "affinites": ["vent", "lune"], "passif": "après un dash, ton prochain coup simple dans les 2 s inflige 50 % de dégâts en plus"},
+	"conducteur": {"nom": "Conducteur", "pv": 8.0, "mana": 5.0, "couleur": Color(0.96, 0.5, 0.14), "affinites": ["lumiere", "foudre"], "passif": "dégâts de lumière +25 % ; ses trains BB-26000 écrasent tout sur leur passage"},
 }
 
 ## Titres de quelques duos (docs/SPECIALITES.md, section 3)
@@ -50,6 +51,9 @@ const TITRES := {
 	"athlete+furry": "Félin de tête",
 	"furry+samourai": "Patte de velours",
 	"furry+hors_la_loi": "Chat de gouttière",
+	"conducteur+magicien": "Express astral",
+	"conducteur+scientifique": "TGV quantique",
+	"conducteur+furry": "Chat sur les rails",
 }
 
 
@@ -57,7 +61,7 @@ const TITRES := {
 ## de plus, propre au duo (en plus des deux passifs).
 const FAMILLES := {"magicien": "arcane", "artiste": "arcane", "scientifique": "savoir", "ingenieur": "savoir", "medecin": "savoir",
 	"combattant": "corps", "athlete": "corps", "survivaliste": "corps", "policier": "corps", "samourai": "corps", "furry": "corps",
-	"batisseur": "metier", "pilote": "metier", "entrepreneur": "metier", "hors_la_loi": "metier"}
+	"batisseur": "metier", "pilote": "metier", "entrepreneur": "metier", "hors_la_loi": "metier", "conducteur": "metier"}
 const SYNERGIES := {
 	"arcane+arcane": ["Résonance", "Sorts et techniques coûtent 30 % de mana en moins."],
 	"arcane+corps": ["Lame enchantée", "Tes coups rendent de la mana et, avec un magicien, portent l'élément du sort choisi."],

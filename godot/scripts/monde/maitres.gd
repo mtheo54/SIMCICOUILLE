@@ -16,6 +16,7 @@ const LISTE := {
 	"scientifique": ["Surtension", "Trois bobines tournent autour de l'ennemi et s'y déchargent ; tu diriges, puis tout saute.", 2.6, 26.0],
 	"hors_la_loi": ["Dernière chasse", "Esquive d'ombre, rafale de balles d'argent autour de la cible, puis coup de grâce à bout portant.", 2.15, 24.0],
 	"furry": ["Fureur sauvage", "Transformation en énorme bête à quatre pattes pendant 10 s : ×1,5 taille, ×1,5 vitesse, ×1,5 dégâts et parades renvoyées ×1,5.", 1.25, 18.0],
+	"conducteur": ["BB-26000 Corail", "Invoque une locomotive BB-26000 Sybic et ses voitures Corail lancées à pleine vitesse dans la face des ennemis.", 2.35, 38.0],
 }
 const NUL := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 const GENOU := [Vector3(-1.45, 0, 0.1), Vector3(1.6, 0, 0), Vector3(0.25, 0, -0.1), Vector3(1.5, 0, 0)]
@@ -94,6 +95,12 @@ const POSES := {
 		[0.76, Vector3(-3.0, 0, 0.5), Vector3(-0.4, 0, 0), Vector3(-3.0, 0, -0.5), Vector3(-0.4, 0, 0), Vector3(-0.4, 0, 0), 0.0, 0.0, 0.0, 1.0, GENOU, 1.0],
 		[0.84, Vector3(-0.3, 0, -0.5), Vector3(-0.2, 0, 0), Vector3(-0.3, 0, 0.5), Vector3(-0.2, 0, 0), Vector3(1.0, 0, 0), 0.0, 1.7, 0.0, 1.0, GENOU, 1.0],
 		[1.0, Vector3(-0.6, 0, -0.2), Vector3(-0.8, 0, 0), Vector3(-0.3, 0, 0.4), Vector3(-0.4, 0, 0), Vector3(0.7, 0.3, 0), 0.0, 1.5, 0.0, 1.0, GENOU, 1.0]],
+	"m_conducteur": [
+		[0.0, Vector3(-0.5, 0.2, 0.1), Vector3(-1.3, 0, 0), Vector3(-2.4, 0, -0.2), Vector3(-0.2, 0, 0), Vector3(-0.2, 0.2, 0), 0.2, 0.3, 0.0, 0.0, FENTE, 0.0],
+		[0.18, Vector3(-2.6, 0, 0.1), Vector3(-0.1, 0, 0), Vector3(-0.4, 0, -0.3), Vector3(-0.9, 0, 0), Vector3(-0.3, -0.2, 0), 0.0, 0.2, 0.0, 0.0, FENTE, 0.0],
+		[0.35, Vector3(-1.55, 0, 0.05), Vector3(0, 0, 0), Vector3(0.5, 0, -0.5), Vector3(-0.4, 0, 0), Vector3(0.35, 0.4, 0), 1.4, 0.5, 0.0, 0.0, FENTE, 0.0],
+		[0.82, Vector3(-1.5, 0, 0.05), Vector3(0, 0, 0), Vector3(0.6, 0, -0.55), Vector3(-0.3, 0, 0), Vector3(0.25, 0.4, 0), 1.5, 0.4, 0.0, 0.0, FENTE, 0.0],
+		[1.0, Vector3(-0.4, 0, 0.1), Vector3(-0.6, 0, 0), Vector3(-0.2, 0, -0.2), Vector3(-0.5, 0, 0), Vector3(0.05, 0, 0), 0.3, 0.1, 0.0, 0.0, NUL, 0.0]],
 	# la mort du héros : le choc, les genoux, un regard vers sa main, puis il part en avant (Heros.mourir)
 	"mort": [
 		[0.0, Vector3(-0.3, 0, -0.3), Vector3(-0.6, 0, 0), Vector3(-0.3, 0, 0.3), Vector3(-0.6, 0, 0), Vector3(0.0, 0, 0), 1.2, 0.0, 0.0, 0.0, NUL, 0.0],
@@ -120,15 +127,16 @@ var _vol := Vector3.INF                  # où il tient pendant l'enchaînement
 var _force := 1.0
 var pres := 0.0                          # la caméra se rapproche (0 à 1)
 var _bobines: Array[Node3D] = []
+var _trains: Array[Node3D] = []
 
 
 static func de(id: String) -> String:
 	return id if LISTE.has(id) else String(COMME.get(id, "combattant"))
 
 
-## Les classes dans l'ordre où on les propose : les cinq principales, FURRY, puis les autres
+## Les classes dans l'ordre où on les propose : les principales, FURRY, Conducteur, puis les autres
 static func ordre() -> Array:
-	return PRINCIPALES + ["furry"] + Specialites.LISTE.keys().filter(func(x: String) -> bool: return not x in PRINCIPALES and x != "furry")
+	return PRINCIPALES + ["furry", "conducteur"] + Specialites.LISTE.keys().filter(func(x: String) -> bool: return not x in PRINCIPALES and x != "furry" and x != "conducteur")
 
 
 func preparer(c: Combat) -> void:
@@ -285,6 +293,10 @@ func _finir() -> void:
 	for b in _bobines:
 		b.queue_free()
 	_bobines.clear()
+	for tr in _trains:
+		if is_instance_valid(tr):
+			tr.queue_free()
+	_trains.clear()
 
 
 # ---------------------------------------------------------------- les six enchaînements
@@ -549,3 +561,117 @@ func _furry() -> Array:
 				combat.maniement._lancer_croissant(f_loup, 55.0 * _force, c, a, 26.0, 1.8)
 			Bruits.jouer(heros, "lame", heros.global_position, 0.75, 5.0)],
 	]
+
+
+func _conducteur() -> Array:
+	var col := Color(1.0, 0.56, 0.14)
+	var phare := Color(1.0, 0.96, 0.72)
+	var cible0 := _point()
+	var dir := (cible0 - _p0).slide(Vector3.UP).normalized()
+	if dir == Vector3.ZERO:
+		dir = heros.avant_monde()
+	var droite := dir.cross(Vector3.UP).normalized()
+	var depart := _sol(cible0) - dir * 32.0
+	var arrivee := _sol(cible0) + dir * 24.0
+	var l := [[0.05, func() -> void:
+		combat.arene.assombrir(0.45, 0.12, 1.6)
+		combat.arene.message("★ BB-26000 CORAIL EN APPROCHE — DÉGAGEZ LA VOIE !", col)
+		Bruits.jouer(heros, "sonnette", _p0, 0.75, 8.0)
+		Bruits.jouer(heros, "charge", _p0, 0.65, 6.0)
+		# deux rails lumineux tracés jusqu'au boss
+		for s in [-0.95, 0.95]:
+			magie.faisceau(depart + droite * s + Vector3.UP * 0.25, arrivee + droite * s + Vector3.UP * 0.25, 0.08, col, 1.5, 4.0)
+		Vfx.flash(sorts, depart + Vector3.UP * 2.5, phare, 16.0, 26.0, 0.8)]]
+	l.append([0.32, func() -> void:
+		var tr := _bb26000(depart, dir)
+		_trains.append(tr)
+		var tw := tr.create_tween()
+		tw.tween_property(tr, "global_position", arrivee, 1.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(tr):
+				tr.queue_free())
+		Bruits.jouer(heros, "metal", depart, 0.55, 10.0)
+		heros.secouer(0.35)])
+	# trois chocs successifs : locomotive BB-26000 puis les 2 voitures Corail qui percutent le boss
+	for k in 3:
+		l.append([0.78 + 0.24 * k, func() -> void:
+			var p := _point()
+			heros.regarder(p)
+			var prev := Sorts.element_courant
+			Sorts.element_courant = "lumiere"
+			_choc(_sol(p), 5.8 + 1.0 * k, col if k % 2 == 0 else phare, 1.15 + 0.2 * k)
+			for c: Cible in _proches(p, 7.5):
+				var q := c.point_proche(p + Vector3.UP) if c is Boss else c.milieu()
+				_frapper(c, 52.0 + 14.0 * k, dir * 14.0 + Vector3.UP * 5.0, q)
+			Sorts.element_courant = prev
+			Bruits.jouer(heros, "metal", p, 0.85 - 0.1 * k, 8.0)
+			if k == 0:
+				combat.arene.flash_ecran(0.45)])
+	l.append([1.56, func() -> void:
+		var p := _sol(_point())
+		var prev := Sorts.element_courant
+		Sorts.element_courant = "lumiere"
+		combat.arene.flash_ecran(0.55)
+		combat.arene.hitstop(0.14)
+		Vfx.boule(sorts, p + Vector3.UP * 1.5, phare, 6.0, 0.45)
+		_choc(p, 9.5, col, 1.9)
+		_zone(p, 9.5, 165.0, 6.5)
+		Sorts.element_courant = prev
+		Bruits.jouer(heros, "boum", p, 0.65, 10.0)])
+	return l
+
+
+## Locomotive SNCF BB-26000 Sybic (gris béton + bande orange + pantographe + phares) + 2 voitures Corail
+func _bb26000(pos: Vector3, dir: Vector3) -> Node3D:
+	var racine := Node3D.new()
+	sorts.add_child(racine)
+	racine.top_level = true
+	racine.global_position = pos
+	racine.look_at(pos + dir, Vector3.UP)
+	var m_beton := StandardMaterial3D.new()
+	m_beton.albedo_color = Color(0.56, 0.58, 0.62)
+	m_beton.metallic = 0.25
+	m_beton.roughness = 0.45
+	var m_corail := StandardMaterial3D.new()
+	m_corail.albedo_color = Color(0.8, 0.82, 0.85)
+	m_corail.roughness = 0.4
+	var m_orange := StandardMaterial3D.new()
+	m_orange.albedo_color = Color(0.98, 0.42, 0.08)
+	m_orange.emission_enabled = true
+	m_orange.emission = Color(0.98, 0.42, 0.08)
+	m_orange.emission_energy_multiplier = 0.45
+	var m_sombre := StandardMaterial3D.new()
+	m_sombre.albedo_color = Color(0.14, 0.16, 0.2)
+	m_sombre.roughness = 0.35
+	var m_phare := Vfx.mat_lumiere(Color(1.0, 0.96, 0.72), 4.0)
+	var boite := func(taille: Vector3, decal: Vector3, mat: Material, rot := Vector3.ZERO) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = taille
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = decal
+		mi.rotation = rot
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		racine.add_child(mi)
+	# Locomotive BB-26000 en tête (regarde vers -Z)
+	boite.call(Vector3(2.8, 2.5, 9.2), Vector3(0, 1.95, 0), m_beton)
+	boite.call(Vector3(2.86, 0.48, 9.26), Vector3(0, 1.55, 0), m_orange)          # bande Sybic orange
+	boite.call(Vector3(2.5, 0.65, 9.0), Vector3(0, 0.45, 0), m_sombre)           # châssis / bogies
+	boite.call(Vector3(2.6, 0.85, 0.35), Vector3(0, 2.55, -4.55), m_sombre, Vector3(-0.22, 0, 0))  # pare-brise incliné
+	boite.call(Vector3(0.45, 0.35, 0.25), Vector3(-0.85, 1.25, -4.65), m_phare)  # phare gauche
+	boite.call(Vector3(0.45, 0.35, 0.25), Vector3(0.85, 1.25, -4.65), m_phare)   # phare droit
+	boite.call(Vector3(0.35, 0.25, 0.25), Vector3(0, 3.05, -4.58), m_phare)      # fanal supérieur
+	# Pantographe sur le toit
+	boite.call(Vector3(1.5, 0.1, 0.14), Vector3(0, 4.05, 1.2), m_sombre)
+	boite.call(Vector3(0.12, 1.05, 0.12), Vector3(0, 3.6, 1.6), m_sombre, Vector3(0.5, 0, 0))
+	boite.call(Vector3(0.12, 1.05, 0.12), Vector3(0, 3.6, 0.8), m_sombre, Vector3(-0.5, 0, 0))
+	# 2 voitures Corail attelées derrière (+Z)
+	for w in 2:
+		var zc := 10.6 + 10.4 * w
+		boite.call(Vector3(2.75, 2.45, 9.6), Vector3(0, 1.9, zc), m_corail)
+		boite.call(Vector3(2.8, 0.78, 9.0), Vector3(0, 2.25, zc), m_sombre)      # bandeau fenêtres Corail
+		boite.call(Vector3(2.82, 2.1, 0.85), Vector3(0, 1.8, zc - 4.1), m_orange) # portes orange Corail
+		boite.call(Vector3(2.82, 2.1, 0.85), Vector3(0, 1.8, zc + 4.1), m_orange)
+		boite.call(Vector3(2.45, 0.62, 9.2), Vector3(0, 0.45, zc), m_sombre)
+	return racine

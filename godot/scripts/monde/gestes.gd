@@ -20,6 +20,7 @@ const LISTE := {
 	"athlete": ["Pleine course", "Frappe en courant à toute vitesse : 40 % de plus."],
 	"samourai": ["Lame au fourreau", "Attends deux secondes sans frapper : le coup suivant fait plus du double."],
 	"furry": ["Neuvième griffe", "Chaque neuvième touche fait le quadruple."],
+	"conducteur": ["Coup de sifflet", "Toutes les cinq touches, un éclair de phare inflige +80 % de dégâts de lumière."],
 }
 
 var t: Talents
@@ -142,6 +143,11 @@ func _mult(id: String, c: Cible, d: float) -> float:
 			return 1.0 + 1.2 * plus if _sans_frapper > 2.0 else 0.0
 		"furry":
 			return 1.0 + 3.0 * plus if _compte(id, 9) else 0.0
+		"conducteur":
+			if _compte(id, 5):
+				var p := c.point_proche(h.global_position + Vector3.UP)
+				Vfx.flash(t.sorts, p, Color(1.0, 0.94, 0.72), 6.0, 10.0, 0.22)
+				return 1.0 + 0.8 * plus
 	return 0.0
 
 

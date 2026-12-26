@@ -34,7 +34,7 @@ const ROULADE := 0.5                       # la roulade finit après l'élan, sa
 const DASH_CHARGES := 3
 const DASH_RECHARGE := 0.9
 const CARBURANT := 1.3                    # secondes de réacteur (scientifique)
-const CLASSES := ["aventurier", "athlete", "magicien", "scientifique", "combattant", "policier", "medecin", "ingenieur", "batisseur", "pilote", "survivaliste", "artiste", "hors_la_loi", "entrepreneur", "samourai", "furry"]
+const CLASSES := ["aventurier", "athlete", "magicien", "scientifique", "combattant", "policier", "medecin", "ingenieur", "batisseur", "pilote", "survivaliste", "artiste", "hors_la_loi", "entrepreneur", "samourai", "furry", "conducteur"]
 
 var classe := "aventurier"
 var gen: GenMonde
@@ -225,7 +225,8 @@ func changer_classe(c: String) -> void:
 		corps.queue_free()
 	_flammes.clear()
 	_canons.clear()
-	corps = (load("res://assets/heros/heros_%s.glb" % c) as PackedScene).instantiate()
+	var tenue := "policier" if c == "conducteur" else c
+	corps = (load("res://assets/heros/heros_%s.glb" % tenue) as PackedScene).instantiate()
 	salto.add_child(corps)
 	corps.position.y = -0.85
 	# armes à la texture sale et pixelisée, comme les monstres

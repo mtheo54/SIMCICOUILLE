@@ -43,7 +43,7 @@ func _un_coup(c: Cible, f: Dictionary, deg: float, impulsion: Vector3, p: Vector
 	if randf() < float(f.critique):
 		deg *= 2.0
 		magie.etoile(p, Color(1.0, 0.95, 0.6), 2.0, 0.22)
-	sorts.toucher(c, deg, impulsion * float(f.poids), p)
+	sorts.toucher(c, deg, impulsion * float(f.poids), p, String(f.get("element", "")))
 	if combat:
 		if f.siphon > 0.0:
 			combat.soigner(deg * float(f.siphon) * (0.06 if c is Adversaire else 1.0))

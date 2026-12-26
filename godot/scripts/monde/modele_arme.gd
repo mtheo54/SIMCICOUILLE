@@ -517,3 +517,17 @@ func _survivaliste() -> Array:
 				_lame("or" if _f == 4 else "acier", [Vector2(avant.z, avant.y - s * 0.04 * k), Vector2(avant.z - 0.12, avant.y + s * (0.08 - 0.03 * k)), Vector2(avant.z - 0.26, avant.y + s * (0.12 - 0.07 * k))],
 					[Vector2(avant.z, avant.y - s * (0.04 * k + 0.03)), Vector2(avant.z - 0.12, avant.y + s * (0.03 - 0.03 * k)), Vector2(avant.z - 0.26, avant.y + s * (0.12 - 0.07 * k))], 0.008, Transform3D.IDENTITY, "lueur")
 	return [null, _finir()]
+
+
+func _conducteur() -> Array:
+	# Bâton / lanterne de signal ferroviaire qui évolue vers l'Aiguilleur du destin
+	var l: float = 0.85 + 0.08 * _f
+	_tube("cuir", Vector3(0, 0, -0.15), Vector3(0, 0, 0.12), 0.028, 0.03, 6)
+	_tube(_choix(["fer", "acier", "gris", "nuit", "or"]), Vector3(0, 0, 0.12), Vector3(0, 0, l), 0.024, 0.03, 8)
+	# phare / lanterne au sommet
+	_bloc(_choix(["gris", "rouge", "nuit", "or", "or"]), Vector3(0, 0, l + 0.08), Vector3(0.16, 0.16, 0.18) * (1.0 + 0.08 * _f))
+	_boule("lueur", Vector3(0, 0, l + 0.16), 0.085 + 0.014 * _f)
+	if _f >= 2:
+		for s in [-1.0, 1.0]:
+			_bloc("rouge" if _f < 4 else "or", Vector3(s * 0.14, 0, l + 0.04), Vector3(0.08, 0.04, 0.22))
+	return [_finir(), null]

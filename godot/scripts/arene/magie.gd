@@ -286,6 +286,14 @@ func impact(pos: Vector3, r: Dictionary, k: float, petit := false, ami := true, 
 
 
 func _element(e: String, pos: Vector3, R: float, f: float, deg: float, ami: bool) -> float:
+	var prev := Sorts.element_courant
+	Sorts.element_courant = e
+	var res := _element_corps(e, pos, R, f, deg, ami)
+	Sorts.element_courant = prev
+	return res
+
+
+func _element_corps(e: String, pos: Vector3, R: float, f: float, deg: float, ami: bool) -> float:
 	var col: Color = Runes.ELEMENTS[e].couleur
 	match e:
 		"feu":
@@ -357,7 +365,10 @@ func _element(e: String, pos: Vector3, R: float, f: float, deg: float, ami: bool
 			get_tree().create_timer(0.36).timeout.connect(func():
 				pos = ici.global_position if is_instance_valid(ici) else pos
 				Vfx.gerbe(self, pos + Vector3.UP * 0.8, "magie", 50, R * 0.5, col)
-				sorts.souffle(pos, R, f * 0.8, deg * 0.5, false, 0.6, ami))
+				var p_el := Sorts.element_courant
+				Sorts.element_courant = "vide"
+				sorts.souffle(pos, R, f * 0.8, deg * 0.5, false, 0.6, ami)
+				Sorts.element_courant = p_el)
 			return tot + deg * 0.5
 		"arcane":
 			eclats_visuels(pos + Vector3.UP * 0.8, col, 14, R * 2.2)

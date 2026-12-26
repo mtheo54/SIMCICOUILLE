@@ -57,6 +57,25 @@ const PARADES_EPUISE := 3                # 3 parades nettes : le boss s'épuise,
 const DUREE_EPUISE := 2.4
 const DUREE_RAGE_PARADE := 2.8
 const RAGE_PARADE_MULT := 1.5
+const MULT_FAIBLE := 1.45                # dégâts ×1,45 sur une faiblesse élémentaire (style Elden Ring / Pokémon)
+const MULT_RESISTE := 0.6                # dégâts ×0,6 sur une résistance élémentaire
+const AFFINITES_BOSS := {
+	"roi_gobelin": {"faible": ["feu", "lumiere"], "resiste": ["terre", "sang"]},
+	"chene": {"faible": ["feu", "vent"], "resiste": ["terre", "glace", "foudre"]},
+	"hydre": {"faible": ["feu", "foudre"], "resiste": ["glace", "sang"]},
+	"ver": {"faible": ["glace", "vent"], "resiste": ["feu", "terre"]},
+	"yeti": {"faible": ["feu", "lumiere"], "resiste": ["glace", "vent"]},
+	"kitsune": {"faible": ["glace", "vide"], "resiste": ["feu", "arcane"]},
+	"ryu": {"faible": ["lumiere", "glace"], "resiste": ["feu", "vide"]},
+	"colosse": {"faible": ["foudre", "vide"], "resiste": ["feu", "terre", "sang"]},
+	"dragon": {"faible": ["foudre", "lumiere"], "resiste": ["feu", "terre", "sang"]},
+	"meduse": {"faible": ["foudre", "terre"], "resiste": ["glace", "lune"]},
+	"titan": {"faible": ["glace", "vent", "vide"], "resiste": ["feu", "terre", "foudre"]},
+	"lune": {"faible": ["lumiere", "feu"], "resiste": ["lune", "vide", "glace"]},
+	"reveil": {"faible": ["foudre", "vide"], "resiste": ["terre", "sang"]},
+	"soleil": {"faible": ["vide", "glace", "lune"], "resiste": ["feu", "lumiere"]},
+	"nuit": {"faible": ["lumiere", "feu"], "resiste": ["vide", "lune", "arcane"]},
+}
 
 var fiche := {}
 var forme := 1                           # il revient plus gros après chaque défaite (Formes)
@@ -65,6 +84,7 @@ var fureur := false
 var _parades_subies := 0
 var _epuise_t := 0.0
 var _rage_parade_t := 0.0
+var _elem_msg_ms := 0
 var attend := false                     # dans une arène : il dort tant que le héros n'a pas franchi le cercle
 var porte := Callable()                 # dans le monde, seul : près de lui, on peut le défier dans son arène (Arene.seuil) au lieu d'un combat sur place
 var action := ""
@@ -88,6 +108,18 @@ static func fiche_de(esp: String) -> Dictionary:
 	if Olympiens.existe(esp):
 		return Olympiens.fiche(esp)
 	return FICHES[esp] if FICHES.has(esp) else FICHES_BAS[esp]
+
+
+## Multiplicateur élémentaire du boss : 1,45 si faible, 0,6 si résistant, 1,0 sinon
+static func mult_element(esp: String, elem: String) -> float:
+	if elem == "" or not AFFINITES_BOSS.has(esp):
+		return 1.0
+	var a: Dictionary = AFFINITES_BOSS[esp]
+	if elem in a.faible:
+		return MULT_FAIBLE
+	if elem in a.resiste:
+		return MULT_RESISTE
+	return 1.0
 
 
 static func creer(esp: String) -> Boss:
@@ -195,6 +227,20 @@ func subir(degats: float, _impulsion: Vector3, point := Vector3.INF) -> void:
 			return
 		_reveil()
 	degats *= _fragilite() * force * faiblesse()
+	var elem := Sorts.element_courant
+	var k_el := mult_element(espece, elem)
+	if k_el != 1.0:
+		degats *= k_el
+		var maintenant := Time.get_ticks_msec()
+		if maintenant - _elem_msg_ms > 2200:
+			_elem_msg_ms = maintenant
+			var nom_el := String(Runes.ELEMENTS[elem].nom) if Runes.ELEMENTS.has(elem) else elem
+			if k_el > 1.0:
+				Vfx.gerbe(get_parent(), point if point != Vector3.INF else milieu(), "etincelles", 26, 1.4, Color(1.0, 0.9, 0.35))
+				if magie and magie.arene:
+					magie.arene.message("FAIBLESSE (%s) ! ×1,45" % nom_el, Color(1.0, 0.9, 0.32))
+			elif magie and magie.arene:
+				magie.arene.message("RÉSISTE (%s) ×0,6" % nom_el, Color(0.68, 0.72, 0.8))
 	if degats <= 0.0:
 		return
 	pv -= degats

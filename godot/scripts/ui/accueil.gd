@@ -11,7 +11,8 @@ const HEROS := [
 	{"classe": "scientifique", "nom": "SCIENTIFIQUE", "role": "Armes légendaires et réacteur dorsal", "saut": "Réacteur dorsal", "texte": "Tiens Espace pour voler, les mitrailleuses arrosent le sol."},
 	{"classe": "samourai", "nom": "SAMOURAÏ", "role": "Katana tranchant et parades mortelles", "saut": "Vrille", "texte": "Chacun de ses coups lance une lame d'air."},
 	{"classe": "hors_la_loi", "nom": "HORS-LA-LOI", "role": "Revolvers jumeaux, critiques et chasse d'ombre", "saut": "Vrille", "texte": "25 % de critiques (×2) et coup de maître Dernière chasse."},
-	{"classe": "furry", "nom": "FURRY", "role": "Six griffes, bond félin et forme Loup-garou", "saut": "Bond félin", "texte": "Bondis dans la direction voulue en plein vol. Coup de maître : Loup-garou (20 s, ×2 dégâts, lames d'air)."},
+	{"classe": "furry", "nom": "FURRY", "role": "Six griffes, bond félin et forme Loup-garou", "saut": "Bond félin", "texte": "Bondis dans la direction voulue en plein vol. Coup de maître : Fureur sauvage (10 s à quatre pattes, ×1,5 taille/vitesse/dégâts)."},
+	{"classe": "conducteur", "nom": "CONDUCTEUR", "role": "Flash de phare aveuglant et BB-26000 Corail", "saut": "Vrille", "texte": "Talent T : Phare plein feu (lumière). Coup de maître W : balance un train BB-26000 Corail dans la face des boss !"},
 ]
 const TITRE := """shader_type canvas_item;
 void fragment() {
@@ -229,9 +230,9 @@ func _decor() -> void:
 		add_child(muette)
 		h.preparer(null, muette)
 		h.actif = false
-		h.changer_classe(HEROS[i].classe)
+		h.changer_classe(Partie.tenue(HEROS[i].classe))
 		h.position = _place(i) + Vector3.UP * 0.1
-		h._cap = [0.3, 0.18, 0.06, -0.04, -0.14, -0.24, -0.36][i]
+		h._cap = [0.32, 0.22, 0.12, 0.03, -0.05, -0.14, -0.24, -0.34][i]
 		h._t = i * 1.7
 		_heros.append(h)
 	_cam = Camera3D.new()
@@ -243,7 +244,7 @@ func _decor() -> void:
 
 
 func _place(i: int) -> Vector3:
-	return Vector3(-2.85 + 0.95 * i, 0.0, [0.9, 0.35, 0.0, -0.1, 0.0, 0.35, 0.9][i])
+	return Vector3(-3.15 + 0.9 * i, 0.0, [0.95, 0.45, 0.1, -0.1, -0.1, 0.1, 0.45, 0.95][i])
 
 
 func _regler() -> void:
@@ -432,9 +433,9 @@ func _interface() -> void:
 	_points.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	var largeur := 0.0
 	for i in HEROS.size():
-		var im := ItemMenu.new(HEROS[i].nom, _cliquer_heros.bind(i), 20)
-		var w := ThemeOnirique.gras().get_string_size(HEROS[i].nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 34.0
-		im.custom_minimum_size = Vector2(w, 38)
+		var im := ItemMenu.new(HEROS[i].nom, _cliquer_heros.bind(i), 17)
+		var w := ThemeOnirique.gras().get_string_size(HEROS[i].nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 24.0
+		im.custom_minimum_size = Vector2(w, 36)
 		im.position = Vector2(largeur, 0)
 		largeur += w
 		im.focus_entered.connect(_choisir.bind(i))
