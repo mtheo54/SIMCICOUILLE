@@ -927,7 +927,7 @@ func _sentir(dt: float) -> void:
 		return
 	if touche_ and (porte_h or action in ["ronde", "vol", "approche", "pose"]):      # en pleine attaque, il nous bouscule sans nous emporter
 		porte_h = true
-	elif porte_h and (haut_ > 26.0 or not dessus or (h.is_on_floor() and haut_ > (1.6 if action != "vol" else 6.0)) or etat == "agonie"):
+	elif porte_h and (haut_ > 26.0 or not dessus or (h.is_on_floor() and haut_ > (1.6 if action != "vol" else 6.0) and not _pieds_dessus(h)) or etat == "agonie"):
 		porte_h = false
 	_aerien()
 	if porte_h:

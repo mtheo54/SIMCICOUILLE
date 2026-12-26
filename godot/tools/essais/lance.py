@@ -64,6 +64,7 @@ T = {
     "formes_a": ("fun", {"PART": "formes", "ARENES": "1", "FO": "2,3"}, 10, False), "formes_b": ("fun", {"PART": "formes", "ARENES": "1", "FO": "4,5"}, 10, False), "reliques": ("fun", {"PART": "reliques", "ARENES": "1"}, 9, False),
     "police": ("arenes", {"PART": "police"}, 8, False), "neuve": ("arenes", {"PART": "neuve"}, 6, False),
     "maitre": ("fun", {"PART": "maitre"}, 14, False),
+    "cauchemars": ("cauchemars", {}, 16, False),
     "rapide": ("fun", {"PART": "rapide"}, 15, False),
     "olympia": ("fun", {"PART": "olympia"}, 20, False),
     "secrets": ("fun", {"PART": "secrets"}, 25, False),

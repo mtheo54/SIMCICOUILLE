@@ -118,6 +118,7 @@ static func _camp_sur(v: Variant) -> Dictionary:
 	r.tresor = clampi(int(v.get("tresor", TRESOR)), 0, 99999)
 	var p: Array = v.get("p", [])
 	r.p = [float(p[0]), float(p[1])] if p.size() == 2 else []
+	r.nuit = clampi(int(v.get("nuit", 0)), 0, 999)          # la plus grande vague tenue
 	r.batis = []
 	for b in v.get("batis", []):
 		if b is Array and b.size() == 4 and BATIS.has(b[0]) and r.batis.size() < 260:
@@ -271,7 +272,7 @@ func _decider(id: int, quoi: String, a: Array) -> void:
 	var m := monde()
 	if m == null or (c.nom == "" and quoi != "gloire"):
 		return
-	var k: Dictionary = camps.get(c.nom, {"nom": c.nom, "blason": c.blason, "teinte": c.teinte, "gloire": 0, "tresor": TRESOR, "p": [], "batis": []})
+	var k: Dictionary = camps.get(c.nom, {"nom": c.nom, "blason": c.blason, "teinte": c.teinte, "gloire": 0, "tresor": TRESOR, "nuit": 0, "p": [], "batis": []})
 	match quoi:
 		"planter":
 			if a.size() != 2 or refus_camp(Vector2(a[0], a[1]), c.nom) != "":
@@ -299,7 +300,17 @@ func _decider(id: int, quoi: String, a: Array) -> void:
 			if int(k.tresor) < FESTIN or not (k.batis as Array).any(func(b: Array) -> bool: return b[0] == "taverne"):
 				return
 			k.tresor -= FESTIN
+		"nuit":                                # la nuit des cauchemars : l'hôte la dirige, il doit être en haut
+			if nuit == null and not (k.p as Array).is_empty() and not m.en_bas and Arene.dedans == null and not Partie.en_visite:
+				_ouvrir_nuit(c.nom)
+			return
+		"jour":
+			if nuit and nuit.menee and nuit.nom == c.nom:
+				finir_nuit()
+			return
 		"lever":
+			if nuit:
+				return
 			k.p = []
 		"gloire":                              # nom du clan, points : un exploit, un combat gagné
 			if a.size() != 2 or not a[0] is String or not connus().has(a[0]):
@@ -307,7 +318,7 @@ func _decider(id: int, quoi: String, a: Array) -> void:
 			var g: Dictionary = camps.get(a[0], {})
 			if g.is_empty():
 				g = sur(connus()[a[0]])
-				g.merge({"gloire": 0, "tresor": TRESOR, "p": [], "batis": []})
+				g.merge({"gloire": 0, "tresor": TRESOR, "nuit": 0, "p": [], "batis": []})
 			var avant := niveau_de(g.gloire)
 			g.gloire += clampi(int(a[1]), 0, 10)
 			g.tresor = int(g.get("tresor", TRESOR)) + clampi(int(a[1]), 0, 10) * 15
@@ -499,6 +510,7 @@ func taille(genre: String) -> Rect2:
 
 ## Le monde vient d'être construit
 func monde_pret() -> void:
+	nuit = null
 	for n in _noeuds.values():
 		if is_instance_valid(n):
 			n.queue_free()
@@ -618,6 +630,93 @@ func _aller() -> void:
 	m.envers.voile.aller(2.0, 0.4)
 
 
+# ================================================================ la nuit des cauchemars
+
+var nuit: Cauchemars = null
+
+## Lancer la nuit ; rend ce qui l'empêche, ou ""
+func veiller() -> String:
+	var m := monde()
+	if nuit:
+		return "La nuit est déjà tombée."
+	if ici().is_empty() or ici()[0] != mien.nom:
+		return "La nuit se lance depuis le village."
+	if Arene.dedans or m.envers.occupe:
+		return "Pas maintenant."
+	demander("nuit", [])
+	return "" if nuit or reseau().invite() else "L'hôte doit être dans le monde du dessus."
+
+
+func _ouvrir_nuit(nom: String) -> void:
+	nuit = Cauchemars.new()
+	monde()._decor.add_child(nuit)
+	nuit.commencer(self, nom)
+	dire_nuit()
+
+
+func dire_nuit() -> void:
+	if reseau().actif and is_instance_valid(nuit) and nuit.menee:
+		for id in reseau().joueurs:
+			if id != 1:
+				_nuit_etat.rpc_id(id, nuit.nom, nuit.vague, nuit.coeur, nuit.coeur_max, nuit.restent)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _nuit_etat(nom: String, vague: int, coeur: float, maxi_: float, restent: int) -> void:
+	if monde() == null or not plante(nom):
+		return
+	if nuit == null:
+		nuit = Cauchemars.new()
+		monde()._decor.add_child(nuit)
+		nuit.clans = self
+		nuit.nom = nom
+		nuit.actif = true
+		nuit.ambiance(true)
+	nuit.vague = vague
+	nuit.coeur = coeur
+	nuit.coeur_max = maxf(maxi_, 1.0)
+	nuit.restent = restent
+
+
+## La nuit s'arrête (bannière tombée, plus personne, ou jour sonné) : la caisse gagne selon la vague tenue
+func finir_nuit() -> void:
+	if nuit == null or not nuit.menee:
+		return
+	var tenue := maxi(nuit.vague - 1, 0)
+	var nom := nuit.nom
+	var perdu := nuit.coeur <= 0.0
+	nuit.ranger()
+	nuit = null
+	var k: Dictionary = camps.get(nom, {})
+	if k.is_empty() or monde() == null:
+		return
+	var neuf := tenue > Cauchemars.record(k)
+	k.nuit = maxi(tenue, Cauchemars.record(k))
+	k.tresor = int(k.get("tresor", TRESOR)) + Cauchemars.butin(tenue)
+	var avant := niveau_de(k.gloire)
+	k.gloire += mini(tenue / 3, 10)
+	_diffuser(nom, avant)
+	_bilan_nuit(tenue, neuf, perdu)
+	if reseau().actif:
+		for id in reseau().joueurs:
+			if id != 1:
+				_nuit_finie.rpc_id(id, tenue, neuf, perdu)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _nuit_finie(tenue: int, neuf: bool, perdu: bool) -> void:
+	if nuit:
+		nuit.ranger()
+		nuit = null
+	if monde():
+		_bilan_nuit(tenue, neuf, perdu)
+
+
+func _bilan_nuit(tenue: int, neuf: bool, perdu: bool) -> void:
+	monde().interface.annoncer("LA BANNIÈRE EST TOMBÉE" if perdu else "LE JOUR SE LÈVE", Cauchemars.COULEUR if perdu else Color(1.0, 0.82, 0.35),
+		"%d VAGUE%s TENUE%s   ·   +%d PIÈCES%s" % [tenue, "S" if tenue > 1 else "", "S" if tenue > 1 else "", Cauchemars.butin(tenue), "   ·   RECORD" if neuf else ""])
+
+
 ## Le festin de la taverne : un quart d'heure de vie et de dégâts en plus. Rend ce qui l'empêche, ou ""
 func festoyer() -> String:
 	var c := camp()
@@ -673,6 +772,7 @@ func _process(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 0.5
+	dire_nuit()
 	var m := monde()
 	if _a_tondre and m and m.herbe and m.herbe.gen:
 		_a_tondre = false

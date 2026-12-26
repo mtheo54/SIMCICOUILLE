@@ -1463,6 +1463,16 @@ func _skate(vp: Vector2) -> void:
 
 
 func _epreuve(vp: Vector2) -> void:
+	var nuit: Cauchemars = Reseau.clans.nuit
+	if nuit and is_instance_valid(nuit) and not monde.en_bas and Arene.dedans == null:
+		var y := 122.0 if not get_tree().get_nodes_in_group("monstres").any(func(x: Node) -> bool: return x is Monstre and x.espece == "gardien" and not x.mort) else 218.0
+		draw_set_transform(Vector2(vp.x * 0.5, y), -0.015)
+		Decoupe.etiquette(self, Vector2.ZERO, nuit.texte(), 34, BLANC, Color(0.3, 0.12, 0.5), 0.5, 681, _pas, NOIR)
+		var part := clampf(nuit.coeur / nuit.coeur_max, 0.0, 1.0)
+		draw_set_transform(Vector2(vp.x * 0.5 - 230, y + 28), -0.015)
+		_jauge(460, 15, part, Color(1.0, 0.3, 0.3) if part < 0.35 else Cauchemars.COULEUR, 682)
+		Decoupe.etiquette(self, Vector2(230, 36), "LA BANNIÈRE", 18, NOIR, BLANC, 0.5, 683, 0)
+		_droit()
 	for s in monde.sanctuaires:
 		var t: String = s.texte()
 		if t != "" and s.gardien == null:

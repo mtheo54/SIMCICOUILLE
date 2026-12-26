@@ -231,6 +231,17 @@ func _accueil(c: Clans, du: Duel) -> void:
 				_item(_gauche, "FESTIN À LA TAVERNE (%d PIÈCES)" % Clans.FESTIN, func():
 					var r := c.festoyer()
 					_dire(r if r != "" else "Tout le monde a chanté. Vie +12 %, dégâts +10 %, un quart d'heure."), 34)
+			if c.nuit:
+				_item(_gauche, "SONNER LE JOUR (VAGUE %d)" % c.nuit.vague, func():
+					c.demander("jour", [])
+					fermer(), 34)
+			else:
+				_item(_gauche, "NUIT DES CAUCHEMARS (RECORD : %d)" % Cauchemars.record(c.camp()), func():
+					var r := c.veiller()
+					if r == "":
+						fermer()
+					else:
+						_dire(r), 34)
 			_item(_gauche, "BÂTIR LE VILLAGE", _construire)
 			_item(_gauche, "REVENIR AU VILLAGE", func():
 				var r := c.rentrer()

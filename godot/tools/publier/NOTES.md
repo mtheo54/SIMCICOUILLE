@@ -1,5 +1,7 @@
 ## Nouveau dans cette version
 
+- Sur le dos d'un dragon, on n'est plus décroché sans raison quand il change d'allure.
+- La nuit des cauchemars : depuis la bannière de ta guilde, des vagues sans fin marchent sur ton village. Seul ou à plusieurs, tiens le plus longtemps possible. Les tours tirent, les remparts renforcent la bannière, la caisse se remplit, et le record reste.
 - Coup de maître : touche, et surtout pare, pour remplir la jauge. Pleine, elle déchaîne un grand enchaînement propre à ta première classe. Cinq classes principales, marquées d'une étoile, ont le leur, FURRY aussi. Aucune classe n'a été retirée.
 - Une nouvelle mort du héros : il encaisse, tombe à genoux, puis s'effondre.
 - Mode rapide, au choix en créant un monde : quinze minutes pour battre douze boss, grappin dès le départ, expérience rapide. Le temps écoulé, les boss grandissent toutes les dix secondes.

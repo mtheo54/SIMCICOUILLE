@@ -1,6 +1,6 @@
 # Chapitre 2 et suite (demandé par le créateur le 26/12/2026)
 
-Avancement au 26/12/2026, en attente de son avis : fin du chapitre 1, Olympia, guildes, police, ville neuve, mode rapide, lisibilité de Soleil et de la Nuit blanche (points 1 à 7), cinq classes principales avec leur coup de maître (9, aucune classe retirée), mort du héros (10). Reste : du nouveau à plusieurs et seul (8). Secrets : ne rien montrer du chapitre 2 dans l'intro, les menus ou les notes de version avant son accord.
+Avancement au 26/12/2026, en attente de son avis : fin du chapitre 1, Olympia, guildes, police, ville neuve, mode rapide, lisibilité de Soleil et de la Nuit blanche (points 1 à 7), cinq classes principales avec leur coup de maître (9, aucune classe retirée), mort du héros (10), et pour rejouer seul ou à plusieurs, la nuit des cauchemars (8 ; d'autres idées restent ouvertes : boss de guilde de la semaine, poursuite de police à plusieurs, fantôme de sa meilleure course). Secrets : ne rien montrer du chapitre 2 dans l'intro, les menus ou les notes de version avant son accord.
 
 ## Ce qu'il a demandé
 1. **Une vraie fin au chapitre 1**, après Monsieur Soleil puis la vraie Nuit blanche, qui mène au chapitre 2.
@@ -18,9 +18,6 @@ Avancement au 26/12/2026, en attente de son avis : fin du chapitre 1, Olympia, g
 10. Améliorer un peu l'animation de mort du héros. (Celle des boss : laissée tomber par lui.)
 11. Les boss battus ne reviennent plus : **fait** (`Repaires.pour_de_bon`). Des bugs restent à relever avec lui.
 
-## Ordre proposé, à valider avec lui
-Mode rapide ; lisibilité de Soleil et de la Nuit blanche ; police en skate ; cinq classes ; fin du chapitre 1 et premiers rangs de l'Olympia ; guildes ; ville qui s'agrandit.
-
 ## À trancher avec lui
-- Quelles cinq classes garder, et que deviennent les autres, dont FURRY, faite par son ami.
+- Les cinq classes principales choisies par Claude (magicien, combattant, samouraï, athlète, scientifique) lui vont-elles ? FURRY a son propre coup de maître ; les autres restent jouables.
 - Tranché : le compte à rebours du mode rapide dure **15 minutes**.

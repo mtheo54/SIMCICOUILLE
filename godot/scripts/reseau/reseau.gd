@@ -10,7 +10,7 @@ extends Node
 ## Le transport est interchangeable : Steam (salon.gd) entre amis, ou une adresse IP. Rien ici ne dépend de Steam.
 ## Mode d'emploi : docs/PORTAGE_GODOT.md, « Jeu en ligne ».
 
-const VERSION := 9                        # à augmenter dès que les messages ou la génération du monde changent
+const VERSION := 10                        # à augmenter dès que les messages ou la génération du monde changent
 const PORT := 24555
 const PLACES := 8
 const COULEURS := [Color(1.0, 0.78, 0.25), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.6), Color(0.55, 1.0, 0.5),
@@ -857,7 +857,8 @@ func _diriger(dt: float) -> void:
 			var m = _betes[n]
 			# il ne change pas de proie au milieu d'une attaque
 			if is_instance_valid(m) and m.joueur and not (m._en_numero or m._armer > 0.0 or (m is BossDuel and m.action != "")):
-				m.joueur = plus_pres(m.global_position, ma_zone, monde.heros)
+				if not m.has_meta("mat"):            # ceux des cauchemars choisissent eux-mêmes (Cauchemars)
+					m.joueur = plus_pres(m.global_position, ma_zone, monde.heros)
 	_t_etats -= dt
 	if _t_etats > 0.0 or voisins.is_empty():
 		return

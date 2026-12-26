@@ -102,6 +102,7 @@ func changer_ambiance(e: Environment) -> void:
 	if _tw_ombre:
 		_tw_ombre.kill()
 	env = e
+	_nuit = 1.0
 	_base = {"soleil": soleil.light_energy, "ambiance": e.ambient_light_energy, "ciel": e.background_energy_multiplier}
 
 
@@ -198,6 +199,21 @@ func assombrir(niveau: float, transition: float, duree: float) -> void:
 	_tw_ombre.chain().tween_property(soleil, "light_energy", _base.soleil, 1.5)
 	_tw_ombre.tween_property(env, "ambient_light_energy", _base.ambiance, 1.5)
 	_tw_ombre.tween_property(env, "background_energy_multiplier", _base.ciel, 1.5)
+
+
+var _nuit := 1.0
+
+## Une nuit qui dure : la lumière « normale » devient celle-ci, les autres effets y reviennent. 1 : le jour
+func nuit(k: float) -> void:
+	for x in _base:
+		_base[x] = float(_base[x]) / _nuit * k
+	_nuit = k
+	if _tw_ombre:
+		_tw_ombre.kill()
+	_tw_ombre = create_tween().set_parallel(true)
+	_tw_ombre.tween_property(soleil, "light_energy", _base.soleil, 2.0)
+	_tw_ombre.tween_property(env, "ambient_light_energy", _base.ambiance, 2.0)
+	_tw_ombre.tween_property(env, "background_energy_multiplier", _base.ciel, 2.0)
 
 
 ## La lumière du jour revient tout de suite
