@@ -70,7 +70,7 @@ func gestes():
 	c.duo = ["samourai", "athlete"]; g._sans_frapper = 3.0; g.amplifie(x, 50.0); v("un éclat, et on repart de zéro", g._sans_frapper == 0.0 and g._fete.has("samourai")); v("tous décrits", Gestes.LISTE.size() == Specialites.LISTE.size())
 func surprises():
 	var s = m.surprises; h.global_position = Vector3(0, m.gen.hauteur(0, 200) + 0.4, 200); await att(0.5); c._invuln = 999.0
-	v("%d coffres, toujours les mêmes" % s.places.size(), s.places.size() == Surprises.COFFRES); v("deux arches", s.arches.size() == 2)
+	v("%d coffres, toujours les mêmes" % s.places.size(), s.places.size() == Surprises.COFFRES); v("deux arches", s.arches.size() == 2); v("loin des mines et des sanctuaires", (s.places + s.arches.values()).all(func(q): return m.mines.lieux.values().all(func(x): return x[0].distance_to(q) >= 45.0) and m._lieux.all(func(x): return x.distance_to(Vector2(q.x, q.z)) >= 30.0)))
 	var s2 = Surprises.new(); s2.monde = m; m.add_child(s2); s2.preparer(m); v("même graine, mêmes places", s2.places == s.places and s2.arches == s.arches); s2.queue_free()
 	var vie = c.pv_max; h.global_position = s.places[0] + Vector3(1.2, 0.4, 0); await att(0.5); v("le bouton du coffre", s.invite().contains("COFFRE") and m.interface.invite.contains("COFFRE") and s._coffres.has(0))
 	v("il s'ouvre", s.agir() and s.trouves.has(0) and c.coffres == [0]); await att(0.3); v("la vie maximum monte", c.pv_max > vie and s.invite() == ""); v("c'est dans la sauvegarde", c.etat_partie().get("coffres", []) == [0] if c.has_method("etat_partie") else true)

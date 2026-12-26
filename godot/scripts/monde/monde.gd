@@ -1756,11 +1756,11 @@ func _process(dt: float) -> void:
 			if not envers.occupe:
 				var seuil := Arene.invite_seuil(self)
 				if seuil == "":
-					seuil = surprises.invite()
-				if seuil == "":
 					seuil = mines.invite()
 				if seuil == "":
 					seuil = Reseau.clans.invite()
+				if seuil == "":
+					seuil = surprises.invite()       # même ordre que le bouton : une mine passe avant un coffre
 				if Reseau.duel.invite() != "":
 					seuil = Reseau.duel.invite()
 				interface.invite = seuil if seuil != "" else "%s : %s" % [Touches.nom("agir"), "SE RÉVEILLER" if envers.chez_soi() else "DESCENDRE"] if _poste.pret() else (tournee.invite() if tournee.invite() != "" else (trame.invite() if trame.invite() != "" else habitants.invite()))

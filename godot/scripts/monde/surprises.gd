@@ -50,6 +50,11 @@ func preparer(m: Monde) -> void:
 		for id in m.repaires.lieux:
 			if (m.repaires.lieux[id] as Vector3).distance_to(ici) < 60.0:
 				return false
+		for x: Array in m.mines.lieux.values() + m.mines.plantees.values():
+			if (x[0] as Vector3).distance_to(ici) < 45.0:
+				return false
+		if m._lieux.any(func(q: Vector2) -> bool: return q.distance_to(p) < 30.0):
+			return false
 		return not places.any(func(q: Vector3) -> bool: return q.distance_to(ici) < loin) and not arches.values().any(func(q: Vector3) -> bool: return q.distance_to(ici) < 50.0)
 	for id: String in ARCHES:
 		for essai in 3000:
