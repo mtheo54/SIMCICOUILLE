@@ -21,3 +21,10 @@ Avancement au 26/12/2026, en attente de son avis : fin du chapitre 1, Olympia, g
 ## À trancher avec lui
 - Tranché le 26/12/2026 : les cinq classes principales sont magicien, combattant, samouraï, athlète, scientifique. FURRY a son propre coup de maître ; les autres restent jouables.
 - Tranché : le compte à rebours du mode rapide dure **15 minutes**.
+
+## Les vrais boss sont à l'Olympia (idée du créateur, 26/12/2026, pour plus tard, pas commencé)
+- Les boss du chapitre 1 n'étaient que des doubles. Les vrais, avec leurs nouvelles formes, attendent au chapitre 2, à l'Olympia, où on les retrouve l'un après l'autre. S'inspirer de cette surprise, sans recopier un autre jeu.
+- Les attaques des prochaines formes seront plus rapides que celles de Grosh : il faut être vraiment bon. Elles restent annoncées et parables.
+- Dans la galerie, on choisit la forme et le niveau pour s'entraîner (déjà en place pour Grosh et Basalte).
+- À reprendre alors : les formes 2 à 5 de Grosh, publiées en v0.1.192, s'ouvrent aujourd'hui par une arche chez lui dès le chapitre 1. Les déplacer à l'Olympia. Voir avec lui si leurs coups accélèrent aussi, et si Basalte suit.
+- Ne pas commencer ni publier d'autres formes avant son feu vert.
