@@ -227,6 +227,11 @@ func subir(degats: float, _impulsion: Vector3, point := Vector3.INF) -> void:
 			return
 		_reveil()
 	degats *= _fragilite() * force * faiblesse()
+	# Écart de niveau : un boss bien au-dessus du niveau du joueur (ex. niv 40+ face à un niv 15) résiste bien mieux
+	if joueur and joueur is Heros and (joueur as Heros).combat:
+		var ecart := niveau - (joueur as Heros).combat.niveau_heros()
+		if ecart >= 8:
+			degats *= clampf(1.0 - 0.028 * float(ecart - 7), 0.30, 1.0)
 	var elem := Sorts.element_courant
 	var k_el := mult_element(espece, elem)
 	if k_el != 1.0:
@@ -478,16 +483,19 @@ func _commencer(a: String, d := 0.0) -> void:
 func _vivre(dt: float, e: Vector3, plat: float) -> void:
 	var vers := Vector3(e.x, 0, e.z).normalized() if plat > 0.05 else Vector3.ZERO
 	var v := Vector3.ZERO
-	var mv := _mult_vitesse_parade()
+	var mv := _mult_vitesse_parade() * (1.0 + 0.12 * float(forme - 1))
 	var allure := dt / _l * (1.2 if fureur else 1.0) * mv
 	if _cri > 0.0:
 		_dir = vers
 	elif action != "":
 		_at += allure
-		v = call("_" + espece, vers, plat)
+		if action in ["onde_croix", "assaut_triple", "pluie_etoilee", "cataclysme"]:
+			v = _attaque_forme(vers, plat)
+		else:
+			v = call("_" + espece, vers, plat)
 		if _at >= _ad:
 			action = ""
-			_attente = randf_range(0.5, 1.1) * (0.6 if fureur else 1.0) / mv
+			_attente = randf_range(0.5, 1.1) * (0.6 if fureur else 1.0) / (mv * (1.0 + 0.18 * float(forme - 1)))
 	else:
 		_attente -= dt * mv
 		_dir = vers
@@ -577,7 +585,77 @@ func _butin() -> void:
 # ---------------------------------------------------------------- briques d'attaque
 
 func _zone(p: Vector3, r: float, delai: float, k: float, fin := Callable(), haut := 1.5) -> void:
-	Danger.zone(get_parent(), p, r * _z, maxf(delai * _l / ((1.15 if fureur else 1.0) * _mult_vitesse_parade()), 0.55), _degats * k * _mult_degats_parade(), joueur, fin, haut)
+	var plancher := maxf(0.55 - 0.055 * float(forme - 1), 0.32)
+	var k_niv := 1.0
+	if joueur and joueur is Heros and (joueur as Heros).combat:
+		var ecart := niveau - (joueur as Heros).combat.niveau_heros()
+		if ecart >= 8:
+			k_niv = 1.0 + minf(0.03 * float(ecart - 7), 0.65)
+	Danger.zone(get_parent(), p, r * _z, maxf(delai * _l / ((1.15 if fureur else 1.0) * _mult_vitesse_parade() * (1.0 + 0.12 * float(forme - 1))), plancher), _degats * k * _mult_degats_parade() * k_niv, joueur, fin, haut)
+
+
+## Attaques inédites débloquées par les formes avancées (II -> V) de tous les boss
+func _attaque_forme(vers: Vector3, plat: float) -> Vector3:
+	var c: Color = fiche.couleur
+	match action:
+		"onde_croix":
+			# Croix d'ondes sismiques qui tourne d'un huitième de tour entre 2 salves
+			for salve in 2:
+				if _passe(0.35 + 0.95 * float(salve)):
+					var ang0 := float(salve) * PI * 0.25
+					_choc_sol(global_position, 3.6)
+					for b in 4:
+						var a := ang0 + float(b) * PI * 0.5
+						var d := Vector3(cos(a), 0, sin(a))
+						for s in range(1, 5):
+							var q := Danger.au_sol(global_position + d * (float(s) * 5.2 * _z))
+							_zone(q, 2.3, 0.72, 1.05, func(): _piques(q, 2.0, c, 5, 2.4, 0.5))
+			return vers * _vitesse * 0.35
+		"assaut_triple":
+			# Trois ruées / chocs enchaînés directement sur le joueur
+			for k in 3:
+				var t0 := 0.18 + 0.68 * float(k)
+				if _passe(t0):
+					_but = joueur.global_position if joueur else global_position + vers * 8.0
+					_dir = (_but - global_position).slide(Vector3.UP).normalized()
+					var q := Danger.au_sol(_but)
+					_zone(q, 3.1, 0.56, 1.15, func(): _choc_sol(q, 3.4))
+					Bruits.jouer(self, "dash", milieu(), 0.75 + 0.1 * float(k), 5.0)
+				if _at >= t0 and _at < t0 + 0.42:
+					return _dir * _vitesse * 2.4
+			return Vector3.ZERO
+		"pluie_etoilee":
+			# Barrage dense de zones ciblées autour du joueur + anneau extérieur
+			for k in 6:
+				if _passe(0.2 + 0.32 * float(k)):
+					var base := joueur.global_position if joueur else global_position
+					var off := Vector3(randf_range(-8.0, 8.0), 0, randf_range(-8.0, 8.0)) if k % 2 == 1 else Vector3.ZERO
+					var q := Danger.au_sol(base + off)
+					_zone(q, 2.6, 0.68, 1.1, func(): _choc_sol(q, 2.8))
+			if _passe(1.75):
+				for b in 8:
+					var a := float(b) * TAU / 8.0
+					var q := Danger.au_sol(global_position + Vector3(cos(a), 0, sin(a)) * (11.0 * _z))
+					_zone(q, 2.8, 0.75, 1.25, func(): _piques(q, 2.2, c, 6, 3.0, 0.6))
+			return vers * _vitesse * 0.45
+		"cataclysme":
+			# Forme V : double anneau alterné (intérieur -> extérieur -> intérieur) + onde finale
+			if _passe(0.35):
+				_cri_boss(1.2)
+				for b in 8:
+					var a := float(b) * TAU / 8.0
+					var q := Danger.au_sol(global_position + Vector3(cos(a), 0, sin(a)) * (6.5 * _z))
+					_zone(q, 3.1, 0.78, 1.25, func(): _choc_sol(q, 3.2))
+			if _passe(1.25):
+				for b in 10:
+					var a := float(b) * TAU / 10.0
+					var q := Danger.au_sol(global_position + Vector3(cos(a), 0, sin(a)) * (14.5 * _z))
+					_zone(q, 3.3, 0.72, 1.35, func(): _piques(q, 2.6, c, 7, 3.4, 0.65))
+			if _passe(2.15):
+				var q := Danger.au_sol(joueur.global_position if joueur else global_position)
+				_zone(q, 4.4, 0.65, 1.5, func(): _choc_sol(q, 5.2))
+			return vers * _vitesse * (0.6 if plat > 10.0 else 0.2)
+	return Vector3.ZERO
 
 
 func _piques(p: Vector3, r: float, c: Color, n: int, haut: float, duree := 0.7) -> void:
