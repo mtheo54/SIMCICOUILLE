@@ -168,6 +168,9 @@ func _remplir() -> void:
 			_titre("BIOMES")
 			for b in GenMonde.NOMS.size():
 				_bouton(String(GenMonde.NOMS[b]).to_upper(), "Au cœur de ce biome.", _biome.bind(b))
+			_titre("CHAPITRE 2")
+			_bouton("L'OLYMPIA", "Le parvis, au-dessus du jour. On y défie toujours le suivant.", func(): Arene.entrer(m, "olympia"))
+			_choix("Ton rang", ["10", "9", "8", "7", "6", "5", "4", "3", "2", "1"], 10 - c.olympia, "Choisis qui sera le suivant à défier.", func(v: float): c.olympia = 10 - int(v))
 			_titre("NIVEAUX SECRETS ET ARCHES")
 			for id: String in m.surprises.portes:
 				var p: Vector3 = m.surprises.portes[id]

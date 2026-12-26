@@ -11,6 +11,7 @@ const LISTE := {
 	"ecorce": ["Peau de montagne", "Tu encaisses %d %% de moins", [0.0, 0.0, 0.22, 0.0]],
 	"volcan": ["Cœur de volcan", "Une parade nette fait jaillir la lave tout autour (force %d %%)", [0.0, 0.0, 0.0, 1.0]],
 	"orogene": ["Le petit golem", "Il se bat avec toi : dégâts +%d %%, vie +30 %%, et la lave à chaque parade nette", [0.3, 0.5, 0.0, 1.0]],
+	"laurier": ["Laurier du premier", "Dégâts +%d %%, vie +30 %%, et la lave à chaque parade nette", [0.3, 0.45, 0.0, 0.8]],
 	"bougie": ["Bougie qui ne s'éteint pas", "Tu encaisses %d %% de moins, dégâts +10 %%", [0.0, 0.1, 0.15, 0.0]],
 	"plume": ["Plume du haut", "Dégâts +%d %% quand tu es en l'air", [0.0, 0.0, 0.0, 0.0]],
 	"paupiere": ["Paupière de pierre", "Dégâts +%d %% sur un boss, entre deux de ses attaques", [0.0, 0.0, 0.0, 0.0]],

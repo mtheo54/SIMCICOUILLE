@@ -1,6 +1,6 @@
 # Chapitre 2 et suite (demandé par le créateur le 26/12/2026)
 
-Rien n'est commencé, sauf mention. Secrets : ne rien montrer du chapitre 2 dans l'intro, les menus ou les notes de version avant son accord.
+Avancement : Olympia et fin du chapitre 1 faites le 26/12/2026, en attente de son avis. Le reste n'est pas commencé, sauf mention. Secrets : ne rien montrer du chapitre 2 dans l'intro, les menus ou les notes de version avant son accord.
 
 ## Ce qu'il a demandé
 1. **Une vraie fin au chapitre 1**, après Monsieur Soleil puis la vraie Nuit blanche, qui mène au chapitre 2.
@@ -23,4 +23,4 @@ Mode rapide ; lisibilité de Soleil et de la Nuit blanche ; police en skate ; ci
 
 ## À trancher avec lui
 - Quelles cinq classes garder, et que deviennent les autres, dont FURRY, faite par son ami.
-- La durée du compte à rebours du mode rapide.
+- Tranché : le compte à rebours du mode rapide dure **15 minutes**.

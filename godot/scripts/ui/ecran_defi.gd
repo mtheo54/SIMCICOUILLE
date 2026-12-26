@@ -30,7 +30,7 @@ func _ready() -> void:
 
 
 func ouvrir(nom: String) -> void:
-	if visible or Arene.dedans or monde.envers.occupe or monde.ecran_ouvert():
+	if visible or (Arene.dedans and not Arene.dedans is Olympia) or monde.envers.occupe or monde.ecran_ouvert():
 		return
 	id = nom
 	forme = Formes.ouvertes(monde.combat, id)
@@ -55,6 +55,9 @@ func combattre() -> void:
 		return
 	fermer()
 	monde.ecran.secousse(0.6)
+	if Arene.dedans is Olympia:
+		(Arene.dedans as Olympia).defier(difficulte)
+		return
 	Arene.entrer(monde, id, forme, difficulte)
 
 

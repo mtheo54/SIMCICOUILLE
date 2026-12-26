@@ -17,6 +17,7 @@ func s_ready():
 		var cam = Camera3D.new(); a.add_child(cam); cam.global_position = h.global_position + Vector3(1.5, 6, 2.5); cam.look_at(h.global_position); cam.make_current(); await att(0.3); await photo("nv2"); h.cam.make_current()
 		h.yaw_cam = PI * 0.5; await att(1.0); await photo("nv3"); m.interface.visible = false; h.yaw_cam = PI; await att(1.0); await photo("nv4")
 		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: print(d, " ", Vector2i(4, 4) + d in a._ouvert[Vector2i(4, 4)])
+	elif OS.get_environment("PART") == "olympia": await olympia()
 	elif OS.get_environment("PART") == "defi_vues":
 		c.formes = {"titan": 3}; c.reliques = {"caillou": 1, "cime": 2}; c.relique = "cime"; await att(1.0); m.defi.ouvrir("titan"); m.defi.difficulte = 3; m.defi._remplir(); await get_tree().process_frame; await photo("defi_titan"); m.defi.fermer(); await att(0.3); m.defi.ouvrir("roi_gobelin"); await get_tree().process_frame; await get_tree().process_frame; await photo("defi_grosh"); m.defi.fermer()
 	elif OS.get_environment("PART") == "monde": await surprises()
@@ -147,6 +148,56 @@ func secrets():
 	if im: var cam3 = Camera3D.new(); a.add_child(cam3); cam3.global_position = a.centre() + Vector3(5, 5, -92); cam3.look_at(a._tete.global_position + Vector3.UP * 7.5); cam3.make_current(); a._regarde = true; a._reste = 3.0; a._fige = h.global_position; await att(0.4); await photo("sec_regard_pres"); h.cam.make_current()
 	v("  en s'arrêtant à temps, on arrive (%.0f s, vu %d fois)" % [t1, a.essais], a._pres_du_nez(h.global_position) and a.essais == 1); await att(0.1); v("  on lui ferme les yeux", a.agir() and a.fini); await dehors()
 	v("les trois sont dans la sauvegarde", c.secrets.size() == 3 and c.etat_partie().secrets.size() == 3 and c.reliques.size() == 3)
+func olympia():
+	var im = DisplayServer.get_name() != "headless"; c._invuln = 999.0; Arene.actives = true; for i in 2: c.niveaux_spe[i] = 20
+	c.calculer_stats(); Arene.entrer(m, "olympia"); await jusque(func(): return Arene.dedans != null and not m.envers.occupe and not h.fige, 40.0); var a = Arene.dedans
+	v("on est sur le parvis", a is Olympia and a.phase == "parvis" and h.global_position.y > a.centre().y - 1.0); await att(1.0)
+	if im: await photo("oly_parvis"); await vue(a, Vector3(0, 7, 21), Vector3(0, 4, -10), "oly_statues")
+	h.global_position = a.centre() + Vector3(0, 0.4, -20); await att(0.4); v("la porte propose le 9e : %s" % m.interface.invite, m.interface.invite.contains("DÉFIER LE 9E")); a.agir(); v("on choisit la difficulté", m.defi.visible and m.defi.id == "olympe_9"); await get_tree().process_frame
+	if im: await photo("oly_defi")
+	m.defi.difficulte = 1; m.defi.combattre(); await att(0.3); v("l'escalier se bâtit", a.phase == "montee" and a.marches.size() == 12)
+	var pires = []
+	for g in range(9, 0, -1):
+		a.monter(g); var av = Vector3(0, 0, -24.0); var dt_ = 0.0; var mx = 0.0; var hx = 0.0
+		for x in a.marches: mx = maxf(mx, (x.p - av).slide(Vector3.UP).length() - dt_ - x.t * 0.5 + (3.2 if x.genre == "glisse" else 0.0)); hx = maxf(hx, x.p.y - av.y); av = x.p; dt_ = x.t * 0.5
+		pires.append("%d: %d marches, %.1f m, +%.1f" % [g, a.marches.size(), mx, hx]); if mx > 11.5 or hx > 2.6: v("montée %d faisable" % g, false)
+	print("   ", pires); v("aucun saut hors de portée", true)
+	a.monter(9); await att(0.3); if im: await vue(a, a._haut * 0.35 + Vector3(26, 22, 14), a._haut * 0.55, "oly_escalier")
+	var t = 0.0; h.global_position = a.centre() + Vector3(0, 0.4, -20); var i = 0; var saut2 = false; var chutes = 0
+	while t < 75.0 and a.phase == "montee":            # un robot qui court et saute, sans tricher
+		await get_tree().physics_frame; t += 1.0 / 60.0; var l = h.global_position - a.centre()
+		i = 0
+		for k in a.marches.size(): if a._sur(a.marches[k], h.global_position): i = k + 1
+		if h.au_sol: set_meta("i", i)
+		i = get_meta("i", 0); var but = a.marches[i].n.position if i < a.marches.size() else a._haut
+		var e = (but - l).slide(Vector3.UP); h.yaw_cam = atan2(-e.x, -e.z); h.force_entree = Vector2(0, 1) if e.length() > 0.7 else Vector2.ZERO
+		var bord = true; if h.au_sol and i > 0: var q = a.marches[i - 1]; var r = l + e.normalized() * 0.7 - q.n.position; bord = absf(r.x) > q.t * 0.5 or absf(r.z) > q.t * 0.5
+		elif h.au_sol: bord = l.z < -23.0
+		if h.au_sol and bord and h.velocity.length() > 4.0: await tape("saut"); saut2 = false
+		elif not h.au_sol and not saut2 and h.velocity.y < 0.5: saut2 = true; await tape("saut")
+	h.force_entree = Vector2.ZERO; v("un robot grimpe jusqu'en haut en %.0f s" % t, a.phase == "haut")
+	for g in ([9, 6, 1] if not im else [9, 8, 7, 6, 5, 4, 3, 2, 1]):
+		if a.rang != g: a.monter(g)
+		a.phase = "haut"; h.global_position = a.centre() + a._haut + Vector3(0, 0.4, 12); await att(0.5); v("%d : %s attend le bouton" % [g, a.boss.fiche.nom], a.boss.etat == "dort" and m.interface.invite.contains("COMMENCER")); a.agir(); await att(0.3); v("  il se bat", a.boss.etat == "combat")
+		for coup in a.boss.fiche.coups.reduce(func(x, y): return x + y.filter(func(z): return not z in x), []):
+			if im and coup in ["triple", "fente", "derriere", "saut", "lames"]: continue
+			a.boss.suite.clear(); a.boss._cri = 0.0; h.global_position = a.centre() + a._haut + Vector3(0, 0.4, 12); a.boss.global_position = a.centre() + a._haut + Vector3(0, 0, -4); a.boss.lancer(coup); await att(1.4 if im else 0.9); if im: await vue(a, a._haut + Vector3(9, 8, 19), a._haut + Vector3(0, 1, 2), "oly_%d_%s" % [g, coup])
+			await att(maxf(a.boss._ad / a.boss.tempo - 1.0, 0.1) if not im else 0.4)
+		if im: a.boss._balayer_menaces(); a.boss._cri = 9.0; await vue(a, a.boss.global_position - a.centre() + a.boss._dir * (2.3 * a.boss._g + 1.0) + Vector3.UP * 1.5 * a.boss._g, a.boss.global_position - a.centre() + Vector3.UP * 1.15 * a.boss._g, "oly_%d" % g); if im: a.boss._elan_d = []; a.boss._haut = 0.0; a.boss.action = ""; a.boss._cri = 9.0; await att(2.2); await portrait_oly(a, g)
+		var pv0 = a.boss.pv; a.boss.subir(9.9e6, Vector3.ZERO); v("  un coup énorme ne le tue pas (%.0f %%)" % (100.0 * (1.0 - a.boss.pv / pv0)), a.boss.pv > pv0 * 0.7)
+	h.global_position = a.centre() + a._haut + Vector3(40, -12, 0); await att(0.3); v("tomber ramène au bord", absf(h.global_position.y - a.centre().y - a._haut.y) < 3.0)
+	a.recommencer(); v("mort : on reste en haut", a.phase == "haut" and a.boss.etat == "dort"); a.agir(); await att(0.2); c.olympia = 2
+	a.boss.pv = 1.0; a.boss._seau = 0.0; a.boss._absent = false; a.boss.subir(500.0, Vector3.ZERO); await att(0.2); v("vaincu, et on est premier", a.boss.mort and c.olympia == 1 and c.reliques.has("laurier")); await jusque(func(): return a.phase == "parvis" and not m.envers.occupe, 15.0); await att(0.4); v("retour au parvis, plus personne au-dessus", Olympia.suivant(c) == 0 and h.global_position.distance_to(a.depart()) < 4.0)
+	h.global_position = a.depart(); await att(0.2); a.agir(); await jusque(func(): return Arene.dedans == null and not m.envers.occupe, 20.0); v("on redescend", Arene.dedans == null and Danger.sol(0, 32) > -50.0 and c.etat_partie().olympia == 1)
+func tape(x): for p in [true, false]: var e = InputEventKey.new(); e.physical_keycode = Touches.de(x); e.pressed = p; Input.parse_input_event(e); await get_tree().physics_frame
+func portrait_oly(a, g):
+	var b = a.boss; var cam = Camera3D.new(); a.add_child(cam); cam.global_position = b.global_position + b._dir.rotated(Vector3.UP, 0.35) * (2.0 * b._g + 0.8) + Vector3.UP * 1.2 * b._g; cam.look_at(b.global_position + Vector3.UP * 1.1 * b._g); cam.make_current(); h.visible = false
+	for n in get_tree().root.find_children("*", "CanvasLayer", true, false): n.set_meta("vu", n.visible); n.visible = false
+	await get_tree().process_frame; await get_tree().process_frame; await RenderingServer.frame_post_draw
+	var im = get_viewport().get_texture().get_image(); var hh = int(im.get_height() * 0.9); var l = int(hh * 1.62); im = im.get_region(Rect2i((im.get_width() - l) / 2, int(im.get_height() * 0.05), l, hh)); im.resize(720, 444, Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8); im.save_jpg(ProjectSettings.globalize_path("res://assets/galerie/olympe_%d.jpg" % g), 0.88)
+	for n in get_tree().root.find_children("*", "CanvasLayer", true, false): n.visible = n.get_meta("vu", true)
+	cam.queue_free(); h.visible = true; h.cam.make_current()
+func vue(a, p, but, nom): var cam = Camera3D.new(); a.add_child(cam); cam.far = 3000.0; cam.position = p; cam.look_at(a.centre() + but); cam.make_current(); await get_tree().process_frame; await photo(nom); h.cam.make_current(); cam.queue_free()
 func monde_vues():
 	var s = m.surprises; c._invuln = 999.0; h.global_position = Vector3(0, m.gen.hauteur(0, 200) + 0.4, 200); h.yaw_cam = PI; await att(1.0); m.interface.visible = false
 	var cam = Camera3D.new(); m.add_child(cam); cam.far = 4000.0; cam.fov = 60.0

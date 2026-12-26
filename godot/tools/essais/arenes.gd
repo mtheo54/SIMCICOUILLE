@@ -230,6 +230,9 @@ func jour():                           # le jour levé : la ville au soleil, dor
 		await att(0.1)
 		if m.en_bas and not h.fige: break
 	await att(0.8); print("  ", h.global_position, " ", t._lit_ou, " ", e.occupe, m.en_bas); v("on ouvre les yeux dans son lit", m.en_bas and h.global_position.distance_to(t._lit_ou) < 3.0 and not e.occupe)
+	h.global_position = t._marche.global_position + Vector3(0, 0.5, 2.6); await att(0.8); if DisplayServer.get_name() != "headless": await photo("oly_marche")
+	v("l'escalier de l'Olympia : %s" % m.interface.invite, m.interface.invite.contains("OLYMPIA") and h.au_sol); Arene.actives = true; t.agir(); await regler(null, func(): return Arene.dedans is Olympia and not e.occupe and not h.fige, 30.0)
+	h.global_position = Arene.dedans.depart(); await att(0.4); Arene.dedans.agir(); await regler(null, func(): return Arene.dedans == null and not e.occupe, 30.0); await att(0.6); v("on redescend au même endroit, il fait toujours jour", m.en_bas and h.global_position.distance_to(t._marche.global_position) < 6.0 and e.jour == 1.0 and m._soleil.light_energy > 2.0)
 	Reseau.actif = true; v("à plusieurs, les ascenseurs marchent comme avant", not e.chez_soi()); Reseau.actif = false
 
 func jour_vues():

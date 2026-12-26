@@ -101,13 +101,17 @@ func _scene(a: Arene) -> void:
 	h.visible = true
 	h.fige = false
 	if premier:
-		await get_tree().create_timer(1.6).timeout
+		monde.interface.annoncer("FIN DU CHAPITRE 1", OR, "ONIRIQUE")
+		await get_tree().create_timer(6.0).timeout
 		if not is_inside_tree():
 			return
 		monde.interface.annoncer("ICI, C'EST CHEZ TOI", OR, "LE VILLAGE D'EN HAUT N'ÉTAIT QU'UN RÊVE")
 		await get_tree().create_timer(5.0).timeout
 		if is_inside_tree():
 			monde.ecran.message("Pour y retourner : rentre chez toi, et dors. Le fil d'or connaît le chemin.", OR)
+			await get_tree().create_timer(6.0).timeout
+		if is_inside_tree():
+			monde.interface.annoncer("CHAPITRE 2", OR, "L'OLYMPIA")
 	queue_free()
 
 

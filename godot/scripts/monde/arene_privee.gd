@@ -44,6 +44,7 @@ static func entrer(m: Node, nom: String, forme_ := 1, diff := -1) -> void:
 		"dragon": a = ArenaTour.new()
 		"nuit": a = ArenaNuit.new()
 		"colosse": a = ArenaChantier.new()
+		"olympia": a = Olympia.new()
 		"noir": a = SecretNoir.new()
 		"haut": a = SecretHaut.new()
 		"regard": a = SecretRegard.new()

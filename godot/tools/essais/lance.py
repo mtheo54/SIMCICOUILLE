@@ -52,7 +52,7 @@ T = {
     "nuit_a": ("arenes", {"PART": "nuit"}, 18, False), "nuit_b": ("arenes", {"PART": "nuit_b"}, 14, False),
     # la vraie Nuit blanche, derrière Monsieur Soleil, puis le jour en bas
     "ult_a": ("arenes", {"PART": "ult_a", "MONDES": "fin,futur"}, 6, False), "ult_d": ("arenes", {"PART": "ult_a", "MONDES": "cretace"}, 5, False), "ult_e": ("arenes", {"PART": "ult_a", "MONDES": "dessin,pixels,blanc"}, 6, False),
-    "ult_b": ("arenes", {"PART": "ult_b"}, 23, False), "ult_c": ("arenes", {"PART": "ult_c"}, 10, False), "jour": ("arenes", {"PART": "jour"}, 14, False),
+    "ult_b": ("arenes", {"PART": "ult_b"}, 23, False), "ult_c": ("arenes", {"PART": "ult_c"}, 10, False), "jour": ("arenes", {"PART": "jour"}, 16, False),
     "avenue": ("arenes", {"PART": "avenue"}, 16, False), "grimpe": ("arenes", {"PART": "grimpe"}, 2, False),
     "ryu_tirs": ("arenes", {"PART": "tirs", "BOSS": "ryu"}, 7, False), "tetsu_tirs": ("arenes", {"PART": "tirs", "BOSS": "dragon"}, 7, False),
     "trame_haut": ("trame", {"PART": "haut"}, 25, False), "trame_bas": ("trame", {"PART": "bas"}, 13, False),
@@ -62,6 +62,7 @@ T = {
     "fun_pas": ("fun", {"PART": "pas"}, 18, False), "fun_gestes": ("fun", {"PART": "gestes"}, 17, False), "fun_serie": ("fun", {"PART": "serie", "ARENES": "1"}, 20, False),
     "fun_monde": ("fun", {"PART": "monde"}, 32, False), "fun_boss": ("fun", {"PART": "attaques", "ARENES": "1"}, 12, False), "gal_f": ("galerie", {"PART": "f", "ARENES": "1"}, 20, False),
     "formes_a": ("fun", {"PART": "formes", "ARENES": "1", "FO": "2,3"}, 10, False), "formes_b": ("fun", {"PART": "formes", "ARENES": "1", "FO": "4,5"}, 10, False), "reliques": ("fun", {"PART": "reliques", "ARENES": "1"}, 9, False),
+    "olympia": ("fun", {"PART": "olympia"}, 20, False),
     "secrets": ("fun", {"PART": "secrets"}, 25, False),
     "gal_ecran": ("galerie", {"PART": "ecran", "ARENES": "1"}, 34, False), "gal_a": ("galerie", {"PART": "a", "ARENES": "1"}, 40, False), "gal_b": ("galerie", {"PART": "b", "ARENES": "1"}, 40, False),
     "gal_c": ("galerie", {"PART": "c", "ARENES": "1"}, 24, False), "gal_d": ("galerie", {"PART": "d", "ARENES": "1"}, 22, False), "gal_e": ("galerie", {"PART": "e", "ARENES": "1"}, 4, False),

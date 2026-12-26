@@ -118,6 +118,7 @@ var reliques := {}                       # relique -> difficulté où on l'a gag
 var touches_recues := 0                  # pour la note (Note)
 var gestes_vus := {}
 var parades_debut := 0
+var olympia := 10                        # notre rang à l'Olympia : 10, puis celui du dernier battu
 var notes := {}                          # boss -> meilleure note, 0 à 4
 var relique := ""                        # celle qu'on porte
 var secrets: Array = []                  # niveaux secrets finis (Secrets)
@@ -195,7 +196,7 @@ func etat_partie() -> Dictionary:
 		g.append(l)
 	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "trouvailles": maitrise.trouvailles.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme, "clan": Reseau.clans.etat_heros(), "camps": Reseau.clans.etat_monde(),
 		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {}, "trame": trame.etat() if trame else {},
-		"coffres": coffres, "formes": formes, "reliques": reliques, "relique": relique, "notes": notes, "secrets": secrets, "etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
+		"coffres": coffres, "formes": formes, "reliques": reliques, "relique": relique, "notes": notes, "olympia": olympia, "secrets": secrets, "etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -224,6 +225,7 @@ func _charger_partie(d: Dictionary) -> void:
 	etoiles = d.get("etoiles", [])
 	coffres = d.get("coffres", [])
 	secrets = d.get("secrets", [])
+	olympia = int(d.get("olympia", 10))
 	relique = String(d.get("relique", ""))
 	for x in d.get("formes", {}):
 		formes[x] = int(d.formes[x])

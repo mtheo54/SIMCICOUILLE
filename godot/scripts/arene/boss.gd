@@ -78,6 +78,8 @@ var _cote := 0.0
 
 
 static func fiche_de(esp: String) -> Dictionary:
+	if Olympiens.existe(esp):
+		return Olympiens.fiche(esp)
 	return FICHES[esp] if FICHES.has(esp) else FICHES_BAS[esp]
 
 

@@ -1,5 +1,6 @@
 ## Nouveau dans cette version
 
+- La fin de l'histoire est une vraie fin. Et ceux qui l'ont vue ont encore quelqu'un à qui parler.
 - Un boss battu ne revient plus dans ton monde. Tu peux toujours le refaire dans la galerie.
 - Une note de D à S après chaque boss : pare, varie tes coups, évite d'être touché.
 - Plus aucun niveau exigé pour défier un boss : tu choisis la difficulté avant chaque combat, et le jeu te conseille seulement un niveau.
