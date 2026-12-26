@@ -168,6 +168,13 @@ func _remplir() -> void:
 			_titre("BIOMES")
 			for b in GenMonde.NOMS.size():
 				_bouton(String(GenMonde.NOMS[b]).to_upper(), "Au cœur de ce biome.", _biome.bind(b))
+			_titre("NIVEAUX SECRETS ET ARCHES")
+			for id: String in m.surprises.portes:
+				var p: Vector3 = m.surprises.portes[id]
+				_bouton(String(Secret.FICHES[id].nom), "Tu arrives devant son entrée cachée.", dev.aller_haut.bind(Vector2(p.x, p.z) + Vector2(0, 9)))
+			for id: String in m.surprises.arches:
+				var p: Vector3 = m.surprises.arches[id]
+				_bouton("ARCHE : " + String(Boss.fiche_de(id).nom).to_upper(), "Toutes ses formes sont ouvertes ici.", dev.aller_haut.bind(Vector2(p.x, p.z) + Vector2(0, 7)))
 			_titre("REPAIRES DES BOSS")
 			for id: String in m.repaires.lieux:
 				var p: Vector3 = m.repaires.lieux[id]

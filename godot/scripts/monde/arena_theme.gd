@@ -63,6 +63,11 @@ var _houle := 0.0
 var _neige: GPUParticles3D
 
 
+## Devant un géant plus haut, la caméra recule d'autant
+func _recul() -> float:
+	return 6.0 + 2.2 * (forme - 1)
+
+
 func depart() -> Vector3:
 	return centre() + Vector3(0, 0.3, 37.0)
 
@@ -246,8 +251,7 @@ func _vivre(dt: float) -> void:
 
 
 func _presenter() -> void:
-	var f := Boss.fiche_de(id)
-	var h: float = clampf(float(f.taille[1]) * float(f.geant), 9.0, 24.0)
+	var h: float = clampf(float(boss.fiche.taille[1]), 9.0, 24.0 if forme == 1 else 34.0)
 	var b := boss
 	var vu := Vector3(0, h * 0.5, 0)
 	var rec: float = th.get("recul", 1.0)      # les corps longs se regardent de plus loin, et du côté de la tête

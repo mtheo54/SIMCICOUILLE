@@ -133,7 +133,7 @@ func amplifie(c: Cible, d: float) -> float:
 		return d
 	if combat.missions:
 		d *= combat.missions.mult_degats()
-	d = gestes.amplifie(c, d) * Serie.mult_degats(combat) * (surprises.mult_degats() if surprises else 1.0)
+	d = gestes.amplifie(c, d) * Serie.mult_degats(combat) * (surprises.mult_degats() if surprises else 1.0) * Reliques.mult_degats(combat, c)
 	Serie.a_blesse(combat, d)
 	if force > 0.0:
 		d *= 1.35
@@ -155,7 +155,7 @@ func amplifie(c: Cible, d: float) -> float:
 func encaisse(d: float) -> float:
 	if _dome > 0.0 and heros.global_position.distance_to(_dome_c) < 5.8:
 		d *= 0.55
-	return d * (0.7 if force > 0.0 else 1.0) * Serie.mult_recus()
+	return d * (0.7 if force > 0.0 else 1.0) * Serie.mult_recus() * Reliques.mult_recus(combat)
 
 
 func _physics_process(dt: float) -> void:

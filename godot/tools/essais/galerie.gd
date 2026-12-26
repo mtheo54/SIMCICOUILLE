@@ -108,7 +108,7 @@ func portraits():
 	c.invincible = true; m.interface.visible = false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/galerie"))
 	for id in (Galerie.LISTE if not OS.has_environment("QUI") else Array(OS.get_environment("QUI").split(","))):
-		g.combattre({"id": id, "niveau": 4, "phase": 1 if id == "reveil" and OS.has_environment("DEUX") else 0, "difficulte": 0})
+		g.combattre({"id": id, "niveau": 4, "phase": 1 if id == "reveil" and OS.has_environment("DEUX") else 0, "difficulte": 0, "forme": int(OS.get_environment("FO")) if OS.has_environment("FO") else 1})
 		if not await jusque(func(): return libre() and g.en_combat(), 60.0): print("pas là : ", id); continue
 		m.interface.visible = false
 		var b = Arene.dedans.boss if Arene.dedans else m.envers.rondes.boss.get("lune")
@@ -132,7 +132,7 @@ func portraits():
 		var im := get_viewport().get_texture().get_image()
 		var w := im.get_width(); var hh := im.get_height(); var l := int(hh * 1.62)
 		im = im.get_region(Rect2i((w - l) / 2, 0, l, hh)); im.resize(720, 444, Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
-		im.save_jpg(ProjectSettings.globalize_path("res://assets/galerie/%s.jpg" % id), 0.86); print("portrait ", id)
+		im.save_jpg(ProjectSettings.globalize_path("res://assets/galerie/%s.jpg" % (id + ("_" + OS.get_environment("FO") if OS.has_environment("FO") else ""))), 0.86); print("portrait ", id)
 		for n in get_tree().root.find_children("*", "CanvasLayer", true, false): n.visible = n.get_meta("vu", true)
 		cam.queue_free(); h.visible = true; h.cam.make_current()
 		g.quitter_le_combat(); await jusque(func(): return g.ecran.visible, 15.0); g.fermer()

@@ -14,7 +14,7 @@ static var galerie := false                             # galerie des boss : tou
 static var nouvelle := false                            # une partie qui commence : le héros se réveille (Eveil)
 static var en_visite := false                           # dans le monde d'un autre : seul notre héros s'enregistre
 ## ce qui appartient au héros, et le suit de monde en monde ; le reste (graine, quêtes, tournée) appartient au monde
-const HEROS := ["duo", "niveaux", "xp", "grilles", "armes", "choix_arme", "maitrise", "parchemins", "trouvailles", "memoire", "tues", "choix", "boss", "skate", "etoiles", "circuits_2", "descente_11", "eclats_cite_3", "missions", "trame", "clan"]
+const HEROS := ["formes", "reliques", "relique", "secrets", "duo", "niveaux", "xp", "grilles", "armes", "choix_arme", "maitrise", "parchemins", "trouvailles", "memoire", "tues", "choix", "boss", "skate", "etoiles", "circuits_2", "descente_11", "eclats_cite_3", "missions", "trame", "clan"]
 
 
 ## Tenue portée par une première classe

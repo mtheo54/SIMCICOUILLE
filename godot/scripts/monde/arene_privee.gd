@@ -12,15 +12,13 @@ static var actives := true               # faux : les boss du monde se battent s
 static var _seuils := {}                 # boss -> [dernier passage (ms), on a prévenu]
 static var devant := []                  # le boss endormi à portée de voix : [nom, Boss, quand (ms)]
 
-## Missions rendues qu'il faut avoir derrière soi pour défier chacun ; le niveau requis, lui, est celui de sa fiche (Boss.FICHES).
-## Rien pour les combats secrets : on n'y arrive qu'au bout du reste.
-const MISSIONS := {"roi_gobelin": 2, "chene": 4, "hydre": 6, "ver": 7, "yeti": 8, "colosse": 9, "kitsune": 10, "meduse": 10, "titan": 11, "ryu": 12, "dragon": 14, "reveil": 16}
-
 var monde: Node
 var heros: Heros
 var env: Environment
 var boss: Boss
 var id := ""
+var forme := 1
+var _difficulte := -1                    # celle du joueur, rendue en sortant
 var rayon := 24.0                        # on ne sort pas de ce cercle
 var essais := 0
 var etat := "attente"                    # attente (à l'entrée), combat, gagne
@@ -34,7 +32,8 @@ var _so := []
 var _fermee := false
 
 
-static func entrer(m: Node, nom: String) -> void:
+## forme : Formes ; diff : difficulté de ce combat seulement (−1 : celle du joueur)
+static func entrer(m: Node, nom: String, forme_ := 1, diff := -1) -> void:
 	if dedans or m.envers.occupe:
 		return
 	var a: Arene
@@ -45,35 +44,25 @@ static func entrer(m: Node, nom: String) -> void:
 		"dragon": a = ArenaTour.new()
 		"nuit": a = ArenaNuit.new()
 		"colosse": a = ArenaChantier.new()
+		"noir": a = SecretNoir.new()
+		"haut": a = SecretHaut.new()
+		"regard": a = SecretRegard.new()
 		_: a = ArenaTheme.new()
 	a.id = nom
+	a.forme = clampi(forme_, 1, Formes.nombre(nom))
+	if diff >= 0 and diff != int(Qualite.o.difficulte):
+		a._difficulte = int(Qualite.o.difficulte)
+		Qualite.o.difficulte = clampi(diff, 0, 3)
+		Difficulte.regler_alertes()
 	a.monde = m
 	a.heros = m.heros
 	await a._ouvrir()
 
 
-## Ce qui manque au héros pour défier ce boss : [niveau requis, missions requises], ou [] s'il est prêt.
-## Un boss déjà battu se défie toujours ; en mode développeur, tout est ouvert.
-static func manque(m: Node, nom: String) -> Array:
-	if Partie.libre() or not MISSIONS.has(nom) or m.combat.boss_vaincus.has(nom):
-		return []
+## Aucun niveau n'est exigé (demande du créateur, 26/12/2026). Seulement ce qu'on conseille : « niveau 4 (tu es niveau 2) », ou "" s'il est de taille
+static func conseil(m: Node, nom: String) -> String:
 	var niv := int(Boss.fiche_de(nom).niveau)
-	var n: int = MISSIONS[nom]
-	return [] if m.combat.niveau_heros() >= niv and m.missions.rendues() >= n else [niv, n]
-
-
-## « NIVEAU 4 (TU ES 2), 2 MISSIONS (1 FAITE) » : seulement ce qui manque encore
-static func manque_texte(m: Node, nom: String) -> String:
-	var x := manque(m, nom)
-	if x.is_empty():
-		return ""
-	var l := []
-	if m.combat.niveau_heros() < int(x[0]):
-		l.append("niveau %d (tu es niveau %d)" % [x[0], m.combat.niveau_heros()])
-	var n: int = m.missions.rendues()
-	if n < int(x[1]):
-		l.append("%d missions (%s)" % [x[1], "aucune faite" if n == 0 else ("1 faite" if n == 1 else "%d faites" % n)])
-	return " et ".join(l)
+	return "" if m.combat.niveau_heros() >= niv else "niveau %d (tu es niveau %d)" % [niv, m.combat.niveau_heros()]
 
 
 ## Chez un boss endormi, seul : on est prévenu de loin, puis, tout près, l'écran propose de l'affronter. Rien ne commence sans
@@ -85,8 +74,8 @@ static func seuil(m: Node, nom: String, b: Boss) -> void:
 	var x: Array = _seuils.get(nom, [-99999, false])
 	if t - int(x[0]) > 2500:                # il revient de loin
 		x = [t, false]
-		var il := manque_texte(m, nom)
-		m.ecran.message("%s dort ici. %s" % [b.fiche.nom, "Prépare-toi avant de le défier." if il == "" else "Tu n'es pas encore de taille."], b.fiche.couleur)
+		var il := conseil(m, nom)
+		m.ecran.message("%s dort ici. %s" % [b.fiche.nom, "Prépare-toi avant de le défier." if il == "" else "Conseillé : %s." % il], b.fiche.couleur)
 	x[0] = maxi(t, int(x[0]))
 	_seuils[nom] = x
 	var d := ((m.heros.global_position as Vector3) - b.maison).slide(Vector3.UP).length()
@@ -101,9 +90,7 @@ static func _devant(m: Node) -> bool:
 static func invite_seuil(m: Node) -> String:
 	if not _devant(m):
 		return ""
-	var nom := String((devant[1] as Boss).fiche.nom).to_upper()
-	var il := manque_texte(m, devant[0])
-	return "%s : AFFRONTER %s   (NIVEAU %d)     DIFFICULTÉ %s : PAUSE POUR CHANGER" % [Touches.nom("agir"), nom, (devant[1] as Boss).niveau, Difficulte.texte()] if il == "" else "%s EST TROP FORT.   IL TE FAUT : %s" % [nom, il.to_upper()]
+	return "%s : DÉFIER %s   (NIVEAU CONSEILLÉ %d)" % [Touches.nom("agir"), String((devant[1] as Boss).fiche.nom).to_upper(), int(Boss.fiche_de(devant[0]).niveau)]
 
 
 static func agir_seuil(m: Node) -> bool:
@@ -111,15 +98,9 @@ static func agir_seuil(m: Node) -> bool:
 		return false
 	var b: Boss = devant[1]
 	var nom: String = devant[0]
-	var il := manque_texte(m, nom)
-	if il != "":
-		m.ecran.message("Pas encore. Il te faut : %s. Les habitants ont du travail pour toi." % il, Color(1.0, 0.5, 0.4))
-		Bruits.jouer(m.heros, "sonnette", m.heros.global_position, 0.5)
-		return true
 	devant = []
-	m.ecran.secousse(0.6)
 	b._cri_boss(0.8)
-	entrer(m, nom)
+	m.defi.ouvrir(nom)
 	return true
 
 
@@ -316,13 +297,14 @@ func _poser_boss() -> void:
 	boss = _creer_boss()
 	if boss == null:
 		return
+	boss.forme = forme
 	boss.magie = monde.combat.magie
 	boss.set_meta("sanctuaire", true)
 	boss.maison = centre()
 	boss.attend = true
 	add_child(boss)
 	boss.global_position = centre()
-	boss.preparer(id, Galerie.niveau(id, int(Boss.fiche_de(id).niveau) + int(monde.combat.boss_vaincus.get(id, 0)) * 3), heros)
+	boss.preparer(id, Galerie.niveau(id, int(Formes.fiche(id, forme).niveau) + (int(monde.combat.boss_vaincus.get(id, 0)) * 3 if Formes.nombre(id) == 1 else 0)), heros)
 	boss.vaincu.connect(monde.combat.ennemi_vaincu)
 	boss.vaincu.connect(func(_c: Cible) -> void: _gagne())
 	boss.enrage.connect(func(x: Boss) -> void: monde.ecran.message("%s s'enrage !" % x.fiche.nom, x.fiche.couleur))
@@ -368,12 +350,27 @@ func _gagne() -> void:
 		await monde.galerie.vaincu(self)
 		return
 	monde.repaires.recompenser(id)
+	_recompenser_forme()
 	if is_instance_valid(boss) and (id in Boss.FICHES or id in ["colosse", "dragon", "meduse", "titan"]):
 		monde.combat.gagner_xp(boss._xp)
 		monde.repaires.vider_apres(id)
 	await _attendre(3.2)
 	if is_inside_tree() and dedans == self:
 		_finir()
+
+
+## La relique de cette forme, et la forme suivante qui s'ouvre
+func _recompenser_forme() -> void:
+	if not Formes.LISTE.has(id):
+		return
+	var c: Combat = monde.combat
+	var suite := Formes.battue(c, id, forme)
+	var r: String = Reliques.DE_FORME[id][forme - 1]
+	if Reliques.gagner(c, r, int(Qualite.o.difficulte)):
+		monde.ecran.message("RELIQUE : %s. %s" % [Reliques.LISTE[r][0], Reliques.texte(r, int(Qualite.o.difficulte))], Color(1.0, 0.85, 0.4))
+	if suite != "":
+		get_tree().create_timer(1.6).timeout.connect(monde.ecran.message.bind("Les pierres se rassemblent. Plus grand : %s t'attend sous l'arche." % suite, Formes.fiche(id, forme + 1).couleur))
+	c.sauver()
 
 
 ## Tombé dans le vide : on le remet sur ses pieds
@@ -423,7 +420,15 @@ func sortir() -> void:
 	e.voile.aller(2.0, 0.6)
 
 
+func _rendre_difficulte() -> void:
+	if _difficulte >= 0:
+		Qualite.o.difficulte = _difficulte
+		_difficulte = -1
+		Difficulte.regler_alertes()
+
+
 func ranger() -> void:
+	_rendre_difficulte()
 	var e: Envers = monde.envers
 	dedans = null
 	e.montrer_circuits(true)
@@ -465,6 +470,7 @@ func ranger() -> void:
 
 
 func _exit_tree() -> void:
+	_rendre_difficulte()
 	if dedans == self:
 		dedans = null
 

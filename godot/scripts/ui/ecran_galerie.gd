@@ -28,7 +28,7 @@ const CONSEILS := {
 
 var galerie: Galerie
 var choisi := "roi_gobelin"
-var reglage := {"niveau": 4, "phase": 0, "difficulte": 1}
+var reglage := {"niveau": 4, "phase": 0, "difficulte": 1, "forme": 1}
 var _boutons: VBoxContainer
 var _defile: ScrollContainer
 var _lignes: VBoxContainer
@@ -83,12 +83,13 @@ func choisir(id: String) -> void:
 	choisi = id
 	reglage.niveau = int(Boss.fiche_de(id).niveau)
 	reglage.phase = 0
+	reglage.forme = 1
 	_vu = ""
 	_actualiser()
 
 
 func _combat() -> Dictionary:
-	return {"id": choisi, "niveau": int(reglage.niveau), "phase": int(reglage.phase), "difficulte": int(reglage.difficulte)}
+	return {"id": choisi, "niveau": int(reglage.niveau), "phase": int(reglage.phase), "difficulte": int(reglage.difficulte), "forme": int(reglage.forme)}
 
 
 ## On ne refait l'écran que si ce qu'il montre a changé
@@ -215,13 +216,24 @@ func _remplir() -> void:
 		_bouton("attendre", "PRÊT : ATTENDRE DANS LE MONDE", "Le combat s'ouvrira tout seul quand l'hôte le lancera.", galerie.fermer)
 	else:
 		_titre("LE COMBAT")
+		if Formes.nombre(choisi) > 1:
+			_ligne("forme", LigneReglage.liste("Forme", Formes.noms(choisi), int(reglage.forme) - 1, func(v: float) -> void:
+				reglage.forme = int(v) + 1
+				reglage.niveau = int(Formes.fiche(choisi, reglage.forme).niveau)
+				_vu = ""
+				_actualiser.call_deferred()), "De plus en plus gros, avec un geste de plus à chaque fois. Dans l'aventure, une forme s'ouvre après la précédente.", 44)
 		_ligne("niveau", LigneReglage.curseur("Niveau du boss", Galerie.NIVEAUX[0], Galerie.NIVEAUX[1], 1, reglage.niveau, "%d", func(v: float) -> void: reglage.niveau = int(v)),
-			"Plus de vie et des coups plus lourds. Dans l'aventure, il est niveau %d." % Boss.fiche_de(choisi).niveau)
+			"Plus de vie et des coups plus lourds. Dans l'aventure, il est niveau %d." % Formes.fiche(choisi, int(reglage.forme)).niveau)
 		_ligne("phase", LigneReglage.liste("Commencer", Galerie.parties(choisi), reglage.phase, func(v: float) -> void: reglage.phase = int(v)),
 			"La partie du combat où il se trouve quand tu arrives. Si tu tombes, tu reprends là.")
 		_ligne("difficulte", LigneReglage.liste("Difficulté", Difficulte.NOMS, reglage.difficulte, func(v: float) -> void: reglage.difficulte = int(v)),
 			"Seulement pour la galerie : celle de ton aventure ne change pas.")
 	_titre("SE PRÉPARER", Color(1.0, 0.5, 0.1))
+	if not Reseau.actif:
+		var rl := Reliques.a_soi(c)
+		_ligne("relique", LigneReglage.liste("Relique", ["Aucune"] + rl.map(func(x: String) -> String: return Reliques.LISTE[x][0]), rl.find(c.relique) + 1, func(v: float) -> void:
+			Reliques.porter(c, "" if int(v) == 0 else rl[int(v) - 1])
+			_aide = "" if c.relique == "" else Reliques.texte(c.relique, 1)), "Une seule à la fois. Dans l'aventure, elles se gagnent contre les formes de Basalte et dans les niveaux secrets.", 44)
 	_bouton("niveaux", "MON NIVEAU ET CELUI DE MES SORTS", "Classes %d et %d. Règle ton niveau, et la maîtrise de chaque sort et de chaque arme." % [c.niveaux_spe[0], c.niveaux_spe[1]], _page.bind(true))
 	_bouton("classes", "CHANGER DE CLASSES", "%s. Les quinze classes sont ouvertes." % Specialites.titre(c.duo[0], c.duo[1]), galerie.se_preparer.bind("classes"))
 	if c.avec_magie():
@@ -293,15 +305,12 @@ func _process(dt: float) -> void:
 
 ## Son portrait (res://assets/galerie), pris dans son arène par tools/essais/galerie.gd
 func _portrait(id: String) -> Texture2D:
-	if not _portraits.has(id):
-		var p := "res://assets/galerie/%s.jpg" % id
-		_portraits[id] = load(p) if ResourceLoader.exists(p) else null
-	return _portraits[id]
+	return EcranDefi.portrait(id, int(reglage.forme), _portraits)
 
 
 func _draw() -> void:
 	var vp := get_viewport_rect().size
-	var fi := Boss.fiche_de(choisi)
+	var fi := Formes.fiche(choisi, int(reglage.forme))
 	var c: Color = fi.couleur
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(0.03, 0.025, 0.08, 0.9))
 	draw_colored_polygon(PackedVector2Array([Vector2(vp.x - 560, -10), Vector2(vp.x - 200, -10), Vector2(vp.x - 440, vp.y + 10), Vector2(vp.x - 800, vp.y + 10)]), Color(c, 0.3))
@@ -324,7 +333,7 @@ func _draw() -> void:
 			draw_colored_polygon(cadre, Color.WHITE, uv, im)
 		Decoupe.etiquette(self, Vector2(x + 6, 150 + h + 22), String(fi.nom).to_upper(), 34, NOIR, BLANC, 0.0, 9, 0, c)
 		draw_string(ThemeOnirique.normal(), Vector2(x + 14, 150 + h + 60), String(fi.titre), HORIZONTAL_ALIGNMENT_LEFT, l, 22, Color(BLANC, 0.8))
-		draw_multiline_string(ThemeOnirique.gras(), Vector2(x + 14, 150 + h + 100), CONSEILS[choisi], HORIZONTAL_ALIGNMENT_LEFT, l - 10.0, 21, 7, BLANC)
+		draw_multiline_string(ThemeOnirique.gras(), Vector2(x + 14, 150 + h + 100), fi.get("conseil", CONSEILS[choisi]), HORIZONTAL_ALIGNMENT_LEFT, l - 10.0, 21, 7, BLANC)
 	draw_colored_polygon(PackedVector2Array([Vector2(-10, vp.y - 54), Vector2(vp.x + 10, vp.y - 60), Vector2(vp.x + 10, vp.y + 10), Vector2(-10, vp.y + 10)]), Color(NOIR, 0.95))
 	draw_string(ThemeOnirique.gras(), Vector2(56, vp.y - 19), _aide, HORIZONTAL_ALIGNMENT_LEFT, vp.x - 420, 22, BLANC)
 	draw_string(ThemeOnirique.normal(), Vector2(vp.x - 340, vp.y - 19), "%s ou F2 : FERMER" % Touches.retour(), HORIZONTAL_ALIGNMENT_RIGHT, 300, 20, Color(BLANC, 0.65))

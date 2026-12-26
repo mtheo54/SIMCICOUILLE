@@ -34,6 +34,12 @@ var _venu := false
 var _tinte := 0.0
 var _pres := -1
 var _arche := ""
+var portes := {}                         # entrées des niveaux secrets (Secret) -> place
+var _porte := ""
+var _coups := 0                          # frappés à la porte
+var _immobile := 0.0                     # devant le visage de pierre
+var _devine := {}
+var _paup: Array = []
 
 
 func preparer(m: Monde) -> void:
@@ -69,6 +75,19 @@ func preparer(m: Monde) -> void:
 		var p := Vector2.from_angle(r.randf() * TAU) * r.randf_range(GenMonde.R_VILLE + 30.0, 560.0)
 		if libre.call(p, 70.0):
 			places.append(Vector3(p.x, gen.hauteur(p.x, p.y), p.y))
+	for id: String in Secret.FICHES:
+		for essai in 4000:
+			var p := Vector2.from_angle(r.randf() * TAU) * r.randf_range(170.0, 520.0)
+			if gen.pente(p.x, p.y) < 0.2 and libre.call(p, 35.0) and portes.values().all(func(q: Vector3) -> bool: return Vector2(q.x, q.z).distance_to(p) > 200.0):
+				portes[id] = Vector3(p.x, gen.hauteur(p.x, p.y), p.y)
+				var n := Secret.entree(id)
+				add_child(n)
+				n.global_position = portes[id]
+				n.rotation.y = r.randf() * TAU
+				if id == "regard":
+					n.position.y -= 0.5
+					_paup = n.get_children().slice(-1) + [n.get_child(n.get_child_count() - 4)]
+				break
 
 
 func _batir_arche(id: String) -> void:
@@ -109,6 +128,7 @@ func _process(dt: float) -> void:
 	for id: String in arches:
 		if (arches[id] as Vector3).distance_to(h) < 5.5:
 			_arche = id
+	_voir_portes(h, dt)
 	if quoi != "":
 		_fin -= dt
 		call("_vivre_" + quoi, dt, h)
@@ -162,6 +182,28 @@ func _place(h: Vector3, d: float) -> Vector3:
 		if absf(q.x) < 640.0 and absf(q.z) < 640.0 and Vector2(q.x, q.z).length() > GenMonde.R_VILLE + 8.0 and monde.gen.hauteur(q.x, q.z) > GenMonde.NIVEAU_EAU + 0.4 and monde.gen.pente(q.x, q.z) < 0.35:
 			return Vector3(q.x, monde.gen.hauteur(q.x, q.z), q.z)
 	return Vector3.INF
+
+
+# ---------------------------------------------------------------- les entrées des niveaux secrets
+
+## Ni balise ni repère : une phrase, la première fois qu'on passe à côté. Chaque entrée apprend déjà la règle de ce qu'elle cache.
+func _voir_portes(h: Vector3, dt: float) -> void:
+	var avant := _porte
+	_porte = ""
+	for id: String in portes:
+		var d := (portes[id] as Vector3).distance_to(h)
+		if d < 45.0 and not _devine.has(id) and not monde.combat.secrets.has(id):
+			_devine[id] = true
+			monde.ecran.message({"noir": "Une porte, par ici. Sans maison autour.", "haut": "Il y a du vent, tout près. Il vient d'en bas.", "regard": "On te regarde. Ou bien on fait semblant de dormir."}[id], Secret.FICHES[id].couleur)
+		if d < (3.2 if id != "regard" else 7.0):
+			_porte = id
+	if _porte != avant:
+		_coups = 0
+		_immobile = 0.0
+	if _porte == "regard":
+		_immobile = _immobile + dt if monde.heros.velocity.slide(Vector3.UP).length() < 0.4 else 0.0
+	for p in _paup:
+		(p as Node3D).scale.y = move_toward((p as Node3D).scale.y, 0.05 if _porte == "regard" and _immobile > 3.0 else 1.0, dt * 3.0)
 
 
 # ---------------------------------------------------------------- les coffres
@@ -412,24 +454,36 @@ func invite() -> String:
 		return ""
 	if _pres >= 0:
 		return "%s : OUVRIR LE COFFRE" % Touches.nom("agir")
+	match _porte:
+		"noir": return "%s : FRAPPER%s" % [Touches.nom("agir"), ["", "  (UNE FOIS)", "  (DEUX FOIS)"][mini(_coups, 2)]]
+		"haut": return "%s : SAUTER DEDANS" % Touches.nom("agir")
+		"regard": return "%s : ENTRER DANS SON REGARD" % Touches.nom("agir") if _immobile > 3.0 else "IL DORT…  NE BOUGE PLUS"
 	if _arche != "":
-		var il := Arene.manque_texte(monde, _arche)
-		var nom := String(Boss.fiche_de(_arche).nom).to_upper()
-		return "%s : AFFRONTER %s   (NIVEAU %d)" % [Touches.nom("agir"), nom, Boss.fiche_de(_arche).niveau] if il == "" else "%s : IL TE FAUT %s" % [nom, il.to_upper()]
+		var f := Formes.fiche(_arche, Formes.ouvertes(monde.combat, _arche))
+		return "%s : DÉFIER %s   (NIVEAU CONSEILLÉ %d)" % [Touches.nom("agir"), String(f.nom).to_upper(), f.niveau]
 	return ""
 
 
 func agir() -> bool:
 	if not _calme() or monde.heros.fige:
 		return false
+	if _pres < 0 and _porte != "":
+		if _porte == "regard" and _immobile <= 3.0:
+			return false
+		if _porte == "noir":
+			_coups += 1
+			Bruits.jouer(monde.heros, "choc", portes.noir, 1.6, 2.0)
+			if _coups < 3:
+				return true
+		_coups = 0
+		_immobile = 0.0
+		Arene.entrer(monde, _porte)
+		return true
 	if _pres >= 0:
 		_ouvrir(_pres)
 		_pres = -1
 		return true
 	if _arche != "":
-		if Arene.manque_texte(monde, _arche) == "":
-			Arene.entrer(monde, _arche)
-		else:
-			Bruits.jouer(monde.heros, "sonnette", monde.heros.global_position, 0.5)
+		monde.defi.ouvrir(_arche)
 		return true
 	return false

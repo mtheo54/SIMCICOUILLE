@@ -1,7 +1,7 @@
 extends "galerie.gd"
 # les nouveautés du 26/12 : PART=pas (premières minutes) | gestes | serie | vues ; serie et vues dans la galerie
 func _ready():
-	if OS.get_environment("PART") in ["serie", "vues", "boss_vues", "attaques"]: super()
+	if OS.get_environment("PART") in ["serie", "vues", "boss_vues", "attaques", "reliques", "formes", "formes_vues"]: super()
 	else:
 		process_mode = Node.PROCESS_MODE_ALWAYS; await s_ready()
 func s_ready():
@@ -11,6 +11,14 @@ func s_ready():
 	Partie.graine = 1234; Partie.duo = ["combattant", "samourai"]; Partie.classe = "combattant"
 	m = load("res://scenes/monde.tscn").instantiate(); add_child(m); c = m.combat; h = m.heros; m.menaces.actif = false; await att(0.5)
 	if OS.get_environment("PART") == "pas": await pas()
+	elif OS.get_environment("PART") == "secrets": await secrets()
+	elif OS.get_environment("PART") == "noir_vue":
+		c._invuln = 999.0; Arene.actives = true; await att(1.0); Arene.entrer(m, "noir"); var a = await dedans_("noir"); await att(3.0); await photo("nv1"); print("CAM ", h.cam.get_camera_transform().origin - a.centre(), " arm ", h.bras_cam.get_hit_length(), " marge ", h.bras_cam.margin, " masque ", h.bras_cam.collision_mask, " near ", h.cam.near, " off ", h.cam.h_offset, " pivot ", h.pivot_cam.global_position - a.centre())
+		var cam = Camera3D.new(); a.add_child(cam); cam.global_position = h.global_position + Vector3(1.5, 6, 2.5); cam.look_at(h.global_position); cam.make_current(); await att(0.3); await photo("nv2"); h.cam.make_current()
+		h.yaw_cam = PI * 0.5; await att(1.0); await photo("nv3"); m.interface.visible = false; h.yaw_cam = PI; await att(1.0); await photo("nv4")
+		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: print(d, " ", Vector2i(4, 4) + d in a._ouvert[Vector2i(4, 4)])
+	elif OS.get_environment("PART") == "defi_vues":
+		c.formes = {"titan": 3}; c.reliques = {"caillou": 1, "cime": 2}; c.relique = "cime"; await att(1.0); m.defi.ouvrir("titan"); m.defi.difficulte = 3; m.defi._remplir(); await get_tree().process_frame; await photo("defi_titan"); m.defi.fermer(); await att(0.3); m.defi.ouvrir("roi_gobelin"); await get_tree().process_frame; await get_tree().process_frame; await photo("defi_grosh"); m.defi.fermer()
 	elif OS.get_environment("PART") == "monde": await surprises()
 	elif OS.get_environment("PART") == "monde_vues": await monde_vues()
 	else: await gestes()
@@ -83,15 +91,58 @@ func surprises():
 	h.global_position = s._bete.global_position + Vector3(20, 0, 0); await att(0.2); v("de près, elle devient lumière", s.quoi == "")
 	h.global_position = Vector3(0, m.gen.hauteur(0, 200) + 0.4, 200); await att(0.3); v("l'étoile tombe", s.commencer("etoile")); h.global_position = s._ou + Vector3(2, 0.4, 0); await att(0.4); v("quelqu'un la garde", is_instance_valid(s._garde) and s.quoi == "etoile")
 	s._garde.subir(1e6, Vector3.ZERO); await att(0.3); v("on la ramasse", s.quoi == "")
-	Arene.actives = true; h.global_position = s.arches.titan + Vector3(1, 0.4, 0); await att(0.4); v("l'arche dit ce qui manque : %s" % s.invite(), s.invite().contains("IL TE FAUT")); s.agir(); await att(0.3); v("  et n'ouvre pas", Arene.dedans == null)
-	c.boss_vaincus["titan"] = 1; await att(0.2); v("prêt, elle ouvre", s.invite().contains("AFFRONTER")); s.agir(); await jusque(func(): return Arene.dedans != null and not m.envers.occupe, 40.0); v("  Basalte est là", Arene.dedans != null and Arene.dedans.boss is BossTitan)
-	var a = Arene.dedans; h.global_position = a.centre() + Vector3(0, 0.4, 14); await att(1.0); a.boss.pv = 0.0; a.boss.succomber(); await jusque(func(): return Arene.dedans == null and not m.envers.occupe, 30.0); v("vaincu : on revient à l'arche", Arene.dedans == null and h.global_position.distance_to(s.arches.titan) < 12.0 and int(c.boss_vaincus.titan) == 2)
+	Arene.actives = true; h.global_position = s.arches.titan + Vector3(1, 0.4, 0); await att(0.4); v("l'arche conseille un niveau : %s" % s.invite(), s.invite().contains("NIVEAU CONSEILLÉ 17") and s.invite().contains("DÉFIER")); s.agir(); await att(0.1)
+	v("au niveau %d, l'écran du défi s'ouvre" % c.niveau_heros(), m.defi.visible and get_tree().paused and Arene.dedans == null); print("     ", m.defi.avis())
+	v("une seule forme au début", Formes.ouvertes(c, "titan") == 1); m.defi.difficulte = 3; v("plus dur, niveau conseillé plus haut", m.defi.conseille() == 26); v("relique en jeu", m.defi.en_jeu() == ["caillou", true])
+	m.defi.fermer(); v("on peut renoncer", not get_tree().paused and Arene.dedans == null); Qualite.o.difficulte = 1; s.agir(); m.defi.difficulte = 2; m.defi.combattre()
+	await jusque(func(): return Arene.dedans != null and not m.envers.occupe, 40.0); v("  Basalte est là, sans niveau requis", Arene.dedans != null and Arene.dedans.boss is BossTitan); v("  dans la difficulté choisie", int(Qualite.o.difficulte) == 2)
+	var a = Arene.dedans; h.global_position = a.centre() + Vector3(0, 0.4, 14); await att(1.0); a.boss.pv = 0.0; a.boss.succomber(); await jusque(func(): return Arene.dedans == null and not m.envers.occupe, 30.0); v("vaincu : on revient à l'arche", Arene.dedans == null and h.global_position.distance_to(s.arches.titan) < 12.0 and int(c.boss_vaincus.titan) == 1)
+	v("sa difficulté lui est rendue", int(Qualite.o.difficulte) == 1); v("relique gagnée et portée", c.reliques == {"caillou": 2} and c.relique == "caillou" and Reliques.mult_vie(c) > 1.2); v("la deuxième forme s'ouvre", Formes.ouvertes(c, "titan") == 2 and s.invite().contains("COURONNÉ")); v("dans la sauvegarde", c.etat_partie().formes.titan == 1 and c.etat_partie().reliques.caillou == 2 and "reliques" in Partie.HEROS)
 func viser(p): h.yaw_cam = atan2(h.global_position.x - p.x, h.global_position.z - p.z); h.pitch_cam = -0.1
 func devant(p, d):
 	for i in 16:
 		var q = p + Vector3(sin(i * TAU / 16), 0, cos(i * TAU / 16)) * d; q.y = m.gen.hauteur(q.x, q.z)
 		if absf(q.y - p.y) < 1.5 and q.y > GenMonde.NIVEAU_EAU + 0.3: h.global_position = q + Vector3.UP * 0.4; h.velocity = Vector3.ZERO; viser(p); return
 	h.global_position = p + Vector3(0, 0.4, d); viser(p)
+func dedans_(id): await jusque(func(): return Arene.dedans != null and not m.envers.occupe and not h.fige, 30.0); v("%s : on y est" % id, Arene.dedans is Secret and Arene.dedans.id == id); return Arene.dedans
+func dehors(): await jusque(func(): return Arene.dedans == null and not m.envers.occupe, 20.0); await att(0.3)
+func secrets():
+	var s = m.surprises; c._invuln = 999.0; m.menaces.actif = false; Arene.actives = true; var im = DisplayServer.get_name() != "headless"
+	v("trois entrées cachées, loin les unes des autres", s.portes.size() == 3); print("   ", s.portes)
+	for id in s.portes:
+		if im: h.global_position = s.portes[id] + Vector3(0, 0.5, 12); await att(0.8); var cam = Camera3D.new(); m.add_child(cam); cam.global_position = s.portes[id] + Vector3(4, 3.2, 8); cam.look_at(s.portes[id] + Vector3.UP * 1.4); cam.make_current(); await att(0.4); await photo("sec_%s_porte" % id); h.cam.make_current(); cam.queue_free()
+	# le labyrinthe
+	h.global_position = s.portes.noir + Vector3(1.5, 0.4, 0); await att(0.4); v("une porte où frapper", m.interface.invite.contains("FRAPPER")); s.agir(); s.agir(); await att(0.2); v("  deux coups ne suffisent pas", Arene.dedans == null and not m.envers.occupe); s.agir()
+	var a = await dedans_("noir"); if a == null: return
+	v("  cinq bougies, toutes atteignables", a.bougies.size() == 5 and a.bougies.all(func(b): return a._route(Vector2i(4, 4), b.q).size() >= 3)); print("    cam ", h.cam.global_position - a.centre(), " héros ", h.global_position - a.centre(), " bras ", h.bras_cam.spring_length, " vu ", h.is_visible_in_tree(), " active ", get_viewport().get_camera_3d() == h.cam, " ", get_viewport().get_camera_3d().get_path()); if im: await att(3.5); await photo("sec_noir")
+	var d0 = a._route(a._case(a.elle.global_position), Vector2i(4, 4)).size(); await att(6.0); var d1 = a._route(a._case(a.elle.global_position), Vector2i(4, 4)).size(); v("  elle vient (à %d cases, puis %d)" % [d0, d1], d1 < d0)
+	h.global_position = a.centre() + a.bougies[0].p + Vector3(1.2, 0.3, 0); await att(0.3); v("  une bougie s'allume", a.allumees() == 1); if im: var cam2 = Camera3D.new(); a.add_child(cam2); cam2.global_position = a.elle.global_position + a.elle.global_basis.z * 4.5 + Vector3.UP * 2.0; cam2.look_at(a.elle.global_position + Vector3.UP * 2.2); cam2.make_current(); await att(0.1); await photo("sec_noir_elle"); h.cam.make_current(); cam2.queue_free()
+	a.elle.global_position = h.global_position + Vector3(6.0, 0, 0); await att(3.0); v("  à l'abri, elle n'approche pas", a.elle.global_position.distance_to(a.centre() + a.bougies[0].p) > 4.5 and a.allumees() == 1)
+	h.global_position = a.centre() + a._au(Vector2i(0, 8)) + Vector3.UP * 0.3; await att(0.1); a.elle.global_position = h.global_position + Vector3(1.0, 0, 0); a._boude = 0.0; await att(0.3); v("  prise : retour à l'entrée, une bougie de moins", a.allumees() == 0 and h.global_position.distance_to(a.depart()) < 2.0)
+	for b in a.bougies: a.elle.global_position = a.centre() + a._au(Vector2i(8 if b.q.x < 4 else 0, 8 if b.q.y < 4 else 0)); h.global_position = a.centre() + b.p + Vector3(1.2, 0.3, 0); await att(0.2)
+	v("  les cinq", a.allumees() == 5 and not a.fini); h.global_position = a.depart(); await att(0.3); v("  réussi, avec sa relique", a.fini and c.secrets == ["noir"] and c.reliques.has("bougie")); await dehors(); v("  revenu à la porte", h.global_position.distance_to(s.portes.noir) < 6.0)
+	# la chute
+	h.global_position = s.portes.haut + Vector3(2.4, 0.6, 0); await att(0.4); v("un puits", m.interface.invite.contains("SAUTER")); s.agir(); a = await dedans_("haut"); if a == null: return
+	if im: await att(0.6); await photo("sec_haut_depart")
+	for tour in 2:
+		h.global_position = a.centre() + Vector3(0, -3, -6); var t = 0.0; var photo_ = im and tour == 1; var debut = a.essais
+		while t < 60.0 and not a.fini and (a.essais == debut):
+			await get_tree().physics_frame; t += get_physics_process_delta_time(); var y = h.global_position.y - a.centre().y; var suite = a.anneaux.filter(func(x): return x.p.y < y)
+			if tour == 0: h.global_position.x = a.centre().x + 45.0
+			elif not suite.is_empty(): var e = (a.centre() + suite[0].p - h.global_position).slide(Vector3.UP); h.velocity = e.limit_length(1.0) * minf(e.length() * 3.0, 7.0) + Vector3.UP * h.velocity.y
+			if photo_ and t > 6.0: photo_ = false; await photo("sec_haut")
+		if tour == 0: v("  sans anneau, on recommence d'en haut", a.essais == debut + 1 and not a.fini and a.pris == 0)
+		else: v("  à la vitesse d'un joueur, on attrape %d anneaux sur %d en %.0f s (il en faut %d)" % [a.pris, a.anneaux.size(), t, a.requis()], a.fini)
+	await dehors(); v("  revenu au puits", c.secrets.size() == 2 and h.global_position.distance_to(s.portes.haut) < 6.0)
+	# un, deux, trois
+	h.global_position = s.portes.regard + Vector3(0, 0.6, 5.0); h.velocity = Vector3.ZERO; await att(1.0); v("il faut rester immobile", m.interface.invite.contains("NE BOUGE PLUS")); s.agir(); v("  avant, rien", not m.envers.occupe); await att(3.2); v("  puis on entre", m.interface.invite.contains("ENTRER")); s.agir(); a = await dedans_("regard"); if a == null: return
+	await jusque(func(): return a._regarde, 10.0); if im: await att(0.6); await photo("sec_regard")
+	await jusque(func(): return not a._regarde, 10.0); h.global_position = a.centre() + Vector3(0, 0.3, -30); a._ligne = 1; a.essais = 0; await jusque(func(): return a._regarde and a._depuis > 0.7, 10.0); h.global_position += Vector3(0, 0, -1.5); a._ligne = 1; await att(0.15); v("  vu en train de bouger : retour à la ligne", a.essais == 1 and absf(h.global_position.z - a.centre().z + 24.0) < 1.5)
+	var t1 = 0.0
+	while t1 < 90.0 and not a._pres_du_nez(h.global_position): await get_tree().physics_frame; var dt1 = get_physics_process_delta_time(); t1 += dt1; h.velocity = Vector3.ZERO; h.global_position += Vector3(0, 0, -6.0 * dt1) if not a._regarde and a._compte < 3 else Vector3.ZERO; h.global_position.x = a.centre().x + 9.6
+	if im: var cam3 = Camera3D.new(); a.add_child(cam3); cam3.global_position = a.centre() + Vector3(5, 5, -92); cam3.look_at(a._tete.global_position + Vector3.UP * 7.5); cam3.make_current(); a._regarde = true; a._reste = 3.0; a._fige = h.global_position; await att(0.4); await photo("sec_regard_pres"); h.cam.make_current()
+	v("  en s'arrêtant à temps, on arrive (%.0f s, vu %d fois)" % [t1, a.essais], a._pres_du_nez(h.global_position) and a.essais == 1); await att(0.1); v("  on lui ferme les yeux", a.agir() and a.fini); await dehors()
+	v("les trois sont dans la sauvegarde", c.secrets.size() == 3 and c.etat_partie().secrets.size() == 3 and c.reliques.size() == 3)
 func monde_vues():
 	var s = m.surprises; c._invuln = 999.0; h.global_position = Vector3(0, m.gen.hauteur(0, 200) + 0.4, 200); h.yaw_cam = PI; await att(1.0); m.interface.visible = false
 	var cam = Camera3D.new(); m.add_child(cam); cam.far = 4000.0; cam.fov = 60.0
@@ -101,6 +152,49 @@ func monde_vues():
 	h.global_position = Vector3(0, m.gen.hauteur(0, 200) + 0.4, 200); await att(0.5); h.cam.make_current(); s.commencer("geant"); await att(12.0); var b = s._bete.global_position; cam.make_current(); cam.global_position = h.global_position + Vector3.UP * 14.0; cam.look_at(b + Vector3.UP * 15.0); await att(0.3); await photo("sur_geant"); print("bete ", b, " heros ", h.global_position, " vis ", s._bete.is_visible_in_tree(), s._bete.pantin.is_visible_in_tree(), " ech ", s._bete.pantin.global_basis.get_scale()); for x in s._bete.find_children("*", "MeshInstance3D", true, false).slice(0, 3): print("  ", x.name, " ", x.global_transform * x.get_aabb(), " fin ", x.visibility_range_end, " ", x.is_visible_in_tree(), " ", x.transparency)
 func scenario():
 	g = m.galerie; Qualite.o.difficulte = 1
+	if OS.get_environment("PART").begins_with("formes"):
+		c.invincible = true; var images = OS.get_environment("PART") == "formes_vues"
+		for fo in (OS.get_environment("FO") if OS.has_environment("FO") else "2,3,4,5").split(","):
+			var f = int(fo); g.combattre({"id": "titan", "niveau": 5, "phase": 0, "difficulte": 1, "forme": f}); await jusque(func(): return libre() and Arene.dedans != null, 60.0); var a = Arene.dedans; var b = a.boss; b._attente = 99.0
+			h.global_position = a.centre() + Vector3(0, 0.4, 30); viser(a.centre()); await att(1.5); b._attente = 99.0
+			if images:
+				var cam = Camera3D.new(); a.add_child(cam); cam.fov = 55.0; cam.make_current(); m.interface.visible = false; b._cri = 0.0
+				b.global_position = a.centre(); await att(0.6); cam.global_position = a.centre() + Vector3(20, 9, 62); cam.look_at(a.centre() + Vector3.UP * 15.0); await att(0.2); await photo("forme_%d" % f)
+				cam.global_position = b.global_position + Vector3(0.12, 0.62, 0.95) * b.fiche.taille[1] * 1.15; cam.look_at(b.global_position + Vector3.UP * b.fiche.taille[1] * 0.68); await att(0.2); await photo("forme_%d_pres" % f)
+				if f > 1:
+					b._commencer(["", "", "avalanche", "martele", "coulee", "couronnement"][f]); await att(1.9); cam.global_position = a.centre() + Vector3(0, 55, 50); cam.look_at(a.centre()); await att(0.1); await photo("forme_%d_coup" % f)
+				cam.queue_free(); m.interface.visible = true
+			else:
+				v("forme %d : %s, haut de %d m" % [f, b.fiche.nom, b.fiche.taille[1]], b.fiche.nom == Formes.LISTE.titan[f - 1].nom and b.forme == f and is_equal_approx(b._g, Formes.LISTE.titan[f - 1].geant)); v("  posé au sol, dans son arène", absf(b.global_position.y - a.centre().y) < 1.0)
+				var x = ["", "", "avalanche", "martele", "coulee", "couronnement"][f]; b.global_position = a.centre(); h.global_position = a.centre() + Vector3(0, 0.4, b._rayon() + 10.0); b._commencer(x)
+				var vues = {}; var t = 0.0; var touche = 0; var points = []
+				for i in 400: points.append(a.centre() + Vector3.FORWARD.rotated(Vector3.UP, i * 2.4) * lerpf(b._rayon() + 2.0, 40.0, sqrt(i / 400.0)))
+				var par = {}
+				while t < 5.0:
+					await get_tree().process_frame; t += get_process_delta_time(); b._attente = 99.0; b.global_position = a.centre()
+					for z in a.find_children("*", "", true, false):
+						if z is Danger.Zone and not vues.has(z): vues[z] = 1; var cle = snappedf(t + z.delai, 0.5); par[cle] = par.get(cle, []) + [points.filter(func(p): return z.dessus(p - z.global_position, 0.0))]
+				var pire = 0.0
+				for k2 in par:
+					var pris = {}
+					for l in par[k2]: for p in l: pris[p] = 1
+					pire = maxf(pire, pris.size() / 400.0)
+				v("  %s : %d zones, au pire %d %% du sol d'un coup, il reste où aller" % [x, vues.size(), pire * 100], vues.size() >= 4 and pire > 0.02 and pire < 0.93)
+				b.subir(b.pv_max * 0.6, Vector3.ZERO, b.milieu()); v("  il s'enrage à mi-vie", b.fureur); b.subir(1e7, Vector3.ZERO, b.milieu()); await att(3.2); v("  il tombe", not is_instance_valid(b) or b.mort)
+				await jusque(func(): return Arene.dedans == null and libre(), 20.0); await att(0.3); g.fermer(); continue
+			g.quitter_le_combat(); await jusque(func(): return g.ecran.visible); g.fermer()
+		return
+	if OS.get_environment("PART") == "reliques":
+		v("dans la galerie, toutes les formes et toutes les reliques", Formes.ouvertes(c, "titan") == 5 and Reliques.a_soi(c).size() == Reliques.LISTE.size())
+		for x in Reliques.LISTE:
+			for r in 4: print("   ", x, " ", r, " : ", Reliques.texte(x, r))
+		v("aucune phrase cassée", Reliques.LISTE.keys().all(func(x): return not Reliques.texte(x, 3).contains("%d") and not Reliques.texte(x, 3).contains("%%")))
+		c.reliques = {}; c.relique = ""; c.calculer_stats(true); var vie = c.pv_max; Reliques.porter(c, "caillou"); v("le caillou : vie +15 %", absf(c.pv_max / vie - 1.15) < 0.01); c.reliques = {"caillou": 3}; Reliques.porter(c, "caillou"); v("  gagné en Cauchemar : +30 %", absf(c.pv_max / vie - 1.3) < 0.01)
+		c.relique = ""; c.calculer_stats(true); var de = c.talents.encaisse(100.0); c.relique = "ecorce"; v("peau de montagne : on encaisse moins", c.talents.encaisse(100.0) < de * 0.8)
+		c.relique = "volcan"; c.reliques = {}; g.combattre({"id": "titan", "niveau": 5, "phase": 0, "difficulte": 1, "forme": 1}); await jusque(func(): return libre() and Arene.dedans != null, 60.0); var b = Arene.dedans.boss; h.global_position = Arene.dedans.centre() + Vector3(0, 0.4, 14); await att(1.0); var p0 = b.pv; c._parade_nette(); v("cœur de volcan : la parade blesse (%d)" % (p0 - b.pv), b.pv < p0)
+		c.relique = "plume"; h.au_sol = false; v("plume : plus fort en l'air", Reliques.mult_degats(c, b) > 1.3); h.au_sol = true; v("  pas au sol", Reliques.mult_degats(c, b) == 1.0)
+		var e = g.ecran; e.choisir("titan"); e.reglage.forme = 5; v("la galerie envoie la forme", e._combat().forme == 5)
+		return
 	if OS.get_environment("PART") == "boss_vues":
 		c.invincible = true
 		for id in ["titan", "meduse"]:

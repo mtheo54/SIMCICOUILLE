@@ -125,6 +125,7 @@ var porte_bleue: Node3D
 var reverberes: Array[Node3D] = []
 var lieux_nuit := {}                   # tom, rosalie, baptiste (et leur façade)
 var _lieux: Array[Vector2] = []        # emplacements des sanctuaires
+var defi: EcranDefi                      # avant un boss : forme, difficulté, relique
 var galerie: Galerie                   # galerie des boss (Partie.galerie)
 var dev: ModeDev                       # mode développeur (Partie.dev)
 var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
@@ -158,6 +159,9 @@ func _ready() -> void:
 	menu = MenuJeu.new()
 	menu.monde = self
 	add_child(menu)
+	defi = EcranDefi.new()
+	defi.monde = self
+	add_child(defi)
 	construire(graine)
 	if Partie.dev:
 		dev = ModeDev.new()
@@ -1608,7 +1612,7 @@ func ouvrir_carte(oui: bool) -> void:
 
 
 func ecran_ouvert() -> bool:
-	for x in [menu, forge, fiche, journal, dialogue, grimoire, ecran_clan]:
+	for x in [menu, forge, fiche, journal, dialogue, grimoire, ecran_clan, defi]:
 		if x and x.visible:
 			return true
 	return galerie != null and (galerie.ecran.visible or (Serie.en_cours() and Serie.cours.visible))

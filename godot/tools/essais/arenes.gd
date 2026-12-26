@@ -318,12 +318,11 @@ func seuil():                          # du repaire à l'arène, et retour en re
 		m.missions.faites = {}; await att(0.7); v("  tout près, rien ne commence tout seul", Arene.dedans == null and not h.fige)
 		if IMAGES: await photo("se_%s_non" % id)
 		b.subir(50.0, Vector3.ZERO); await att(0.3); v("  ni en le frappant", Arene.dedans == null and b.etat == "dort" and b.pv == b.pv_max)
-		v("  sans missions, l'écran dit ce qui manque", m.interface.invite.contains("TROP FORT") and m.interface.invite.contains("MISSIONS")); print("     ", m.interface.invite)
-		Arene.agir_seuil(m); await att(0.3); v("  et c'est non", Arene.dedans == null and not m.envers.occupe)
-		m.missions.faites = {"essai": 20}; var av = c.niveaux_spe.duplicate(); c.niveaux_spe = [1, 2]; v("  sans le niveau non plus", Arene.manque_texte(m, id).contains("niveau")); c.niveaux_spe = av; await att(0.3)
-		v("  assez fort, on nous propose de l'affronter", m.interface.invite.contains("AFFRONTER")); print("     ", m.interface.invite)
+		var av = c.niveaux_spe.duplicate(); c.niveaux_spe = [1, 1]; await att(0.3); v("  trop faible, l'écran conseille un niveau", m.interface.invite.contains("DÉFIER") and m.interface.invite.contains("CONSEILLÉ") and Arene.conseil(m, id).contains("niveau")); print("     ", m.interface.invite)
+		Arene.agir_seuil(m); await att(0.1); v("  l'écran du défi s'ouvre quand même", m.defi.visible and m.defi.id == id and Arene.dedans == null); m.defi.fermer(); v("  on peut refuser", not get_tree().paused and Arene.dedans == null)
+		c.niveaux_spe = av; await att(0.5)
 		if IMAGES: await photo("se_%s_oui" % id)
-		v("  on accepte", Arene.agir_seuil(m))
+		v("  on accepte", Arene.agir_seuil(m)); m.defi.combattre()
 		for k in 200:
 			await att(0.1); m.envers._passer = true
 			if Arene.dedans and not m.envers.occupe and not h.fige: break

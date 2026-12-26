@@ -55,6 +55,7 @@ const VUE := 62.0                        # distance à laquelle il se réveille
 const LAISSE := 150.0                    # au-delà il renonce, rentre et récupère
 
 var fiche := {}
+var forme := 1                           # il revient plus gros après chaque défaite (Formes)
 var etat := "dort"                       # dort, combat, agonie
 var fureur := false
 var attend := false                     # dans une arène : il dort tant que le héros n'a pas franchi le cercle
@@ -105,10 +106,10 @@ static func creer(esp: String) -> Boss:
 
 func preparer(esp: String, niv: int, j: Node3D) -> void:
 	espece = esp
-	fiche = fiche_de(esp).duplicate()
+	fiche = Formes.fiche(esp, forme).duplicate()
 	_g = fiche.geant
 	_l = fiche.lourd
-	_z = 1.0 + (_g - 1.0) * 0.4
+	_z = minf(1.0 + (_g - 1.0) * 0.4, 2.7)   # au-delà, les zones ne laisseraient plus de place
 	fiche.taille = [float(fiche.taille[0]) * _g, float(fiche.taille[1]) * _g]
 	joueur = j
 	hostile = true

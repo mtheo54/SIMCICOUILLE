@@ -260,7 +260,7 @@ func jouer(r: Dictionary) -> void:
 	if r.id == "lune":
 		await _chez_lui()
 	else:
-		await Arene.entrer(monde, r.id)
+		await Arene.entrer(monde, r.id, int(r.get("forme", 1)))
 	_depuis = Time.get_ticks_msec()
 	_en_combat = true
 	occupe = false

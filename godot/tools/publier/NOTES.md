@@ -1,5 +1,9 @@
 ## Nouveau dans cette version
 
+- Plus aucun niveau exigé pour défier un boss : tu choisis la difficulté avant chaque combat, et le jeu te conseille seulement un niveau.
+- Basalte revient plus gros à chaque victoire : cinq formes, de nouvelles attaques, et un nouveau boss au bout.
+- Des reliques à gagner, une seule à porter. Plus le combat est dur, plus elles sont fortes.
+- Trois niveaux secrets sont cachés dans le monde. Ouvre l'œil.
 - Tous les bruitages sont neufs : coups, parades, explosions, rugissements… en plusieurs variantes.
 - Nouvelle partie : les premières minutes t'apprennent à te battre, jusqu'à un premier petit chef.
 - Chaque classe a son geste : riposte après une parade, piqué en pleine chute, coup au sortir d'un dash… Il est décrit sur la fiche du héros.
