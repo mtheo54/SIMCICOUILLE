@@ -425,6 +425,9 @@ func rejouer(t: Danger.Tir) -> bool:
 func ouvrir(d: float) -> void:
 	if Reseau.demander(self, "ouvrir", [d]) or Reseau.retenir(self, "ouvrir", [d]):
 		return
+	if _absent:
+		reparaitre(global_position)
+	_dissiper()
 	_ouvert_t = d
 	_seau = 0.0
 	_garde_t = 0.0
@@ -447,6 +450,7 @@ func briser() -> void:
 	if Reseau.demander(self, "briser") or Reseau.retenir(self, "briser"):
 		return
 	garde = 0
+	_dissiper()
 	_balayer_menaces()
 	ouvrir(1.8)
 
@@ -533,6 +537,8 @@ func _deplacer(dt: float) -> void:
 		if is_instance_valid(p) and p.visible:
 			var a := _t * 2.2 + i * TAU / _petits.size()
 			p.global_position = global_position + Vector3(cos(a) * 3.4, 3.0 + sin(_t * 3.0 + i) * 0.4, sin(a) * 3.4)
+	if action != "mirages" and not _doubles.is_empty():
+		_dissiper()
 	for d in _doubles:
 		var a: Acteur = d[0]
 		if a.visible:
@@ -616,7 +622,7 @@ func _a_damier(_dt: float, vers: Vector3, _plat: float) -> void:
 func _a_comete(_dt: float, _vers: Vector3, _plat: float) -> void:
 	var n := 3 if heure < 4 else 4
 	if _passe(0.0):
-		_ad = 0.4 + 1.05 * n
+		_ad = 0.65 + 1.05 * n
 		disparaitre()
 	for i in n:
 		if _passe(0.3 + 1.05 * i):
@@ -632,7 +638,7 @@ func _a_comete(_dt: float, _vers: Vector3, _plat: float) -> void:
 				Vfx.boule(get_parent(), h + y, _eclat(), 4.0, 0.3)
 				Bruits.jouer(self, "laser", h, 0.7, 5.0)
 				_trembler(0.5, h))
-	if _passe(0.35 + 1.05 * n):
+	if _passe(0.3 + 1.05 * n):
 		reparaitre(joueur.global_position + Vector3(_sort.randf_range(-1, 1), 0, _sort.randf_range(-1, 1)).normalized() * 9.0)
 
 
@@ -958,22 +964,22 @@ func _a_traque(_dt: float, vers: Vector3, _plat: float) -> void:
 func _a_roulent(_dt: float, vers: Vector3, _plat: float) -> void:
 	_dir = vers
 	if _passe(0.0):
-		_ad = 3.6
+		_ad = 3.9
 		corps.art("seisme", 1.4 / tempo, "lame")
 	for i in 3:
-		if _passe(0.2 + 0.95 * i):
+		if _passe(0.2 + 1.1 * i):
 			var libre := _sort.randi() % 3
 			for f in 3:
 				if f != libre:
 					var p := Vector3(maison.x + (f - 1) * 6.4, joueur.global_position.y, joueur.global_position.z - 46.0)
-					roule(p, Vector3.BACK, _astre_qui_roule(), 2.9, 2.9, 30.0, 0.75, 1.1)
+					roule(p, Vector3.BACK, _astre_qui_roule(), 2.4, 2.7, 30.0, 0.75, 1.1)
 
 
 func _astre_qui_roule() -> Node3D:
 	var n := Node3D.new()
 	var c := Node3D.new()
 	n.add_child(c)
-	for x in [[_boule(2.5), Color(1.0, 0.62, 0.2), 1.0], [_boule(3.0), Color(1.0, 0.4, 0.1), 0.3]]:
+	for x in [[_boule(2.0), Color(0.95, 0.56, 0.18), 0.92], [_boule(2.4), Color(1.0, 0.42, 0.12), 0.16]]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = x[0]
 		mi.material_override = Vfx.mat_lumiere(x[1], x[2])
@@ -982,9 +988,9 @@ func _astre_qui_roule() -> Node3D:
 	for k in 8:                                # ses rayons : c'est eux qu'on voit tourner
 		var a := k * TAU / 8.0
 		var mi := MeshInstance3D.new()
-		mi.mesh = Reveil._boite(0.5, 1.1, 0.5)
+		mi.mesh = Reveil._boite(0.45, 0.95, 0.45)
 		mi.material_override = Reveil._metal(Color(1.0, 0.74, 0.28), 0.6, 0.25)
-		mi.position = Vector3(0, cos(a), sin(a)) * 2.75
+		mi.position = Vector3(0, cos(a), sin(a)) * 2.25
 		mi.rotation.x = a
 		c.add_child(mi)
 	return n
@@ -1032,14 +1038,14 @@ func _a_toits(_dt: float, vers: Vector3, _plat: float) -> void:
 					cercle((l[i] as Morceaux.Morceau).n.global_position, 9.0, 1.7, 1.1, _souffle.bind(9.0))
 
 
-## Le soir : trois longues ombres partent de lui et tournent ; il continue à se battre au milieu
+## Le soir : trois longues ombres partent de lui et tournent ; ancrées au sol (ne se téléportent pas avec lui)
 func _a_ombres(_dt: float, vers: Vector3, _plat: float) -> void:
 	_dir = vers
 	if _passe(0.0):
 		_ad = 1.5
 		corps.art("tourbillon", 1.4 / tempo, "lame")
 		var n := balai(global_position, [15.0, 15.0, 15.0] if heure == 2 else [17.0, 17.0, 17.0, 17.0], (0.95 if heure == 2 else 0.8) * [-1.0, 1.0][_sort.randi() % 2], 7.0, 1.4, 0.75, _ombre)
-		n.suit = true
+		n.suit = false
 
 
 static func _ombre(l: float) -> Node3D:
@@ -1073,6 +1079,8 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------- il se couche
 
 func succomber() -> void:
+	if _absent:
+		reparaitre(global_position)
 	_dissiper()
 	_disque.visible = false
 	_perche_but = 0.0

@@ -53,11 +53,18 @@ const FICHES_BAS := {
 const COUCHE_CAMERA := 1 << 14            # la caméra bute contre le corps des géants au lieu d'y entrer
 const VUE := 62.0                        # distance à laquelle il se réveille
 const LAISSE := 150.0                    # au-delà il renonce, rentre et récupère
+const PARADES_EPUISE := 3                # 3 parades nettes : le boss s'épuise, puis entre brièvement en rage
+const DUREE_EPUISE := 2.4
+const DUREE_RAGE_PARADE := 2.8
+const RAGE_PARADE_MULT := 1.5
 
 var fiche := {}
 var forme := 1                           # il revient plus gros après chaque défaite (Formes)
 var etat := "dort"                       # dort, combat, agonie
 var fureur := false
+var _parades_subies := 0
+var _epuise_t := 0.0
+var _rage_parade_t := 0.0
 var attend := false                     # dans une arène : il dort tant que le héros n'a pas franchi le cercle
 var porte := Callable()                 # dans le monde, seul : près de lui, on peut le défier dans son arène (Arene.seuil) au lieu d'un combat sur place
 var action := ""
@@ -237,7 +244,48 @@ func clignoter() -> void:
 
 
 func _fragilite() -> float:
-	return 1.0
+	return 1.45 if _epuise_t > 0.0 else 1.0
+
+
+func _mult_vitesse_parade() -> float:
+	return RAGE_PARADE_MULT if _rage_parade_t > 0.0 else 1.0
+
+
+func _mult_degats_parade() -> float:
+	return RAGE_PARADE_MULT if _rage_parade_t > 0.0 else 1.0
+
+
+## Une attaque du boss a été parée net : au bout de 3 parades, il s'épuise puis entre brièvement en rage (×1,5 vitesse et dégâts)
+func etre_pare() -> void:
+	if mort or etat != "combat" or _epuise_t > 0.0:
+		return
+	_parades_subies += 1
+	_coup = 0.2
+	if _parades_subies >= PARADES_EPUISE:
+		_parades_subies = 0
+		_epuiser_parade()
+
+
+func _epuiser_parade() -> void:
+	_epuise_t = DUREE_EPUISE
+	_rage_parade_t = 0.0
+	action = ""
+	_lacher_orbes()
+	_attente = 0.4
+	Vfx.onde(get_parent(), milieu(), Color(1.0, 0.85, 0.45), 7.0 * _z, 0.35)
+	Vfx.gerbe(get_parent(), milieu(), "etincelles", 45, 1.8 * _z)
+	Bruits.jouer(self, "metal", milieu(), 0.6, 8.0)
+	if magie and magie.arene:
+		magie.arene.hitstop(0.12)
+		magie.arene.message("%s ÉPUISÉ !" % String(fiche.get("nom", "Boss")).to_upper(), Color(1.0, 0.85, 0.35))
+
+
+func _activer_rage_parade() -> void:
+	_rage_parade_t = DUREE_RAGE_PARADE
+	Vfx.onde(get_parent(), milieu(), Color(1.0, 0.28, 0.14), 10.0 * _z, 0.45)
+	_cri_boss(1.15)
+	if magie and magie.arene:
+		magie.arene.message("%s EN RAGE !" % String(fiche.get("nom", "Boss")).to_upper(), Color(1.0, 0.38, 0.2))
 
 
 func _clignoter() -> void:
@@ -340,6 +388,17 @@ func _physics_process(dt: float) -> void:
 		_dormir()
 		return
 	_cri = maxf(_cri - dt / _l, 0.0)
+	if _rage_parade_t > 0.0:
+		_rage_parade_t = maxf(_rage_parade_t - dt, 0.0)
+	if _epuise_t > 0.0:
+		_epuise_t -= dt
+		_physique(dt, Vector3.ZERO)
+		if pantin:
+			pantin.tic(dt)
+			PosesBoss.animer(self, 0.0)
+		if _epuise_t <= 0.0:
+			_activer_rage_parade()
+		return
 	if _gel > 0.0:
 		_gel -= dt
 		dt *= 0.3                           # le gel ne fait que le ralentir
@@ -373,7 +432,8 @@ func _commencer(a: String, d := 0.0) -> void:
 func _vivre(dt: float, e: Vector3, plat: float) -> void:
 	var vers := Vector3(e.x, 0, e.z).normalized() if plat > 0.05 else Vector3.ZERO
 	var v := Vector3.ZERO
-	var allure := dt / _l * (1.2 if fureur else 1.0)
+	var mv := _mult_vitesse_parade()
+	var allure := dt / _l * (1.2 if fureur else 1.0) * mv
 	if _cri > 0.0:
 		_dir = vers
 	elif action != "":
@@ -381,13 +441,13 @@ func _vivre(dt: float, e: Vector3, plat: float) -> void:
 		v = call("_" + espece, vers, plat)
 		if _at >= _ad:
 			action = ""
-			_attente = randf_range(0.5, 1.1) * (0.6 if fureur else 1.0)
+			_attente = randf_range(0.5, 1.1) * (0.6 if fureur else 1.0) / mv
 	else:
-		_attente -= dt
+		_attente -= dt * mv
 		_dir = vers
-		v = vers * _vitesse * (1.25 if fureur else 1.0) if plat > _rayon() + 7.0 else Vector3.ZERO
+		v = vers * _vitesse * (1.25 if fureur else 1.0) * mv if plat > _rayon() + 7.0 else Vector3.ZERO
 		if espece == "kitsune" and plat < 26.0:
-			v = (vers.cross(Vector3.UP) * (1.0 if fmod(_t, 9.0) < 4.5 else -1.0) + vers * clampf((plat - 17.0) * 0.2, -1.0, 1.0)).normalized() * _vitesse
+			v = (vers.cross(Vector3.UP) * (1.0 if fmod(_t, 9.0) < 4.5 else -1.0) + vers * clampf((plat - 17.0) * 0.2, -1.0, 1.0)).normalized() * _vitesse * mv
 		if _attente <= 0.0:
 			var l: Array = fiche.attaques.keys()
 			if plat > _rayon() + 9.0:
@@ -471,7 +531,7 @@ func _butin() -> void:
 # ---------------------------------------------------------------- briques d'attaque
 
 func _zone(p: Vector3, r: float, delai: float, k: float, fin := Callable(), haut := 1.5) -> void:
-	Danger.zone(get_parent(), p, r * _z, delai * _l / (1.15 if fureur else 1.0), _degats * k, joueur, fin, haut)
+	Danger.zone(get_parent(), p, r * _z, maxf(delai * _l / ((1.15 if fureur else 1.0) * _mult_vitesse_parade()), 0.55), _degats * k * _mult_degats_parade(), joueur, fin, haut)
 
 
 func _piques(p: Vector3, r: float, c: Color, n: int, haut: float, duree := 0.7) -> void:
@@ -488,7 +548,7 @@ func _heurter(k: float, rayon: float, force := 5.0, _centre := Vector3.INF) -> b
 		return false
 	_a_touche = true
 	e.y = 0.0
-	j.subir(_degats * k, e.normalized() * force + Vector3.UP * force * 0.5)
+	j.subir(_degats * k * _mult_degats_parade(), e.normalized() * force + Vector3.UP * force * 0.5)
 	return true
 
 

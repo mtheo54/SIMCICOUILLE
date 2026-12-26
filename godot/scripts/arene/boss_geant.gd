@@ -803,13 +803,16 @@ const DOS := 1 << 12                     # son dos seul : en vol, on marche dess
 
 ## Quand il se tord, son dos remonte un peu sous les pieds : sans cela on s'y enfonce, et l'on ne peut plus avancer
 func _sur_la_peau(p: Vector3, h: Heros) -> Vector3:
-	if not h.is_on_floor():
+	if not h.is_on_floor() and h.velocity.y > 2.5:
 		return p
-	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 2.5, p + Vector3.DOWN * 0.6, DOS)
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 3.5, p + Vector3.DOWN * 1.2, DOS)
 	var x := get_world_3d().direct_space_state.intersect_ray(q)
-	if x.is_empty() or (x.normal as Vector3).y < 0.4:
+	if x.is_empty() or (x.normal as Vector3).y < 0.35:
 		return p
-	var y: float = (x.position as Vector3).y + 0.35 * (1.0 / (x.normal as Vector3).y - 1.0) + 0.02      # une capsule touche une pente par le côté
+	var r_cap := 0.45
+	var y: float = (x.position as Vector3).y + r_cap * (1.0 / (x.normal as Vector3).y - 1.0) + 0.06
+	if not h.is_on_floor() and p.y > y + 0.45:
+		return p
 	return Vector3(p.x, maxf(p.y, y), p.z)
 
 

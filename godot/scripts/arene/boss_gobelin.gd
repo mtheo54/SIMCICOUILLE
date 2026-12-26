@@ -300,40 +300,49 @@ func _physics_process(dt: float) -> void:
 func _roi_gobelin(vers: Vector3, plat: float) -> Vector3:
 	var teinte: Color = fiche.couleur
 	match action:
+		"massue":
+			if forme >= 4 and _passe(0.78):
+				# forme 4+ : deuxième massue rapide, décalée vers le joueur
+				var cible_d := (joueur.global_position - global_position).slide(Vector3.UP).normalized()
+				if cible_d == Vector3.ZERO:
+					cible_d = _dir
+				_zone(global_position + cible_d * minf(plat + 1.5, 4.6 * _g), 3.4, 0.72, 1.35, func(q: Vector3): _choc_sol(q, 3.2))
+			return super(vers, plat)
 		"pillage":
-			# deux bras de spirale (trois en colère) qui s'enroulent en s'éloignant : on se tient entre eux
-			var bras := 3 if fureur else 2
-			if _passe(0.4):
-				_but = _dir.rotated(Vector3.UP, randf_range(-0.6, 0.6))
+			# deux bras de spirale (trois en colère ou dès la forme 4) qui s'enroulent en s'éloignant
+			var bras := 3 if (fureur or forme >= 4) else 2
+			if _passe(0.35):
+				_but = _dir
 				Bruits.jouer(self, "rire", global_position, 0.6, 4.0)
 			for k in 10:
-				if _passe(0.5 + k * 0.13):
+				if _passe(0.45 + k * 0.12):
 					for b in bras:
 						var d := _but.rotated(Vector3.UP, b * TAU / bras + k * 0.4)
 						var q0 := Danger.au_sol(global_position + d * (_rayon() + (1.6 + k * 2.0) * _z))
-						_zone(q0, 1.7, 1.15, 1.0, func(q: Vector3): _choc_sol(q, 1.5))
+						_zone(q0, 1.7, 1.05, 1.05, func(q: Vector3): _choc_sol(q, 1.5))
 						if k % 2 == 0:
 							var p0 := milieu() + Vector3.UP * 0.5 * float(fiche.taille[1])
-							var duree := 1.15 * _l / (1.15 if fureur else 1.0)
+							var duree := 1.05 * _l / (1.15 if fureur else 1.0)
 							Danger.tir(get_parent(), p0, Danger.cloche(p0, q0, duree), 0.0, null, Color(1.0, 0.8, 0.25), {"gravite": 18.0, "taille": 0.6, "vie": duree})
 			return Vector3.ZERO
 		"cavalcade":
-			# la bande charge en rangs : un couloir sur deux, puis les autres, dans l'autre sens
-			for v in 2:
-				if _passe(0.5 + v * 1.7):
+			# la bande charge en rangs : un couloir sur deux, puis les autres (3 vagues en forme 5)
+			var vagues := 3 if forme >= 5 else 2
+			for v in vagues:
+				if _passe(0.45 + v * 1.45):
 					if v == 0:
 						_but = _dir
-					var d := _but if v == 0 else -_but
+					var d := _but if v % 2 == 0 else -_but
 					var w := _but.cross(Vector3.UP)
 					var large := 2.3 * _z
-					var delai := 1.35 * _l / (1.15 if fureur else 1.0)
+					var delai := maxf(1.2 * _l / (1.15 if fureur else 1.0), 0.72)
 					var milieu_ := (joueur.global_position - maison).dot(w) if v == 0 else float(get_meta("couloir", 0.0))
-					set_meta("couloir", milieu_)      # le même peigne aux deux passages : le premier couloir libre est le second pris
+					set_meta("couloir", milieu_)
 					for i in range(-4, 5):
-						if posmod(i, 2) != v:
+						if posmod(i, 2) != v % 2:
 							continue
 						var de := maison + w * (milieu_ + i * large * 2.0) - d * 72.0
-						Danger.bande(get_parent(), de, d, 144.0, large * 0.9, delai, _degats * 1.1, joueur, func(_q: Vector3): _charge(de, d), 1.6)
+						Danger.bande(get_parent(), de, d, 144.0, large * 0.9, delai, _degats * 1.15 * _mult_degats_parade(), joueur, func(_q: Vector3): _charge(de, d), 1.6)
 					Bruits.jouer(self, "rugit", global_position, 1.6, 4.0)
 			return Vector3.ZERO
 		"croix":

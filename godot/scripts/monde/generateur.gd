@@ -443,6 +443,21 @@ func biome_en(x: float, z: float) -> int:
 	return biome[idx(x, z)]
 
 
+## Niveau de la surface d'eau en (x, z) : mer globale, ou lac perché / bassin de cascade
+func niveau_eau(x: float, z: float) -> float:
+	var niv := NIVEAU_EAU
+	for c in cascades:
+		for cle in ["lac", "bassin"]:
+			var eau: Array = c.get(cle, [])
+			if eau.is_empty():
+				continue
+			var ce: Vector3 = eau[0]
+			var r: float = float(eau[1])
+			if Vector2(x - ce.x, z - ce.z).length_squared() <= r * r:
+				niv = maxf(niv, ce.y)
+	return niv
+
+
 func pente(x: float, z: float) -> float:
 	var dx := hauteur(x + 2.0, z) - hauteur(x - 2.0, z)
 	var dz := hauteur(x, z + 2.0) - hauteur(x, z - 2.0)
@@ -491,6 +506,56 @@ func _tracer_ville() -> void:
 	_peindre_segment(place, Vector2(0, -30), 3.0, 2)
 
 
+func _sur_plateau(p: Vector2, marge := 0.0) -> bool:
+	for pl in plateaux:
+		var v := p - (pl[0] as Vector2)
+		if v.length() < rayon_plateau(pl, v.angle()) + marge:
+			return true
+	return false
+
+
+func _cout_route(pos: Vector2, hp: float, ang: float, dir_base: float, ligne: Array) -> float:
+	var dir := Vector2(cos(ang), sin(ang))
+	var q1 := pos + dir * 10.0
+	var q2 := pos + dir * 24.0
+	var q3 := pos + dir * 42.0
+	var h1 := hauteur(q1.x, q1.y)
+	var h2 := hauteur(q2.x, q2.y)
+	var h3 := hauteur(q3.x, q3.y)
+	var p1 := pente(q1.x, q1.y)
+	var p2 := pente(q2.x, q2.y)
+	var c := absf(h1 - hp) * 3.5 + absf(h2 - hp) * 1.5 + absf(h3 - hp) * 0.6
+	c += p1 * 18.0 + p2 * 10.0
+	if p1 > 0.42:
+		c += 120.0 + (p1 - 0.42) * 200.0
+	if p2 > 0.5:
+		c += 80.0
+	if biome_en(q1.x, q1.y) == B.MONTAGNE:
+		c += 90.0
+	if biome_en(q2.x, q2.y) == B.MONTAGNE:
+		c += 55.0
+	if biome_en(q3.x, q3.y) == B.MONTAGNE:
+		c += 30.0
+	if h1 > 26.0:
+		c += (h1 - 26.0) * 4.5
+	if _sur_plateau(q1, 14.0):
+		c += 160.0
+	elif _sur_plateau(q2, 16.0):
+		c += 90.0
+	if h1 < NIVEAU_EAU + 1.0:
+		c += 140.0
+	if h2 < NIVEAU_EAU + 1.0:
+		c += 70.0
+	if q1.length() < R_PLATEAU - 5.0:
+		c += 120.0
+	for k in range(maxi(ligne.size() - 3, 0)):
+		if q1.distance_squared_to(ligne[k]) < 24.0 * 24.0:
+			c += 100.0
+			break
+	c += absf(angle_difference(ang, dir_base)) * 1.8
+	return c
+
+
 func _tracer_routes(rng: RandomNumberGenerator) -> void:
 	routes.clear()
 	for p in portes:
@@ -498,26 +563,31 @@ func _tracer_routes(rng: RandomNumberGenerator) -> void:
 		var dirn: Vector2 = (p[0] as Vector2).normalized()
 		var ligne: Array = [pos]
 		var ang := dirn.angle()
+		var dir_base := ang
 		for s in 70:
-			ang += rng.randf_range(-0.18, 0.18) + _onde.get_noise_2d(pos.x, pos.y) * 0.12
-			# la route évite l'eau et les pentes raides : elle tourne vers le plus praticable
+			ang += rng.randf_range(-0.14, 0.14) + _onde.get_noise_2d(pos.x, pos.y) * 0.1
+			# la route anticipe l'eau, les montagnes, les falaises et les pentes raides
+			var hp := hauteur(pos.x, pos.y)
 			var meilleur := ang
 			var cout_min := INF
-			for essai in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+			for essai in [-1.0, -0.7, -0.45, -0.22, 0.0, 0.22, 0.45, 0.7, 1.0]:
 				var a2: float = ang + essai
-				var q := pos + Vector2(cos(a2), sin(a2)) * 10.0
-				var hq := hauteur(q.x, q.y)
-				var c := absf(hq - hauteur(pos.x, pos.y)) * 2.0 + absf(essai) * 3.0 + (50.0 if hq < NIVEAU_EAU + 0.5 else 0.0)
+				var c := _cout_route(pos, hp, a2, dir_base, ligne) + absf(essai) * 4.0
 				if c < cout_min:
 					cout_min = c
 					meilleur = a2
 			ang = meilleur
 			var suiv := pos + Vector2(cos(ang), sin(ang)) * 10.0
-			if absf(suiv.x) > TAILLE * 0.5 - 160.0 or absf(suiv.y) > TAILLE * 0.5 - 160.0:
+			if absf(suiv.x) > TAILLE * 0.5 - 170.0 or absf(suiv.y) > TAILLE * 0.5 - 170.0:
 				break
-			if hauteur(suiv.x, suiv.y) < NIVEAU_EAU + 0.3:
+			var hs := hauteur(suiv.x, suiv.y)
+			if hs < NIVEAU_EAU + 0.6 or suiv.length() < R_VILLE + 6.0:
 				break
-			_peindre_segment(pos, suiv, 2.6, 1, 0.5)
+			if absf(hs - hp) > 4.2 or pente(suiv.x, suiv.y) > 0.48 or _sur_plateau(suiv, 8.0):
+				break
+			if biome_en(suiv.x, suiv.y) == B.MONTAGNE and hs > 26.0:
+				break
+			_peindre_segment(pos, suiv, 2.6, 1, 0.55)
 			ligne.append(suiv)
 			pos = suiv
 		routes.append(ligne)

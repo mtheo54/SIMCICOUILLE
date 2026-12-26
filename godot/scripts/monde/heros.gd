@@ -138,6 +138,8 @@ var recharge_dash := DASH_RECHARGE
 var mult_saut := 1.0
 var pesanteur := 1.0                    # moins de 1 sur la face cachée de la Lune
 var mult_ecrasement := 1.0
+var loup_garou_t := 0.0                  # transformation Loup-garou (FURRY) : 20 s, plus gros, ×2 dégâts, sauts géants, lames d'air
+var _loup_visuels: Array[Node3D] = []
 var nage := false
 var human: Node3D:                         # attendu par la magie : ce qui porte la direction du regard
 	get:
@@ -183,7 +185,7 @@ func preparer(g: GenMonde, camera: Camera3D) -> void:
 	floor_snap_length = 0.4
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.35
+	cap.radius = 0.42
 	cap.height = 1.7
 	cs.shape = cap
 	cs.position.y = 0.85
@@ -553,7 +555,11 @@ func _vivre(dt: float) -> void:
 	force_dash = false
 	force_c = false
 	dash_charges = minf(float(charges_max), dash_charges + dt / recharge_dash)
-	var marche := MARCHE * mult_vitesse * (combat.facteur_vitesse() if combat else 1.0)
+	if loup_garou_t > 0.0:
+		loup_garou_t -= dt
+		if loup_garou_t <= 0.0:
+			_fin_loup_garou()
+	var marche := MARCHE * mult_vitesse * (combat.facteur_vitesse() if combat else 1.0) * (1.22 if loup_garou_t > 0.0 else 1.0)
 	_regard_t = maxf(_regard_t - dt, 0.0)
 	if vol:
 		_voler(dt, souhait)
@@ -708,7 +714,7 @@ func _vivre(dt: float) -> void:
 			if _t - _ecrase_t < 0.25:
 				rebond = minf(20.0, _ecrase_h * REBOND + 6.0)
 				Vfx.onde(get_parent(), global_position + grav.y * 0.2, Color(1.0, 0.45, 0.25), 4.0, 0.4, grav.y)
-			velocity.y = SAUT + rebond
+			velocity.y = SAUT * (1.42 if loup_garou_t > 0.0 else 1.0) + rebond
 			_decoller()
 			glisse = false
 			_anim_en("saut")
@@ -743,7 +749,7 @@ func _vivre(dt: float) -> void:
 	if au_sol and not avant_sol:
 		_atterrir(chute)
 	if au_sol:
-		_sauts_air = 1
+		_sauts_air = 2 if loup_garou_t > 0.0 else 1
 		_sauts_mur = 0
 		_dash_air = 1
 		carburant = minf(CARBURANT * mult_saut, carburant + dt * 2.0)
@@ -835,36 +841,102 @@ func avant_monde() -> Vector3:
 	return grav * _avant()
 
 
-const PALIER := 0.45                     # une marche plus basse se monte en marchant, sans sauter
+const PALIER := 0.62                     # façon Minecraft : sous 0,62 m on monte automatiquement, au-dessus c'est un mur
 
 
-## Une petite marche devant lui (seuil d'ascenseur, trottoir, perron) : il monte dessus au lieu de buter
+## Une petite marche devant lui (seuil d'ascenseur, trottoir, plaque, escalier) : il monte dessus au lieu de buter
 func _franchir(haut: float) -> void:
 	var v := grav * Vector3(velocity.x, 0, velocity.z)
-	if v.length() < 0.6 or velocity.y > 2.0:
+	if v.length() < 0.45 or velocity.y > 2.5:
 		return
 	var pas := v * get_physics_process_delta_time()
-	if pas.length() < 0.06:
-		pas = pas.normalized() * 0.06
+	if pas.length() < 0.08:
+		pas = pas.normalized() * 0.08
 	var col := KinematicCollision3D.new()
 	var t := global_transform
-	if not test_move(t, pas, col) or col.get_normal().dot(grav.y) > 0.6 or col.get_collider() is CharacterBody3D:
+	if not test_move(t, pas, col) or col.get_normal().dot(grav.y) > 0.65 or col.get_collider() is CharacterBody3D:
 		return                              # rien devant, ou une simple pente, ou quelqu'un
 	var mur := col.get_normal().slide(grav.y).normalized()
-	if mur.dot(-pas.normalized()) < 0.35:
+	if mur.dot(-pas.normalized()) < 0.15:
 		return                              # il longe un mur
 	if test_move(t, grav.y * haut):
 		return
 	var dessus := t.translated(grav.y * haut)
-	var plus := pas.normalized() * maxf(pas.length(), 0.18)
+	var plus := pas.normalized() * maxf(pas.length(), 0.22)
 	if test_move(dessus, plus):
-		return                              # trop haut : c'est un mur
+		return                              # trop haut : c'est un mur (façon Minecraft)
 	var bas := KinematicCollision3D.new()
-	if not test_move(dessus.translated(plus), -grav.y * (haut + 0.05), bas) or bas.get_normal().dot(grav.y) < 0.7 or bas.get_collider() is CharacterBody3D:
+	if not test_move(dessus.translated(plus), -grav.y * (haut + 0.08), bas) or bas.get_normal().dot(grav.y) < 0.55 or bas.get_collider() is CharacterBody3D:
 		return
 	var monte := haut - bas.get_travel().length()
-	if monte > 0.02:
-		global_position += grav.y * (monte + 0.01) + pas.normalized() * 0.04
+	if monte > 0.02 and monte <= haut:
+		global_position += grav.y * (monte + 0.02) + pas.normalized() * 0.06
+
+
+## Transformation en énorme Loup-garou (FURRY) : plus gros, sauts géants, ×2 dégâts et lames d'air pendant 20 s
+func activer_loup_garou(duree := 20.0) -> void:
+	loup_garou_t = duree
+	_sauts_air = 2
+	modele.scale = Vector3.ONE * 1.48
+	_nettoyer_loup_visuels()
+	if squelette:
+		var fourrure := StandardMaterial3D.new()
+		fourrure.albedo_color = Color(0.14, 0.11, 0.18)
+		fourrure.roughness = 0.85
+		var oeil := Vfx.mat_lumiere(Color(1.0, 0.22, 0.42), 1.0)
+		var griffe_mat := Vfx.mat_lumiere(Color(1.0, 0.45, 0.65), 0.95)
+		if _idx.has("tete"):
+			var ba := BoneAttachment3D.new()
+			squelette.add_child(ba)
+			ba.bone_name = "tete"
+			var t := Node3D.new()
+			ba.add_child(t)
+			# museau de loup + oreilles pointues + yeux luisants
+			for spec in [[BoxMesh.new(), Vector3(0.24, 0.18, 0.34), Vector3(0, 0.04, 0.22), Vector3.ZERO, fourrure],
+				[PrismMesh.new(), Vector3(0.14, 0.32, 0.12), Vector3(-0.15, 0.28, 0.0), Vector3(0, 0, 0.22), fourrure],
+				[PrismMesh.new(), Vector3(0.14, 0.32, 0.12), Vector3(0.15, 0.28, 0.0), Vector3(0, 0, -0.22), fourrure],
+				[SphereMesh.new(), Vector3(0.05, 0.04, 0.05), Vector3(-0.08, 0.11, 0.18), Vector3.ZERO, oeil],
+				[SphereMesh.new(), Vector3(0.05, 0.04, 0.05), Vector3(0.08, 0.11, 0.18), Vector3.ZERO, oeil]]:
+				var mi := MeshInstance3D.new()
+				mi.mesh = spec[0]
+				mi.scale = spec[1]
+				mi.position = spec[2]
+				mi.rotation = spec[3]
+				mi.material_override = spec[4]
+				t.add_child(mi)
+			_loup_visuels.append(ba)
+		for os in ["main_d", "main_g"]:
+			if _idx.has(os):
+				var ba := BoneAttachment3D.new()
+				squelette.add_child(ba)
+				ba.bone_name = os
+				for k in [-1, 0, 1]:
+					var mi := MeshInstance3D.new()
+					var pr := PrismMesh.new()
+					pr.size = Vector3(0.04, 0.42, 0.04)
+					mi.mesh = pr
+					mi.position = Vector3(k * 0.06, -0.24, 0.12)
+					mi.rotation = Vector3(0.6, 0, 0)
+					mi.material_override = griffe_mat
+					ba.add_child(mi)
+				_loup_visuels.append(ba)
+	Bruits.jouer(self, "hurle", global_position, 0.72, 6.0)
+	Vfx.onde(get_parent(), global_position + Vector3.UP * 0.4, Color(1.0, 0.3, 0.55), 7.5, 0.5)
+	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 1.1, "magie", 45, 1.5, Color(1.0, 0.35, 0.6))
+
+
+func _nettoyer_loup_visuels() -> void:
+	for n in _loup_visuels:
+		if is_instance_valid(n):
+			n.queue_free()
+	_loup_visuels.clear()
+
+
+func _fin_loup_garou() -> void:
+	loup_garou_t = 0.0
+	modele.scale = Vector3.ONE
+	_nettoyer_loup_visuels()
+	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 1.0, "fumee", 24, 1.0)
 
 
 ## move_and_slide, la vitesse étant exprimée dans le repère de la pesanteur
@@ -1413,23 +1485,38 @@ func reapparaitre() -> void:
 		global_position = camp if camp != Vector3.INF else Vector3(0, gen.hauteur(0, 32) + 1.0, 32)
 
 
-## L'eau porte : on nage à la surface (avant, on marchait au fond des lacs)
+## L'eau porte (mer, lacs perchés et bassins de cascades) : nage fluide en surface et saut propre hors de l'eau
 func _nager(dt: float) -> void:
-	var fond := GenMonde.NIVEAU_EAU - 0.75
+	if gen == null or dessous:
+		nage = false
+		return
+	var surface := gen.niveau_eau(position.x, position.z)
+	var h_sol := gen.hauteur(position.x, position.z)
+	var profond := h_sol < surface - 0.72
+	var fond := surface - 0.78
 	var avant := nage
-	nage = gen != null and not dessous and position.y < fond + 0.15 and gen.hauteur(position.x, position.z) < fond
+	if velocity.y > 3.5:
+		nage = false
+		return
+	if avant:
+		nage = profond and position.y < surface - 0.45
+	else:
+		nage = profond and position.y < fond + 0.18
 	if not nage:
 		return
 	if not avant:
-		if velocity.y < -6.0:
+		if velocity.y < -4.0:
 			_bruit("eau")
-			Vfx.gerbe(get_parent(), Vector3(position.x, GenMonde.NIVEAU_EAU, position.z), "glace", 30, 1.2, Color(0.75, 0.9, 1.0))
+			Vfx.gerbe(get_parent(), Vector3(position.x, surface, position.z), "glace", 30, 1.2, Color(0.75, 0.9, 1.0))
+		else:
+			_bruit("eau", 1.15, -4.0)
+			Vfx.gerbe(get_parent(), Vector3(position.x, surface, position.z), "glace", 10, 0.6, Color(0.75, 0.9, 1.0))
 		_couper_reacteur()
 		pique = false
-	velocity.y = lerpf(velocity.y, clampf((fond + sin(_t * 2.0) * 0.06 - position.y) * 6.0, -4.0, 7.0), 1.0 - exp(-dt * 9.0))
+	velocity.y = lerpf(velocity.y, clampf((fond + sin(_t * 2.0) * 0.06 - position.y) * 6.5, -4.0, 7.5), 1.0 - exp(-dt * 9.0))
 	au_sol = false
-	_coyote = 0.1                      # on peut sauter hors de l'eau
-	_sauts_air = 1
+	_coyote = 0.15                     # on peut sauter franchement hors de l'eau
+	_sauts_air = 2 if loup_garou_t > 0.0 else 1
 
 
 func impact(force: float) -> void:

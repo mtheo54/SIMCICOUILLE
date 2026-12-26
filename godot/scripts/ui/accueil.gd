@@ -5,12 +5,13 @@ extends Node3D
 ## Souris, clavier (flèches, Entrée, Échap) ou manette.
 
 const HEROS := [
-	{"classe": "aventurier", "nom": "AVENTURIER", "role": "Épée au poing, à l'aise partout", "saut": "Vrille", "texte": "Un second élan rapide, dans n'importe quelle direction."},
-	{"classe": "magicien", "nom": "MAGICIEN", "role": "Bâton, chapeau et mauvais caractère", "saut": "Frappe magique", "texte": "Un sort frappe le sol là où tu vises et te propulse en l'air."},
-	{"classe": "athlete", "nom": "ATHLÈTE", "role": "Le plus haut, le plus loin", "saut": "Salto arrière", "texte": "Un salto groupé qui monte plus haut que les autres."},
-	{"classe": "scientifique", "nom": "SCIENTIFIQUE", "role": "La gravité est une suggestion", "saut": "Réacteur dorsal", "texte": "Tiens Espace pour voler, les mitrailleuses arrosent le sol."},
-	{"classe": "samourai", "nom": "SAMOURAÏ", "role": "Un sabre, et le vent se coupe en deux", "saut": "Vrille", "texte": "Chacun de ses coups lance une lame d'air."},
-	{"classe": "furry", "nom": "FURRY", "role": "Six griffes et neuf vies", "saut": "Bond félin", "texte": "Choisis une direction en plein vol pour bondir. Après un dash, frappe dans les 2 s pour infliger 50 % de dégâts en plus."},
+	{"classe": "aventurier", "nom": "AVENTURIER", "role": "Épée au poing, polyvalent (choisis ton métier)", "saut": "Vrille", "texte": "Un second élan rapide, dans n'importe quelle direction."},
+	{"classe": "magicien", "nom": "MAGICIEN", "role": "Maître des sorts forgés et de la mana", "saut": "Frappe magique", "texte": "Un sort frappe le sol là où tu vises et te propulse en l'air."},
+	{"classe": "athlete", "nom": "ATHLÈTE", "role": "Le plus rapide, le plus haut", "saut": "Salto arrière", "texte": "Un salto groupé qui monte plus haut que les autres."},
+	{"classe": "scientifique", "nom": "SCIENTIFIQUE", "role": "Armes légendaires et réacteur dorsal", "saut": "Réacteur dorsal", "texte": "Tiens Espace pour voler, les mitrailleuses arrosent le sol."},
+	{"classe": "samourai", "nom": "SAMOURAÏ", "role": "Katana tranchant et parades mortelles", "saut": "Vrille", "texte": "Chacun de ses coups lance une lame d'air."},
+	{"classe": "hors_la_loi", "nom": "HORS-LA-LOI", "role": "Revolvers jumeaux, critiques et chasse d'ombre", "saut": "Vrille", "texte": "25 % de critiques (×2) et coup de maître Dernière chasse."},
+	{"classe": "furry", "nom": "FURRY", "role": "Six griffes, bond félin et forme Loup-garou", "saut": "Bond félin", "texte": "Bondis dans la direction voulue en plein vol. Coup de maître : Loup-garou (20 s, ×2 dégâts, lames d'air)."},
 ]
 const TITRE := """shader_type canvas_item;
 void fragment() {
@@ -39,6 +40,7 @@ var _role: Label
 var _saut: Label
 var _saut_texte: Label
 var _points: Control
+var _points_titre: Label
 var _voile: ColorRect
 var _ligne_un: LigneReglage
 var _ligne_deux: LigneReglage
@@ -46,7 +48,7 @@ var _duo_texte: Label
 var _un := "combattant"
 var _deux := "magicien"
 ## classes que porte l'aventurier (les autres héros ont la leur)
-const METIERS := ["combattant", "policier", "survivaliste", "medecin", "ingenieur", "batisseur", "pilote", "artiste", "hors_la_loi", "entrepreneur"]
+const METIERS := ["combattant", "policier", "survivaliste", "medecin", "ingenieur", "batisseur", "pilote", "artiste", "entrepreneur"]
 var _graine: LineEdit
 var _noir: ColorRect
 var _charge: Label
@@ -222,7 +224,7 @@ func _decor() -> void:
 		h.actif = false
 		h.changer_classe(HEROS[i].classe)
 		h.position = _place(i) + Vector3.UP * 0.1
-		h._cap = [0.25, 0.1, -0.05, -0.14, -0.22, -0.35][i]
+		h._cap = [0.3, 0.18, 0.06, -0.04, -0.14, -0.24, -0.36][i]
 		h._t = i * 1.7
 		_heros.append(h)
 	_cam = Camera3D.new()
@@ -234,7 +236,7 @@ func _decor() -> void:
 
 
 func _place(i: int) -> Vector3:
-	return Vector3(-2.35 + 1.14 * i, 0.0, [0.8, 0.2, -0.1, -0.1, 0.2, 0.85][i])
+	return Vector3(-2.85 + 0.95 * i, 0.0, [0.9, 0.35, 0.0, -0.1, 0.0, 0.35, 0.9][i])
 
 
 func _regler() -> void:
@@ -271,66 +273,79 @@ func _interface() -> void:
 	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_voile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_child(_voile)
-	# --- principal
+	# --- principal (groupé en 3 sections claires)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	v.position = Vector2(110, 90)
+	v.add_theme_constant_override("separation", 3)
+	v.position = Vector2(110, 68)
 	r.add_child(v)
-	var t := ThemeOnirique.texte("ONIRIQUE", 168, Color.WHITE, true)
+	var t := ThemeOnirique.texte("ONIRIQUE", 156, Color.WHITE, true)
 	t.remove_theme_color_override("font_shadow_color")
 	var m := ShaderMaterial.new()
 	m.shader = Shader.new()
 	m.shader.code = TITRE
 	t.material = m
 	v.add_child(t)
-	v.add_child(ThemeOnirique.texte("Le monde du dessus t'attend", 30, ThemeOnirique.DOUX))
-	v.add_child(_espace(26 if Intro.a_voir() else 14))
+	v.add_child(ThemeOnirique.texte("Monde ouvert · Double classe · Boss & Arènes", 24, ThemeOnirique.DOUX))
+	v.add_child(_espace(14))
+	v.add_child(ThemeOnirique.texte("AVENTURE", 16, Color(ThemeOnirique.OR, 0.8), true))
 	var d := Partie.lire()
-	var taille := 37 if d.is_empty() else (28 if FileAccess.file_exists(Partie.FICHIER_RAPIDE) else 30)      # avec une partie, le menu a deux lignes de plus
+	var taille := 34 if d.is_empty() else 28
 	if not d.is_empty():
-		var item := ItemMenu.new("CONTINUER", _continuer, 58)
+		var item := ItemMenu.new("CONTINUER", _continuer, 52)
 		v.add_child(item)
 		var pg := Progres.calculer(d)
-		var fiche := ThemeOnirique.texte("NIVEAU %d   ·   %d %%" % [_niveau(d), pg.pour_cent], 30, ThemeOnirique.OR, true)
+		var fiche := ThemeOnirique.texte("NIVEAU %d   ·   %d %%" % [_niveau(d), pg.pour_cent], 26, ThemeOnirique.OR, true)
 		item.add_child(fiche)
 		fiche.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-		fiche.position = Vector2(330, 22)
+		fiche.position = Vector2(300, 18)
 		v.add_child(ItemMenu.new("NOUVELLE PARTIE", _aller.bind("heros"), taille))
 		v.add_child(ItemMenu.new("PROGRESSION", _progression.bind(d), taille))
 	else:
-		v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 58))
+		v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 54))
 	if FileAccess.file_exists(Partie.FICHIER_RAPIDE):
 		v.add_child(ItemMenu.new("REPRENDRE LE MODE RAPIDE", _reprendre_rapide, taille))
+	v.add_child(_espace(8))
+	v.add_child(ThemeOnirique.texte("MODES & ENTRAÎNEMENT", 16, Color(ThemeOnirique.OR, 0.8), true))
 	v.add_child(ItemMenu.new("JOUER EN LIGNE", _en_ligne, taille))
 	v.add_child(ItemMenu.new("GALERIE DES BOSS", _galerie, taille))
+	v.add_child(ItemMenu.new("MODE DÉVELOPPEUR", _developper, taille))
+	v.add_child(_espace(8))
+	v.add_child(ThemeOnirique.texte("JEU", 16, Color(ThemeOnirique.OR, 0.8), true))
 	v.add_child(ItemMenu.new("PARAMÈTRES", _aller.bind("options"), taille))
 	if not Intro.a_voir():
 		v.add_child(ItemMenu.new("REVOIR L'INTRODUCTION", _revoir, taille))
-	v.add_child(ItemMenu.new("MODE DÉVELOPPEUR", _developper, taille))
-	v.add_child(ItemMenu.new("ARÈNE DE COMBAT", _partir.bind("res://scenes/arene.tscn"), taille))
-	v.add_child(ItemMenu.new("ANCIENNE VILLE", _partir.bind("res://scenes/main.tscn"), taille))
+	var annexes := HBoxContainer.new()
+	annexes.add_theme_constant_override("separation", 24)
+	annexes.add_child(ItemMenu.new("ARÈNE DE COMBAT", _partir.bind("res://scenes/arene.tscn"), 20))
+	annexes.add_child(ItemMenu.new("ANCIENNE VILLE", _partir.bind("res://scenes/main.tscn"), 20))
+	v.add_child(annexes)
 	v.add_child(ItemMenu.new("QUITTER", func(): get_tree().quit(), taille))
+	var aide := ThemeOnirique.texte("↑↓ Naviguer   ·   Entrée / A : Valider   ·   Échap / B : Retour", 17, Color(1, 1, 1, 0.52))
+	aide.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	aide.position = Vector2(110, -40)
+	r.add_child(aide)
 	_ecrans["principal"] = v
-	# --- choix du héros
+	# --- choix du héros (3 étapes claires)
 	var h := VBoxContainer.new()
 	h.add_theme_constant_override("separation", 2)
-	h.position = Vector2(110, 60)
+	h.position = Vector2(110, 48)
 	r.add_child(h)
-	h.add_child(ThemeOnirique.texte("Choisis ton héros", 28, ThemeOnirique.DOUX))
-	_nom = ThemeOnirique.texte("", 112, ThemeOnirique.TEXTE, true)
+	h.add_child(ThemeOnirique.texte("1 · TON HÉROS   (change en bas à droite avec ← / → ou clic)", 19, Color(ThemeOnirique.OR, 0.9), true))
+	_nom = ThemeOnirique.texte("", 96, ThemeOnirique.TEXTE, true)
 	h.add_child(_nom)
-	_role = ThemeOnirique.texte("", 30, ThemeOnirique.OR)
+	_role = ThemeOnirique.texte("", 26, ThemeOnirique.OR)
 	h.add_child(_role)
-	h.add_child(_espace(26))
-	_saut = ThemeOnirique.texte("", 32, ThemeOnirique.TEXTE, true)
+	h.add_child(_espace(12))
+	_saut = ThemeOnirique.texte("", 26, ThemeOnirique.TEXTE, true)
 	h.add_child(_saut)
-	_saut_texte = ThemeOnirique.texte("", 25, ThemeOnirique.DOUX)
-	_saut_texte.custom_minimum_size = Vector2(620, 0)
+	_saut_texte = ThemeOnirique.texte("", 22, ThemeOnirique.DOUX)
+	_saut_texte.custom_minimum_size = Vector2(640, 0)
 	_saut_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	h.add_child(_saut_texte)
-	h.add_child(_espace(12))
+	h.add_child(_espace(14))
+	h.add_child(ThemeOnirique.texte("2 · TON DUO   (2 classes = 1 synergie + 2 talents · modifiable avec C en jeu)", 19, Color(ThemeOnirique.OR, 0.9), true))
 	# double classe : le métier du héros (l'aventurier a le choix), puis une seconde classe
-	_ligne_un = LigneReglage.liste("Classe", METIERS.map(Specialites.nom), METIERS.find("combattant"), func(i):
+	_ligne_un = LigneReglage.liste("Métier", METIERS.map(Specialites.nom), METIERS.find("combattant"), func(i):
 		_un = METIERS[int(i)]
 		_heros[0].changer_classe(_un)
 		Partie.classe = _un
@@ -340,11 +355,13 @@ func _interface() -> void:
 		_deux = Maitres.ordre()[int(i)]
 		_maj_duo())
 	h.add_child(_ligne_deux)
-	_duo_texte = ThemeOnirique.texte("", 22, ThemeOnirique.DOUX)
-	_duo_texte.custom_minimum_size = Vector2(720, 88)
+	_duo_texte = ThemeOnirique.texte("", 20, ThemeOnirique.DOUX)
+	_duo_texte.custom_minimum_size = Vector2(720, 86)
 	_duo_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	h.add_child(_duo_texte)
-	_ligne_mode = LigneReglage.liste("Monde", ["Normal : l'aventure", "Rapide : 12 boss, 15 minutes"], 0, func(i): _rapide = int(i) == 1)
+	h.add_child(_espace(6))
+	h.add_child(ThemeOnirique.texte("3 · MONDE & DÉPART", 19, Color(ThemeOnirique.OR, 0.9), true))
+	_ligne_mode = LigneReglage.liste("Mode", ["Normal : aventure complète", "Rapide : 12 boss, 15 minutes"], 0, func(i): _rapide = int(i) == 1)
 	var ligne := HBoxContainer.new()
 	ligne.add_theme_constant_override("separation", 16)
 	ligne.add_child(_ligne_mode)
@@ -373,20 +390,24 @@ func _interface() -> void:
 	h.add_child(_entrer)
 	h.add_child(ItemMenu.new("RETOUR", _aller.bind("principal"), 38))
 	_ecrans["heros"] = h
-	# Les noms doivent tenir, y compris le décalage quand le bouton a le focus.
+	# Barre de sélection des héros (clairement étiquetée, tient dans 1280×720 comme 1920×1080)
 	_points = Control.new()
 	_points.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	var largeur := 0.0
 	for i in HEROS.size():
-		var im := ItemMenu.new(HEROS[i].nom, _choisir.bind(i), 24)
-		var w := ThemeOnirique.gras().get_string_size(HEROS[i].nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 48.0
-		im.custom_minimum_size = Vector2(w, 40)
+		var im := ItemMenu.new(HEROS[i].nom, _choisir.bind(i), 20)
+		var w := ThemeOnirique.gras().get_string_size(HEROS[i].nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 34.0
+		im.custom_minimum_size = Vector2(w, 38)
 		im.position = Vector2(largeur, 0)
 		largeur += w
 		im.focus_entered.connect(_choisir.bind(i))
 		_points.add_child(im)
-	_points.position = Vector2(-largeur - 44, -112)
+	_points.position = Vector2(-largeur - 36, -98)
 	r.add_child(_points)
+	_points_titre = ThemeOnirique.texte("◀  CHOISIS TON HÉROS  ▶", 17, Color(ThemeOnirique.OR, 0.9), true)
+	_points_titre.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_points_titre.position = Vector2(-largeur - 36, -126)
+	r.add_child(_points_titre)
 	# --- options
 	var o := EcranReglages.new()
 	r.add_child(o)
@@ -423,6 +444,7 @@ func _aller(nom: String) -> void:
 		var e: Control = _ecrans[n]
 		e.visible = n == nom
 	_points.visible = nom == "heros"
+	_points_titre.visible = nom == "heros"
 	_voile.visible = nom in ["options", "ligne"]
 	if nom == "principal":
 		_puis_ligne = false
@@ -441,7 +463,10 @@ func _aller(nom: String) -> void:
 		"principal":
 			_oeil = OEIL
 			_vise = VISE
-			(e.get_child(3) as Control).grab_focus()
+			for ch in e.get_children():
+				if ch is ItemMenu:
+					(ch as Control).grab_focus()
+					break
 		"heros":
 			_choix = -1
 			(_points.get_child(HEROS.map(func(x): return x.classe).find(Partie.classe if HEROS.any(func(x): return x.classe == Partie.classe) else "aventurier")) as Control).grab_focus()
@@ -467,7 +492,10 @@ func _choisir(i: int) -> void:
 	Partie.classe = d.classe if d.classe != "aventurier" else Partie.tenue(_un)
 	_nom.text = d.nom
 	_role.text = d.role
-	_saut.text = "Double saut : " + d.saut
+	var id_base := _un if d.classe == "aventurier" else String(d.classe)
+	var arme_nom := String(Armes.FAMILLES[id_base].noms[0]) if Armes.FAMILLES.has(id_base) else ""
+	var maitre_nom := String(Maitres.LISTE[Maitres.de(id_base)][0])
+	_saut.text = "Arme : %s  ·  Double saut : %s  ·  Coup de maître : %s" % [arme_nom, d.saut, maitre_nom]
 	_saut_texte.text = d.texte
 	_maj_duo()
 	var p := _place(i)

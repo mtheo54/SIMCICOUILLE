@@ -63,14 +63,20 @@ func _recul() -> float:
 
 
 func _construire() -> void:
-	_ambiance(Color(0.2, 0.36, 0.68), Color(0.7, 0.76, 1.0), 0.5, 0.0008)
-	env.glow_intensity = 0.3
-	_marbre = _mat(Color(0.62, 0.61, 0.66))
-	_dalle = _mat(Color(0.3, 0.31, 0.42))
-	_marbre.roughness = 0.5
-	_dore = _mat(Color(0.95, 0.68, 0.22), 0.35)
-	_bleu = _mat(Color(0.45, 0.6, 0.95), 0.9)
+	_ambiance(Color(0.32, 0.56, 0.92), Color(0.96, 0.9, 0.8), 0.65, 0.0006)
+	env.glow_intensity = 0.42
+	_marbre = _mat(Color(0.84, 0.83, 0.86))
+	_dalle = _mat(Color(0.34, 0.35, 0.46))
+	_marbre.roughness = 0.42
+	_dore = _mat(Color(1.0, 0.78, 0.32), 0.5)
+	_bleu = _mat(Color(0.48, 0.72, 1.0), 1.0)
 	_rond(PARVIS, Vector3.ZERO, self)
+	# arches dorées célestes encadrant le parvis (ambiance Paradis)
+	for side: float in [-1.0, 1.0]:
+		for k in 3:
+			var z := 8.0 - k * 10.0
+			_bloc(Vector3(1.1, 8.5, 1.1), Vector3(side * 16.5, 4.25, z), _marbre)
+			_maille(Reveil._boite(1.6, 0.4, 1.6), _dore, Vector3(side * 16.5, 8.65, z))
 	var ciel := MeshInstance3D.new()          # un cadran immense, au loin : midi, toujours midi
 	ciel.mesh = Reveil._tore(120.0, 126.0)
 	ciel.material_override = _dore
@@ -264,7 +270,12 @@ func _bouger(dt: float, h: Vector3) -> void:
 		var n: AnimatableBody3D = m.n
 		match String(m.genre):
 			"glisse":
-				n.position = (m.p as Vector3) + (m.axe as Vector3) * sin(_t * 0.9 * al + float(m.h)) * 3.2
+				var neuf := (m.p as Vector3) + (m.axe as Vector3) * sin(_t * 0.9 * al + float(m.h)) * 3.2
+				var delta := neuf - n.position
+				n.position = neuf
+				if _sur(m, h):
+					heros.global_position += delta
+					heros.pivot_cam.global_position += delta
 			"fond":                          # elle tremble, tombe, puis revient
 				if m.etat == 0.0 and _sur(m, h):
 					m.etat = 0.001
@@ -331,8 +342,15 @@ func _gagne() -> void:
 	monde.envers.agrandir()
 	c.gagner_xp(float(f.xp) * float(Difficulte.d().xp))
 	c.pv = c.pv_max
+	c.mana = c.mana_max
 	if rang == 1:
 		Reliques.gagner(c, "laurier", int(Qualite.o.difficulte))
+	elif rang == 5:
+		monde.interface.message("PALIER OLYMPIA (5e) : +1 500 XP bonus !", OR)
+		c.gagner_xp(1500.0)
+	elif rang == 3:
+		monde.interface.message("PALIER OLYMPIA (3e) : +3 000 XP bonus !", OR)
+		c.gagner_xp(3000.0)
 	c.sauver()
 	Bruits.jouer(heros, "victoire", heros.global_position, 1.0, 2.0)
 	Note.montrer(monde, "olympe_%d" % rang, essais)

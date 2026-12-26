@@ -18,7 +18,7 @@ static func peinture(couleur: Color, taille: float, large := 0.0) -> Array:
 		_boite = BoxMesh.new()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/alerte_sol.gdshader")
-	m.render_priority = -2
+	m.render_priority = 2
 	m.set_shader_parameter("c", Vector3(couleur.r, couleur.g, couleur.b))
 	m.set_shader_parameter("taille", taille)
 	m.set_shader_parameter("couloir", large > 0.0)

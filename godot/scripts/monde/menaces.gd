@@ -38,7 +38,7 @@ func preparer(g: GenMonde, h: Heros, c: Combat, m: Magie) -> void:
 ## Niveau des monstres : la distance à la ville, tempérée par le niveau du héros
 func niveau(p: Vector3) -> int:
 	var loin := maxf(Vector2(p.x, p.z).length() - GenMonde.R_VILLE, 0.0) / 110.0
-	return clampi(int(1.0 + loin + Reseau.niveau(0, combat.niveau_heros()) * 0.35), 1, 20)
+	return clampi(int(1.0 + loin + Reseau.niveau(0, combat.niveau_heros()) * 0.35), 1, Specialites.NIVEAU_MAX)
 
 
 func apparaitre(esp: String, p: Vector3, niv: int, eveil := 20.0, elite := "") -> Monstre:
@@ -94,14 +94,18 @@ func _physics_process(dt: float) -> void:
 	var o := Reseau.un_heros(0, heros).global_position
 	var n := 0
 	for m in get_tree().get_nodes_in_group("monstres"):
-		if m.has_meta("sanctuaire"):
+		if m.has_meta("sanctuaire") or m.has_meta("premiers_pas"):
 			continue
-		var d := Reseau.proche((m as Node3D).global_position, 0, heros)
+		var mp := (m as Node3D).global_position
+		if not m.has_meta("mission") and not (m is Boss) and Vector2(mp.x, mp.z).length() < GenMonde.R_VILLE + 10.0:
+			m.queue_free()
+			continue
+		var d := Reseau.proche(mp, 0, heros)
 		if m.has_meta("mission") and d < 260.0:
 			continue                         # une mission le garde
-		if d > 130.0 or (m as Node3D).global_position.y < -40.0:
+		if d > 130.0 or mp.y < -40.0:
 			m.queue_free()
-		elif (m as Node3D).global_position.distance_to(o) < 130.0:
+		elif mp.distance_to(o) < 130.0:
 			n += 1
 	if n >= int(Qualite.v("monstres")):
 		return

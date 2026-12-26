@@ -9,7 +9,7 @@ extends RefCounted
 
 const PV_BASE := 100.0
 const MANA_BASE := 40.0
-const NIVEAU_MAX := 20
+const NIVEAU_MAX := 100
 
 ## pv / mana : gain par niveau ; vitesse : multiplicateur de course ; affinites : éléments des runes
 const LISTE := {

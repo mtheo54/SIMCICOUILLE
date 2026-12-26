@@ -162,7 +162,7 @@ func secrets():
 	v("  en s'arrêtant à temps, on arrive (%.0f s, vu %d fois)" % [t1, a.essais], a._pres_du_nez(h.global_position) and a.essais == 1); await att(0.1); v("  on lui ferme les yeux", a.agir() and a.fini); await dehors()
 	v("les trois sont dans la sauvegarde", c.secrets.size() == 3 and c.etat_partie().secrets.size() == 3 and c.reliques.size() == 3)
 func maitre():
-	var x = c.maitres; v("cinq classes principales, FURRY, et personne d'oublié", Maitres.PRINCIPALES.size() == 5 and Maitres.ordre().size() == Specialites.LISTE.size() and Specialites.LISTE.keys().all(func(k): return Maitres.LISTE.has(Maitres.de(k))))
+	var x = c.maitres; v("six classes principales, FURRY, et personne d'oublié", Maitres.PRINCIPALES.size() == 6 and Maitres.ordre().size() == Specialites.LISTE.size() and Specialites.LISTE.keys().all(func(k): return Maitres.LISTE.has(Maitres.de(k))))
 	v("chaque enchaînement a sa pose et son nom", Maitres.LISTE.keys().all(func(k): return Maitres.POSES.has("m_" + k) and x.has_method("_" + k)))
 	x.fougue = 0.0; x._frein = 0.09; for k in 60: x.nourrir(0.012)
 	v("on ne remplit pas la jauge d'une rafale (%.2f)" % x.fougue, x.fougue < 0.12); await att(2.0); for k in 60: x.nourrir(0.012)

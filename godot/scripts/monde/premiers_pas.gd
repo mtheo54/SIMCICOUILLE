@@ -152,6 +152,7 @@ func _poser(esp: String, niv: int, elite := "") -> Monstre:
 			ou = q
 			break
 	var m := monde.menaces.apparaitre(esp, ou, niv, 40.0, elite)
+	m.set_meta("premiers_pas", true)
 	m.alerte = true
 	Vfx.gerbe(monde.sorts, m.global_position + Vector3.UP * 0.6, "fumee", 20, 1.0)
 	return m

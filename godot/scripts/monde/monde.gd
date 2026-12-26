@@ -435,14 +435,17 @@ func _terrain() -> void:
 	var N := GenMonde.N
 	_troncons.clear()
 	_sol_proche(mat)
+	var demi := GenMonde.TAILLE * 0.5
+	var taille_t := TRONCON * GenMonde.PAS
 	for cj in nb:
 		for ci in nb:
-			# trois paliers : facettes de 4 m (près), 8 m, 16 m (loin) ; les paliers lointains ont une jupe
-			# qui descend sous le sol pour cacher les fentes entre deux tronçons de paliers différents
+			# trois paliers : facettes de 4 m (près), 8 m, 16 m (loin) ; placés à leur vrai centre pour que visibility_range mesure la vraie distance
+			var centre_t := Vector3(-demi + (ci + 0.5) * taille_t, 0.0, -demi + (cj + 0.5) * taille_t)
 			var paliers: Array[MeshInstance3D] = []
 			for niv in 3:
 				var mi := MeshInstance3D.new()
-				mi.mesh = _troncon(ci, cj, 1 << niv)
+				mi.position = centre_t
+				mi.mesh = _troncon(ci, cj, 1 << niv, centre_t)
 				mi.material_override = mat
 				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 				if niv > 0:
@@ -451,17 +454,36 @@ func _terrain() -> void:
 				paliers.append(mi)
 			_troncons.append(paliers)
 	_portees_terrain()
-	# collision : une seule carte de hauteurs
+	# collision : mêmes triangles exacts que le maillage visuel (diagonale a-d, sans déformation d'échelle sous Jolt)
 	var corps := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	var hm := HeightMapShape3D.new()
-	hm.map_width = N
-	hm.map_depth = N
-	hm.map_data = gen.h
-	cs.shape = hm
-	cs.scale = Vector3(GenMonde.PAS, 1.0, GenMonde.PAS)
-	corps.add_child(cs)
 	corps.set_meta("relief", true)       # la caméra ne regarde pas à travers une colline (Heros._degager)
+	for cj in nb:
+		for ci in nb:
+			var faces := PackedVector3Array()
+			faces.resize(TRONCON * TRONCON * 6)
+			var idx_f := 0
+			var i0 := ci * TRONCON
+			var j0 := cj * TRONCON
+			for j in range(j0, j0 + TRONCON):
+				for i in range(i0, i0 + TRONCON):
+					var k := j * N + i
+					var a := Vector3(-demi + i * GenMonde.PAS, gen.h[k], -demi + j * GenMonde.PAS)
+					var b := Vector3(a.x + GenMonde.PAS, gen.h[k + 1], a.z)
+					var c := Vector3(a.x, gen.h[k + N], a.z + GenMonde.PAS)
+					var d := Vector3(a.x + GenMonde.PAS, gen.h[k + N + 1], a.z + GenMonde.PAS)
+					faces[idx_f] = a
+					faces[idx_f + 1] = b
+					faces[idx_f + 2] = d
+					faces[idx_f + 3] = a
+					faces[idx_f + 4] = d
+					faces[idx_f + 5] = c
+					idx_f += 6
+			var cs := CollisionShape3D.new()
+			var tr := ConcavePolygonShape3D.new()
+			tr.backface_collision = true
+			tr.set_faces(faces)
+			cs.shape = tr
+			corps.add_child(cs)
 	_decor.add_child(corps)
 
 
@@ -471,8 +493,8 @@ var _troncons: Array = []              # [MeshInstance3D × 3] par tronçon de t
 var _vegetaux: Array = []              # [MultiMeshInstance3D, portée de base, rôle] : "pres", "loin", "seul"
 
 
-## Un tronçon de terrain, une facette tous les « saut » sommets (1 = 4 m, 2 = 8 m, 4 = 16 m)
-func _troncon(ci: int, cj: int, saut: int) -> ArrayMesh:
+## Un tronçon de terrain, une facette tous les « saut » sommets (1 = 4 m, 2 = 8 m, 4 = 16 m), centré sur « origine »
+func _troncon(ci: int, cj: int, saut: int, origine := Vector3.ZERO) -> ArrayMesh:
 	var N := GenMonde.N
 	var demi := GenMonde.TAILLE * 0.5
 	var st := SurfaceTool.new()
@@ -486,7 +508,7 @@ func _troncon(ci: int, cj: int, saut: int) -> ArrayMesh:
 			var kb := k + saut
 			var kc := k + N * saut
 			var kd := kc + saut
-			var a := Vector3(-demi + i * GenMonde.PAS, gen.h[k], -demi + j * GenMonde.PAS)
+			var a := Vector3(-demi + i * GenMonde.PAS - origine.x, gen.h[k], -demi + j * GenMonde.PAS - origine.z)
 			var b := Vector3(a.x + p, gen.h[kb], a.z)
 			var c := Vector3(a.x, gen.h[kc], a.z + p)
 			var d := Vector3(a.x + p, gen.h[kd], a.z + p)
@@ -506,8 +528,8 @@ func _troncon(ci: int, cj: int, saut: int) -> ArrayMesh:
 			var w: Vector2i = e[1]
 			var hu: float = gen.h[u.y * N + u.x]
 			var hw: float = gen.h[w.y * N + w.x]
-			var pu := Vector3(-demi + u.x * GenMonde.PAS, hu, -demi + u.y * GenMonde.PAS)
-			var pw := Vector3(-demi + w.x * GenMonde.PAS, hw, -demi + w.y * GenMonde.PAS)
+			var pu := Vector3(-demi + u.x * GenMonde.PAS - origine.x, hu, -demi + u.y * GenMonde.PAS - origine.z)
+			var pw := Vector3(-demi + w.x * GenMonde.PAS - origine.x, hw, -demi + w.y * GenMonde.PAS - origine.z)
 			var bas := Vector3.DOWN * 6.0
 			for v in [pu, pw, pw + bas, pu, pw + bas, pu + bas]:
 				st.set_normal(Vector3.UP)
@@ -515,17 +537,19 @@ func _troncon(ci: int, cj: int, saut: int) -> ArrayMesh:
 	return st.commit()
 
 
-## Portées des paliers du terrain selon la qualité
+## Portées des paliers du terrain selon la qualité (léger recouvrement pour éviter tout trou entre paliers)
 func _portees_terrain() -> void:
-	var r: float = Qualite.v("lod_terrain")
+	var r: float = maxf(float(Qualite.v("lod_terrain")), 120.0)
 	for paliers in _troncons:
 		var a: MeshInstance3D = paliers[0]
 		var b: MeshInstance3D = paliers[1]
 		var c: MeshInstance3D = paliers[2]
-		a.visibility_range_end = r
-		b.visibility_range_begin = r
-		b.visibility_range_end = r * 3.0
-		c.visibility_range_begin = r * 3.0
+		a.visibility_range_begin = 0.0
+		a.visibility_range_end = r + 18.0
+		b.visibility_range_begin = maxf(r - 12.0, 0.0)
+		b.visibility_range_end = r * 3.0 + 30.0
+		c.visibility_range_begin = maxf(r * 3.0 - 18.0, 0.0)
+		c.visibility_range_end = 0.0
 
 
 ## Applique la qualité choisie à tout le monde (sans le regénérer)
@@ -667,7 +691,9 @@ func poser(nom: String, pos: Vector3, rot_y := 0.0, echelle := 1.0, collision :=
 			for mi in n.find_children("*", "MeshInstance3D", true, false):
 				if String(mi.name).begins_with("pales") or String(mi.get_parent().name).begins_with("pales"):
 					continue
-				formes.append([(mi as MeshInstance3D).mesh.create_trimesh_shape(), n.global_transform.affine_inverse() * (mi as Node3D).global_transform])
+				var tr := (mi as MeshInstance3D).mesh.create_trimesh_shape()
+				tr.backface_collision = true
+				formes.append([tr, n.global_transform.affine_inverse() * (mi as Node3D).global_transform])
 			_formes[nom] = formes
 		for f in formes:
 			var cs := CollisionShape3D.new()
@@ -730,6 +756,23 @@ func _libre(p: Vector2, r: float) -> bool:
 		if p.distance_to(b[0]) < r + float(b[1]):
 			return false
 	return true
+
+
+## Vrai si un cercle (p, r) empiète sur une rue pavée, la place, une porte ou une route de campagne
+func _sur_voie(p: Vector2, r: float) -> bool:
+	if p.distance_to(Vector2(0, 18)) < 20.0 + r:
+		return true
+	for g in gen.portes:
+		if p.distance_to(g[0]) < 8.5 + r:
+			return true
+	for rue in gen.rues:
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, rue[0], rue[1])) < 4.2 + r:
+			return true
+	for route in gen.routes:
+		for i in range((route as Array).size() - 1):
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, route[i], route[i + 1])) < 3.4 + r:
+				return true
+	return false
 
 
 func _sol(p: Vector2, enfonce := 0.3) -> Vector3:
@@ -806,7 +849,7 @@ func _ville() -> void:
 		while s < L - 6.0:
 			for cote in [-1.0, 1.0]:
 				var p: Vector2 = a + d * s + n * cote * 9.5
-				if _libre(p, 4.2) and p.length() < R - 9.0:
+				if _libre(p, 4.8) and not _sur_voie(p, 4.8) and p.length() < R - 10.0:
 					var face: Vector2 = -n * cote
 					_maison(p, atan2(face.x, face.y) + rng.randf_range(-0.08, 0.08), rng)
 			s += rng.randf_range(8.5, 10.5)
@@ -817,7 +860,7 @@ func _ville() -> void:
 		var a := rng.randf() * TAU
 		var rr := sqrt(rng.randf()) * (R - 10.0)
 		var p := Vector2(sin(a), cos(a)) * rr
-		if gen.marque[gen.idx(p.x, p.y)] >= 2 or not _libre(p, 4.4):
+		if _sur_voie(p, 4.8) or not _libre(p, 4.8):
 			continue
 		var vers := (place - p).normalized()
 		_maison(p, atan2(vers.x, vers.y) + rng.randf_range(-0.5, 0.5), rng)
@@ -868,7 +911,7 @@ func _porte_bleue(place: Vector2) -> void:
 	for d in [33.0, 37.0, 41.0, 46.0, 52.0]:
 		for g in [0.0, 0.22, -0.22, 0.4, -0.4, PI * 0.5, -PI * 0.5, 2.6, -2.6]:
 			var p: Vector2 = place + Vector2(sin(g), cos(g)) * float(d)
-			if p.length() > GenMonde.R_VILLE - 14.0 or not _libre(p, 4.6) or gen.marque[gen.idx(p.x, p.y)] >= 2 or gen.pente(p.x, p.y) > 0.3:
+			if p.length() > GenMonde.R_VILLE - 14.0 or not _libre(p, 4.8) or _sur_voie(p, 4.8) or gen.pente(p.x, p.y) > 0.3:
 				continue
 			var v := (place - p).normalized()
 			porte_bleue = poser("porte_bleue", _sol(p, 0.12), atan2(v.x, v.y))
@@ -905,13 +948,15 @@ func _lieux_de_nuit() -> void:
 			var n := ((route[i + 1] as Vector2) - o).normalized().orthogonal()
 			for c in [1.0, -1.0]:
 				var p := o + n * float(l[3]) * float(c)
-				if gen.hauteur(p.x, p.y) > GenMonde.NIVEAU_EAU + 1.0 and gen.pente(p.x, p.y) < 0.45 and _libre(p, float(l[4])):
+				var r_voie := 3.0 if l[0] == "tom" else 5.2
+				if gen.hauteur(p.x, p.y) > GenMonde.NIVEAU_EAU + 1.0 and gen.pente(p.x, p.y) < 0.45 and _libre(p, float(l[4])) and not _sur_voie(p, r_voie):
 					mieux = p
 					bord = o
 					break
 		if mieux == Vector2.INF:
-			mieux = route[i0]
-			bord = route[i0 - 1]
+			var n0 := ((route[mini(i0 + 1, route.size() - 1)] as Vector2) - (route[maxi(i0 - 1, 0)] as Vector2)).normalized().orthogonal()
+			mieux = route[i0] + n0 * maxf(float(l[3]), 10.0)
+			bord = route[i0]
 		var v := (bord - mieux).normalized()
 		var devant := mieux
 		if l[0] != "tom":
@@ -1043,7 +1088,8 @@ func _maison(p: Vector2, rot: float, rng: RandomNumberGenerator) -> void:
 	_batis.append([p, 4.6])
 	if rng.randf() < 0.35:
 		var c := p + Vector2(sin(rot + 1.2), cos(rot + 1.2)) * 4.0
-		poser("tonneau" if rng.randf() < 0.5 else "caisse", _sol(c, 0.05), rng.randf() * TAU)
+		if _libre(c, 1.0) and not _sur_voie(c, 1.4):
+			poser("tonneau" if rng.randf() < 0.5 else "caisse", _sol(c, 0.05), rng.randf() * TAU)
 
 
 # ---------------------------------------------------------------------------------------------- campagne
@@ -1060,7 +1106,7 @@ func _campagne() -> void:
 		var a := rng.randf() * TAU
 		var p := Vector2(sin(a), cos(a)) * rng.randf_range(170.0, 300.0)
 		var k := gen.idx(p.x, p.y)
-		if gen.marque[k] != 4 or gen.pente(p.x, p.y) > 0.25 or not _libre(p, 30.0):
+		if gen.marque[k] != 4 or gen.pente(p.x, p.y) > 0.25 or not _libre(p, 30.0) or _sur_voie(p, 7.0):
 			continue
 		poser("moulin", _sol(p, 0.3), rng.randf() * TAU)
 		_batis.append([p, 6.0])
@@ -1075,12 +1121,12 @@ func _campagne() -> void:
 		var n := Vector2(-d.y, d.x)
 		for k in rng.randi_range(3, 6):
 			var p := centre + d * rng.randf_range(-25.0, 25.0) + n * (rng.randf_range(9.0, 16.0) * (1.0 if k % 2 == 0 else -1.0))
-			if gen.hauteur(p.x, p.y) < GenMonde.NIVEAU_EAU + 1.0 or gen.pente(p.x, p.y) > 0.5 or not _libre(p, 5.0):
+			if gen.hauteur(p.x, p.y) < GenMonde.NIVEAU_EAU + 1.0 or gen.pente(p.x, p.y) > 0.45 or not _libre(p, 5.2) or _sur_voie(p, 5.2):
 				continue
 			var face := (centre - p).normalized()
 			_maison(p, atan2(face.x, face.y), rng)
-		var pp := centre + n * 5.0
-		if _libre(pp, 2.0):
+		var pp := centre + n * 6.5
+		if _libre(pp, 2.5) and not _sur_voie(pp, 2.5):
 			poser("puits", _sol(pp, 0.1), 0.0)
 			_batis.append([pp, 2.0])
 	_lieux_de_nuit()

@@ -4,8 +4,8 @@ extends Node3D
 ## la première classe, réglé comme une chorégraphie. Cinq classes principales ont le leur, FURRY aussi ; les autres empruntent celui de
 ## la plus proche. Pendant l'enchaînement on est intouchable. Tout passe par POSES (jouées par Heros._poser_art) et par _plan.
 
-const PRINCIPALES := ["magicien", "combattant", "samourai", "athlete", "scientifique"]
-const COMME := {"artiste": "magicien", "medecin": "scientifique", "ingenieur": "scientifique", "pilote": "athlete", "hors_la_loi": "samourai",
+const PRINCIPALES := ["magicien", "combattant", "samourai", "athlete", "scientifique", "hors_la_loi"]
+const COMME := {"artiste": "magicien", "medecin": "scientifique", "ingenieur": "scientifique", "pilote": "athlete",
 	"policier": "combattant", "batisseur": "combattant", "survivaliste": "combattant", "entrepreneur": "combattant"}
 ## nom, ce qu'il fait, durée, portée
 const LISTE := {
@@ -14,7 +14,8 @@ const LISTE := {
 	"samourai": ["Lune en six", "Six passages si vifs qu'on ne voit que les traits. Tout s'ouvre quand la lame rentre au fourreau.", 2.1, 16.0],
 	"athlete": ["Record battu", "Coup de genou, dix coups de pied en l'air, puis le talon qui ramène tout le monde au sol.", 2.1, 14.0],
 	"scientifique": ["Surtension", "Trois bobines tournent autour de l'ennemi et s'y déchargent ; tu diriges, puis tout saute.", 2.6, 26.0],
-	"furry": ["Neuf griffes", "Neuf bonds autour de la proie, trois traces à chaque fois.", 1.9, 15.0],
+	"hors_la_loi": ["Dernière chasse", "Esquive d'ombre, rafale de balles d'argent autour de la cible, puis coup de grâce à bout portant.", 2.15, 24.0],
+	"furry": ["Loup-garou", "Transformation en énorme loup-garou pendant 20 s : ×2 dégâts, sauts géants et lames d'air à chaque coup de griffe.", 1.25, 18.0],
 }
 const NUL := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 const GENOU := [Vector3(-1.45, 0, 0.1), Vector3(1.6, 0, 0), Vector3(0.25, 0, -0.1), Vector3(1.5, 0, 0)]
@@ -76,6 +77,14 @@ const POSES := {
 		[0.7, Vector3(-2.7, 0, -0.6), Vector3(-0.2, 0, 0), Vector3(-2.7, 0, 0.6), Vector3(-0.2, 0, 0), Vector3(-0.4, 0, 0), 0.0, 0.0, 0.1, 0.0, NUL, 0.0],
 		[0.76, Vector3(-1.2, 0, 0.5), Vector3(-1.6, 0, 0), Vector3(-1.2, 0, -0.5), Vector3(-1.6, 0, 0), Vector3(0.6, 0, 0), 0.0, 0.8, 0.0, 0.0, FENTE, 0.0],
 		[1.0, Vector3(0.4, 0, 0.2), Vector3(-0.2, 0, 0), Vector3(-1.9, 0, -0.5), Vector3(-1.7, 0, 0), Vector3(-0.1, 0.5, 0), 0.0, 0.1, 0.0, 0.0, NUL, 0.0]],
+	"m_hors_la_loi": [
+		[0.0, Vector3(-0.7, 0.3, 0.2), Vector3(-1.1, 0, 0), Vector3(-0.7, -0.3, -0.2), Vector3(-1.1, 0, 0), Vector3(0.55, 0.3, 0), 0.0, 1.1, 0.0, 0.0, FENTE, 0.0],
+		[0.18, Vector3(-1.55, 0.1, 0.1), Vector3(-0.1, 0, 0), Vector3(-1.45, -0.2, -0.4), Vector3(-0.2, 0, 0), Vector3(0.25, -0.45, 0), 0.0, 0.6, 0.0, 0.0, FENTE, 0.0],
+		[0.36, Vector3(-1.45, -0.2, 0.4), Vector3(-0.2, 0, 0), Vector3(-1.55, 0.1, -0.1), Vector3(-0.1, 0, 0), Vector3(0.25, 0.45, 0), 0.0, 0.5, 0.0, 1.0, FENTE, 0.0],
+		[0.54, Vector3(-1.6, 0.0, 0.15), Vector3(0, 0, 0), Vector3(-1.6, 0.0, -0.15), Vector3(0, 0, 0), Vector3(-0.15, 0.0, 0), 0.0, 0.2, 0.2, 1.0, GENOU, 0.0],
+		[0.72, Vector3(-1.45, 0.0, 0.05), Vector3(-0.1, 0, 0), Vector3(-1.45, 0.0, -0.05), Vector3(-0.1, 0, 0), Vector3(0.4, 0.0, 0), 0.0, 1.0, 0.0, 1.0, FENTE, 0.0],
+		[0.82, Vector3(-2.15, 0.0, 0.25), Vector3(-0.4, 0, 0), Vector3(-2.15, 0.0, -0.25), Vector3(-0.4, 0, 0), Vector3(-0.35, 0.0, 0), 0.0, 0.8, 0.0, 1.0, FENTE, 0.0],
+		[1.0, Vector3(-0.6, 0.1, 0.2), Vector3(-0.8, 0, 0), Vector3(-0.4, -0.1, -0.2), Vector3(-0.6, 0, 0), Vector3(0.15, 0.0, 0), 0.0, 0.3, 0.0, 1.0, NUL, 0.0]],
 	"m_furry": [
 		[0.0, Vector3(-0.8, 0, 0.6), Vector3(-1.4, 0, 0), Vector3(-0.8, 0, -0.6), Vector3(-1.4, 0, 0), Vector3(0.9, 0, 0), 0.0, 1.5, 0.0, 0.0, GENOU, 0.0],
 		[0.14, Vector3(-2.6, 0, 0.4), Vector3(-0.6, 0, 0), Vector3(-0.6, 0, -0.6), Vector3(-1.2, 0, 0), Vector3(0.5, -0.8, 0), 0.0, 0.0, 0.0, 0.0, GROUPE, 0.0],
@@ -471,29 +480,71 @@ func _arc(a: Vector3, b: Vector3, col: Color) -> void:
 		p = q
 
 
-func _furry() -> Array:
-	var col := Color(1.0, 0.43, 0.57)
-	var l := []
-	for i in 9:
-		l.append([0.22 + 0.13 * i, func() -> void:
+func _hors_la_loi() -> Array:
+	var col := Color(0.76, 0.34, 0.96)
+	var argent := Color(0.95, 0.96, 1.0)
+	var l := [[0.04, func() -> void:
+		combat.arene.assombrir(0.48, 0.12, 1.7)
+		Vfx.gerbe(sorts, heros.global_position + Vector3.UP * 0.9, "fumee", 18, 1.0)]]
+	for i in 8:
+		l.append([0.2 + 0.14 * i, func() -> void:
 			var c := _point()
-			var a := i * 2.4
-			var de_ := heros.global_position
-			_aller(c + Vector3(cos(a) * 1.9, (0.8 if i % 2 else -0.5) if i < 8 else 2.4, sin(a) * 1.9))
+			if i % 3 == 0:
+				var de_ := heros.global_position
+				var a := i * 1.15
+				var dist := 5.2 if i < 6 else 4.2
+				_aller(_sol(Vector3(c.x + cos(a) * dist, heros.global_position.y, c.z + sin(a) * dist)))
+				Vfx.gerbe(sorts, de_ + Vector3.UP * 0.9, "fumee", 10, 0.7)
+				Bruits.jouer(heros, "dash", heros.global_position, 1.45, 2.0)
 			heros.regarder(c)
-			magie.faisceau(de_ + Vector3.UP * 0.8, heros.global_position + Vector3.UP * 0.8, 0.07, col, 0.18, 3.0)
-			var cote := (c - heros.global_position).slide(Vector3.UP).normalized().cross(Vector3.UP)
-			var pente := Vector3.UP * (1.0 if i % 2 else -1.0) + cote * 0.7
-			for k in [-1, 0, 1]:
-				var o: Vector3 = c + cote * k * 0.32 - (c - heros.global_position).normalized() * 0.4
-				magie.faisceau(o - pente * 0.8, o + pente * 0.8, 0.045, Color.WHITE if k == 0 else col, 0.26, 5.0)
-			_frapper(_but, 24.0, Vector3.UP * 1.2, c)
-			combat.arene.hitstop(0.025)
-			heros.secouer(0.16)
-			Bruits.jouer(heros, "lame", c, 1.5 + 0.05 * i, 1.0)])
-	l.append([1.6, func() -> void:
-		var p := _sol(heros.global_position)
-		_aller(p)
-		_choc(p, 5.0, col, 1.3)
-		_zone(p, 5.0, 84.0, 4.0)])
+			var o := heros.bout_arme(i % 2)
+			magie.faisceau(o, c + Vector3(randf_range(-0.25, 0.25), randf_range(-0.2, 0.3), randf_range(-0.25, 0.25)), 0.06, argent if i % 2 else col, 0.16, 6.0)
+			Vfx.gerbe(sorts, o, "etincelles", 8, 0.5, argent)
+			_frapper(_but, 26.0, (c - o).slide(Vector3.UP).normalized() * 2.5 + Vector3.UP * 0.6, c)
+			combat.arene.hitstop(0.02)
+			heros.secouer(0.14)
+			Bruits.jouer(heros, "tir", o, 1.25 + 0.06 * i, 3.0)])
+	l.append([1.56, func() -> void:
+		var c := _point()
+		var v := (heros.global_position - c).slide(Vector3.UP).normalized()
+		if v == Vector3.ZERO:
+			v = -heros.avant_monde()
+		_aller(_sol(Vector3(c.x, heros.global_position.y, c.z) + v * 2.1))
+		heros.regarder(c)
+		Bruits.jouer(heros, "dash", heros.global_position, 1.6, 4.0)])
+	l.append([1.72, func() -> void:
+		var c := _point()
+		heros.regarder(c)
+		for k in 2:
+			var o := heros.bout_arme(k)
+			magie.faisceau(o, c, 0.18, argent, 0.35, 8.0)
+		combat.arene.flash_ecran(0.45)
+		combat.arene.hitstop(0.12)
+		_choc(_sol(c), 6.5, col, 1.6)
+		_zone(_sol(c), 6.5, 135.0, 5.0)
+		Bruits.jouer(heros, "boum", c, 0.85, 8.0)])
 	return l
+
+
+func _furry() -> Array:
+	var col := Color(1.0, 0.35, 0.6)
+	return [
+		[0.05, func() -> void:
+			combat.arene.assombrir(0.5, 0.12, 1.0)
+			Vfx.gerbe(sorts, heros.global_position + Vector3.UP * 0.9, "magie", 30, 1.2, col)],
+		[0.45, func() -> void:
+			heros.activer_loup_garou(20.0)
+			combat.arene.flash_ecran(0.35)
+			combat.arene.message("LOUP-GAROU (20 s) : ×2 dégâts · lames d'air · sauts géants !", col)
+			var p := _sol(heros.global_position)
+			_choc(p, 7.5, col, 1.5)
+			_zone(p, 7.5, 90.0, 5.0)],
+		[0.9, func() -> void:
+			var c := _point()
+			heros.regarder(c)
+			var f_loup := combat.arme().duplicate()
+			f_loup.couleur = col
+			for a in [-0.35, 0.0, 0.35]:
+				combat.maniement._lancer_croissant(f_loup, 55.0 * _force, c, a, 26.0, 1.8)
+			Bruits.jouer(heros, "lame", heros.global_position, 0.75, 5.0)],
+	]

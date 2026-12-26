@@ -183,7 +183,12 @@ static func _forme_de(nom: String) -> Shape3D:
 	if n.begins_with("fougere") or n.begins_with("buisson"):
 		return null
 	if not _formes_props.has(n):
-		_formes_props[n] = _prop(n).create_trimesh_shape() if n == "banc" else _prop(n).create_convex_shape(true, true)
+		if n == "banc":
+			var tr := _prop(n).create_trimesh_shape()
+			tr.backface_collision = true
+			_formes_props[n] = tr
+		else:
+			_formes_props[n] = _prop(n).create_convex_shape(true, true)
 	return _formes_props[n]
 
 

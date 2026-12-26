@@ -294,12 +294,15 @@ class Roule extends Coup:
 
 	func _peindre() -> void:
 		haut = rayon * 1.6
-		var l := _peinture(longueur, large)
-		Alerte.placer(l[0], l[1], global_position, longueur, d, large)
+		_peinture(longueur, large)
+		_poser_peinture()
 		if modele:
 			add_child(modele)
 			modele.position = Vector3(0, rayon, 0)
 			modele.rotation.y = atan2(d.x, d.z)
+
+	func _poser_peinture() -> void:
+		Alerte.placer(_peints[0][0], _peints[0][1], global_position, longueur, d, large)
 
 	func dessus(h: Node3D) -> bool:
 		return absf((h.global_position - global_position).dot(d.cross(Vector3.UP))) < large + 0.3

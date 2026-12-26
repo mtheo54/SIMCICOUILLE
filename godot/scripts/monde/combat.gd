@@ -74,7 +74,7 @@ var _soin_lice := 0.0                   # entre joueurs, on ne se soigne pas san
 const PARADE_LICE := 0.36               # entre joueurs, la même fenêtre de parade pour tous (sinon : Difficulte)
 const PARADE_TARD := 0.11               # une parade un rien en retard compte encore
 const PARADE_SUITE := 0.5               # après une parade nette, la fenêtre reste ouverte plus longtemps
-const PARADE_REPOS := 0.8               # taper la touche sans arrêt réduit cette fenêtre
+const PARADE_REPOS := 0.4               # taper la touche sans arrêt bloque la parade nette pendant 0,4 s
 var parade := false                     # en garde
 var parades_nettes := 0
 var parade_eclat := 0.0                 # l'affichage fête la parade nette
@@ -93,6 +93,8 @@ var talents: Talents
 var maniement: Maniement
 var armes := {}                         # classe -> trois assemblages (grilles de l'atelier)
 var choix_arme := {}                    # classe -> lequel, quand un magicien occupe les six emplacements
+var arme_libre := ""                    # famille d'arme équipée librement ("" = arme de la classe)
+var grimoire_equipe := false            # permet de lancer des sorts sans magicien (plus lent et sans buffs de magicien)
 var _fiches := {}                       # [classe, i] -> arme compilée
 var _technique_avant := ""
 var repos := {}                         # sort -> [secondes avant de pouvoir le relancer, durée totale]
@@ -197,7 +199,7 @@ func etat_partie() -> Dictionary:
 		for c in grille:
 			l.append([c.x, c.y, grille[c]])
 		g.append(l)
-	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "trouvailles": maitrise.trouvailles.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme, "clan": Reseau.clans.etat_heros(), "camps": Reseau.clans.etat_monde(),
+	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "trouvailles": maitrise.trouvailles.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme, "arme_libre": arme_libre, "grimoire_equipe": grimoire_equipe, "clan": Reseau.clans.etat_heros(), "camps": Reseau.clans.etat_monde(),
 		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {}, "trame": trame.etat() if trame else {},
 		"coffres": coffres, "formes": formes, "reliques": reliques, "relique": relique, "notes": notes, "olympia": olympia, "rapide": Rapide.courant.etat() if Rapide.courant else {}, "secrets": secrets, "etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
@@ -220,6 +222,10 @@ func _charger_partie(d: Dictionary) -> void:
 	for nom in d.get("trouvailles", []):
 		maitrise.trouvailles[nom] = true
 	_reprendre_armes(d)
+	arme_libre = String(d.get("arme_libre", ""))
+	if arme_libre != "" and not Armes.FAMILLES.has(arme_libre):
+		arme_libre = ""
+	grimoire_equipe = bool(d.get("grimoire_equipe", false))
 	choix = clampi(int(d.get("choix", 0)), 0, 5)
 	if heros and heros.skate:
 		heros.skate.record = int(d.get("skate", 0))
@@ -490,7 +496,7 @@ const REPOS_RANG := [0.0, 0.7, 1.6, 2.6, 3.8, 5.2, 7.0, 9.0, 12.0, 17.0, 24.0]
 
 func duree_repos(r: Dictionary) -> float:
 	var n := maitrise.niveau(String(r.nom))
-	return float(REPOS_RANG[clampi(int(r.niveau), 1, 10)]) * (1.0 - 0.033 * (n - 1))
+	return float(REPOS_RANG[clampi(int(r.niveau), 1, 10)]) * (1.0 - 0.033 * (n - 1)) * (1.0 if a("magicien") else 1.25)
 
 
 ## 0 : prêt ; sinon ce qu'il reste à attendre
@@ -508,9 +514,10 @@ func reposer(nom: String, t: float) -> void:
 
 
 func duree_incantation(r: Dictionary, e: Dictionary) -> float:
-	# les petits sorts partent vite ; à partir du rang 5 le geste prend toute son ampleur
+	# les petits sorts partent vite ; un magicien incante plus vite, un grimoire hors classe est plus lent
 	var rang := int(r.niveau)
-	return float(e.contreparties.incantation) * lerpf(0.45, 1.0, clampf((rang - 2) / 6.0, 0.0, 1.0)) * (0.75 if a("ingenieur") else 1.0) * (0.15 if talents and talents.concentre > 0 else 1.0)
+	var mult_classe := 0.85 if a("magicien") else 1.45
+	return float(e.contreparties.incantation) * lerpf(0.45, 1.0, clampf((rang - 2) / 6.0, 0.0, 1.0)) * mult_classe * (0.75 if a("ingenieur") else 1.0) * (0.15 if talents and talents.concentre > 0 else 1.0)
 
 
 func lancer() -> void:
@@ -594,6 +601,9 @@ func _declencher() -> void:
 	if a("magicien"):
 		# ses petits sorts sont les plus renforcés : ×2,7 au rang 1, puis de moins en moins, ×2 dès le rang 5
 		r.puissance = float(r.puissance) * maxf(2.7 - 0.175 * (int(base.niveau) - 1), 2.0)
+	else:
+		# grimoire utilisé hors classe Magicien : pas de buff magique et puissance réduite
+		r.puissance = float(r.puissance) * 0.75
 	r.puissance = float(r.puissance) * (1.0 + 0.06 * (niveau_heros() - 1))      # comme les armes : la force monte avec le niveau
 	if a("scientifique") and (base.elements as Array).size() >= 2:
 		r.puissance = float(r.puissance) * 1.15
@@ -709,9 +719,22 @@ func ennemi_vaincu(c: Cible) -> void:
 
 # ---------------------------------------------------------------- arme
 
-## Les sorts sont réservés aux duos qui comptent un magicien
+## Les sorts sont disponibles avec un magicien dans le duo, ou en équipant le grimoire de sorts
 func avec_magie() -> bool:
-	return duo.has("magicien")
+	return duo.has("magicien") or grimoire_equipe
+
+
+func choisir_arme_libre(famille: String) -> void:
+	arme_libre = famille if Armes.FAMILLES.has(famille) else ""
+	_equiper()
+	change.emit()
+	sauver()
+
+
+func basculer_grimoire(oui: bool) -> void:
+	grimoire_equipe = oui
+	change.emit()
+	sauver()
 
 
 static func cle_arme(classe: String) -> String:
@@ -727,6 +750,8 @@ func armes_de(classe: String) -> Array:
 
 ## Où se trouve l'arme d'un emplacement : [classe, numéro]. Sans argument : celle qu'il tient.
 func emplacement_arme(i := -1) -> Array:
+	if arme_libre != "" and Armes.FAMILLES.has(arme_libre):
+		return [arme_libre, int(choix_arme.get(arme_libre, 0))]
 	if avec_magie():
 		return [duo[0], int(choix_arme.get(duo[0], 0))]
 	i = choix if i < 0 else i
@@ -791,15 +816,23 @@ func cout_technique(f: Dictionary) -> float:
 	return round((8.0 + 1.5 * int(f.rang)) * (0.7 if syn("arcane+arcane") else 1.0))
 
 
-## Dégâts d'un coup simple, tout compris
+## Dégâts d'un coup simple, tout compris (les buffs de classe ne s'appliquent que si l'arme correspond à ton duo)
 func degats_arme(f: Dictionary) -> float:
-	var deg: float = float(f.degats) * Maitrise.mult_maitrise(int(f.maitrise)) * (1.0 + 0.06 * (niveau_heros() - 1)) * (1.5 if syn("corps+corps") else 1.0) * (1.25 if a("combattant") else 1.0)
+	var meme_classe := duo.has(String(f.famille))
+	var deg: float = float(f.degats) * Maitrise.mult_maitrise(int(f.maitrise)) * (1.0 + 0.06 * (niveau_heros() - 1)) * (1.5 if syn("corps+corps") else 1.0)
+	if meme_classe:
+		if a("combattant"):
+			deg *= 1.25
+		if a("athlete"):
+			deg *= 1.0 + 0.06 * mini(_serie_coups, 10)
+		if a("hors_la_loi") and randf() < 0.25:
+			deg *= 2.0
+	else:
+		deg *= 0.85
 	if not avec_magie():
 		deg *= 0.66                          # deux familles d'armes et leurs techniques en continu : mesuré au banc de duel
-	if a("athlete"):
-		deg *= 1.0 + 0.06 * mini(_serie_coups, 10)
-	if a("hors_la_loi") and randf() < 0.25:
-		deg *= 2.0
+	if heros and heros.loup_garou_t > 0.0:
+		deg *= 2.0                           # Loup-garou : ×2 dégâts pendant 20 s
 	return deg
 
 
@@ -851,7 +884,7 @@ func frapper() -> void:
 	_dernier = nom_arme()
 	_dernier_t = 3.0
 	var deg := degats_arme(f)
-	if _affut > 0.0 and a("furry"):
+	if _affut > 0.0 and a("furry") and duo.has(String(f.famille)):
 		deg *= 1.5
 		_affut = 0.0
 		Vfx.gerbe(heros, heros.bout_arme(), "etincelles", 12, 0.6, Specialites.LISTE.furry.couleur)
@@ -865,6 +898,11 @@ func frapper() -> void:
 		_combo_t = duree + 0.55
 		Reseau.acte("coup", [_combo, duree, v.point])
 	maniement.frapper(f, _combo, deg, v.point, duree)
+	if heros and heros.loup_garou_t > 0.0:
+		# Loup-garou : chaque coup de griffe projette une lame d'air tranchante
+		var f_loup := f.duplicate()
+		f_loup.couleur = Color(1.0, 0.35, 0.6)
+		maniement._lancer_croissant(f_loup, deg * 0.75, v.point, [-0.35, 0.35, 0.0][_combo % 3], 24.0, 1.6)
 
 
 ## Un coup d'arme a porté (appelé par le maniement)
@@ -878,7 +916,7 @@ func a_touche(f: Dictionary, fort: bool) -> void:
 		mana = minf(mana + 5.0, mana_max)
 		if avec_magie():
 			magie.impact(heros.global_position + heros.avant_monde() * 1.6 + Vector3.UP * 0.6, maitrise.appliquer(recette()), 0.25, true)
-	if fort:
+	if fort and duo.has(String(f.famille)):
 		match String(f.famille):
 			"entrepreneur":
 				gagner_xp(1.5)               # chaque grand coup fait tomber la monnaie
@@ -956,10 +994,11 @@ func parer() -> void:
 		change.emit()
 		return
 	parade = true
-	_parade_ouverte = true
-	_parade_pari = incante > 0.0 or charge >= 0.0
+	var spam := _parade_repos > 0.0
+	_parade_ouverte = not spam
+	_parade_pari = (not spam) and (incante > 0.0 or charge >= 0.0)
 	_parade_t = 0.0
-	_parade_fenetre = fenetre_parade() * (1.0 if _parade_repos <= 0.0 else 0.28)
+	_parade_fenetre = fenetre_parade() if not spam else 0.0
 	_parade_repos = PARADE_REPOS
 	_faire_face()
 	Bruits.jouer(heros, "lame", heros.global_position + Vector3.UP, 1.5, -6.0)
@@ -970,9 +1009,10 @@ static func fenetre_parade() -> float:
 	return PARADE_LICE if Reseau.duel.dans_la_lice() else float(Difficulte.d().parade)
 
 
-## Elle n'a rien arrêté : le pari est perdu, et la charge avec
+## Elle n'a rien arrêté : le pari est perdu, et la charge avec ; léger délai avant la prochaine parade nette
 func _parade_ratee() -> void:
 	_parade_ouverte = false
+	_parade_repos = maxf(_parade_repos, PARADE_REPOS)
 	if _parade_pari and (incante > 0.0 or charge >= 0.0):
 		_interrompre()
 		Vfx.gerbe(sorts, heros.main(), "fumee", 14, 0.7)
@@ -987,17 +1027,20 @@ func _faire_face() -> void:
 	heros.regarder(l[0][0] if not l.is_empty() else heros.global_position - cam.global_basis.z * 5.0)
 
 
-## Celui qui vient de frapper : l'ennemi le plus proche, au contact
+## Celui qui vient de frapper : l'ennemi le plus proche, au contact (portée élargie pour les boss)
 func _agresseur() -> Cible:
 	var meilleur: Cible = null
 	var d := 5.0
 	for n in get_tree().get_nodes_in_group("monstres"):
 		var c := n as Cible
 		if c and not c.mort:
+			var max_d := 14.0 if c is Boss else 5.0
 			var e := c.point_proche(heros.global_position + Vector3.UP * 0.8).distance_to(heros.global_position + Vector3.UP * 0.8)
-			if e < d:
+			if e < minf(d, max_d) or (meilleur == null and e < max_d):
 				d = e
 				meilleur = c
+	if meilleur == null and Arene.dedans and is_instance_valid(Arene.dedans.boss) and not Arene.dedans.boss.mort:
+		return Arene.dedans.boss
 	return meilleur
 
 

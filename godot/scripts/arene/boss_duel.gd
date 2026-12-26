@@ -8,8 +8,9 @@ extends Boss
 const DUREES := {"fente": 1.25, "triple": 2.35, "saut": 1.75, "derriere": 1.55, "lames": 1.9, "pluie": 3.2, "couronne": 2.3, "ombre": 2.1, "repos": 3.4}
 
 var corps: Acteur
-var garde_max := 4
+var garde_max := 3
 var garde := 0                           # parades nettes encaissées
+var _etait_brise := false                # après repos (garde brisée), il entre brièvement en rage
 var rayon_arene := 24.0
 ## Coups dont toute la mise en scène doit rester lisible : ils ne vont jamais plus vite que ça
 const LENTS := {"reflets": 1.45, "saut": 1.35, "piege": 1.7, "clin": 1.6, "contrejour": 1.5}
@@ -89,7 +90,7 @@ func _porter(k: float, d: Vector3) -> void:
 		return
 	var c = j.get("combat")
 	var avant: int = c.parades_nettes if c else 0
-	j.subir(_degats * k, d * 9.0 + Vector3.UP * 4.0)
+	j.subir(_degats * k * _mult_degats_parade(), d * 9.0 + Vector3.UP * 4.0)
 	if c and c.parades_nettes > avant:
 		etre_paree()
 
@@ -166,6 +167,10 @@ func briser() -> void:
 	if Reseau.demander(self, "briser") or Reseau.retenir(self, "briser"):
 		return
 	garde = 0
+	_etait_brise = true
+	_rage_parade_t = 0.0
+	if _absent:
+		reparaitre(global_position)
 	suite.clear()
 	_elan_d = []
 	_balayer_menaces()
@@ -234,6 +239,8 @@ func succomber() -> void:
 
 
 func enrager() -> void:
+	if _absent:
+		reparaitre(global_position)
 	suite.clear()
 	_balayer_menaces()
 	super()
@@ -271,21 +278,30 @@ func _physics_process(dt: float) -> void:
 		if _gel > 0.0:
 			_gel -= dt
 			dt *= 0.6
+		if _rage_parade_t > 0.0:
+			_rage_parade_t = maxf(_rage_parade_t - dt, 0.0)
+		var mv := _mult_vitesse_parade()
 		_cri = maxf(_cri - dt, 0.0)
 		_v = Vector3.ZERO
 		if _cri > 0.0:
 			_dir = vers
 		elif action != "":
-			_at += dt * tempo
+			_at += dt * tempo * mv
 			call("_a_" + action, dt, vers, plat)
 			if _at >= _ad:
+				if _absent:
+					reparaitre(global_position)
 				if action == "repos":
 					_depuis = 0
+					if _etait_brise:
+						_etait_brise = false
+						_activer_rage_parade()
 				action = ""
-				_attente = 0.05 if not suite.is_empty() else _pause()
+				_attente = 0.05 if not suite.is_empty() else _pause() / mv
 		else:
-			_attente -= dt
+			_attente -= dt * mv
 			_guetter(dt, vers, plat)
+			_v *= mv
 			if _attente <= 0.0 and Reseau.dirige(self):
 				if suite.is_empty():
 					suite = _choix(plat)
