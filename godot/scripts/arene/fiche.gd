@@ -189,7 +189,7 @@ func _talent(vp: Vector2) -> void:
 		var s: Dictionary = Specialites.LISTE[id]
 		var t: Array = Talents.LISTE[id]
 		var c := Color(s.couleur).lightened(0.25)
-		var r := Rect2(20, y, minf(1000.0, vp.x - 600), 118)
+		var r := Rect2(20, y, minf(1000.0, vp.x - 600), 138)
 		if r.end.y > vp.y - 44:
 			break
 		_boite(r, 0.75, Color(s.couleur, 0.6))
@@ -199,8 +199,9 @@ func _talent(vp: Vector2) -> void:
 		_texte(r.position + Vector2(0, 32), "recharge %d s" % int(t[2]), 15, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16)
 		_texte(r.position + Vector2(96, 56), String(t[1]), 15, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 110)
 		_texte(r.position + Vector2(96, 79), "Passif : " + String(s.passif), 15, Color(1, 0.93, 0.75), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 110)
-		_texte(r.position + Vector2(96, 102), "Niveau 5 : recharge plus courte     Niveau 10 : moitié plus fort     Niveau 15 : deux charges", 13, Color(1, 1, 1, 0.55))
-		y += 126.0
+		_texte(r.position + Vector2(96, 101), "Geste, %s : %s" % [Gestes.LISTE[id][0], Gestes.LISTE[id][1]], 15, Color(0.8, 0.95, 1.0), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 110)
+		_texte(r.position + Vector2(96, 123), "Niveau 5 : recharge plus courte     Niveau 10 : moitié plus fort     Niveau 15 : deux charges", 13, Color(1, 1, 1, 0.55))
+		y += 146.0
 
 
 func _duo(vp: Vector2) -> void:

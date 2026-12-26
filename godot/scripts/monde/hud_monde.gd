@@ -811,6 +811,9 @@ func _sous_trame() -> float:
 
 ## L'histoire : chapitre en cours, consigne, niveau conseillé ; et le but à l'écran
 func _trame(vp: Vector2) -> void:
+	if monde.premiers_pas:
+		_lecon(monde.premiers_pas.ligne())
+		return
 	var t: Trame = monde.trame
 	var l := t.ligne()
 	if l.is_empty() or Arene.dedans or (monde.en_bas and (monde.envers.chez_lune or monde.envers.occupe)):
@@ -837,6 +840,16 @@ func _trame(vp: Vector2) -> void:
 	_losange(p, 15.5, Trame.OR)
 	_noeud(p, 8.0, NOIR)
 	Decoupe.etiquette(self, p + Vector2(0, 44), "%d M" % roundi(d), 19, NOIR, Trame.OR, 0.5, 334, 0)
+
+
+## La consigne des premières minutes (PremiersPas), à la place du chapitre
+func _lecon(l: Array) -> void:
+	draw_set_transform(Vector2(30, 62), -0.03)
+	Decoupe.etiquette(self, Vector2.ZERO, String(l[0]).to_upper(), 34, NOIR, Trame.OR, 0.0, 335, _pas, BLANC)
+	var w := Decoupe.etiquette(self, Vector2(6, 40), l[1], 24, BLANC, Color(NOIR, 0.9), 0.0, 336, 0)
+	if float(l[2]) >= 0.0:
+		_barre(Vector2(8, 58), w - 10.0, 7.0, clampf(l[2], 0.0, 1.0), Trame.OR)
+	_droit()
 
 
 func _boussole_trame(c: Vector2, demi: float, h: Vector3) -> void:

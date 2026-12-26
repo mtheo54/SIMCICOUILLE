@@ -231,6 +231,13 @@ func _remplir() -> void:
 	if not Reseau.invite():
 		_lancer_ = _bouton("lancer", "COMBATTRE" if not Reseau.actif or Reseau.joueurs.size() < 2 else "COMBATTRE À %d" % Reseau.joueurs.size(), "On arrive à l'entrée de son arène. Le combat commence quand tu sors du cercle.",
 			func() -> void: galerie.combattre(_combat()), 62)
+	if not Reseau.actif and not galerie.en_combat():
+		var r: Dictionary = Partie.reglages.get("records", {})
+		var temps := func(cle: String, jour: String) -> String:
+			var x: Array = r.get(cle, ["", 0.0])
+			return "" if float(x[1]) <= 0.0 or (jour != "" and x[0] != jour) else " Ton record : %d min %02d." % [int(x[1]) / 60, int(x[1]) % 60]
+		_bouton("serie", "LA SÉRIE : CINQ BOSS, UNE VIE", "Cinq boss à la suite, de plus en plus forts. Un bonus au choix entre deux combats." + temps.call("serie", ""), galerie.lancer_serie.bind(false))
+		_bouton("jour", "LE DÉFI DU JOUR : %s" % String(Serie.regle_du_jour()[0]).to_upper(), "Les mêmes cinq boss pour tout le monde aujourd'hui. " + String(Serie.regle_du_jour()[1]) + temps.call("jour", Serie.date()), galerie.lancer_serie.bind(true))
 	_bouton("ligne", "INVITER DES AMIS" if not Reseau.actif else "VOIR LES JOUEURS", "Ouvre ta galerie à tes amis, par Steam ou par adresse IP. L'hôte choisit le boss, et tout le monde y va ensemble.", _en_ligne)
 	if galerie.en_combat():
 		_bouton("quitter", "QUITTER CE COMBAT", "Revenir ici sans finir le combat.", galerie.quitter_le_combat)

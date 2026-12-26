@@ -119,6 +119,7 @@ var missions: Missions
 var tournee: Tournee                    # les services de nuit de Monsieur Lune
 var carnet: Carnet
 var trame: Trame                        # l'histoire principale et son fil d'or
+var premiers_pas: PremiersPas          # la leçon des premières minutes, tant qu'elle dure
 var porte_bleue: Node3D
 var reverberes: Array[Node3D] = []
 var lieux_nuit := {}                   # tom, rosalie, baptiste (et leur façade)
@@ -1603,7 +1604,7 @@ func ecran_ouvert() -> bool:
 	for x in [menu, forge, fiche, journal, dialogue, grimoire, ecran_clan]:
 		if x and x.visible:
 			return true
-	return galerie != null and galerie.ecran.visible
+	return galerie != null and (galerie.ecran.visible or (Serie.en_cours() and Serie.cours.visible))
 
 
 func _unhandled_input(e: InputEvent) -> void:

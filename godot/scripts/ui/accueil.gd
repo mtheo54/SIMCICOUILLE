@@ -485,7 +485,7 @@ func _maj_duo() -> void:
 	var s: Array = Specialites.SYNERGIES[Specialites.synergie(Partie.duo)]
 	_duo_texte.text = "%s. %s : %s\n" % [Specialites.titre(un, _deux), s[0], s[1]]
 	for id in [un, _deux]:
-		_duo_texte.text += "Talent %s : %s\n" % [Talents.LISTE[id][0], Talents.LISTE[id][1]]
+		_duo_texte.text += "Talent %s : %s\nGeste %s : %s\n" % [Talents.LISTE[id][0], Talents.LISTE[id][1], Gestes.LISTE[id][0], Gestes.LISTE[id][1]]
 
 
 func _continuer() -> void:

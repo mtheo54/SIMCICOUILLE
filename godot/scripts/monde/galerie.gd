@@ -24,6 +24,7 @@ var resultat := ""                        # « VAINCU EN 3 MIN 12 »
 var _en_combat := false
 var _prepare := false                     # la fiche, la Forge ou l'atelier est ouvert : on revient ici après
 var _depuis := 0                          # ms
+var _serie_gagne := false                 # ce boss de la série est tombé : un bonus, puis le suivant
 var _difficulte := 1                      # celle du joueur, rendue en partant
 
 
@@ -110,7 +111,7 @@ func _garder() -> void:
 	var l := {}
 	for nom: String in c.maitrise.sorts:
 		l[nom] = c.maitrise.niveau(nom)
-	Partie.reglages = {"classes": cl, "sorts": l, "defaut": c.maitrise.defaut}
+	Partie.reglages = {"classes": cl, "sorts": l, "defaut": c.maitrise.defaut, "records": Partie.reglages.get("records", {})}
 	c.sauver()
 
 
@@ -122,6 +123,10 @@ func liste() -> Array:
 func _process(_dt: float) -> void:
 	if monde == null or occupe:
 		return
+	if Serie.en_cours() and _en_combat and Arene.dedans and Arene.dedans.essais > 0:
+		arreter_serie()                      # une seule vie : tomber l'arrête
+		quitter_le_combat()
+		return
 	if _prepare and not (monde.forge.visible or monde.fiche.visible):
 		_prepare = false
 		ouvrir()
@@ -130,6 +135,12 @@ func _process(_dt: float) -> void:
 		Reseau.salle.fermer()
 		if monde.en_bas:
 			monde.envers.sortir()
+		if Serie.en_cours() and _serie_gagne:
+			_serie_gagne = false
+			Serie.cours.proposer()
+			return
+		if Serie.en_cours():
+			arreter_serie()                  # il a renoncé
 		_soigner()
 		ouvrir()
 
@@ -180,6 +191,46 @@ func se_preparer(quoi: String) -> void:
 		monde.forge.montrer_atelier()
 
 
+# ---------------------------------------------------------------- la série
+
+## Cinq boss à la suite, un bonus au choix entre deux (Serie). jour : le défi du jour
+func lancer_serie(jour: bool) -> void:
+	if Reseau.actif or occupe or en_combat():
+		return
+	if Serie.en_cours():
+		arreter_serie()
+	var s := Serie.new()
+	s.preparer(self, jour, int(ecran.reglage.difficulte))
+	add_child(s)
+	_serie_gagne = false
+	_soigner()
+	if jour:
+		monde.interface.annoncer("DÉFI DU JOUR", Color(1.0, 0.8, 0.3), "%s. %s" % [s.regle[0], s.regle[1]])
+	jouer(s.combat())
+
+
+func arreter_serie() -> void:
+	var s := Serie.cours
+	resultat = "%s : ARRÊTÉE AU %s COMBAT" % ["DÉFI DU JOUR" if s.jour else "SÉRIE", "1ER" if s.rang == 0 else "%dE" % (s.rang + 1)]
+	Serie.cours = null
+	s.queue_free()
+	monde.combat.calculer_stats(false)
+
+
+func _serie_vaincu() -> void:
+	var s := Serie.cours
+	s.rang += 1
+	if s.rang < Serie.LONGUEUR:
+		_serie_gagne = true
+		monde.combat.soigner(monde.combat.pv_max * Serie.REPOS)
+		return
+	var t := int(s.temps)
+	resultat = "%s : LES %d BOSS EN %d MIN %02d%s" % ["DÉFI DU JOUR" if s.jour else "SÉRIE", Serie.LONGUEUR, t / 60, t % 60, ", RECORD !" if s.record() else ""]
+	Serie.cours = null
+	s.queue_free()
+	monde.combat.calculer_stats(false)
+
+
 # ---------------------------------------------------------------- se battre
 
 func combattre(r: Dictionary) -> void:
@@ -204,7 +255,8 @@ func jouer(r: Dictionary) -> void:
 	resultat = ""
 	Qualite.o.difficulte = clampi(int(r.difficulte), 0, 3)
 	Difficulte.regler_alertes()
-	_soigner()
+	if not Serie.en_cours():
+		_soigner()                           # dans une série, on garde ses blessures
 	if r.id == "lune":
 		await _chez_lui()
 	else:
@@ -253,7 +305,10 @@ func _chez_lui() -> void:
 func vaincu(a: Arene) -> void:
 	var s := (Time.get_ticks_msec() - _depuis) / 1000
 	resultat = "%s VAINCU EN %s%s" % [String(a.boss.fiche.nom).to_upper(), "%d MIN %02d" % [s / 60, s % 60] if s >= 60 else "%d SECONDES" % s, "" if a.essais == 0 else ", APRÈS %d CHUTE%s" % [a.essais, "S" if a.essais > 1 else ""]]
-	_soigner()
+	if Serie.en_cours():
+		_serie_vaincu()
+	else:
+		_soigner()
 	monde.ecran.hitstop(0.25)
 	Bruits.jouer(monde.heros, "victoire", monde.heros.global_position, 1.0, 2.0)
 	monde.interface.annoncer("BOSS VAINCU", a.boss.fiche.couleur, String(a.boss.fiche.nom).to_upper())

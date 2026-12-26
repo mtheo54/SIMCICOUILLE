@@ -169,6 +169,7 @@ func jouer(m: Node) -> void:
 	m.trame._occupe = false
 	m.trame.vus["eveil"] = true
 	m.combat.sauver()
+	PremiersPas.lancer(m)
 	queue_free()
 
 

@@ -278,7 +278,7 @@ func syn(cle: String) -> bool:
 func calculer_stats(plein := false) -> void:
 	var ap := pv_max
 	var am := mana_max
-	pv_max = Specialites.pv_max(duo, niveaux_spe) * (missions.mult_vie() if missions else 1.0)
+	pv_max = Specialites.pv_max(duo, niveaux_spe) * (missions.mult_vie() if missions else 1.0) * (1.0 + Serie.k("vie"))
 	mana_max = Specialites.mana_max(duo, niveaux_spe)
 	pv = pv_max if plein else clampf(pv + pv_max - ap, 1.0, pv_max)
 	mana = mana_max if plein else clampf(mana + mana_max - am, 0.0, mana_max)
@@ -902,6 +902,7 @@ func technique() -> void:
 		quetes.compter("lancer", f.element)
 	Reseau.acte("art", [[f.famille, f.forme, f.coeur, f.legende, f.art, f.zone, f.nombre], v.point])
 	maniement.technique(f, deg, v.point)
+	talents.gestes.technique()
 	_xp_arme(6.0 + 1.5 * int(f.rang))
 	change.emit()
 
@@ -1069,7 +1070,7 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 		Bruits.jouer(heros, "sonnette", heros.global_position, 0.6)
 	if pv <= 0.0 and is_instance_valid(phenix):
 		_relever_phenix()
-	elif pv <= 0.0:
+	elif pv <= 0.0 and not Serie.releve(self):
 		_tomber()
 	change.emit()
 	return true

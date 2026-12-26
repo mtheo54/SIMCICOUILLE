@@ -27,6 +27,7 @@ const LISTE := {
 }
 const SOL_Y := 0.12
 
+var gestes := Gestes.new(self)
 var combat: Combat
 var heros: Heros
 var sorts: Sorts
@@ -75,7 +76,7 @@ func charges_max(id: String) -> int:
 
 
 func recharge(id: String) -> float:
-	return float(LISTE[id][2]) * (0.75 if niveau(id) >= 5 else 1.0) * (combat.missions.mult_talent() if combat.missions else 1.0)
+	return float(LISTE[id][2]) * (0.75 if niveau(id) >= 5 else 1.0) * (combat.missions.mult_talent() if combat.missions else 1.0) * maxf(1.0 - Serie.k("talent"), 0.3)
 
 
 ## 1 au premier niveau du héros ; suit la vie des monstres
@@ -131,6 +132,8 @@ func amplifie(c: Cible, d: float) -> float:
 		return d
 	if combat.missions:
 		d *= combat.missions.mult_degats()
+	d = gestes.amplifie(c, d) * Serie.mult_degats(combat)
+	Serie.a_blesse(combat, d)
 	if force > 0.0:
 		d *= 1.35
 	if triple > 0.0 and d > 2.0:
@@ -151,12 +154,13 @@ func amplifie(c: Cible, d: float) -> float:
 func encaisse(d: float) -> float:
 	if _dome > 0.0 and heros.global_position.distance_to(_dome_c) < 5.8:
 		d *= 0.55
-	return d * (0.7 if force > 0.0 else 1.0)
+	return d * (0.7 if force > 0.0 else 1.0) * Serie.mult_recus()
 
 
 func _physics_process(dt: float) -> void:
 	if combat == null:
 		return
+	gestes.avancer(dt)
 	for id in combat.duo:
 		var j := jauge(id)
 		var mx := charges_max(id)
