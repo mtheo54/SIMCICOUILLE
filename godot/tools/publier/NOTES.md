@@ -1,5 +1,6 @@
 ## Nouveau dans cette version
 
+- Une note de D à S après chaque boss : pare, varie tes coups, évite d'être touché.
 - Plus aucun niveau exigé pour défier un boss : tu choisis la difficulté avant chaque combat, et le jeu te conseille seulement un niveau.
 - Basalte revient plus gros à chaque victoire : cinq formes, de nouvelles attaques, et un nouveau boss au bout.
 - Des reliques à gagner, une seule à porter. Plus le combat est dur, plus elles sont fortes.

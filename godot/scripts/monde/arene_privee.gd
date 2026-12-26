@@ -50,6 +50,7 @@ static func entrer(m: Node, nom: String, forme_ := 1, diff := -1) -> void:
 		_: a = ArenaTheme.new()
 	a.id = nom
 	a.forme = clampi(forme_, 1, Formes.nombre(nom))
+	Note.debut(m.combat)
 	if diff >= 0 and diff != int(Qualite.o.difficulte):
 		a._difficulte = int(Qualite.o.difficulte)
 		Qualite.o.difficulte = clampi(diff, 0, 3)
@@ -346,6 +347,7 @@ func recommencer() -> void:
 func _gagne() -> void:
 	etat = "gagne"
 	heros.face_boss = false
+	Note.montrer(monde, id, essais)
 	if Partie.galerie:
 		await monde.galerie.vaincu(self)
 		return

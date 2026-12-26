@@ -115,6 +115,10 @@ var records_skate := {}                  # circuit → meilleur temps
 var eclats_cite: Array = []
 var formes := {}                         # boss -> plus haute forme battue (Formes)
 var reliques := {}                       # relique -> difficulté où on l'a gagnée (Reliques)
+var touches_recues := 0                  # pour la note (Note)
+var gestes_vus := {}
+var parades_debut := 0
+var notes := {}                          # boss -> meilleure note, 0 à 4
 var relique := ""                        # celle qu'on porte
 var secrets: Array = []                  # niveaux secrets finis (Secrets)
 var coffres: Array = []                  # numéros des coffres cachés déjà ouverts (Surprises)
@@ -191,7 +195,7 @@ func etat_partie() -> Dictionary:
 		g.append(l)
 	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "trouvailles": maitrise.trouvailles.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme, "clan": Reseau.clans.etat_heros(), "camps": Reseau.clans.etat_monde(),
 		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {}, "trame": trame.etat() if trame else {},
-		"coffres": coffres, "formes": formes, "reliques": reliques, "relique": relique, "secrets": secrets, "etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
+		"coffres": coffres, "formes": formes, "reliques": reliques, "relique": relique, "notes": notes, "secrets": secrets, "etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -223,6 +227,8 @@ func _charger_partie(d: Dictionary) -> void:
 	relique = String(d.get("relique", ""))
 	for x in d.get("formes", {}):
 		formes[x] = int(d.formes[x])
+	for x in d.get("notes", {}):
+		notes[x] = int(d.notes[x])
 	for x in d.get("reliques", {}):
 		reliques[x] = int(d.reliques[x])
 	records_skate = d.get("circuits_2", {})
@@ -1055,6 +1061,7 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 	if not propre and degats > 0.0:
 		_invuln = 0.5
 		_protege = true
+		touches_recues += 1
 		_sans_coup = 0.0
 		if a("batisseur"):
 			degats *= 0.85
@@ -1258,10 +1265,12 @@ func _process(dt: float) -> void:
 	if _serie_coups_t <= 0.0:
 		_serie_coups = 0
 	for nom in repos.keys():
+		gestes_vus[nom] = true
 		repos[nom][0] = float(repos[nom][0]) - dt
 		if float(repos[nom][0]) <= 0.0:
 			repos.erase(nom)
 	for nom in usure.keys():
+		gestes_vus[nom] = true
 		usure[nom] = minf(float(usure[nom]), 3.8) - dt * 0.28
 		if float(usure[nom]) <= 0.0:
 			usure.erase(nom)
