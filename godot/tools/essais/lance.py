@@ -62,6 +62,7 @@ T = {
     "fun_pas": ("fun", {"PART": "pas"}, 18, False), "fun_gestes": ("fun", {"PART": "gestes"}, 17, False), "fun_serie": ("fun", {"PART": "serie", "ARENES": "1"}, 20, False),
     "fun_monde": ("fun", {"PART": "monde"}, 32, False), "fun_boss": ("fun", {"PART": "attaques", "ARENES": "1"}, 12, False), "gal_f": ("galerie", {"PART": "f", "ARENES": "1"}, 20, False),
     "formes_a": ("fun", {"PART": "formes", "ARENES": "1", "FO": "2,3"}, 10, False), "formes_b": ("fun", {"PART": "formes", "ARENES": "1", "FO": "4,5"}, 10, False), "reliques": ("fun", {"PART": "reliques", "ARENES": "1"}, 9, False),
+    "police": ("arenes", {"PART": "police"}, 9, False), "neuve": ("arenes", {"PART": "neuve"}, 6, False),
     "olympia": ("fun", {"PART": "olympia"}, 20, False),
     "secrets": ("fun", {"PART": "secrets"}, 25, False),
     "gal_ecran": ("galerie", {"PART": "ecran", "ARENES": "1"}, 34, False), "gal_a": ("galerie", {"PART": "a", "ARENES": "1"}, 40, False), "gal_b": ("galerie", {"PART": "b", "ARENES": "1"}, 40, False),

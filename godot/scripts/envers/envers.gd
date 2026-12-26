@@ -29,6 +29,8 @@ var lune: Lune                           # Monsieur Lune, au ciel ou chez lui
 var face: FaceCachee                     # son arène
 var chez_lune := false                   # le héros est sur la face cachée
 var _phases: Array = []                  # les neuf disques du cadran : un ou deux s'allument par service rendu
+var police: Police
+var neuve: VilleNeuve                    # bâtie une fois le jour levé
 var rondes: Rondes                       # robots et boss
 var env: Environment
 var construit := false
@@ -373,6 +375,9 @@ func _finir() -> void:
 	rondes = Rondes.new()
 	add_child(rondes)
 	rondes.installer(self)
+	police = Police.new()
+	add_child(police)
+	police.installer(self)
 	var barres := cite.rails.duplicate()
 	for r in circuits:
 		barres.append_array(r.rails)
@@ -495,6 +500,22 @@ func _physics_process(dt: float) -> void:
 	_ramasser(p)
 	_invites()
 	_suivre_skate(dt)
+
+
+## Le jour levé, et le dragon d'acier parti, la ville s'agrandit au-dessus du vide
+func agrandir() -> void:
+	var n: int = 1 + 10 - int(monde.combat.olympia)
+	var oui: bool = monde.trame.jour and not Reseau.actif and (not rondes.present("dragon") or Partie.libre())
+	if oui and Partie.libre():
+		rondes._vides["dragon"] = 1e9            # en mode développeur, il laisse la place
+	if neuve and (not oui or neuve.etape != n):
+		neuve.queue_free()
+		neuve = null
+		Cite.neuve = false
+	if oui and neuve == null:
+		neuve = VilleNeuve.new()
+		add_child(neuve)
+		neuve.construire(self, n)
 
 
 ## Vrai si le héros est sur un circuit de skate

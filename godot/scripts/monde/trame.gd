@@ -229,6 +229,8 @@ func _ranger(c: Dictionary) -> void:
 		_remontoir.visible = bas
 	if bas and jour and _marche == null:
 		_poser_marche()
+	if bas and monde.envers and monde.envers.rondes:
+		monde.envers.agrandir()
 	if _marche:
 		_marche.visible = bas
 

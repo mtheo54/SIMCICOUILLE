@@ -28,6 +28,8 @@ func scenario():
 		"ult_b": await ult_b()
 		"ult_c": await ult_c()
 		"jour": await jour()
+		"police": await police()
+		"neuve": await neuve()
 		"jour_vues": await jour_vues()
 		"fete_vues": await fete_vues()
 		"soleil": await soleil()
@@ -214,6 +216,46 @@ func ult_c():                          # après Monsieur Soleil : la fête, puis
 		if Arene.dedans and not m.envers.occupe and not h.fige: break
 	v("tout le monde se fige", gel); v("l'image se déchire : la voilà", Arene.dedans is ArenaNuit and Arene.dedans.boss is BossNuit and Arene.dedans.boss.corps.visible); v("tout le monde bouge de nouveau, derrière", m.habitants.gens.values().all(func(g): return g.process_mode == Node.PROCESS_MODE_INHERIT) and not Illusion.en_cours)
 	var a = Arene.dedans; await att(0.5); v("on peut renoncer", m.interface.invite.contains("RENONCER")); await a.sortir(); await att(0.5); v("et revenir par le cadran", not m.en_bas and cad.dechire() and not m.trame.jour); var img = m.find_children("*", "Dechirure", true, false); v("aucune image oubliée", img.is_empty())
+func police():                         # l'excès de vitesse, la poursuite, les herses, le combat, le répit
+	var e = m.envers; var im = DisplayServer.get_name() != "headless"; c._invuln = 999.0; await m.trame.commencer_en_bas(); await att(1.0); var po = e.police; e.rondes.actif = true; Monstre.aveugle = false; Arene.actives = false
+	var dep = e.to_global(Vector3(0, Cite.sol(0, -70) + 0.4, -70)); h.global_position = dep; h.velocity = Vector3.ZERO; await att(0.6); h.yaw_cam = 0.0; h.skate.monter(); await att(0.2)
+	h.skate.cap = PI; h.skate.vit = 40.0; var loin = 0.0; await att(0.3); var t = 0.0
+	while po.alerte == 0 and t < 12.0:
+		h.skate.vit = 34.0; await get_tree().physics_frame; t += 1.0 / 60.0
+		if h.global_position.distance_to(dep) > 200.0: h.global_position = dep; h.skate.cap = PI
+		if im and po.jauge > 0.6 and not has_meta("p1"): set_meta("p1", 1); await photo("police_jauge")
+	v("la police arrive en %.1f s" % t, po.alerte == 1 and po.robots.size() == 3); print("   zone ", Cite.zone(e.to_local(h.global_position).x, e.to_local(h.global_position).z), " vit ", h.skate.vit, " jauge ", po.jauge)
+	if po.alerte == 0: po.lancer(1)
+	var pres = 0; var zones = 0; t = 0.0
+	while t < 7.0:
+		h.skate.vit = 24.0; loin = maxf(loin, h.velocity.length()); await get_tree().physics_frame; t += 1.0 / 60.0
+		if t > 3.0: for r in po.robots: if is_instance_valid(r) and r.global_position.distance_to(h.global_position) < 22.0: pres += 1
+		zones = maxi(zones, m.find_children("*", "Zone", true, false).size() + m.get_children().filter(func(x): return x is Danger.Zone).size())
+		if im and t > 4.0 and not has_meta("p2"): set_meta("p2", 1); await photo("police_poursuite")
+	v("ils tiennent l'allure (%d, à %.0f m/s)" % [pres, loin], pres > 200 and loin > 15.0); v("des herses devant (%d)" % zones, zones > 0)
+	if h.skate.sur: h.skate.descendre()
+	h.velocity = Vector3.ZERO; await att(2.5); if im: h.yaw_cam = PI; await att(1.0); await photo("police_combat")
+	v("à pied, ils viennent se battre", po.robots.any(func(r): return is_instance_valid(r) and r.is_physics_processing())); v("personne sous le sol", po.robots.all(func(r): return not is_instance_valid(r) or r.global_position.y > Danger.sol(r.global_position.x, r.global_position.z) - 1.5))
+	for r in po.robots.duplicate(): if is_instance_valid(r): r.subir(1e7, Vector3.ZERO)
+	await att(0.4); v("tous battus : libre, et un répit", po.alerte == 0 and po.repit > 60.0 and po.battues == 1); po.lancer(3); await att(0.3); v("la troisième escouade", po.robots.size() == 6); c.pv = 0.0; await get_tree().physics_frame; await get_tree().physics_frame; v("arrêté, l'escouade s'en va", po.alerte == 0 and po.battues == 0); c.pv = c.pv_max
+func neuve():                          # la ville qui s'agrandit : on la parcourt à pied d'un bout à l'autre
+	var e = m.envers; var t = m.trame; var im = DisplayServer.get_name() != "headless"; c._invuln = 999.0; c.boss_vaincus["soleil"] = 1; t.jour = true; c.olympia = 6; await t.commencer_en_bas(); await att(1.0); e.rondes._vides["dragon"] = 1e9; e.agrandir(); await att(0.3)
+	v("la ville neuve est là", e.neuve != null and e.neuve.etape == 5); v("trente lots pour dix étapes (%d)" % VilleNeuve.lots().size(), VilleNeuve.lots().size() >= 30)
+	var pts = [Vector2(0, -1505), Vector2(0, -1560), Vector2(0, -1650), Vector2(57, -1656), Vector2(57, -1700), Vector2(57, -1815), Vector2(-57, -1815), Vector2(-57, -1860), Vector2(-57, -1978), Vector2(40, -1974), Vector2(40, -1996)]
+	h.global_position = e.to_global(Vector3(0, Cite.sol(0, -1505) + 0.5, -1505)); h.velocity = Vector3.ZERO; await att(0.5); var ok = true; var ecart = 0.0
+	for q in pts:
+		var u = 0.0
+		while u < 25.0:
+			var l = e.to_local(h.global_position); var d = q - Vector2(l.x, l.z)
+			if d.length() < 1.5: break
+			h.yaw_cam = atan2(-d.x, -d.y); h.force_entree = Vector2(0, 1); await get_tree().physics_frame; u += 1.0 / 60.0; if h.au_sol: ecart = maxf(ecart, absf(l.y - Cite.sol_net(l.x, l.z)))
+		if u >= 25.0: ok = false; print("   coincé vers ", q, " à ", e.to_local(h.global_position)); break
+	h.force_entree = Vector2.ZERO; v("on la traverse à pied", ok); v("le sol calculé est le vrai (%.2f)" % ecart, ecart < 1.0); await att(0.5); v("au bord du Grand Puits", e.neuve.pres_du_puits())
+	if im:
+		h.yaw_cam = PI; await att(0.8); await photo("neuve_puits"); var ca = Camera3D.new(); m.add_child(ca); ca.far = 3000.0; ca.make_current(); var i = 0
+		for x in [[Vector3(170, -130, -1500), Vector3(0, -240, -1800)], [Vector3(0, -196, -1500), Vector3(10, -225, -1700)], [Vector3(-60, -222, -1725), Vector3(40, -222, -1660)]]: ca.global_position = e.to_global(x[0]); ca.look_at(e.to_global(x[1])); await att(0.8); await photo("neuve_%d" % i); i += 1
+		ca.queue_free(); h.cam.make_current()
+	c.olympia = 5; e.agrandir(); await att(0.2); v("un combattant de plus, trois tours de plus", e.neuve.etape == 6)
 func jour():                           # le jour levé : la ville au soleil, dormir chez soi pour remonter, se réveiller pour redescendre
 	var t = m.trame; var e = m.envers; c.boss_vaincus["soleil"] = 1; t.jour = true; v("sauvé", t.etat().jour == true)
 	await t.commencer_en_bas(); await att(1.0); print("  lit ", t._lit_ou, " héros ", h.global_position, " sol ", h.au_sol); v("on se réveille chez soi", m.en_bas and t._lit != null and h.global_position.distance_to(t._lit_ou) < 3.0 and h.au_sol and not h.fige); v("il fait jour", e.jour == 1.0 and m._soleil.light_energy > 2.0 and e.pluie() == 0.0)

@@ -251,6 +251,8 @@ func _draw() -> void:
 	_point(vp)
 	_skate(vp)
 	HudLice.pose(self, vp, _pas)
+	if monde.en_bas and monde.envers.police:
+		monde.envers.police.dessiner(self, vp, _pas)
 
 
 ## Parer : le rappel de la touche au moment doré (tant qu'on n'a pas pris le pli), et le mot quand c'est réussi

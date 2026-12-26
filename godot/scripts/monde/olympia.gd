@@ -328,6 +328,7 @@ func _gagne() -> void:
 	var c: Combat = monde.combat
 	var f := Olympiens.fiche("olympe_%d" % rang)
 	c.olympia = mini(c.olympia, rang)
+	monde.envers.agrandir()
 	c.gagner_xp(float(f.xp) * float(Difficulte.d().xp))
 	c.pv = c.pv_max
 	if rang == 1:

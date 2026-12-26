@@ -18,6 +18,7 @@ var nature: Nature
 var lampes: Array[OmniLight3D] = []
 var rails: Array = []                    # barres à glisser, dans le repère de la ville
 var places: Array = []                   # [centre, rayon] : lieux dégagés (robots, éclats)
+static var neuve := false                # la ville neuve est bâtie au-delà du belvédère
 var fond: Array[AABB] = []               # emprise des tours du fond
 var tour_haut: StaticBody3D
 var rng := RandomNumberGenerator.new()
@@ -39,6 +40,10 @@ static func zone(x: float, z: float) -> int:
 
 
 static func _dalle_en(x: float, z: float) -> float:
+	if neuve and z < -1518.0 and absf(x) <= 110.0:
+		var n := VilleNeuve.sol(x, z)
+		if n < INF:
+			return n
 	if absf(x) < 62.0 and z >= 0.0 and z < 70.0:
 		return 0.0                           # l'esplanade de l'ascenseur
 	if absf(x) < 104.0 and z < -1434.0 and z > -1544.0:

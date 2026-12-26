@@ -1,5 +1,6 @@
 ## Nouveau dans cette version
 
+- Une police de robots dans la ville du dessous : trop vite en skate dans les rues, et elle te prend en chasse. Il faut la battre pour repartir.
 - Les clans deviennent des guildes, et leur camp un vrai village : on le bâtit vu du ciel, on trace des chemins, on loge des habitants qui travaillent et remplissent la caisse. La taverne sert un festin qui rend plus fort.
 - La fin de l'histoire est une vraie fin. Et ceux qui l'ont vue ont encore quelqu'un à qui parler.
 - Un boss battu ne revient plus dans ton monde. Tu peux toujours le refaire dans la galerie.
