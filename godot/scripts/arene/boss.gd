@@ -117,7 +117,7 @@ func preparer(esp: String, niv: int, j: Node3D) -> void:
 	hostile = true
 	niveau = niv
 	specialite = "batisseur"
-	pv_max = round(float(fiche.pv) * (1.0 + 0.25 * (niv - 1)) * float(Difficulte.d().vie))
+	pv_max = round(float(fiche.pv) * (1.0 + 0.25 * (niv - 1)) * float(Difficulte.d().vie) * Rapide.pour(esp))
 	pv = pv_max
 	_vitesse = float(fiche.vitesse) * sqrt(_g)
 	_degats = float(fiche.degats) * Difficulte.degats(niv)

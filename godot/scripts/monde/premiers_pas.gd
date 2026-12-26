@@ -22,7 +22,7 @@ var _cale := 0.0
 
 
 static func lancer(m: Monde) -> PremiersPas:
-	if Reseau.actif or Partie.libre() or m.trame.vus.has("premiers_pas") or m.combat.tues > 0:
+	if Reseau.actif or Partie.libre() or Partie.rapide or m.trame.vus.has("premiers_pas") or m.combat.tues > 0:
 		return null
 	var p := PremiersPas.new()
 	p.monde = m

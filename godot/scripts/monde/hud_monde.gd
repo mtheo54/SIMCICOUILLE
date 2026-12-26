@@ -251,12 +251,58 @@ func _draw() -> void:
 	_point(vp)
 	_skate(vp)
 	HudLice.pose(self, vp, _pas)
+	if monde.rapide:
+		monde.rapide.afficher(self, vp, _pas)
 	if monde.en_bas and monde.envers.police:
 		monde.envers.police.dessiner(self, vp, _pas)
 
 
 ## Parer : le rappel de la touche au moment doré (tant qu'on n'a pas pris le pli), et le mot quand c'est réussi
+func _rythme(vp: Vector2) -> void:
+	if not Qualite.o.repere_parade or Arene.dedans == null or not heros.actif_combat() or heros.fige:
+		return
+	var cam := get_viewport().get_camera_3d()
+	var h: Vector3 = heros.global_position + Vector3.UP * 1.1
+	if cam == null or cam.is_position_behind(h):
+		return
+	var o := cam.unproject_position(h)
+	var n := 0
+	for x: Array in monde.ecran.pressantes:
+		var r := float(x[2])
+		if r > 1.25 or r < 0.0 or n >= 3:
+			continue
+		var or_ := r < Alerte.SIGNAL
+		var c := OR if or_ else Color(1.0, 0.3, 0.22, clampf((1.25 - r) * 2.4, 0.0, 0.85))
+		var ray := 58.0 + 150.0 * r
+		if n == 0:
+			draw_arc(o, 58.0, 0, TAU, 40, Color(NOIR, 0.7), 9.0, true)
+			draw_arc(o, 58.0, 0, TAU, 40, Color(BLANC, 0.9), 3.0, true)
+		draw_arc(o, ray, 0, TAU, 48, Color(NOIR, c.a * 0.6), 11.0 if or_ else 8.0, true)
+		draw_arc(o, ray, 0, TAU, 48, c, 6.0 if or_ else 4.0, true)
+		var e: Vector3 = cam.global_basis.inverse() * ((x[0] as Vector3) - heros.global_position)      # d'où ça vient
+		var d := Vector2(e.x, e.z)
+		if d.length() > 0.6:
+			d = d.normalized()
+			var p := o + d * (ray + 12.0)
+			draw_colored_polygon(PackedVector2Array([p + d * 30.0 + d.orthogonal() * 19.0, p + d * 30.0 - d.orthogonal() * 19.0, p]), Color(NOIR, c.a))
+			draw_colored_polygon(PackedVector2Array([p + d * 26.0 + d.orthogonal() * 13.0, p + d * 26.0 - d.orthogonal() * 13.0, p + d * 5.0]), c)
+		n += 1
+
+
+## Le nom du coup qui vient, et quoi faire tant qu'on ne le connaît pas
+func _coup_annonce(vp: Vector2, b: BossDuel) -> void:
+	var l := Conseils.de(b)
+	if l.is_empty() or not Qualite.o.repere_parade:
+		return
+	draw_set_transform(Vector2(vp.x * 0.5, 236), -0.01)
+	Decoupe.etiquette(self, Vector2.ZERO, l[0], 34, BLANC, Color(0.75, 0.08, 0.1), 0.5, 661, _pas)
+	if int(b.vus_coups.get(b.action, 0)) <= Conseils.VUS:
+		Decoupe.etiquette(self, Vector2(0, 40), l[1], 24, NOIR, BLANC, 0.5, 662, 0)
+	_droit()
+
+
 func _parade(vp: Vector2) -> void:
+	_rythme(vp)
 	if combat.parade_eclat > 0.0:
 		var k := combat.parade_eclat
 		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.36 - (1.0 - k) * 26.0), -0.05, Vector2.ONE * (1.0 + maxf(k - 0.85, 0.0) * 3.0))
@@ -637,6 +683,9 @@ func _barre_boss(vp: Vector2, b: Boss) -> void:
 	Decoupe.etiquette(self, Vector2(w + 6, -6), "NIV %d" % b.niveau, 24, NOIR, c, 1.0, 59, 0)
 	if b is BossLune and (b as BossLune).berce > 0.0:
 		Decoupe.etiquette(self, Vector2(w * 0.5, 62), "IL S'ASSOUPIT : FRAPPE !", 26, NOIR, OR, 0.5, 58, _pas)
+	if b is BossDuel:
+		_coup_annonce(vp, b)
+		draw_set_transform(Vector2(vp.x * 0.5 - w * 0.5, 138), -0.01)
 	if b is BossDuel:                        # sa garde : une pastille s'éteint à chaque parade nette
 		for i in (b as BossDuel).garde_max:
 			var o := Vector2(w - 14 - i * 26, 60)

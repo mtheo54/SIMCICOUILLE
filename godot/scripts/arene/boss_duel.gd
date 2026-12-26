@@ -11,7 +11,14 @@ var corps: Acteur
 var garde_max := 4
 var garde := 0                           # parades nettes encaissées
 var rayon_arene := 24.0
-var tempo := 1.0                         # tout va plus vite quand il monte
+## Coups dont toute la mise en scène doit rester lisible : ils ne vont jamais plus vite que ça
+const LENTS := {"reflets": 1.45, "saut": 1.35, "piege": 1.7, "clin": 1.6, "contrejour": 1.5}
+const LISIBLE := 0.56                    # secondes d'annonce, au moins, avant tout coup au sol
+const LISIBLE_LAME := 0.5                # et avant un coup de lame
+var tempo := 1.0:                        # tout va plus vite quand il monte
+	get:
+		return minf(tempo, float(LENTS.get(action, 9.0)))
+var vus_coups := {}                      # combien de fois chaque coup a été vu (Conseils)
 var suite: Array = []                    # la fin de l'enchaînement en cours
 var _cap := 0.0
 var _v := Vector3.ZERO
@@ -296,6 +303,7 @@ func lancer(a: String, d := 0.0, graine := -1) -> void:
 	_sort.seed = graine
 	action = a
 	_derniere = a
+	vus_coups[a] = int(vus_coups.get(a, 0)) + 1
 	_at = 0.0
 	_ad = d if d > 0.0 else float(DUREES.get(a, 2.0))
 	_marques.clear()
@@ -435,7 +443,7 @@ func roule(p: Vector3, d: Vector3, modele: Node3D, r: float, large: float, vites
 
 func _mettre(n: Coups.Coup, p: Vector3, delai: float, k: float, fin := Callable()) -> void:
 	n.qui = self
-	n.delai = maxf(delai / tempo, 0.3)
+	n.delai = maxf(delai / tempo, LISIBLE)
 	n.k = k
 	n.fin = fin
 	n.position = get_parent().to_local(Danger.au_sol(p))
@@ -444,7 +452,7 @@ func _mettre(n: Coups.Coup, p: Vector3, delai: float, k: float, fin := Callable(
 
 ## Coup de lame i (0, 1, 2) qui porte dans « delai » ; r : allonge
 func lame(i: int, delai: float, r: float, k: float) -> void:
-	delai /= tempo
+	delai = maxf(delai / tempo, LISIBLE_LAME)
 	corps.coup(i, delai / 0.42)
 	Alerte.prevenir(self, delai, {"rayon": r})
 	get_tree().create_timer(delai, false, true).timeout.connect(func() -> void:
@@ -552,12 +560,24 @@ func _a_lames(_dt: float, vers: Vector3, _plat: float) -> void:
 	for i in 3:
 		if _passe(0.05 + 0.5 * i):
 			corps.art("croissant", 0.7 / tempo, "lame")
-		if _passe(0.4 + 0.5 * i):
-			var n := 3 if fureur else 1
-			for q in n:
-				var d := vers.rotated(Vector3.UP, (q - (n - 1) * 0.5) * 0.42)
-				_croissant(milieu() + d * _g * 0.7, d, 19.0 * tempo)
-			Bruits.jouer(self, "lame", milieu(), 1.1, 3.0)
+			_annoncer_lames(vers)
+
+
+## Le chemin des croissants se dessine d'abord ; ils partent une demi-seconde plus tard, dans ce chemin et pas un autre
+func _annoncer_lames(vers: Vector3) -> void:
+	var n := 3 if fureur else 1
+	var vit := 19.0 * tempo
+	var dirs := []
+	for q in n:
+		var d := vers.rotated(Vector3.UP, (q - (n - 1) * 0.5) * 0.42)
+		dirs.append(d)
+		Alerte.prevenir(self, LISIBLE, {"longueur": 30.0, "large": 0.35 * _g + 0.2, "avance": vit, "reste": 0.05, "sens": func() -> Vector3: return d})
+	get_tree().create_timer(LISIBLE, false, true).timeout.connect(func() -> void:
+		if not is_instance_valid(self) or mort or etat != "combat" or action == "repos" or not is_inside_tree():
+			return
+		for d: Vector3 in dirs:
+			_croissant(milieu() + d * _g * 0.7, d, vit)
+		Bruits.jouer(self, "lame", milieu(), 1.1, 3.0))
 
 
 func _croissant(p: Vector3, d: Vector3, vit: float) -> void:

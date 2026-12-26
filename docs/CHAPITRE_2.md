@@ -1,6 +1,6 @@
 # Chapitre 2 et suite (demandé par le créateur le 26/12/2026)
 
-Avancement : Olympia et fin du chapitre 1 faites le 26/12/2026, en attente de son avis. Le reste n'est pas commencé, sauf mention. Secrets : ne rien montrer du chapitre 2 dans l'intro, les menus ou les notes de version avant son accord.
+Avancement au 26/12/2026, en attente de son avis : fin du chapitre 1, Olympia, guildes, police, ville neuve, mode rapide, lisibilité de Soleil et de la Nuit blanche (points 1 à 7) sont faits. Reste : du nouveau à plusieurs et seul (8), cinq classes (9), mort du héros (10). Secrets : ne rien montrer du chapitre 2 dans l'intro, les menus ou les notes de version avant son accord.
 
 ## Ce qu'il a demandé
 1. **Une vraie fin au chapitre 1**, après Monsieur Soleil puis la vraie Nuit blanche, qui mène au chapitre 2.

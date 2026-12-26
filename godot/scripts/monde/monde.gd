@@ -126,6 +126,7 @@ var reverberes: Array[Node3D] = []
 var lieux_nuit := {}                   # tom, rosalie, baptiste (et leur façade)
 var _lieux: Array[Vector2] = []        # emplacements des sanctuaires
 var defi: EcranDefi                      # avant un boss : forme, difficulté, relique
+var rapide: Rapide                     # le mode rapide (Partie.rapide)
 var galerie: Galerie                   # galerie des boss (Partie.galerie)
 var dev: ModeDev                       # mode développeur (Partie.dev)
 var libre := false                     # F1 : caméra libre (survol), sinon on joue le héros
@@ -171,6 +172,10 @@ func _ready() -> void:
 		galerie = Galerie.new()
 		add_child(galerie)
 		galerie.preparer(self)
+	elif Partie.rapide:
+		rapide = Rapide.new()
+		add_child(rapide)
+		rapide.preparer(self)
 	if dossier != "":
 		_captures(dossier)
 	else:
@@ -191,6 +196,8 @@ func _ready() -> void:
 		elif galerie:
 			galerie.ouvrir()
 	Partie.nouvelle = false
+	if rapide:
+		rapide.partir()
 
 
 ## Raccourci du créateur, au lancement seulement : « -- --dev --essai=fete » (la fin de Monsieur Soleil) ou « --essai=jour » (la ville au matin)
@@ -1615,6 +1622,8 @@ func ecran_ouvert() -> bool:
 	for x in [menu, forge, fiche, journal, dialogue, grimoire, ecran_clan, defi]:
 		if x and x.visible:
 			return true
+	if rapide and rapide.ecran.visible:
+		return true
 	return galerie != null and (galerie.ecran.visible or (Serie.en_cours() and Serie.cours.visible))
 
 
@@ -1654,6 +1663,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif not libre and Touches.appui(e, "livre"):
 		combat.relacher()
 		grimoire.ouvrir()
+	elif not libre and rapide and Touches.appui(e, "journal"):
+		rapide.ouvrir()
 	elif not libre and Touches.appui(e, "journal"):
 		combat.relacher()
 		journal.ouvrir(quetes.pres_du_tableau())

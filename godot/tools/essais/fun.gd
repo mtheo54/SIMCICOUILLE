@@ -18,6 +18,7 @@ func s_ready():
 		h.yaw_cam = PI * 0.5; await att(1.0); await photo("nv3"); m.interface.visible = false; h.yaw_cam = PI; await att(1.0); await photo("nv4")
 		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: print(d, " ", Vector2i(4, 4) + d in a._ouvert[Vector2i(4, 4)])
 	elif OS.get_environment("PART") == "olympia": await olympia()
+	elif OS.get_environment("PART") == "rapide": await rapide()
 	elif OS.get_environment("PART") == "defi_vues":
 		c.formes = {"titan": 3}; c.reliques = {"caillou": 1, "cime": 2}; c.relique = "cime"; await att(1.0); m.defi.ouvrir("titan"); m.defi.difficulte = 3; m.defi._remplir(); await get_tree().process_frame; await photo("defi_titan"); m.defi.fermer(); await att(0.3); m.defi.ouvrir("roi_gobelin"); await get_tree().process_frame; await get_tree().process_frame; await photo("defi_grosh"); m.defi.fermer()
 	elif OS.get_environment("PART") == "monde": await surprises()
@@ -148,6 +149,19 @@ func secrets():
 	if im: var cam3 = Camera3D.new(); a.add_child(cam3); cam3.global_position = a.centre() + Vector3(5, 5, -92); cam3.look_at(a._tete.global_position + Vector3.UP * 7.5); cam3.make_current(); a._regarde = true; a._reste = 3.0; a._fige = h.global_position; await att(0.4); await photo("sec_regard_pres"); h.cam.make_current()
 	v("  en s'arrêtant à temps, on arrive (%.0f s, vu %d fois)" % [t1, a.essais], a._pres_du_nez(h.global_position) and a.essais == 1); await att(0.1); v("  on lui ferme les yeux", a.agir() and a.fini); await dehors()
 	v("les trois sont dans la sauvegarde", c.secrets.size() == 3 and c.etat_partie().secrets.size() == 3 and c.reliques.size() == 3)
+func rapide():
+	var im = DisplayServer.get_name() != "headless"; Partie.rapide = true; var r = Rapide.new(); m.rapide = r; m.add_child(r); r.preparer(m); r.partir(); Arene.actives = true; v("sa propre sauvegarde", Partie.fichier() == "user://rapide.json")
+	v("quinze minutes, douze boss", Rapide.TEMPS == 900.0 and Rapide.liste().size() == 12); v("le grappin est là", h.grappin.debloque()); v("pas d'histoire", m.trame.chapitre().is_empty() and m.trame.ligne().is_empty())
+	c.niveaux_spe[0] = 1; c.niveaux_spe[1] = 1; c.xp = [0.0, 0.0]; c.gagner_xp(100.0); var x1 = c.xp[0] + (0 if c.niveaux_spe[0] == 1 else 140); await att(1.2); v("le temps file (%.1f)" % r.reste, r.reste < 899.5 and r.reste > 890.0); r.ouvrir(); await att(0.3); v("la liste", r.ecran.visible and m.ecran_ouvert() and r._grille.get_child_count() == 12)
+	if im: await photo("rapide_liste")
+	var t0 = r.reste; r._aller("roi_gobelin"); await att(0.2); v("droit au défi", m.defi.visible and m.defi.id == "roi_gobelin"); v("l'horloge attend dans un menu", absf(r.reste - t0) < 0.05); m.defi.combattre()
+	await jusque(func(): return Arene.dedans != null and Arene.dedans.boss != null and not m.envers.occupe, 40.0); await att(0.5); var b = Arene.dedans.boss; var pv0 = b.pv_max; b.pv = pv0 * 0.5
+	if im: await att(1.5); await photo("rapide_combat")
+	r.reste = 0.05; await att(0.3); v("temps écoulé", r.reste < 0.0 and Rapide.k == 1.0); r.reste = -100.2; await att(0.2); v("+5 %% au bout de cent secondes, en plein combat (%.3f)" % (b.pv_max / pv0), absf(b.pv_max / pv0 - 1.05) < 0.002 and absf(b.pv / b.pv_max - 0.5) < 0.02 and Rapide.recu() > 1.04); v("Soleil et Nuit blanche intouchés", Rapide.pour("soleil") == 1.0 and Rapide.pour("nuit") == 1.0)
+	if im: await photo("rapide_apres")
+	c._invuln = 999.0; b._cri = 0.0; Arene.dedans._gagne(); await jusque(func(): return Arene.dedans == null and not m.envers.occupe, 40.0); v("battu : %s" % r.ligne(), r.battus() == 1 and r.ligne().contains("1 SUR 12")); var e = c.etat_partie(); v("gardé", e.rapide.reste < -90.0)
+	for id in Rapide.liste(): c.boss_vaincus[id] = 1
+	await att(0.3); v("tous battus, record %s" % Rapide.ecrit(Rapide.meilleur()), r.fini and Rapide.meilleur() > 0.0); Partie.rapide = false; r.queue_free(); m.rapide = null; await att(0.1); v("tout redevient normal", Rapide.k == 1.0 and Rapide.courant == null)
 func olympia():
 	var im = DisplayServer.get_name() != "headless"; c._invuln = 999.0; Arene.actives = true; for i in 2: c.niveaux_spe[i] = 20
 	c.calculer_stats(); Arene.entrer(m, "olympia"); await jusque(func(): return Arene.dedans != null and not m.envers.occupe and not h.fige, 40.0); var a = Arene.dedans

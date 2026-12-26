@@ -196,7 +196,7 @@ func etat_partie() -> Dictionary:
 		g.append(l)
 	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "trouvailles": maitrise.trouvailles.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme, "clan": Reseau.clans.etat_heros(), "camps": Reseau.clans.etat_monde(),
 		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {}, "trame": trame.etat() if trame else {},
-		"coffres": coffres, "formes": formes, "reliques": reliques, "relique": relique, "notes": notes, "olympia": olympia, "secrets": secrets, "etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
+		"coffres": coffres, "formes": formes, "reliques": reliques, "relique": relique, "notes": notes, "olympia": olympia, "rapide": Rapide.courant.etat() if Rapide.courant else {}, "secrets": secrets, "etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -323,6 +323,8 @@ func gagner_xp(q: float) -> void:
 		mana = minf(mana + mana_max * 0.04, mana_max)
 	if Partie.galerie:
 		return                               # son niveau, on l'a choisi
+	if Partie.rapide:
+		q *= 2.0
 	q *= (1.25 if a("entrepreneur") else 1.0) * (1.3 if syn("corps+metier") else 1.0)
 	for i in 2:
 		xp[i] = float(xp[i]) + q * 0.5
@@ -1037,6 +1039,7 @@ func _parade_nette() -> void:
 func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 	if mort != null:
 		return false
+	degats *= Rapide.recu()
 	if not propre and (_invuln > 0.0 or heros.intouchable()):
 		if degats > 0.0 and heros.intouchable():
 			_nuit_blanche()

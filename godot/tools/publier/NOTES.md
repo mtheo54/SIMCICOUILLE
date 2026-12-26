@@ -1,5 +1,7 @@
 ## Nouveau dans cette version
 
+- Mode rapide, au choix en créant un monde : quinze minutes pour battre douze boss, grappin dès le départ, expérience rapide. Le temps écoulé, les boss grandissent toutes les dix secondes.
+- Dans les arènes, un anneau se referme sur toi et devient doré au moment de parer, avec une flèche du côté d'où vient le coup. Les duels écrivent aussi le nom de leurs attaques.
 - Une police de robots dans la ville du dessous : trop vite en skate dans les rues, et elle te prend en chasse. Il faut la battre pour repartir.
 - Les clans deviennent des guildes, et leur camp un vrai village : on le bâtit vu du ciel, on trace des chemins, on loge des habitants qui travaillent et remplissent la caisse. La taverne sert un festin qui rend plus fort.
 - La fin de l'histoire est une vraie fin. Et ceux qui l'ont vue ont encore quelqu'un à qui parler.

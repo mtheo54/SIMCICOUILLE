@@ -101,6 +101,8 @@ func finie() -> bool:
 
 
 func chapitre() -> Dictionary:
+	if Partie.rapide:
+		return {}                            # pas d'histoire en mode rapide
 	return {} if finie() else CHAPITRES[n]
 
 

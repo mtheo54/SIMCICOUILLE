@@ -61,7 +61,10 @@ func accueil():
 	Partie.ecrire({"niveaux": [5, 3], "boss": {"yeti": 1}, "duo": ["magicien", "combattant"], "graine": 5})
 	await ouvrir(Intro.ACCUEIL); a = get_tree().current_scene; P = a._ecrans.principal
 	v("ensuite : CONTINUER, PROGRESSION, REVOIR %s" % str(boutons(P)), "CONTINUER" in boutons(P) and "PROGRESSION" in boutons(P) and "REVOIR L'INTRODUCTION" in boutons(P))
-	await att(0.7); v("tout tient en hauteur (%d)" % (P.position.y + P.size.y), P.position.y + P.size.y <= 890)
+	Partie.rapide = true; Partie.ecrire({"niveaux": [2, 1], "duo": ["samourai", "combattant"], "graine": 9, "rapide": {"reste": 300.0}}); Partie.rapide = false; await ouvrir(Intro.ACCUEIL); a = get_tree().current_scene; P = a._ecrans.principal; v("le mode rapide se reprend, sans toucher à l'aventure", "REPRENDRE LE MODE RAPIDE" in boutons(P) and int(Partie.lire().graine) == 5)
+	a._aller("heros"); await att(0.8); var H = a._ecrans.heros; v("la page du héros tient (%d)" % (H.position.y + H.size.y), H.position.y + H.size.y <= 960)
+	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://tools/essais/captures/acc_heros.png"); a._aller("principal"); await att(0.9); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://tools/essais/captures/acc_menu.png")
+	a._aller("principal"); await att(0.7); v("tout tient en hauteur (%d)" % (P.position.y + P.size.y), P.position.y + P.size.y <= 890)
 	var f = P.get_child(3).get_child(0); v("niveau et pourcentage affichés (%s)" % f.text, "NIVEAU 7" in f.text and "%" in f.text)
 	a._progression(Partie.lire()); await att(0.4); v("la page s'ouvre", a._progres.visible and not P.visible)
 	touche(KEY_ESCAPE, true); await att(0.1); touche(KEY_ESCAPE, false); await att(0.4)

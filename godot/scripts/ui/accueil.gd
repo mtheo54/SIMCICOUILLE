@@ -61,9 +61,14 @@ var _soleil: DirectionalLight3D
 static var _dev_ouvert := false
 
 
+var _ligne_mode: LigneReglage
+var _rapide := false
+
+
 func _ready() -> void:
 	Partie.dev = false
 	Partie.galerie = false
+	Partie.rapide = false
 	Lanceur.ranger(get_tree().root)
 	Qualite.charger()
 	Qualite.fenetre()
@@ -281,7 +286,7 @@ func _interface() -> void:
 	v.add_child(ThemeOnirique.texte("Le monde du dessus t'attend", 30, ThemeOnirique.DOUX))
 	v.add_child(_espace(26 if Intro.a_voir() else 14))
 	var d := Partie.lire()
-	var taille := 37 if d.is_empty() else 30      # avec une partie, le menu a deux lignes de plus
+	var taille := 37 if d.is_empty() else (28 if FileAccess.file_exists(Partie.FICHIER_RAPIDE) else 30)      # avec une partie, le menu a deux lignes de plus
 	if not d.is_empty():
 		var item := ItemMenu.new("CONTINUER", _continuer, 58)
 		v.add_child(item)
@@ -294,6 +299,8 @@ func _interface() -> void:
 		v.add_child(ItemMenu.new("PROGRESSION", _progression.bind(d), taille))
 	else:
 		v.add_child(ItemMenu.new("JOUER", _aller.bind("heros"), 58))
+	if FileAccess.file_exists(Partie.FICHIER_RAPIDE):
+		v.add_child(ItemMenu.new("REPRENDRE LE MODE RAPIDE", _reprendre_rapide, taille))
 	v.add_child(ItemMenu.new("JOUER EN LIGNE", _en_ligne, taille))
 	v.add_child(ItemMenu.new("GALERIE DES BOSS", _galerie, taille))
 	v.add_child(ItemMenu.new("PARAMÈTRES", _aller.bind("options"), taille))
@@ -337,9 +344,11 @@ func _interface() -> void:
 	_duo_texte.custom_minimum_size = Vector2(720, 88)
 	_duo_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	h.add_child(_duo_texte)
+	_ligne_mode = LigneReglage.liste("Monde", ["Normal : l'aventure", "Rapide : 12 boss, 15 minutes"], 0, func(i): _rapide = int(i) == 1)
 	var ligne := HBoxContainer.new()
 	ligne.add_theme_constant_override("separation", 16)
-	ligne.add_child(ThemeOnirique.texte("Graine du monde", 24, ThemeOnirique.DOUX))
+	ligne.add_child(_ligne_mode)
+	ligne.add_child(ThemeOnirique.texte("Graine", 24, ThemeOnirique.DOUX))
 	_graine = LineEdit.new()
 	_graine.placeholder_text = "au hasard"
 	_graine.max_length = 9
@@ -488,6 +497,16 @@ func _maj_duo() -> void:
 		_duo_texte.text += "Talent %s : %s\nGeste %s : %s\n" % [Talents.LISTE[id][0], Talents.LISTE[id][1], Gestes.LISTE[id][0], Gestes.LISTE[id][1]]
 
 
+func _reprendre_rapide() -> void:
+	Partie.rapide = true
+	if Partie.lire().is_empty():
+		Partie.rapide = false
+		_aller("heros")
+		return
+	Partie.continuer()
+	_partir("res://scenes/monde.tscn", "Le compte à rebours reprend…")
+
+
 func _continuer() -> void:
 	Partie.continuer()
 	_partir("res://scenes/monde.tscn", "Retour dans ton monde…")
@@ -528,11 +547,12 @@ func _heberger(mode: String) -> void:
 
 func _jouer() -> void:
 	Partie.reprise = {}
-	Partie.nouvelle = true
+	Partie.rapide = _rapide
+	Partie.nouvelle = not _rapide
 	Partie.en_visite = false
 	var g := _graine.text.strip_edges()
 	Partie.graine = int(g) if g.is_valid_int() else (hash(g) % 100000 if g != "" else -1)
-	if Intro.a_voir():
+	if Intro.a_voir() and not _rapide:
 		Intro.suite = Intro.MONDE
 		_partir(Intro.SCENE, "")
 	else:

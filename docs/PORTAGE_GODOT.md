@@ -721,3 +721,10 @@ Essais : `lance.py ligne` ouvre deux jeux en même temps sur 127.0.0.1. `ligne_f
 - L'herbe (`herbe.gd`) est calculée sur un autre cœur puis plantée par paquets ; `attendre()` pour l'avoir tout de suite (film, essais).
 - Les monstres apparaissent un par un (`menaces.gd`, `_file`). Un pantin ou un animal caché s'endort ; de loin, il ne bouge qu'un pas sur trois.
 - Mesurer en 1080p, « Haut », synchro coupée. Ne jamais juger la fluidité sur une fenêtre lancée avec `--write-movie` : elle tourne au ralenti.
+
+## Mode rapide
+`scripts/monde/rapide.gd` (`Rapide`), choisi à la création d'un monde (`Partie.rapide`), sauvegarde à part (`user://rapide.json`, l'aventure n'est jamais touchée) et reprise depuis l'accueil. Quinze minutes (`TEMPS`), douze boss : Lune, Soleil et la Nuit blanche n'y sont pas et ne sont pas cités. La touche du journal ouvre la liste, qui mène droit à l'écran du défi. L'horloge s'arrête dans les menus et les fondus. Ensuite `Rapide.k` monte de 0,5 % toutes les dix secondes : vie du boss debout (`grandir`), des suivants (`Boss.preparer`) et dégâts reçus (`Rapide.recu`). Pas d'histoire (`Trame.chapitre` vide), grappin ouvert, expérience doublée et cristaux triplés. Essai : `rapide`.
+
+## Lire les coups d'un duel
+Règle : un coup se voit venir au moins une demi-seconde (`BossDuel.LISIBLE`, `LISIBLE_LAME`), même quand `tempo` monte ; `LENTS` plafonne les coups dont la mise en scène doit suivre. Les croissants dessinent leur chemin avant de partir. À l'écran (option « Repères de parade ») : l'anneau de `HudMonde._rythme`, et le nom du coup avec un conseil (`scripts/arene/conseils.gd`, à compléter pour tout nouveau coup).
+Mesure : `arenes`, `PART=audit`, `BOSS=soleil|nuit`, `ACTES=0-1-2` : combien de temps on est prévenu avant chaque coup reçu. Avant, environ un coup sur quatre à moins de 0,4 s (43 sur 176, premier et dernier tableaux de Soleil seulement) ; après, environ un sur vingt (13 sur 219, tous les tableaux), surtout quand on entre soi-même dans une zone déjà dessinée.

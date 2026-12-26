@@ -186,6 +186,7 @@ func _remplir() -> void:
 			_oui("Chiffres de dégâts", "chiffres", "Affiche les dégâts au-dessus des monstres.")
 			_oui("Montrer la zone des sorts", "apercu", "Dessine au sol l'endroit où le sort va tomber.")
 			_titre("INTERFACE")
+			_oui("Repères de parade", "repere_parade", "Dans les arènes : un anneau se ferme sur toi, doré au moment de parer, et le nom du coup qui vient s'affiche.")
 			_oui("Boussole", "boussole", "La bande des points cardinaux, en haut de l'écran.")
 			_oui("Balise de l'histoire", "fil_or", "Le grand trait doré dans le ciel, là où l'histoire continue.")
 			_oui("Images par seconde", "afficher_ips", "Affiche la fluidité en haut à droite.")

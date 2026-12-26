@@ -4,6 +4,13 @@ extends RefCounted
 ## (user://partie.json) : niveaux, expérience, sorts forgés, maîtrise, parchemins, graine du monde.
 
 const FICHIER := "user://partie.json"
+const FICHIER_RAPIDE := "user://rapide.json"            # le mode rapide a sa propre partie : l'aventure ne risque rien
+static var rapide := false                              # mode rapide (Rapide)
+
+
+static func fichier() -> String:
+	return FICHIER_RAPIDE if rapide else FICHIER
+
 
 static var classe := "aventurier"                       # tenue du héros
 static var duo: Array = ["combattant", "magicien"]      # double classe
@@ -23,12 +30,12 @@ static func tenue(id: String) -> String:
 
 
 static func existe() -> bool:
-	return FileAccess.file_exists(FICHIER)
+	return FileAccess.file_exists(fichier())
 
 
 static func lire() -> Dictionary:
-	var d := _lue(FICHIER)
-	return d if not d.is_empty() else _lue(FICHIER + ".avant")       # abîmée (coupure de courant…) : celle d'avant
+	var d := _lue(fichier())
+	return d if not d.is_empty() else _lue(fichier() + ".avant")       # abîmée (coupure de courant…) : celle d'avant
 
 
 static func _lue(chemin: String) -> Dictionary:
@@ -59,7 +66,8 @@ static func ecrire(d: Dictionary) -> void:
 				a_nous[k] = d[k]
 		d = a_nous
 	# écrite à côté, relue, puis mise à sa place : le jeu peut se fermer n'importe quand sans abîmer la partie
-	var neuf := FICHIER + ".neuf"
+	var ou := fichier()
+	var neuf := ou + ".neuf"
 	var texte := JSON.stringify(d)
 	var f := FileAccess.open(neuf, FileAccess.WRITE)
 	if f == null:
@@ -68,9 +76,9 @@ static func ecrire(d: Dictionary) -> void:
 	f.close()
 	if FileAccess.get_file_as_string(neuf) != texte:
 		return                              # disque plein : l'ancienne reste
-	if not _lue(FICHIER).is_empty():
-		DirAccess.copy_absolute(FICHIER, FICHIER + ".avant")
-	DirAccess.rename_absolute(neuf, FICHIER)
+	if not _lue(ou).is_empty():
+		DirAccess.copy_absolute(ou, ou + ".avant")
+	DirAccess.rename_absolute(neuf, ou)
 
 
 ## Mode développeur ou galerie : les portes sont ouvertes, et l'histoire ne nous emmène nulle part
@@ -136,6 +144,7 @@ static func continuer() -> void:
 
 ## Entrer dans le monde d'un autre : on y vient avec notre héros, ses niveaux et ses sorts ; les quêtes sont celles de ce monde
 static func visiter(g: int, quetes: Dictionary) -> void:
+	rapide = false
 	if existe() and not lire().is_empty():
 		continuer()
 		var t: Dictionary = reprise.get("tournee", {})

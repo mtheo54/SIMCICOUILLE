@@ -682,7 +682,7 @@ func _a_spirale(_dt: float, vers: Vector3, _plat: float) -> void:
 				var d := Vector3(cos(a), 0, sin(a))
 				var p := global_position + d * (_rayon() + 0.4)
 				p.y = joueur.global_position.y + 0.9
-				Danger.tir(get_parent(), p, d * 12.5 * tempo, _degats * 0.55, joueur, _eclat(), {"rayon": 0.5, "taille": 0.42, "vie": 3.4, "trainee": false, "force": 6.0})
+				Danger.tir(get_parent(), p, d * 12.5 * minf(tempo, 1.2), _degats * 0.55, joueur, _eclat(), {"rayon": 0.5, "taille": 0.42, "vie": 3.4, "trainee": false, "force": 6.0})
 			if i % 3 == 0:
 				Bruits.jouer(self, "tir", milieu(), 1.5, -6.0)
 

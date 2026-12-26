@@ -270,6 +270,9 @@ func _presenter() -> void:
 
 
 func _finir() -> void:
+	if Partie.rapide:
+		await sortir()
+		return
 	await monde.trame.denouement()
 	var m := monde
 	await sortir()

@@ -21,6 +21,8 @@ func scenario():
 		"reveil": await reveil()
 		"nuit": await nuit()
 		"nuit_b": await nuit_b()
+		"audit": await audit()
+		"lisible": await lisible()
 		"nuit_vues": await nuit_vues()
 		"ult_vues": await ult_vues()
 		"ult_a": await ult_a()
@@ -877,6 +879,36 @@ func classes():                        # ce que chaque classe enlève à un drag
 			elif st <= 0.0 or not OS.has_environment("ARTS"): c.frapper()
 		b.touche.disconnect(f)
 		print("  CLASSE %-13s %-5s %4d dégâts/s, %3d touches ; en un duel de 24 s : %4.1f %% de sa vie" % [id, c.arme().genre, tot[0] / secs, tot[1], 2400.0 * tot[0] / secs / b.pv_max])
+func lisible():
+	var a = await entrer("soleil"); var b = await combattre(a); await att(1.0); c.invincible = true; h.pitch_cam = -0.12
+	for x in [["triple", 0.42], ["lames", 0.45], ["fente", 0.35], ["derriere", 0.7]]:
+		calme(b); b._attente = 99.0; await att(0.8); h.global_position = a.centre() + Vector3(0, 0.3, 7); h.velocity = Vector3.ZERO; h.yaw_cam = 0.0; b.global_position = a.centre() + Vector3(0, 0, 0.5); b.lancer(x[0]); await att(x[1]); await photo("lis_" + x[0])
+func audit():                            # pour chaque attaque : combien de temps on est prévenu avant d'être touché (BOSS=soleil|nuit, ACTES=0-1-2, SECS par acte)
+	seed(int(env("GRAINE", "7"))); var a = await entrer(env("BOSS", "soleil")); var b = await combattre(a); await att(1.0); var R2 = {}; var secs = float(env("SECS", "16")); var tard = 0; var total = 0
+	for i in env("ACTES", "0-1-2").split("-"):
+		i = int(i); b = a.boss
+		if b is BossNuit: b.reprendre_a(i)
+		else: b.pv = b.pv_max * (1.0 - (i + 0.1) / 15.0); b._changer(i)
+		var t = 0.0; var vu = 0.0; var trou = 0.0; var cap = 0.0; var act = ""; var n0 = c.touches_recues
+		while t < secs:
+			await get_tree().physics_frame; t += 1.0 / 60.0; b = a.boss
+			if not is_instance_valid(b): continue
+			if b.action != "" : act = b.action
+			if fmod(t, 1.3) < 0.017: cap = randf() * TAU
+			var e = (h.global_position - a.centre()).slide(Vector3.UP)
+			if e.length() > 12.0: cap = atan2(-e.x, -e.z)
+			h.velocity = Vector3(sin(cap) * 5.0, h.velocity.y, cos(cap) * 5.0); h.yaw_cam = atan2(h.global_position.x - b.global_position.x, h.global_position.z - b.global_position.z)
+			if c.touches_recues > n0:
+				n0 = c.touches_recues; total += 1; var cle = "%s" % act; if not R2.has(cle): R2[cle] = []
+				R2[cle].append(vu); if vu < 0.4: tard += 1
+			if Alerte.menaces(h).is_empty():
+				trou += 1.0 / 60.0
+				if trou > 0.12: vu = 0.0
+			else: vu += 1.0 / 60.0; trou = 0.0
+			c.pv = c.pv_max; c._invuln = minf(c._invuln, 0.25)
+			if h.global_position.y < a.centre().y - 4.0: h.global_position = a.centre() + Vector3(0, 0.4, 8); h.velocity = Vector3.ZERO
+	for k in R2: var l = R2[k]; l.sort(); print("  AUDIT %-10s %2d coups, prévenu au moins %.2f s, en général %.2f s, trop tard %d" % [k, l.size(), l[0], l[l.size() / 2], l.filter(func(x): return x < 0.4).size()])
+	v("audit : %d coups, %d annoncés trop tard" % [total, tard], total > 0 and tard <= total * 0.05)
 func mesure():
 	seed(5); var niv = int(env("NIV", "26")); var id = env("CLASSE", "samourai"); var av = env("AVEC", "combattant"); var secs = float(env("SECS", "50")); var pare = float(env("PARE", "50")) / 100.0
 	c.maitrise.tout_debloque = true; var g = ["Grosse boule de feu", "Cristaux", "Pilier de roche", "Tapis de feu", "Rayon écarlate", "Jugement"]
