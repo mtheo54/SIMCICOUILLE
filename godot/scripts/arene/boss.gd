@@ -99,6 +99,8 @@ static func creer(esp: String) -> Boss:
 			return BossChaine.new()
 		"hydre":
 			return BossHydre.new()
+		"roi_gobelin":
+			return BossGobelin.new()
 		"titan":
 			return BossTitan.new()
 		"meduse":
@@ -438,6 +440,19 @@ func _exploser() -> void:
 	pantin.eclater(get_parent(), Vector3.UP * 4.0)
 	_butin()
 	queue_free()
+
+
+## Celui qui conduisait un géant saute à terre, salue et s'en va (dernières formes)
+func _descendre(n: Node3D, ech: float, pied: float) -> void:
+	n.reparent(get_parent())
+	n.scale = Vector3.ONE * ech
+	var o := Danger.au_sol(n.global_position)
+	var tw := n.create_tween()
+	tw.tween_property(n, "global_position", o + Vector3.UP * pied, 0.7).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	for k in 8:
+		var q := o + Vector3(0, pied, 1.1 * (k + 1))
+		tw.tween_property(n, "global_position", q + Vector3.UP * 0.9, 0.16)
+		tw.tween_property(n, "global_position", q, 0.16)
 
 
 func _butin() -> void:

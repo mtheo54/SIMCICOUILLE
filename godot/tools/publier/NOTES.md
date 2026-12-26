@@ -1,5 +1,6 @@
 ## Nouveau dans cette version
 
+- Grosh a maintenant cinq formes. Une fois battu, une arche se dresse chez lui : c'est toi qui le rappelles, plus gros, avec un nouveau coup à chaque fois. Quatre reliques à gagner.
 - Sur le dos d'un dragon, on n'est plus décroché sans raison quand il change d'allure.
 - La nuit des cauchemars : depuis la bannière de ta guilde, des vagues sans fin marchent sur ton village. Seul ou à plusieurs, tiens le plus longtemps possible. Les tours tirent, les remparts renforcent la bannière, la caisse se remplit, et le record reste.
 - Coup de maître : touche, et surtout pare, pour remplir la jauge. Pleine, elle déchaîne un grand enchaînement propre à ta première classe. Cinq classes principales, marquées d'une étoile, ont le leur, FURRY aussi. Aucune classe n'a été retirée.

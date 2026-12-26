@@ -11,12 +11,17 @@ const LISTE := {
 	"ecorce": ["Peau de montagne", "Tu encaisses %d %% de moins", [0.0, 0.0, 0.22, 0.0]],
 	"volcan": ["Cœur de volcan", "Une parade nette fait jaillir la lave tout autour (force %d %%)", [0.0, 0.0, 0.0, 1.0]],
 	"orogene": ["Le petit golem", "Il se bat avec toi : dégâts +%d %%, vie +30 %%, et la lave à chaque parade nette", [0.3, 0.5, 0.0, 1.0]],
+	"louche": ["Louche cabossée", "Tu encaisses %d %% de moins", [0.0, 0.0, 0.08, 0.0]],
+	"fanion": ["Fanion de la bande", "Dégâts +%d %%", [0.0, 0.12, 0.0, 0.0]],
+	"lingot": ["Lingot encore tiède", "Vie maximum +%d %%", [0.24, 0.0, 0.0, 0.0]],
+	"carton": ["Couronne en carton", "Dégâts +%d %%, vie +30 %%", [0.3, 0.38, 0.0, 0.0]],
 	"laurier": ["Laurier du premier", "Dégâts +%d %%, vie +30 %%, et la lave à chaque parade nette", [0.3, 0.45, 0.0, 0.8]],
 	"bougie": ["Bougie qui ne s'éteint pas", "Tu encaisses %d %% de moins, dégâts +10 %%", [0.0, 0.1, 0.15, 0.0]],
 	"plume": ["Plume du haut", "Dégâts +%d %% quand tu es en l'air", [0.0, 0.0, 0.0, 0.0]],
 	"paupiere": ["Paupière de pierre", "Dégâts +%d %% sur un boss, entre deux de ses attaques", [0.0, 0.0, 0.0, 0.0]],
 }
-const DE_FORME := {"titan": ["caillou", "cime", "ecorce", "volcan", "orogene"]}
+## "" : cette forme n'en laisse pas (Grosh est le tout premier boss : trop facile à gagner)
+const DE_FORME := {"roi_gobelin": ["", "louche", "fanion", "lingot", "carton"], "titan": ["caillou", "cime", "ecorce", "volcan", "orogene"]}
 const EN_L_AIR := 0.35
 const DE_DOS := 0.35
 
@@ -70,7 +75,7 @@ static func texte(id: String, r: int) -> String:
 	var k: float = RANGS[clampi(r, 0, 3)]
 	var v := EN_L_AIR if id == "plume" else (DE_DOS if id == "paupiere" else 0.0)
 	if v == 0.0:
-		v = maxf(x[2][2], x[2][1]) if id != "volcan" and id != "caillou" else (x[2][3] if id == "volcan" else x[2][0])
+		v = maxf(x[2][2], x[2][1]) if not id in ["volcan", "caillou", "lingot"] else (x[2][3] if id == "volcan" else x[2][0])
 	var bouts := String(x[1]).replace("+30 %%", "+%d %%%%" % int(round(30.0 * k))).replace("+10 %%", "+%d %%%%" % int(round(10.0 * k)))
 	return bouts % int(round(v * k * 100.0))
 

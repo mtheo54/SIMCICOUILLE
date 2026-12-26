@@ -61,6 +61,7 @@ T = {
     "lice_duel": ("lice", {"PART": "duel", "ROLE": "hote"}, 43, True), "lice_equipes": ("lice", {"PART": "equipes", "ROLE": "hote", "JOUEURS": "4"}, 34, True), "lice_assaut": ("lice", {"PART": "assaut", "ROLE": "hote"}, 27, True),
     "fun_pas": ("fun", {"PART": "pas"}, 18, False), "fun_gestes": ("fun", {"PART": "gestes"}, 17, False), "fun_serie": ("fun", {"PART": "serie", "ARENES": "1"}, 20, False),
     "fun_monde": ("fun", {"PART": "monde"}, 32, False), "fun_boss": ("fun", {"PART": "attaques", "ARENES": "1"}, 12, False), "gal_f": ("galerie", {"PART": "f", "ARENES": "1"}, 20, False),
+    "grosh_monde": ("fun", {"PART": "retour"}, 10, False), "grosh_coups": ("fun", {"PART": "attaques", "ARENES": "1", "QUI": "roi_gobelin", "FO": "5"}, 6, False), "grosh_a": ("fun", {"PART": "formes", "ARENES": "1", "QUI": "roi_gobelin", "FO": "2,3"}, 10, False), "grosh_b": ("fun", {"PART": "formes", "ARENES": "1", "QUI": "roi_gobelin", "FO": "4,5"}, 10, False),
     "formes_a": ("fun", {"PART": "formes", "ARENES": "1", "FO": "2,3"}, 10, False), "formes_b": ("fun", {"PART": "formes", "ARENES": "1", "FO": "4,5"}, 10, False), "reliques": ("fun", {"PART": "reliques", "ARENES": "1"}, 9, False),
     "police": ("arenes", {"PART": "police"}, 8, False), "neuve": ("arenes", {"PART": "neuve"}, 6, False),
     "maitre": ("fun", {"PART": "maitre"}, 14, False),

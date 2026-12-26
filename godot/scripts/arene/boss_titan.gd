@@ -367,16 +367,7 @@ func _titan(_vers: Vector3, plat: float) -> Vector3:
 ## Orogène tombée, il ne reste que lui : le petit golem saute à terre, salue et s'en va
 func _exploser() -> void:
 	if _petit:
-		var n := _petit
-		n.reparent(get_parent())
-		n.scale = Vector3.ONE * 4.0
-		var o := Danger.au_sol(n.global_position)
-		var tw := n.create_tween()
-		tw.tween_property(n, "global_position", o + Vector3.UP * 0.7, 0.7).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		for k in 8:
-			var q := o + Vector3(0, 0.7, 1.1 * (k + 1))
-			tw.tween_property(n, "global_position", q + Vector3.UP * 0.9, 0.16)
-			tw.tween_property(n, "global_position", q, 0.16)
+		_descendre(_petit, 4.0, 0.7)
 	super()
 
 

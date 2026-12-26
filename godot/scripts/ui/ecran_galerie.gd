@@ -233,7 +233,7 @@ func _remplir() -> void:
 		var rl := Reliques.a_soi(c)
 		_ligne("relique", LigneReglage.liste("Relique", ["Aucune"] + rl.map(func(x: String) -> String: return Reliques.LISTE[x][0]), rl.find(c.relique) + 1, func(v: float) -> void:
 			Reliques.porter(c, "" if int(v) == 0 else rl[int(v) - 1])
-			_aide = "" if c.relique == "" else Reliques.texte(c.relique, 1)), "Une seule à la fois. Dans l'aventure, elles se gagnent contre les formes de Basalte et dans les niveaux secrets.", 44)
+			_aide = "" if c.relique == "" else Reliques.texte(c.relique, 1)), "Une seule à la fois. Dans l'aventure, elles se gagnent contre les formes de Grosh et de Basalte, et dans les niveaux secrets.", 44)
 	_bouton("niveaux", "MON NIVEAU ET CELUI DE MES SORTS", "Classes %d et %d. Règle ton niveau, et la maîtrise de chaque sort et de chaque arme." % [c.niveaux_spe[0], c.niveaux_spe[1]], _page.bind(true))
 	_bouton("classes", "CHANGER DE CLASSES", "%s. Les quinze classes sont ouvertes." % Specialites.titre(c.duo[0], c.duo[1]), galerie.se_preparer.bind("classes"))
 	if c.avec_magie():

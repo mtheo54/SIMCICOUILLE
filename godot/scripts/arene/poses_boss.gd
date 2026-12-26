@@ -135,7 +135,7 @@ static func _titan(b: Boss, p: Pantin, vit: float) -> void:
 				bd = Vector3(0.8 * plie - 2.8 * vole - 0.6 * ecrase, 0, 0.5 * ecrase)
 				pg = Vector3(-0.6 * plie - 1.0 * vole - 0.5 * ecrase, 0, 0)
 				pd = Vector3(-0.6 * plie - 0.5 * vole - 0.5 * ecrase, 0, 0)
-			"horde", "pics", "racines", "ronces":
+			"horde", "pics", "racines", "ronces", "pillage", "partage":
 				# il lève les bras, puis martèle le sol des deux poings
 				var leve := _c(0.0, 0.4, 0.5, 0.62, a)
 				var tape := _c(0.5, 0.64, b._ad - 0.7, b._ad - 0.1, a)
@@ -146,6 +146,25 @@ static func _titan(b: Boss, p: Pantin, vit: float) -> void:
 				bd = Vector3(-2.9 * leve - 0.75 * tape, 0, -0.1 * tape)
 				if b.action == "horde":
 					tete = Vector3(-0.6 * tape, sin(t * 16.0) * 0.12 * tape, 0)
+			"cavalcade":
+				# il se dresse, massue pointée devant : « chargez ! », une fois par passage
+				var k := fmod(maxf(a - 0.1, 0.0), 1.7)
+				var leve := _c(0.0, 0.35, 0.5, 0.7, k) if a < 3.4 else 0.0
+				var tend := _c(0.5, 0.7, 1.3, 1.6, k) if a < 3.4 else 0.0
+				bd = Vector3(-2.9 * leve - 1.6 * tend, 0, 0.1)
+				bg = Vector3(0.4 * leve - 0.2 * tend, 0, -0.2 * tend)
+				cr = Vector3(-0.2 * leve + 0.25 * tend, 0.2 * leve - 0.15 * tend, 0)
+				tete = Vector3(-0.35 * leve - 0.2 * tend, 0, 0)
+			"croix":
+				# une massue après l'autre, à chaque croix
+				var k := fmod(maxf(a - 0.1, 0.0), 0.85) / 0.85
+				var droite := int(maxf(a - 0.1, 0.0) / 0.85) % 2 == 0
+				var va := a < b._ad - 0.5
+				var e := _c(0.0, 0.55, 0.85, 1.0, k) if va else 0.0
+				var f := 1.0 - smoothstep(0.0, 0.4, k) if va and a > 0.9 else 0.0
+				bd = Vector3(-2.8 * (e if droite else 0.0) - 0.9 * (f if not droite else 0.0), 0, 0.12)
+				bg = Vector3(-2.8 * (e if not droite else 0.0) - 0.9 * (f if droite else 0.0), 0, -0.12)
+				cr = Vector3(0.3 * f - 0.15 * e, (0.25 if droite else -0.25) * (e - f), 0)
 			"toupie":
 				var vise := _c(0.0, 0.4, 0.65, 0.75, a)
 				var file := _c(0.65, 0.85, 2.8, 3.1, a)

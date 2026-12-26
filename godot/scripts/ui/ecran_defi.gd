@@ -79,7 +79,7 @@ func avis() -> String:
 
 ## La relique en jeu : [id, neuve ou plus forte que la nôtre], ou []
 func en_jeu() -> Array:
-	if not Reliques.DE_FORME.has(id):
+	if not Reliques.DE_FORME.has(id) or Reliques.DE_FORME[id][forme - 1] == "":
 		return []
 	var r: String = Reliques.DE_FORME[id][forme - 1]
 	return [r, difficulte > int(monde.combat.reliques.get(r, -1))]

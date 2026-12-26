@@ -62,8 +62,8 @@ func charger(nom: String, toon := true, dossier := "res://assets/arsenal/lowpoly
 
 
 ## Une pièce fabriquée par code (BossTitan) ; à la fin, « habiller » pose le contour et le clignotement sur l'ensemble
-func ajouter(nom: String, n: Node3D) -> void:
-	racine().add_child(n)
+func ajouter(nom: String, n: Node3D, sur: Node3D = null) -> void:
+	(sur if sur else racine()).add_child(n)
 	pieces[nom] = n
 	_repos[nom] = n.transform
 	_etat[nom] = {"r": Vector3.ZERO, "vr": Vector3.ZERO, "d": Vector3.ZERO, "vd": Vector3.ZERO, "e": Vector3.ONE, "ve": Vector3.ZERO,

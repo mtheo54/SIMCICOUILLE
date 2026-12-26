@@ -5,6 +5,21 @@ extends RefCounted
 ## Pour en donner à un autre boss : une ligne par forme ici, et son _modeler() qui regarde « forme ».
 
 const LISTE := {
+	"roi_gobelin": [
+		{"nom": "Grosh", "titre": "Roi des gobelins", "niveau": 4},
+		{"nom": "Grosh cuirassé", "titre": "Il porte tout ce qu'il a volé", "niveau": 10, "geant": 4.5, "pv": 1200.0, "vitesse": 4.0, "xp": 900.0, "couleur": Color(0.6, 0.78, 0.95),
+			"attaques": {"massue": 2.0, "saut": 2.1, "horde": 1.8, "toupie": 3.4, "pillage": 3.2},
+			"conseil": "Son butin tombe en spirale : tiens-toi entre deux bras de la spirale, et suis-la en tournant."},
+		{"nom": "Grosh et sa bande", "titre": "Cette fois, ils sont venus", "niveau": 18, "geant": 5.0, "pv": 1500.0, "vitesse": 4.2, "xp": 2200.0, "couleur": Color(1.0, 0.36, 0.3),
+			"attaques": {"massue": 2.0, "saut": 2.1, "horde": 1.8, "toupie": 3.4, "pillage": 3.2, "cavalcade": 4.2},
+			"conseil": "La bande charge un couloir sur deux, puis les autres. Attends dans un couloir vide, et change dès qu'ils sont passés."},
+		{"nom": "Grosh le doré", "titre": "Son trésor a fondu sur lui", "niveau": 28, "geant": 5.7, "pv": 1900.0, "vitesse": 4.4, "xp": 5200.0, "couleur": Color(1.0, 0.62, 0.12),
+			"attaques": {"massue": 2.0, "saut": 2.1, "horde": 1.8, "toupie": 3.4, "pillage": 3.2, "cavalcade": 4.2, "croix": 4.1},
+			"conseil": "Deux massues, des coups en croix qui tournent. Fais un pas dans la branche qui vient de tomber : la suivante passe à côté."},
+		{"nom": "Le Tas", "titre": "Tout ce qu'on t'a volé s'est levé", "niveau": 40, "geant": 6.6, "pv": 2500.0, "vitesse": 4.4, "xp": 11000.0, "couleur": Color(1.0, 0.84, 0.45),
+			"attaques": {"massue": 2.0, "saut": 2.1, "horde": 1.8, "toupie": 3.4, "pillage": 3.2, "cavalcade": 4.2, "croix": 4.1, "partage": 5.0},
+			"conseil": "L'arène devient un damier : une part tombe, puis l'autre. Passe de la case vide à celle qui vient de tomber. Et regarde qui est assis tout en haut."},
+	],
 	"titan": [
 		{"nom": "Basalte", "titre": "La montagne qui s'est levée", "niveau": 17},
 		{"nom": "Basalte couronné", "titre": "Il a retrouvé sa cime", "niveau": 23, "geant": 4.5, "pv": 2500.0, "vitesse": 3.6, "xp": 4200.0, "couleur": Color(0.45, 0.95, 1.0),

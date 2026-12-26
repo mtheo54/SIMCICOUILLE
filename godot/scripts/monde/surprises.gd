@@ -90,8 +90,16 @@ func preparer(m: Monde) -> void:
 				break
 
 
+## Un boss de l'histoire battu ne revient plus chez lui. S'il a d'autres formes, une arche se dresse à la place : c'est nous qui l'appelons.
+func _arches_des_vaincus() -> void:
+	for id: String in Formes.LISTE:
+		if not arches.has(id) and monde.repaires.lieux.has(id) and Repaires.pour_de_bon(monde, id):
+			arches[id] = monde.repaires.lieux[id]
+			_batir_arche(id)
+
+
 func _batir_arche(id: String) -> void:
-	var n: Node3D = (monde._scene(ARCHES[id]) as PackedScene).instantiate()
+	var n: Node3D = (monde._scene(ARCHES.get(id, "arche_ruine")) as PackedScene).instantiate()
 	Toon.appliquer(n, 0.02, false)
 	add_child(n)
 	n.global_position = arches[id]
@@ -124,6 +132,7 @@ func _process(dt: float) -> void:
 		return
 	var h: Vector3 = monde.heros.global_position
 	_voir_coffres(h, dt)
+	_arches_des_vaincus()
 	_arche = ""
 	for id: String in arches:
 		if (arches[id] as Vector3).distance_to(h) < 5.5:
