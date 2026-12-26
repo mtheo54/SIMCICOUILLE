@@ -38,7 +38,39 @@ class Moteur
 #else
     public const string Source = "https://github.com/mtheo54/SIMCICOUILLE/releases/latest/download/";
 #endif
-    public static string Dossier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Onirique");
+    static readonly string Normal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Onirique");
+    public static string Dossier = Trouver(Path.GetDirectoryName(Application.ExecutablePath), Normal, Disques());
+
+    // Le jeu a pu être déplacé sur un autre disque (demande du créateur, 26/12/2026 : le sien est sur D:). On le cherche, dans l'ordre :
+    // à côté de ce programme ; dans <disque>:\Onirique\jeu-installe ou <disque>:\Onirique ; à sa place habituelle, où il s'installe sinon.
+    public static string Trouver(string ici, string normal, IEnumerable<string> disques)
+    {
+        // ouvert à la place habituelle, il cherche quand même ailleurs : ce n'est peut-être qu'un lien vers l'autre disque
+        if (!string.Equals(ici, normal, StringComparison.OrdinalIgnoreCase) && Contient(ici)) return ici;
+        foreach (string r in disques)
+            foreach (string d in new[] { Path.Combine(r, "Onirique", "jeu-installe"), Path.Combine(r, "Onirique") })
+                if (Contient(d)) return d;
+        return normal;
+    }
+
+    // Un vrai jeu installé par le launcher, pas un dossier qui porte le même nom
+    static bool Contient(string d)
+    {
+        try { return !string.IsNullOrEmpty(d) && File.Exists(Path.Combine(d, "jeu", "onirique.exe")) && File.Exists(Path.Combine(d, "jeu", "onirique.pck")) && File.Exists(Path.Combine(d, "jeu", "version.txt")); }
+        catch (Exception) { return false; }
+    }
+
+    static List<string> Disques()
+    {
+        List<string> l = new List<string>();
+        try { foreach (DriveInfo d in DriveInfo.GetDrives()) if (d.DriveType == DriveType.Fixed && d.IsReady) l.Add(d.RootDirectory.FullName); }
+        catch (Exception) { }
+        return l;
+    }
+
+    // Affiché seulement quand il n'est pas à sa place habituelle
+    public static string Lieu() { return string.Equals(Dossier, Normal, StringComparison.OrdinalIgnoreCase) ? "" : "   ·   dans " + Dossier; }
+
     public static string Bureau = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
     public static string Jeu { get { return Path.Combine(Dossier, "jeu"); } }
     public static string Exe { get { return Path.Combine(Jeu, "onirique.exe"); } }
@@ -629,9 +661,9 @@ class Fenetre : Form
                     m.Dire = delegate(string e, double k, string d) { Etat(e, k, d, "ARRÊTER"); };
                     bool ok = false;
                     try { ok = m.PoserSteam(_v, Moteur.Jeu); } catch (OperationCanceledException) { }
-                    Etat("Le jeu est prêt.", 1, "Version " + ici + (ok ? "" : SansSteam), "JOUER");
+                    Etat("Le jeu est prêt.", 1, "Version " + ici + Moteur.Lieu() + (ok ? "" : SansSteam), "JOUER");
                 }
-                else if (ici == _v.version) Etat("Le jeu est prêt.", 1, "Version " + ici, "JOUER");
+                else if (ici == _v.version) Etat("Le jeu est prêt.", 1, "Version " + ici + Moteur.Lieu(), "JOUER");
                 else if (ici == "") Etat("Le jeu n'est pas encore installé.", 0, Moteur.Go(_v.taille) + " à télécharger, " + Moteur.Go(_v.installe) + " sur le disque", "INSTALLER");
                 else maj = true;
             }
@@ -674,7 +706,7 @@ class Fenetre : Form
         {
             try
             {
-                string mot = "Version " + v.version + (m.Installer(v) ? "" : SansSteam);
+                string mot = "Version " + v.version + Moteur.Lieu() + (m.Installer(v) ? "" : SansSteam);
                 Moteur.SeRanger();
                 if (premier) try { Moteur.Raccourci(Environment.GetFolderPath(Environment.SpecialFolder.Programs)); } catch (Exception) { }
                 if (raccourci) try { Moteur.Raccourci(Moteur.Bureau); mot += "   ·   raccourci posé sur le Bureau"; } catch (Exception) { mot += "   ·   le raccourci n'a pas pu être posé"; }
@@ -752,6 +784,12 @@ class Fenetre : Form
         if (args.Length > 0)
         {
             Moteur.Dossier = args[0];
+            if (args.Length > 3 && args[1] == "trouver")      // <dossier> trouver <où est le launcher> <place habituelle> [disques…]
+            {
+                List<string> r = new List<string>(args); r.RemoveRange(0, 4);
+                File.WriteAllText(Path.Combine(args[0], "essai.txt"), Moteur.Trouver(args[2], args[3], r));
+                return 0;
+            }
             if (args.Length > 1 && args[1] == "photos")      // la fenêtre à chaque étape, en images
             {
                 Application.EnableVisualStyles();

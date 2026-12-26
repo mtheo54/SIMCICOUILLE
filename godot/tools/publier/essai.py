@@ -140,6 +140,18 @@ r2, t2 = lance(d); v("jeu ouvert pendant la mise à jour : message clair, puis r
 # le launcher se remplace lui-même
 O = d / "Onirique.exe"; O.write_bytes(b"MZ tout premier"); s = complet("0.1.17", l, Path(EXE).read_bytes()); r, t = lance(d); r, t = lance(d, "renouveler"); time.sleep(2)
 v("un launcher plus récent prend la place de l'ancien et démarre", "relève True" in t and O.read_bytes() == Path(EXE).read_bytes() and (d / "suite.txt").exists(), t); r, t = lance(d, "renouveler"); v("à jour, il ne se relance pas en boucle", "relève False" in t, t)
+# le jeu déplacé sur un autre disque : il le trouve tout seul
+def pose(x):
+    (x / "jeu").mkdir(parents=True)
+    for n in ("onirique.exe", "onirique.pck", "version.txt"): (x / "jeu" / n).write_bytes(b"0.1.1")
+    return x
+T = BASE / "disques"; ail = T / "telechargements"; nor = T / "C" / "habituel"; c_, d_ = T / "C", T / "D"; ail.mkdir(parents=True); c_.mkdir(); d_.mkdir()
+trouve = lambda ou=ail: lance(d, "trouver", str(ou), str(nor), str(c_), str(d_))[1]
+v("jeu nulle part : sa place habituelle", trouve() == str(nor), trouve()); pose(nor); v("jeu à sa place habituelle", trouve() == str(nor), trouve())
+(d_ / "Onirique" / "jeu-installe" / "jeu").mkdir(parents=True); v("un dossier vide du même nom ne le trompe pas", trouve() == str(nor), trouve()); shutil.rmtree(d_ / "Onirique")
+a = pose(d_ / "Onirique"); v("jeu dans D:/Onirique", trouve() == str(a), trouve()); b = pose(a / "jeu-installe"); v("jeu dans D:/Onirique/jeu-installe", trouve() == str(b), trouve())
+o = pose(T / "ailleurs"); v("launcher à côté du jeu, n'importe où", trouve(o) == str(o), trouve(o))
+v("ouvert par l'ancien chemin : il va au vrai", trouve(nor) == str(b), trouve(nor))
 if len(sys.argv) > 2:
     etat["zip"] = Path(sys.argv[2], "Onirique-windows.zip").read_bytes(); etat["fiche"] = json.loads(Path(sys.argv[2], "version.json").read_text(encoding="utf-8")); etat["contenu"] = Path(sys.argv[2], "contenu.json").read_bytes(); etat["brut"] = b""; g = BASE / "vrai"; etat["plages"] = []; etat["lent"] = True
     r, t = lance(g, "0.3"); part = [x.stat().st_size for x in g.glob("*.part")]; v("vrai jeu : arrêté en route, il garde le début", r == 1 and bool(part) and part[0] > 1e8, t)

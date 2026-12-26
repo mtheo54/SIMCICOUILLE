@@ -4,6 +4,7 @@
 - Le combat final contre le Réveil et la Nuit blanche est plus court et plus simple.
 - Le jeu est bien plus léger, surtout en qualité « Bas » : ville du dessous, village, voitures, animaux et interface refaits pour les petites cartes graphiques (Radeon 860M, GTX 660M, RX 560…). Elles passent toutes seules en « Bas » à la première ouverture ; tu peux remonter dans PARAMÈTRES.
 - Nouvelle classe : FURRY, le chat n° 13. Six griffes, un bond félin et le talent Neuf vies.
+- Le launcher trouve le jeu tout seul si tu l'as déplacé sur un autre disque (par exemple dans `D:\Onirique`).
 - Le launcher se met à jour tout seul, et ne télécharge plus que ce qui a changé.
 - Jusqu'à huit joueurs. Clans (touche O) : fonde le tien, plante ton camp où tu veux.
 - Duels, équipes contre équipes, assauts de camp : tous au même niveau, ou au vôtre.

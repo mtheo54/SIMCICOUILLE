@@ -42,7 +42,7 @@ Décision du créateur (23/12/2026) : le film se fait **avec les éléments du j
 Voix anglaise grave et sous-titres français restent tels quels ; minutage dans `godot/assets/intro/plans.json`. Mode d'emploi : `docs/PORTAGE_GODOT.md`, « Introduction ».
 La version refaite sur sa carte graphique (1920 × 864) attend son avis.
 
-**Tout se fait sur l'ordinateur du créateur : la session en ligne est à l'arrêt.** Ne rien télécharger sur le disque système (C:), tout va sur D:.
+**Tout se fait sur l'ordinateur du créateur : la session en ligne est à l'arrêt.** Ne rien télécharger ni écrire sur le disque système (C:), tout va sur D: (projet dans `D:\Onirique\projet` depuis le 26/12/2026).
 
 ## Mode développeur
 Accueil, « MODE DÉVELOPPEUR » : F2 panneau, F3 voler, F1 caméra libre. Accès à tout, sauvegarde jamais modifiée. Ne pas y faire figurer les boss secrets.
