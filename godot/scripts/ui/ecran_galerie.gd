@@ -16,6 +16,8 @@ const CONSEILS := {
 	"yeti": "Il saute loin et souffle longtemps. Passe dans son dos pendant le souffle, et garde un dash pour les pics de glace.",
 	"colosse": "Une machine de chantier : foreuse, missiles et vapeur brûlante. Ses gestes sont longs, prends ton temps.",
 	"kitsune": "La plus rapide. Un seul reflet est le bon, et ses feux te suivent : change de direction au dernier moment.",
+	"meduse": "Elle flotte et garde ses distances. Ses grosses bulles te suivent lentement : pare-les, elles repartent vers elle.",
+	"titan": "Lent, mais il frappe partout. Quand l'orage gronde, éloigne-toi de ses pieds, puis reviens tout de suite dessous.",
 	"ryu": "Il tourne loin de l'île. Casse son bouclier, monte sur son dos avec le grappin, puis renvoie ses écailles pendant le duel.",
 	"dragon": "Sur le toit d'une tour. Le grappin t'emmène sur lui ; tiens-toi à l'écart des failles qu'il ouvre dans l'air.",
 	"reveil": "Frappe le balancier quand il s'arrête, l'œil ouvert. Ensuite vient le duel : trois parades nettes brisent la garde.",

@@ -60,6 +60,7 @@ T = {
     # deux jeux ouverts en même temps, en temps réel
     "lice_duel": ("lice", {"PART": "duel", "ROLE": "hote"}, 43, True), "lice_equipes": ("lice", {"PART": "equipes", "ROLE": "hote", "JOUEURS": "4"}, 34, True), "lice_assaut": ("lice", {"PART": "assaut", "ROLE": "hote"}, 27, True),
     "fun_pas": ("fun", {"PART": "pas"}, 13, False), "fun_gestes": ("fun", {"PART": "gestes"}, 17, False), "fun_serie": ("fun", {"PART": "serie", "ARENES": "1"}, 18, False),
+    "fun_monde": ("fun", {"PART": "monde"}, 23, False), "fun_boss": ("fun", {"PART": "attaques", "ARENES": "1"}, 12, False), "gal_f": ("galerie", {"PART": "f", "ARENES": "1"}, 20, False),
     "gal_ecran": ("galerie", {"PART": "ecran", "ARENES": "1"}, 34, False), "gal_a": ("galerie", {"PART": "a", "ARENES": "1"}, 40, False), "gal_b": ("galerie", {"PART": "b", "ARENES": "1"}, 40, False),
     "gal_c": ("galerie", {"PART": "c", "ARENES": "1"}, 24, False), "gal_d": ("galerie", {"PART": "d", "ARENES": "1"}, 22, False), "gal_e": ("galerie", {"PART": "e", "ARENES": "1"}, 4, False),
     "salle_a": ("galigne", {"QUI": "reveil", "ROLE": "hote", "ARENES": "1"}, 33, True), "salle_b": ("galigne", {"QUI": "yeti,ryu", "ROLE": "hote", "ARENES": "1"}, 54, True), "salle_c": ("galigne", {"QUI": "soleil", "ROLE": "hote", "ARENES": "1"}, 33, True),

@@ -32,6 +32,11 @@ const FICHES_BAS := {
 		"couleur": Color(1.0, 0.55, 0.12), "attaques": {"poing": 2.6, "foreuse": 3.2, "fournaise": 4.4, "missiles": 3.2, "pietine": 2.0}},
 	"dragon": {"geant": 3.2, "lourd": 1.35, "nom": "Tetsuryū", "titre": "Le dragon d'acier", "niveau": 20, "pv": 2700.0, "vitesse": 16.0, "degats": 27.0, "taille": [1.4, 3.0], "xp": 3600.0,
 		"couleur": Color(0.5, 0.35, 1.0), "attaques": {}},
+	# derrière les deux arches du monde du dessus (Surprises) : l'histoire ne les réclame pas
+	"meduse": {"geant": 2.6, "lourd": 1.2, "nom": "La Dérivante", "titre": "La mer lui manque", "niveau": 15, "pv": 1700.0, "vitesse": 5.5, "degats": 23.0, "taille": [1.35, 4.5], "xp": 2000.0,
+		"couleur": Color(0.55, 0.45, 1.0), "attaques": {"fouet": 2.9, "bulles": 3.2, "maree": 2.9, "pluie": 3.3}},
+	"titan": {"geant": 3.4, "lourd": 1.4, "nom": "Basalte", "titre": "La montagne qui s'est levée", "niveau": 17, "pv": 2300.0, "vitesse": 3.4, "degats": 26.0, "taille": [1.4, 4.6], "xp": 2600.0,
+		"couleur": Color(1.0, 0.84, 0.3), "attaques": {"poing": 2.0, "eboulis": 3.2, "failles": 2.6, "orage": 3.6}},
 	# le boss secret : chez lui, quand on porte sa lanterne (Tournee, Envers.regarder)
 	"lune": {"geant": 3.2, "lourd": 1.0, "nom": "Monsieur Lune", "titre": "Il ne dormait pas", "niveau": 25, "pv": 3000.0, "vitesse": 12.0, "degats": 19.0, "taille": [2.0, 6.0], "xp": 6000.0,
 		"couleur": Color(0.82, 0.86, 0.98), "attaques": {}},
@@ -91,6 +96,10 @@ static func creer(esp: String) -> Boss:
 			return BossChaine.new()
 		"hydre":
 			return BossHydre.new()
+		"titan":
+			return BossTitan.new()
+		"meduse":
+			return BossMeduse.new()
 	return Boss.new()
 
 
@@ -132,6 +141,10 @@ func _monter() -> void:
 	_forme.shape = c
 	_forme.position.y = c.height * 0.5
 	add_child(_forme)
+	_modeler()
+
+
+func _modeler() -> void:
 	pantin = Pantin.new()
 	add_child(pantin)
 	pantin.charger(espece, true, "res://assets/arsenal/lowpoly/boss", 0.075 / (_g * 0.6))
@@ -271,7 +284,7 @@ func _reveil() -> void:
 func _cri_boss(h: float) -> void:
 	if not is_inside_tree():
 		return
-	Bruits.jouer(self, "rugit", milieu(), 0.72 * h * float({"roi_gobelin": 1.5, "chene": 0.8, "yeti": 1.2, "kitsune": 2.2, "ryu": 0.75, "ver": 0.65, "hydre": 1.1, "dragon": 0.62, "lune": 0.6}[espece]))
+	Bruits.jouer(self, "rugit", milieu(), 0.72 * h * float({"roi_gobelin": 1.5, "chene": 0.8, "yeti": 1.2, "kitsune": 2.2, "ryu": 0.75, "ver": 0.65, "hydre": 1.1, "dragon": 0.62, "lune": 0.6}.get(espece, 0.8)))
 	_trembler(1.0, joueur.global_position if joueur else global_position)
 
 

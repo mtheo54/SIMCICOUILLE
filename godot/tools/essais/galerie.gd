@@ -1,7 +1,7 @@
 extends "base.gd"
 # la galerie des boss : écran, sauvegarde intacte, secrets cachés, et chaque boss dans son arène à chaque partie
 # PART=ecran | a | b | c | d (des boss) | vues (images, avec --image) | portraits (assets/galerie, avec --image) ; QUI=ryu,nuit
-const GROUPES := {"a": ["roi_gobelin", "chene", "hydre", "ver"], "b": ["yeti", "colosse", "kitsune", "ryu"], "c": ["reveil", "soleil"], "d": ["nuit", "dragon"], "e": ["lune"]}
+const GROUPES := {"a": ["roi_gobelin", "chene", "hydre", "ver"], "b": ["yeti", "colosse", "kitsune", "ryu"], "c": ["reveil", "soleil"], "d": ["nuit", "dragon"], "e": ["lune"], "f": ["meduse", "titan"]}
 var bon := 0; var faux := 0; var g: Galerie
 func v(t, x):
 	if x: bon += 1; print("OK   ", t)
@@ -29,7 +29,7 @@ func ecran():
 	g.ouvrir(); await get_tree().process_frame
 	v("l'écran s'ouvre et fige le jeu", g.ecran.visible and get_tree().paused and m.ecran_ouvert())
 	c.boss_vaincus.clear(); m.trame.vus.clear()
-	v("tous les boss sont là, même jamais rencontrés", g.liste() == Galerie.LISTE and g.liste().size() == 13)
+	v("tous les boss sont là, même jamais rencontrés", g.liste() == Galerie.LISTE and g.liste().size() == 15)
 	# son niveau et celui de ses sorts
 	v("sorts au plus haut au départ", c.maitrise.niveau(c.recettes[0].nom) == 10)
 	g.ecran._page(true); await get_tree().process_frame; var cles = g.ecran._lignes.get_children().map(func(n): return n.get_meta("cle", ""))

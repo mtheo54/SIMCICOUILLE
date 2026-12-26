@@ -5,7 +5,7 @@ extends CanvasLayer
 ## Les combats secrets n'y sont pas : elle ne les annonce à personne. Seul pour l'instant.
 
 const LONGUEUR := 5
-const BOSS := ["roi_gobelin", "chene", "hydre", "ver", "yeti", "colosse", "kitsune", "ryu", "dragon", "titan", "reine"]
+const BOSS := ["roi_gobelin", "chene", "hydre", "ver", "yeti", "colosse", "kitsune", "ryu", "dragon", "meduse", "titan"]
 const REPOS := 0.35                      # vie rendue entre deux combats
 ## bonus : nom, effet, valeur (s'ajoute si on le reprend)
 const BONUS := {

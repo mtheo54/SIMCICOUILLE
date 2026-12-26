@@ -1,5 +1,11 @@
 ## Nouveau dans cette version
 
+- Tous les bruitages sont neufs : coups, parades, explosions, rugissements… en plusieurs variantes.
+- Nouvelle partie : les premières minutes t'apprennent à te battre, jusqu'à un premier petit chef.
+- Chaque classe a son geste : riposte après une parade, piqué en pleine chute, coup au sortir d'un dash… Il est décrit sur la fiche du héros.
+- LA SÉRIE, dans la galerie : cinq boss à la suite avec une seule vie, et un bonus à choisir entre deux combats. LE DÉFI DU JOUR : les mêmes boss pour tout le monde.
+- Deux nouveaux boss, Basalte et la Dérivante, dans la galerie et derrière deux arches du monde.
+- Des surprises en chemin : seize coffres cachés qui tintent, un colporteur, une bête immense, une étoile qui tombe.
 - GALERIE DES BOSS, à l'accueil : tous les boss sont ouverts, même ceux que tu n'as pas encore rencontrés. Choisis leur niveau, la partie du combat, ton propre niveau et celui de chaque sort, avec toutes les classes et toutes les armes. Seul ou avec tes amis. Ta partie n'est pas touchée.
 - Le combat final contre le Réveil et la Nuit blanche est plus court et plus simple.
 - Le jeu est bien plus léger, surtout en qualité « Bas » : ville du dessous, village, voitures, animaux et interface refaits pour les petites cartes graphiques (Radeon 860M, GTX 660M, RX 560…). Elles passent toutes seules en « Bas » à la première ouverture ; tu peux remonter dans PARAMÈTRES.

@@ -28,6 +28,7 @@ const LISTE := {
 const SOL_Y := 0.12
 
 var gestes := Gestes.new(self)
+var surprises: Surprises                # le grelot du colporteur
 var combat: Combat
 var heros: Heros
 var sorts: Sorts
@@ -132,7 +133,7 @@ func amplifie(c: Cible, d: float) -> float:
 		return d
 	if combat.missions:
 		d *= combat.missions.mult_degats()
-	d = gestes.amplifie(c, d) * Serie.mult_degats(combat)
+	d = gestes.amplifie(c, d) * Serie.mult_degats(combat) * (surprises.mult_degats() if surprises else 1.0)
 	Serie.a_blesse(combat, d)
 	if force > 0.0:
 		d *= 1.35

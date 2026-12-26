@@ -112,6 +112,7 @@ var record_descente := 0.0
 var etoiles: Array = []                  # défis réussis dans les mini-jeux
 var records_skate := {}                  # circuit → meilleur temps
 var eclats_cite: Array = []
+var coffres: Array = []                  # numéros des coffres cachés déjà ouverts (Surprises)
 
 
 func preparer(h: Heros, camera: Camera3D, s: Sorts, m: Magie, ecran: Node3D) -> void:
@@ -185,7 +186,7 @@ func etat_partie() -> Dictionary:
 		g.append(l)
 	return {"duo": duo, "niveaux": niveaux_spe, "xp": xp, "grilles": g, "maitrise": maitrise.sorts, "parchemins": maitrise.parchemins.keys(), "trouvailles": maitrise.trouvailles.keys(), "armes": _armes_en_liste(), "choix_arme": choix_arme, "clan": Reseau.clans.etat_heros(), "camps": Reseau.clans.etat_monde(),
 		"memoire": memoire, "graine": graine, "tues": tues, "choix": choix, "quetes": quetes.etat() if quetes else {}, "boss": boss_vaincus, "skate": heros.skate.record if heros and heros.skate else 0, "descente_11": envers.record if envers else record_descente, "eclats_cite_3": envers.pris.keys() if envers else eclats_cite, "tournee": tournee.etat() if tournee else {}, "missions": missions.etat() if missions else {}, "trame": trame.etat() if trame else {},
-		"etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
+		"coffres": coffres, "etoiles": envers.route.etoiles.keys() if envers and envers.route else etoiles, "circuits_2": envers.records_skate if envers and envers.route else records_skate}
 
 
 func _charger_partie(d: Dictionary) -> void:
@@ -212,6 +213,7 @@ func _charger_partie(d: Dictionary) -> void:
 	record_descente = float(d.get("descente_11", 0.0))
 	eclats_cite = d.get("eclats_cite_3", [])
 	etoiles = d.get("etoiles", [])
+	coffres = d.get("coffres", [])
 	records_skate = d.get("circuits_2", {})
 	for id in d.get("boss", {}):
 		boss_vaincus[id] = int(d.boss[id])
@@ -278,7 +280,7 @@ func syn(cle: String) -> bool:
 func calculer_stats(plein := false) -> void:
 	var ap := pv_max
 	var am := mana_max
-	pv_max = Specialites.pv_max(duo, niveaux_spe) * (missions.mult_vie() if missions else 1.0) * (1.0 + Serie.k("vie"))
+	pv_max = Specialites.pv_max(duo, niveaux_spe) * (missions.mult_vie() if missions else 1.0) * (1.0 + Serie.k("vie")) * (1.0 + 0.01 * coffres.size())
 	mana_max = Specialites.mana_max(duo, niveaux_spe)
 	pv = pv_max if plein else clampf(pv + pv_max - ap, 1.0, pv_max)
 	mana = mana_max if plein else clampf(mana + mana_max - am, 0.0, mana_max)

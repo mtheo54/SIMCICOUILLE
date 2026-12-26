@@ -43,6 +43,18 @@ const THEMES := {
 		"tab": [[Color(0.2, 0.2, 0.52), Color(0.98, 0.66, 0.74), 0.0, Color(1.0, 0.9, 0.9), 0.08, 0.0, Color(1.0, 0.86, 0.86), 1.5, Color(0.56, 0.52, 0.76)],
 			[Color(0.08, 0.05, 0.26), Color(0.2, 0.62, 0.66), 0.7, Color(0.6, 1.0, 0.95), 0.2, 0.0, Color(0.72, 1.0, 0.96), 1.3, Color(0.42, 0.44, 0.74)],
 			[Color(0.14, 0.02, 0.2), Color(0.85, 0.3, 0.62), 1.0, Color(1.0, 0.85, 0.95), 0.38, 0.8, Color(1.0, 0.78, 0.92), 1.5, Color(0.5, 0.4, 0.72)]]},
+	"meduse": {"lieu": "LA MER SANS EAU", "phrases": ["Il y avait une mer, ici. Elle est partie sans prévenir.", "Quelque chose est resté, et flotte par habitude."],
+		"sol": [Color(0.32, 0.36, 0.56), Color(0.2, 0.17, 0.36), Color(0.55, 1.0, 0.95)], "bords": ["", "vague", "archipel"], "mots": ["La marée remonte", "Le fond se décroche"],
+		"decor": [["champi_geant", 14, 4.0, 10.0, 0, false], ["nenuphar", 24, 8.0, 20.0, 1, true], ["cristaux", 18, 6.0, 14.0, 0, false], ["os_geant", 8, 5.0, 10.0, 2, true]],
+		"tab": [[Color(0.05, 0.12, 0.32), Color(0.3, 0.62, 0.78), 0.3, Color(0.85, 1.0, 1.0), 0.07, 0.0, Color(0.72, 0.9, 1.0), 1.4, Color(0.4, 0.5, 0.74)],
+			[Color(0.06, 0.04, 0.24), Color(0.42, 0.3, 0.75), 0.7, Color(0.8, 0.7, 1.0), 0.18, 0.0, Color(0.82, 0.78, 1.0), 1.3, Color(0.42, 0.4, 0.74)],
+			[Color(0.01, 0.02, 0.1), Color(0.1, 0.5, 0.55), 1.0, Color(0.6, 1.0, 0.95), 0.36, 0.8, Color(0.7, 1.0, 0.98), 1.4, Color(0.34, 0.5, 0.68)]]},
+	"titan": {"lieu": "LA CARRIÈRE DU CIEL", "phrases": ["On a pris une pierre, puis une autre, puis toute la montagne.", "Elle est venue les rechercher."],
+		"sol": [Color(0.42, 0.42, 0.46), Color(0.24, 0.23, 0.28), Color(1.0, 0.84, 0.3)], "bords": ["", "monte", "damier"], "mots": ["La montagne se dresse", "L'orage descend"],
+		"decor": [["rocher_grand", 20, 4.0, 10.0, 0, false], ["pilier_ruine", 14, 5.0, 11.0, 0, false], ["rocher", 26, 6.0, 15.0, 1, true], ["arche_ruine", 9, 4.0, 8.0, 2, true]],
+		"tab": [[Color(0.26, 0.34, 0.5), Color(0.8, 0.76, 0.68), 0.0, Color(1.0, 0.94, 0.8), 0.05, 0.0, Color(1.0, 0.93, 0.8), 1.6, Color(0.52, 0.55, 0.64)],
+			[Color(0.12, 0.13, 0.2), Color(0.5, 0.42, 0.38), 0.1, Color(1.0, 0.8, 0.4), 0.14, 0.0, Color(1.0, 0.84, 0.6), 1.35, Color(0.44, 0.44, 0.55)],
+			[Color(0.03, 0.03, 0.08), Color(0.42, 0.32, 0.14), 0.8, Color(1.0, 0.86, 0.4), 0.3, 0.5, Color(1.0, 0.88, 0.6), 1.4, Color(0.42, 0.42, 0.54)]]},
 }
 
 var th := {}

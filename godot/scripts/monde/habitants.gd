@@ -222,6 +222,8 @@ func agir() -> bool:
 
 ## Ce qui flotte au-dessus de sa tête : « F » le fil d'or mène à lui, « ! » a quelque chose à demander, « ? » attend un résultat, « ♥ » un rêve à rendre
 func signe(id: String) -> String:
+	if not Paroles.GENS.has(id):             # quelqu'un de passage (Surprises)
+		return "!"
 	if monde.trame.attend(id):
 		return "F"
 	if missions.a_rendre() == id or missions.attend_livraison(id):
@@ -243,6 +245,9 @@ func parler(h: Habitant) -> void:
 	var f: Dictionary = h.fiche
 	var d: Dialogue = monde.dialogue
 	d.ouvrir(h)
+	if f.has("action"):                      # quelqu'un de passage (Surprises)
+		(f.action as Callable).call()
+		return
 	if monde.trame.attend(id):
 		d.dire(monde.trame.dits(), func():
 			d.fermer()

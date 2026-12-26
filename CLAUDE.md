@@ -61,5 +61,6 @@ Voir « Mode développeur » dans `docs/PORTAGE_GODOT.md`.
 10. Classe FURRY, faite par son ami, ajoutée le 25/12/2026 : essayée par eux, pas repassée dans tous les contrôles à sa demande.
 11. Demandé le 25/12/2026, fait, en attente de l'avis de son ami : jeu très allégé en « Bas », choisi tout seul sur les petites cartes (« Alléger le jeu » dans `docs/PORTAGE_GODOT.md`). À confirmer sur la Radeon 860M, où le jeu tournait à 4 images par seconde ; objectif 100 à 120.
 12. Demandé le 25/12/2026 au soir, fait, en attente de son avis : première Nuit blanche en deux parties, qui ouvre la suite ; galerie des boss (tous ouverts, niveau du boss, partie, son propre niveau et celui de chaque sort), seul ou à plusieurs. Dragons sans escalade à plusieurs. Personne n'a encore joué la galerie à la main.
-13. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
+13. Fait dans la nuit du 26/12/2026, sur son feu vert, en attente de son avis : bruitages libres, premières minutes guidées, un geste par classe, série de cinq boss et défi du jour, surprises dans le monde, deux nouveaux boss (Basalte, la Dérivante). Personne n'y a encore joué à la main ; à écouter et à régler avec lui.
+14. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
 Pas de nouveaux essais du multijoueur sauf demande de sa part.

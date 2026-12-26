@@ -13,7 +13,9 @@ static func animer(b: Boss, vit: float) -> void:
 	p.leve = Vector3.ZERO
 	p.pivot = 0.0
 	p.penche_cible = Vector3.ZERO
-	if b.espece == "kitsune":
+	if b.has_method("animer"):              # un corps fait par code se meut lui-même
+		b.call("animer", vit)
+	elif b.espece == "kitsune":
 		_kitsune(b, p, vit)
 	else:
 		_titan(b, p, vit)

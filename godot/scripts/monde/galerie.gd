@@ -7,8 +7,8 @@ extends CanvasLayer
 ## F2, ou la tuile GALERIE de la pause, rouvre l'écran à tout moment. À plusieurs, l'hôte choisit pour tous (reseau/salle.gd).
 
 ## Dans l'ordre où l'aventure les fait rencontrer
-const LISTE := ["roi_gobelin", "chene", "hydre", "ver", "yeti", "colosse", "kitsune", "ryu", "dragon", "reveil", "lune", "soleil", "nuit"]
-const SEUL := ["lune"]                    # se bat toujours seul, même quand on est plusieurs
+const LISTE := ["roi_gobelin", "chene", "hydre", "ver", "yeti", "colosse", "kitsune", "meduse", "titan", "ryu", "dragon", "reveil", "lune", "soleil", "nuit"]
+const SEUL := ["lune", "meduse", "titan"] # se battent seuls : lui par nature, les deux autres n'ont pas été essayés à plusieurs
 const NIVEAUX := [1, 60]
 const TIERS := ["Du début", "Aux deux tiers de sa vie", "Au dernier tiers"]
 const PARTIES := {"reveil": ["Du début : le balancier", "Deuxième partie", "Troisième partie"], "lune": ["Du début"],

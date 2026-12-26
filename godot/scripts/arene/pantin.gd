@@ -61,6 +61,29 @@ func charger(nom: String, toon := true, dossier := "res://assets/arsenal/lowpoly
 	return true
 
 
+## Une pièce fabriquée par code (BossTitan) ; à la fin, « habiller » pose le contour et le clignotement sur l'ensemble
+func ajouter(nom: String, n: Node3D) -> void:
+	racine().add_child(n)
+	pieces[nom] = n
+	_repos[nom] = n.transform
+	_etat[nom] = {"r": Vector3.ZERO, "vr": Vector3.ZERO, "d": Vector3.ZERO, "vd": Vector3.ZERO, "e": Vector3.ONE, "ve": Vector3.ZERO,
+		"rc": Vector3.ZERO, "dc": Vector3.ZERO, "ec": Vector3.ONE}
+
+
+## Le premier enfant porte tout le corps : c'est lui que l'écrasement et les tours déplacent
+func racine() -> Node3D:
+	if get_child_count() == 0:
+		add_child(Node3D.new())
+	return get_child(0)
+
+
+func habiller(pixels: float) -> void:
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		_mats_flash.append(mi)
+	if pixels > 0.0:
+		Toon.appliquer(self, 0.012, false, true, pixels)
+
+
 ## Compatibilité : l'animation est maintenant continue (toujours vrai), le clignotement se gère ici
 func tic(dt: float) -> bool:
 	if _flash > 0.0:

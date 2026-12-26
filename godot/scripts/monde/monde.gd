@@ -119,6 +119,7 @@ var missions: Missions
 var tournee: Tournee                    # les services de nuit de Monsieur Lune
 var carnet: Carnet
 var trame: Trame                        # l'histoire principale et son fil d'or
+var surprises: Surprises                # coffres, colporteur, bête immense, étoile, arches
 var premiers_pas: PremiersPas          # la leçon des premières minutes, tant qu'elle dure
 var porte_bleue: Node3D
 var reverberes: Array[Node3D] = []
@@ -278,6 +279,12 @@ func construire(graine: int) -> void:
 	quetes.preparer(self)
 	missions.preparer(self)
 	habitants.preparer(self)
+	if surprises:
+		surprises.queue_free()
+	surprises = Surprises.new()
+	add_child(surprises)
+	surprises.preparer(self)
+	combat.talents.surprises = surprises
 	if envers == null:
 		envers = Envers.new()
 		add_child(envers)
@@ -1654,6 +1661,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		pass
 	elif not libre and Touches.appui(e, "agir") and Reseau.clans.agir():
 		pass
+	elif not libre and Touches.appui(e, "agir") and surprises.agir():
+		pass
 	elif not libre and Touches.appui(e, "agir") and trame.agir():
 		pass
 	elif not libre and Touches.appui(e, "agir") and envers.agir():
@@ -1746,6 +1755,8 @@ func _process(dt: float) -> void:
 			_faune(dt)
 			if not envers.occupe:
 				var seuil := Arene.invite_seuil(self)
+				if seuil == "":
+					seuil = surprises.invite()
 				if seuil == "":
 					seuil = mines.invite()
 				if seuil == "":

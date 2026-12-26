@@ -14,7 +14,7 @@ static var devant := []                  # le boss endormi à portée de voix : 
 
 ## Missions rendues qu'il faut avoir derrière soi pour défier chacun ; le niveau requis, lui, est celui de sa fiche (Boss.FICHES).
 ## Rien pour les combats secrets : on n'y arrive qu'au bout du reste.
-const MISSIONS := {"roi_gobelin": 2, "chene": 4, "hydre": 6, "ver": 7, "yeti": 8, "colosse": 9, "kitsune": 10, "ryu": 12, "dragon": 14, "reveil": 16}
+const MISSIONS := {"roi_gobelin": 2, "chene": 4, "hydre": 6, "ver": 7, "yeti": 8, "colosse": 9, "kitsune": 10, "meduse": 10, "titan": 11, "ryu": 12, "dragon": 14, "reveil": 16}
 
 var monde: Node
 var heros: Heros
@@ -368,7 +368,7 @@ func _gagne() -> void:
 		await monde.galerie.vaincu(self)
 		return
 	monde.repaires.recompenser(id)
-	if is_instance_valid(boss) and (id in Boss.FICHES or id in ["colosse", "dragon"]):
+	if is_instance_valid(boss) and (id in Boss.FICHES or id in ["colosse", "dragon", "meduse", "titan"]):
 		monde.combat.gagner_xp(boss._xp)
 		monde.repaires.vider_apres(id)
 	await _attendre(3.2)
