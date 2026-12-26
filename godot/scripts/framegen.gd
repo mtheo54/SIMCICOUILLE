@@ -35,13 +35,36 @@ func _ready() -> void:
 	_mat.shader = load("res://shaders/framegen.gdshader")
 	_ecran.material = _mat
 	_couche.add_child(_ecran)
-	var vp_pair := _creer_tampon()
-	_vp_a = vp_pair[0]
-	_rect_a = vp_pair[1]
-	var vp_pair2 := _creer_tampon()
-	_vp_b = vp_pair2[0]
-	_rect_b = vp_pair2[1]
 	get_tree().node_removed.connect(_si_noeud_retire)
+
+
+func _assurer_tampons(sz: Vector2i) -> void:
+	if _vp_a == null:
+		var vp_pair := _creer_tampon()
+		_vp_a = vp_pair[0]
+		_rect_a = vp_pair[1]
+		var vp_pair2 := _creer_tampon()
+		_vp_b = vp_pair2[0]
+		_rect_b = vp_pair2[1]
+		_taille = Vector2i.ZERO
+	if sz != _taille:
+		_taille = sz
+		_vp_a.size = sz
+		_vp_b.size = sz
+		_pret = 0
+
+
+func _liberer_tampons() -> void:
+	if is_instance_valid(_vp_a):
+		_vp_a.queue_free()
+	if is_instance_valid(_vp_b):
+		_vp_b.queue_free()
+	_vp_a = null
+	_vp_b = null
+	_rect_a = null
+	_rect_b = null
+	_taille = Vector2i.ZERO
+	_pret = 0
 
 
 func _creer_tampon() -> Array:
@@ -80,6 +103,8 @@ func _process(_dt: float) -> void:
 		_restaurer_cam()
 		if _ecran and _ecran.visible:
 			_ecran.visible = false
+		if mode <= 0 and _vp_a != null:
+			_liberer_tampons()
 		_pret = 0
 		return
 	var root_vp := get_viewport()
@@ -94,11 +119,7 @@ func _process(_dt: float) -> void:
 	var sz := Vector2i(root_vp.get_visible_rect().size)
 	if sz.x < 64 or sz.y < 64:
 		return
-	if sz != _taille:
-		_taille = sz
-		_vp_a.size = sz
-		_vp_b.size = sz
-		_pret = 0
+	_assurer_tampons(sz)
 	var root_tex := root_vp.get_texture()
 	if _rect_a.texture != root_tex:
 		_rect_a.texture = root_tex

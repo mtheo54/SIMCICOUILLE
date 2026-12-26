@@ -46,10 +46,15 @@ func _ready() -> void:
 	add_child(racine)
 	_voile = ColorRect.new()
 	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var sm := ShaderMaterial.new()
-	sm.shader = Shader.new()
-	sm.shader.code = FLOU
-	_voile.material = sm
+	var petite := Materiel.puissance(Materiel.info().carte) == 0 or Qualite.niveau == 0 or bool(Qualite.o.get("patate", false))
+	if petite:
+		# Sur GPU 2 Go VRAM (GTX 1050…), hint_screen_texture avec mipmaps sature la VRAM et corrompt le rendu 3D en noir
+		_voile.color = Color(0.05, 0.05, 0.12, 0.0)
+	else:
+		var sm := ShaderMaterial.new()
+		sm.shader = Shader.new()
+		sm.shader.code = FLOU
+		_voile.material = sm
 	racine.add_child(_voile)
 	_toile = Control.new()
 	_toile.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -111,11 +116,12 @@ func _ready() -> void:
 
 ## Petit studio photo : le héros, copié dans la pose où la pause l'a surpris
 func _studio() -> void:
+	var petite := Materiel.puissance(Materiel.info().carte) == 0 or Qualite.niveau == 0 or bool(Qualite.o.get("patate", false))
 	_photo = SubViewport.new()
-	_photo.size = Vector2i(900, 900)
+	_photo.size = Vector2i(420, 420) if petite else Vector2i(640, 640)
 	_photo.own_world_3d = true
 	_photo.transparent_bg = true
-	_photo.msaa_3d = Viewport.MSAA_4X
+	_photo.msaa_3d = Viewport.MSAA_DISABLED if petite else Viewport.MSAA_2X
 	_photo.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_photo)
 	var soleil := DirectionalLight3D.new()
@@ -183,7 +189,11 @@ func _process(dt: float) -> void:
 	_t += dt
 	_k = minf(_k + dt, 2.0)
 	_choix_t = maxf(_choix_t - dt * 5.0, 0.0)
-	(_voile.material as ShaderMaterial).set_shader_parameter("k", 1.0 - pow(1.0 - clampf(_k * 5.0, 0.0, 1.0), 3.0))
+	var fk := 1.0 - pow(1.0 - clampf(_k * 5.0, 0.0, 1.0), 3.0)
+	if _voile.material is ShaderMaterial:
+		(_voile.material as ShaderMaterial).set_shader_parameter("k", fk)
+	else:
+		_voile.color.a = 0.78 * fk
 	var choisie := -1
 	for i in _tuiles.size():
 		if _tuiles[i].has_focus():

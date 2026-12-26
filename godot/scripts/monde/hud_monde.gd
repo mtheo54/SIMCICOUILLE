@@ -80,7 +80,8 @@ func _photographier(c: String) -> void:
 	_portrait.size = Vector2i(464, 464)
 	_portrait.own_world_3d = true
 	_portrait.transparent_bg = true
-	_portrait.msaa_3d = Viewport.MSAA_4X
+	var petite_gpu := Materiel.puissance(Materiel.info().carte) == 0 or Qualite.niveau == 0 or bool(Qualite.o.get("patate", false))
+	_portrait.msaa_3d = Viewport.MSAA_DISABLED if petite_gpu else Viewport.MSAA_2X
 	_portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_portrait)
 	var corps: Node3D = (load("res://assets/heros/heros_%s.glb" % c) as PackedScene).instantiate()

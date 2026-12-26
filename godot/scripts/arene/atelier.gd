@@ -20,7 +20,8 @@ func _ready() -> void:
 	_vue.size = Vector2i(720, 440)
 	_vue.own_world_3d = true
 	_vue.transparent_bg = true
-	_vue.msaa_3d = Viewport.MSAA_4X
+	var petite_gpu := Materiel.puissance(Materiel.info().carte) == 0 or Qualite.niveau == 0 or bool(Qualite.o.get("patate", false))
+	_vue.msaa_3d = Viewport.MSAA_DISABLED if petite_gpu else Viewport.MSAA_2X
 	_vue.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(_vue)
 	var we := WorldEnvironment.new()
