@@ -56,7 +56,7 @@ T = {
     "avenue": ("arenes", {"PART": "avenue"}, 16, False), "grimpe": ("arenes", {"PART": "grimpe"}, 2, False),
     "ryu_tirs": ("arenes", {"PART": "tirs", "BOSS": "ryu"}, 7, False), "tetsu_tirs": ("arenes", {"PART": "tirs", "BOSS": "dragon"}, 7, False),
     "trame_haut": ("trame", {"PART": "haut"}, 25, False), "trame_bas": ("trame", {"PART": "bas"}, 13, False),
-    "clans": ("clans", {}, 29, False),
+    "clans": ("clans", {}, 37, False),
     # deux jeux ouverts en même temps, en temps réel
     "lice_duel": ("lice", {"PART": "duel", "ROLE": "hote"}, 43, True), "lice_equipes": ("lice", {"PART": "equipes", "ROLE": "hote", "JOUEURS": "4"}, 34, True), "lice_assaut": ("lice", {"PART": "assaut", "ROLE": "hote"}, 27, True),
     "fun_pas": ("fun", {"PART": "pas"}, 18, False), "fun_gestes": ("fun", {"PART": "gestes"}, 17, False), "fun_serie": ("fun", {"PART": "serie", "ARENES": "1"}, 20, False),

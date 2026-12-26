@@ -1,5 +1,6 @@
 ## Nouveau dans cette version
 
+- Les clans deviennent des guildes, et leur camp un vrai village : on le bâtit vu du ciel, on trace des chemins, on loge des habitants qui travaillent et remplissent la caisse. La taverne sert un festin qui rend plus fort.
 - La fin de l'histoire est une vraie fin. Et ceux qui l'ont vue ont encore quelqu'un à qui parler.
 - Un boss battu ne revient plus dans ton monde. Tu peux toujours le refaire dans la galerie.
 - Une note de D à S après chaque boss : pare, varie tes coups, évite d'être touché.

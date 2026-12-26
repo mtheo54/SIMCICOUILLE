@@ -99,9 +99,12 @@ static func pose(ci: Control, vp: Vector2, pas: int) -> void:
 		return
 	var l := x.lignes()
 	var ok := x.refus == ""
-	var p := Vector2(vp.x * 0.5, vp.y * 0.66)
+	var p := Vector2(vp.x * 0.5, vp.y * (0.66 if not x.ciel else 0.84))
 	Decoupe.etiquette(ci, p, l[0], 42, NOIR, BLANC, 0.5, 430, pas, Blason.couleur(Reseau.clans.mien.teinte))
 	Decoupe.etiquette(ci, p + Vector2(0, 38), l[1], 25, NOIR, Color(0.55, 1.0, 0.65) if ok else Color(1.0, 0.5, 0.42), 0.5, 431, 0)
 	Decoupe.etiquette(ci, p + Vector2(0, 74), l[2], 21, BLANC, NOIR, 0.5, 432, 0)
 	if l.size() > 3:
-		Decoupe.etiquette(ci, Vector2(vp.x * 0.5, 150), l[3], 26, NOIR, BLANC, 0.5, 433, 0)
+		Decoupe.etiquette(ci, Vector2(vp.x * 0.5, 150 if not x.ciel else 60), l[3], 26, NOIR, BLANC, 0.5, 433, 0)
+	if l.size() > 4:
+		Decoupe.etiquette(ci, p + Vector2(-430, 0), "< " + l[4][0], 24, BLANC, NOIR, 0.5, 434, 0)
+		Decoupe.etiquette(ci, p + Vector2(430, 0), l[4][1] + " >", 24, BLANC, NOIR, 0.5, 435, 0)

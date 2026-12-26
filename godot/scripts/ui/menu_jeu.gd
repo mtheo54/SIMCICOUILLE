@@ -82,7 +82,7 @@ func _ready() -> void:
 		["GRAND LIVRE", "quetes", Color(0.78, 0.2, 0.16), "Toutes les formules, les armes trouvées, et ce que fait chaque rune", _ouvrir_livre, 312, 646, 252, 160],
 		["DÉVELOPPEUR", "banc", Color(0.95, 0.2, 0.15), "Voler, aller partout, faire apparaître des créatures", _ouvrir_dev, 1322, 646, 172, 160] if Partie.dev else
 		["EN LIGNE", "amis", Color(0.1, 0.62, 0.95), "Jouer à plusieurs : ouvrir ton monde à tes amis, ou rejoindre le leur", _voir_ligne, 1322, 646, 172, 160],
-		["CLAN", "clan", Color(0.72, 0.16, 0.62), "Ton clan, son camp, et les combats entre joueurs", _ouvrir_clan, 1136, 646, 172, 160],
+		["GUILDE", "clan", Color(0.72, 0.16, 0.62), "Ta guilde, son village, et les combats entre joueurs", _ouvrir_clan, 1136, 646, 172, 160],
 	]:
 		var t := Tuile.new(d[0], d[1], d[2], d[3], d[4])
 		t.position = Vector2(d[5] + (BAS - d[6] - d[8]) * PENTE, d[6])

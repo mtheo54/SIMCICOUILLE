@@ -30,7 +30,7 @@ func scenario():
 	v("cinq bâtiments (%d)" % k.camp().batis.size(), k.camp().batis.size() == 5)
 	k.demander("batir", ["maison", 12.5, 0.5, 0.0]); v("deux maisons ne se chevauchent pas", k.camp().batis.size() == 5)
 	k.demander("batir", ["donjon", -8.0, -14.0, 0.0]); v("le donjon attend le niveau 4", k.camp().batis.size() == 5 and k.refus_bati(k.camp(), ["donjon", -8.0, -14.0, 0.0]).contains("NIVEAU 4"))
-	k.demander("batir", ["maison", 60.0, 0.0, 0.0]); k.demander("batir", ["rien", 3.0, 0.0, 0.0]); k.demander("batir", ["maison", "x"]); v("loin, inconnu ou abîmé : refusé", k.camp().batis.size() == 5)
+	v("le prix est pris dans la caisse (%d)" % k.camp().tresor, k.camp().tresor == 300 - 40 - 45 - 10 - 30 - 50); k.demander("batir", ["maison", 60.0, 0.0, 0.0]); k.demander("batir", ["rien", 3.0, 0.0, 0.0]); k.demander("batir", ["maison", "x"]); v("loin, inconnu ou abîmé : refusé", k.camp().batis.size() == 5)
 	await att(0.4)
 	if OS.has_environment("IMAGES"): await voir("clan_camp", p, 26.0, 9.0)
 	v("aucune bête ne naît au camp", k.abrite(k.lieu()) and not k.abrite(k.lieu() + Vector3(80, 0, 0)))
@@ -38,7 +38,7 @@ func scenario():
 	# la vie remonte près de sa bannière
 	c.pv = c.pv_max * 0.3; c._sans_coup = 99.0; var pv0 = c.pv; await att(1.5); v("la vie remonte près de la bannière (%.0f → %.0f)" % [pv0, c.pv], c.pv > pv0 + c.pv_max * 0.03)
 	# construire aux vraies touches
-	PoseCamp.ouvrir(m, false); await att(0.4); v("mode construction", PoseCamp.en_cours != null and PoseCamp.en_cours.visible)
+	PoseCamp.ouvrir(m, false); await att(0.4); v("on bâtit vu du ciel", PoseCamp.en_cours.ciel and get_viewport().get_camera_3d() == PoseCamp.en_cours._cam and not h.actif); PoseCamp.en_cours.du_ciel(false); v("et à pied", h.actif and h.cam.current); v("mode construction", PoseCamp.en_cours != null and PoseCamp.en_cours.visible)
 	var x0 = PoseCamp.en_cours; x0._changer(PoseCamp.noms().find("tonneau") - x0.genre); var pose = false
 	for a in 16:
 		h.yaw_cam = a * TAU / 16.0; h.pitch_cam = -0.35; await att(0.3)
@@ -50,6 +50,23 @@ func scenario():
 	# gloire et niveaux
 	for i in 4: k.exploit(3)
 	v("gloire %d, niveau %d" % [k.camp().gloire, k.niveau()], k.camp().gloire == 12 and k.niveau() == 2)
+	# le village : chemins peints, habitants, argent, festin
+	k.camp().tresor = 3000; k.camp().gloire = 75; PoseCamp.ouvrir(m, false); await att(0.3); var y0 = PoseCamp.en_cours; y0._changer(PoseCamp.noms().find("chemin") - y0.genre); var n0 = k.camp().batis.size()
+	for i in 12: y0._p = k.lieu() + Vector3(-20.0 + i * 4.0, 0, -7.0); var b0 = y0.bati(); if k.refus_bati(k.camp(), b0) == "": k.demander("batir", b0)
+	v("un chemin se peint sur la grille (%d dalles)" % (k.camp().batis.size() - n0), k.camp().batis.size() - n0 >= 5)
+	for g in ["place", "champ", "champ", "champ", "fontaine", "taverne", "longue", "longue", "maison", "chaumiere", "moulin", "etal", "statue", "puits", "cerisier", "cerisier", "arbre", "arbre", "lanterne", "lanterne", "etendard", "cristaux", "torii"]:
+		var ok = false
+		for r in range(8, 46, 3):
+			for a in 20:
+				if ok: break
+				var pas = 4.0 if Clans.BATIS[g].has("trait") else 0.25; var z = Vector2.from_angle(a * TAU / 20.0 + r) * r; var b1 = [g, snappedf(z.x, pas), snappedf(z.y, pas), 0.0 if pas == 4.0 else snappedf(atan2(-z.x, -z.y), 0.01)]
+				if k.refus_bati(k.camp(), b1) == "": k.demander("batir", b1); ok = true
+	var bi = Clans.bilan(k.camp()); print("   ", bi, " ", Clans.occupees(k.camp())); v("un village qui vit : %d habitants, +%d pièces" % [bi.hab, bi.rend], bi.hab >= 15 and bi.rend >= 15); await att(0.6)
+	v("des gens dans les rues (%d)" % k._noeuds[k.mien.nom]._gens.size(), k._noeuds[k.mien.nom]._gens.size() >= 5); var t0 = k.camp().tresor; k._encaisser(); v("la caisse se remplit", k.camp().tresor == t0 + bi.rend)
+	h.global_position = k.lieu() + Vector3(0, 0.6, 3.0); await att(1.2); var pm = c.pv_max; v("le festin %s" % k.festoyer(), k.festin > 800.0 and c.pv_max > pm * 1.1 and k.camp().tresor == t0 + bi.rend - 120); k.festin = 0.0; c.calculer_stats()
+	if OS.has_environment("IMAGES"): v("l'herbe est coupée (%d)" % m.herbe.tondu.size(), m.herbe.tondu.size() > 300); y0._changer(2); y0._p = k.lieu() + Vector3(15, 0, 15); await att(3.6); await photo("guilde_ciel"); y0._changer(1); y0._haut = 80.0; await att(1.0); await photo("guilde_ciel2"); y0.fermer(); await att(0.3); await voir("guilde", p, 34.0, 13.0); h.yaw_cam = 0.6; h.pitch_cam = -0.1; await att(1.5); await photo("guilde_pied"); await voir("guilde_haut", p, 24.0, 26.0)
+	else: y0.fermer()
+	k.camp().gloire = 12
 	# garder et relire
 	var e = c.etat_partie(); var t = JSON.stringify({"clan": e.clan, "camps": e.camps}); var avant = k.camps.duplicate(true)
 	k.camps = {}; k.mien = Clans.VIDE.duplicate(); k.charger(JSON.parse_string(t)); k.monde_pret(); v("relu de la sauvegarde", k.mien.nom == "LES VEILLEURS" and JSON.stringify(k.camps) == JSON.stringify(avant) and k.plante())

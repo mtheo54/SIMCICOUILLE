@@ -7,6 +7,9 @@ var _pieces := {}                        # « genre x z angle » -> nœud
 var _mat: Node3D
 var _ou := []
 var _vu := ""
+var _gens: Array = []                    # Habitant
+
+const MOTS := ["Bonjour, chef.", "Il manque un banc, ici.", "Mon toit ne fuit plus !", "On dit que le moulin tourne la nuit.", "Tu as vu la vue ?", "Ça pousse, ça pousse."]
 
 
 func montrer(m: Node, c: Dictionary, _cl: Node) -> void:
@@ -42,7 +45,70 @@ func montrer(m: Node, c: Dictionary, _cl: Node) -> void:
 			var b: Array = voulus[k]
 			var p := Vector2(_ou[0] + b[1], _ou[1] + b[2])
 			var r: Rect2 = Reseau.clans.taille(b[0])
-			_pieces[k] = poser(m, self, b, Vector3(p.x, _bas(p, r.size.length() * 0.4), p.y), c)
+			_pieces[k] = poser(m, self, b, Vector3(p.x, _bas(p, r.size.length() * 0.4) if not Clans.BATIS[b[0]].has("trait") else m.gen.hauteur(p.x, p.y), p.y), c, m.gen.hauteur)
+	_peupler(c)
+
+
+## Les habitants du village : ils vont et viennent sur les chemins, ou entre leur porte et la bannière. Six au plus se voient.
+func _peupler(c: Dictionary) -> void:
+	var n := mini(int(ceilf(int(Clans.bilan(c).hab) / 3.0)), 6)
+	while _gens.size() > n:
+		(_gens.pop_back() as Node).queue_free()
+	while _gens.size() < n:
+		var i := _gens.size()
+		var h := Habitant.new().preparer("villageois%d" % i, {"nom": "", "modele": ["passante", "marchande", "paysanne", "odilon", "fillette", "maud"][i], "couleur": Blason.couleur(c.teinte), "voix": 230.0 + i * 40, "mots": MOTS}, _monde.gen)
+		add_child(h)
+		h.vitesse = 0.9 + 0.12 * i
+		_gens.append(h)
+	var o := Vector2(_ou[0], _ou[1])
+	var routes: Array = (c.batis as Array).filter(func(b: Array) -> bool: return b[0] in ["chemin", "place"])
+	var portes: Array = (c.batis as Array).filter(func(b: Array) -> bool: return Clans.BATIS[b[0]].has("hab"))
+	for i in _gens.size():
+		var h: Habitant = _gens[i]
+		var t := _trajet(routes, i, o)
+		if t.is_empty():
+			var b: Array = portes[i % portes.size()]
+			var v := Vector2(b[1], b[2])
+			t = [o + v.normalized() * 2.5, o + v.normalized() * maxf(v.length() - 6.0, 4.0)]
+		if h.trajet != t:
+			h.trajet = t
+			h._vers = 1
+			h.global_position = Vector3(t[0].x, _monde.gen.hauteur(t[0].x, t[0].y), t[0].y)
+
+
+## La plus longue ligne droite de chemins qui passe par une dalle, une par habitant
+func _trajet(routes: Array, i: int, o: Vector2) -> Array:
+	if routes.is_empty():
+		return []
+	var ou := {}
+	for b: Array in routes:
+		ou[Vector2i(roundi(b[1]), roundi(b[2]))] = true
+	var d := Vector2i(roundi(routes[(i * 7) % routes.size()][1]), roundi(routes[(i * 7) % routes.size()][2]))
+	var long := 0
+	var r := []
+	for axe: Vector2i in [Vector2i(4, 0), Vector2i(0, 4)]:
+		var a := d
+		var b := d
+		while ou.has(a - axe):
+			a -= axe
+		while ou.has(b + axe):
+			b += axe
+		if (b - a).length_squared() > long:
+			long = (b - a).length_squared()
+			var cote := Vector2(axe.y, axe.x) * (0.22 if i % 2 else -0.22)
+			r = [o + Vector2(a) + cote, o + Vector2(b) + cote]
+	return r
+
+
+func _process(dt: float) -> void:
+	if _gens.is_empty() or not visible:
+		return
+	var h: Vector3 = _monde.heros.global_position
+	for g: Habitant in _gens:
+		var d := g.global_position.distance_to(h)
+		g.visible = d < 110.0 and not _monde.en_bas
+		if g.visible:
+			g.vivre(dt, _monde.heros, d)
 
 
 ## Le point le plus bas sous une base : rien ne flotte
@@ -55,7 +121,7 @@ func _bas(p: Vector2, r: float) -> float:
 	return maxf(bas, y - 1.2) - 0.05
 
 
-static func poser(m: Node, parent: Node3D, b: Array, p: Vector3, c: Dictionary) -> Node3D:
+static func poser(m: Node, parent: Node3D, b: Array, p: Vector3, c: Dictionary, sol := Callable()) -> Node3D:
 	var f: Dictionary = Clans.BATIS[b[0]]
 	var n: Node3D
 	if f.modele == "_etendard":
@@ -63,6 +129,12 @@ static func poser(m: Node, parent: Node3D, b: Array, p: Vector3, c: Dictionary) 
 		m._decor.add_child(n)
 		n.position = p
 		n.rotation.y = b[3]
+	elif f.has("sol"):
+		n = Node3D.new()
+		m._decor.add_child(n)
+		n.position = p
+		n.rotation.y = b[3]
+		n.add_child(fabrique(m, f.modele, n.transform, sol))
 	else:
 		n = m.poser(f.modele, p, b[3], f.ech)
 	if n.get_parent() != parent:
@@ -82,6 +154,120 @@ static func poser(m: Node, parent: Node3D, b: Array, p: Vector3, c: Dictionary) 
 		e.scale = Vector3.ONE / float(f.ech)
 		e.position = Vector3(0, 17.6, 0)
 	return n
+
+
+static func _pate(c: Color, k := 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c * k
+	m.roughness = 0.9
+	return m
+
+
+## Ce qui n'a pas de modèle : sol(x, z) rend la hauteur du terrain, ou rien si tout est plat
+static func fabrique(m: Node, quoi: String, t: Transform3D, sol := Callable()) -> Node3D:
+	var n := Node3D.new()
+	match quoi:
+		"_chemin":
+			_nappe(n, 4.0, t, sol, 0.1, func(i: int, j: int) -> Color: return Color(0.86, 0.72, 0.5).darkened(0.07 * float((i * 7 + j * 5) % 4)))
+		"_place":
+			_nappe(n, 8.0, t, sol, 0.13, func(i: int, j: int) -> Color: return Color(0.8, 0.78, 0.76).darkened(0.08 * float((i * 3 + j * 5) % 4)))
+		"_champ":
+			_nappe(n, 8.0, t, sol, 0.1, func(i: int, _j: int) -> Color: return Color(0.42, 0.27, 0.16) if i % 2 else Color(0.54, 0.37, 0.2))
+			var epi := MultiMesh.new()
+			epi.transform_format = MultiMesh.TRANSFORM_3D
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.0
+			cy.bottom_radius = 0.17
+			cy.height = 0.95
+			cy.radial_segments = 5
+			cy.rings = 0
+			epi.mesh = cy
+			epi.instance_count = 56
+			for k in 56:
+				var x := -3.5 + float(k % 4) * 2.0 + 0.5
+				var z := -3.4 + float(k / 4) * 0.52
+				epi.set_instance_transform(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (0.8 + 0.3 * fposmod(k * 0.37, 1.0))), Vector3(x, _haut(t, sol, x, z) + 0.45, z)))
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = epi
+			mi.material_override = _pate(Color(0.95, 0.77, 0.28))
+			n.add_child(mi)
+		"_fontaine":
+			var p := _pate(Color(0.72, 0.71, 0.74))
+			var eau := _pate(Color(0.25, 0.65, 0.95))
+			eau.emission_enabled = true
+			eau.emission = Color(0.1, 0.4, 0.7)
+			for x: Array in [[2.3, 0.7, 0.35, p], [2.05, 0.1, 0.72, eau], [0.4, 1.6, 0.9, p], [1.0, 0.25, 1.75, p], [0.85, 0.08, 1.9, eau], [0.2, 0.7, 2.2, p]]:
+				var cm := _cyl(x[0], x[1])
+				cm.radial_segments = 14
+				var mi := MeshInstance3D.new()
+				mi.mesh = cm
+				mi.material_override = x[3]
+				mi.position.y = x[2]
+				n.add_child(mi)
+			_plein(n, 2.2, 1.2)
+		"_statue":
+			var s := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(2.4, 1.8, 2.4)
+			s.mesh = bm
+			s.material_override = _pate(Color(0.6, 0.59, 0.62))
+			s.position.y = 0.9
+			n.add_child(s)
+			var a := Acteur.new()
+			n.add_child(a)
+			a.position.y = 1.8
+			a.scale = Vector3.ONE * 1.6
+			a.ready.connect(func() -> void:
+				a.installer(m.heros.classe)
+				a.teindre({"*": Color(0.74, 0.73, 0.76)})
+				a.vivre(0.05, Vector3.ZERO, 0.0, true))
+			_plein(n, 1.3, 3.0)
+	return n
+
+
+static func _plein(n: Node3D, r: float, h: float) -> void:
+	var corps := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cy := CylinderShape3D.new()
+	cy.radius = r
+	cy.height = h
+	cs.shape = cy
+	cs.position.y = h * 0.5
+	corps.add_child(cs)
+	n.add_child(corps)
+
+
+static func _haut(t: Transform3D, sol: Callable, x: float, z: float) -> float:
+	if not sol.is_valid():
+		return 0.0
+	var q := t * Vector3(x, 0, z)
+	return float(sol.call(q.x, q.z)) - t.origin.y
+
+
+## Une nappe qui épouse le terrain, en carreaux de couleurs voisines
+static func _nappe(n: Node3D, cote: float, t: Transform3D, sol: Callable, haut: float, teinte: Callable) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var k := int(cote)
+	for i in k:
+		for j in k:
+			var c: Color = teinte.call(i, j)
+			var q := []
+			for d: Array in [[0, 0], [1, 0], [0, 1], [1, 1]]:
+				var x := -cote * 0.5 + i + int(d[0])
+				var z := -cote * 0.5 + j + int(d[1])
+				q.append(Vector3(x, _haut(t, sol, x, z) + haut, z))
+			for v: Vector3 in [q[0], q[1], q[2], q[1], q[3], q[2]]:
+				st.set_color(c.srgb_to_linear())
+				st.add_vertex(v)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/nappe.gdshader")
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
 
 
 ## Une hampe, une traverse, un tissu à la couleur du clan et son signe des deux côtés

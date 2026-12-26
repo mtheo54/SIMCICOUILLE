@@ -299,7 +299,7 @@ func syn(cle: String) -> bool:
 func calculer_stats(plein := false) -> void:
 	var ap := pv_max
 	var am := mana_max
-	pv_max = Specialites.pv_max(duo, niveaux_spe) * (missions.mult_vie() if missions else 1.0) * (1.0 + Serie.k("vie")) * (1.0 + 0.01 * coffres.size()) * Reliques.mult_vie(self)
+	pv_max = Specialites.pv_max(duo, niveaux_spe) * (missions.mult_vie() if missions else 1.0) * (1.0 + Serie.k("vie")) * (1.0 + 0.01 * coffres.size()) * Reliques.mult_vie(self) * Reseau.clans.mult_vie()
 	mana_max = Specialites.mana_max(duo, niveaux_spe)
 	pv = pv_max if plein else clampf(pv + pv_max - ap, 1.0, pv_max)
 	mana = mana_max if plein else clampf(mana + mana_max - am, 0.0, mana_max)

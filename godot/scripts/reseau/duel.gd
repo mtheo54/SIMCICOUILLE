@@ -8,7 +8,7 @@ extends Node
 ## « Niveaux égaux » : chacun frappe comme s'ils avaient tous le même niveau. « Vrais niveaux » : l'écart compte.
 ## Mode d'emploi : docs/PORTAGE_GODOT.md, « Clans et combats entre joueurs ».
 
-const MODES := {"duel": "DUEL", "equipes": "ÉQUIPES", "clans": "CLAN CONTRE CLAN", "assaut": "ASSAUT DE CAMP"}
+const MODES := {"duel": "DUEL", "equipes": "ÉQUIPES", "clans": "GUILDE CONTRE GUILDE", "assaut": "ASSAUT DE CAMP"}
 const APPEL := 45.0
 static var VIE := 13.0                   # secondes de coups continus pour venir à bout d'un joueur du même niveau
 const COUP_MAX := 0.3                    # un seul coup n'enlève jamais plus que cette part de la vie
@@ -90,11 +90,11 @@ func refus(c: Dictionary) -> String:
 		return "Termine d'abord ce que tu fais."
 	if c.mode in ["clans", "assaut"]:
 		if not reseau().clans.a_un_clan():
-			return "Il te faut un clan."
+			return "Il te faut une guilde."
 		if String(c.contre) == "" or reseau().clans.membres(c.contre).is_empty():
-			return "Aucun joueur d'un autre clan n'est là."
+			return "Aucun joueur d'une autre guilde n'est là."
 		if c.mode == "assaut" and not reseau().clans.plante(c.contre):
-			return "Ce clan n'a pas de camp ici."
+			return "Cette guilde n'a pas de village ici."
 	elif c.mode == "duel" and not reseau().joueurs.has(c.contre):
 		return "Choisis d'abord ton adversaire."
 	return ""

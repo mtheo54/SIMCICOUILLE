@@ -133,7 +133,7 @@ func amplifie(c: Cible, d: float) -> float:
 		return d
 	if combat.missions:
 		d *= combat.missions.mult_degats()
-	d = gestes.amplifie(c, d) * Serie.mult_degats(combat) * (surprises.mult_degats() if surprises else 1.0) * Reliques.mult_degats(combat, c)
+	d = gestes.amplifie(c, d) * Serie.mult_degats(combat) * (surprises.mult_degats() if surprises else 1.0) * Reliques.mult_degats(combat, c) * Reseau.clans.mult_degats()
 	Serie.a_blesse(combat, d)
 	if force > 0.0:
 		d *= 1.35

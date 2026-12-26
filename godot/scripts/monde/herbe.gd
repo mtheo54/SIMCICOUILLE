@@ -11,6 +11,7 @@ var densite := 1.0
 const DENSITE := [5.4, 2.8, 1.3]  # touffes par m² : tuiles proches, moyennes, lointaines
 
 var gen: GenMonde
+var tondu := {}                   # carrés d'un mètre où rien ne pousse (villages de guilde) ; remplacé, jamais modifié : les calculs le lisent
 var _niveaux := {}                # Vector2i -> niveau de détail de la tuile (0 proche, 2 loin)
 var _tuiles := {}                 # Vector2i -> MultiMeshInstance3D
 var _attente: Array[Vector2i] = []
@@ -182,7 +183,7 @@ func suivre(pos: Vector3, tout_de_suite := false) -> void:
 		attendre()
 		for t: Vector2i in _attente:
 			var niv := _niveau_pour(t - c)
-			_planter(t, niv, _calculer(gen, t, niv, densite))
+			_planter(t, niv, _calculer(gen, t, niv, densite, tondu))
 		_attente.clear()
 		return
 	# le calcul se fait à côté, sur un autre cœur ; l'image ne fait que poser une tuile finie à la fois
@@ -202,7 +203,8 @@ func suivre(pos: Vector3, tout_de_suite := false) -> void:
 		var boite := [null]
 		var g := gen
 		var de := densite
-		_calculs[t] = [WorkerThreadPool.add_task(func() -> void: boite[0] = _calculer(g, t, niv, de)), niv, boite]
+		var rase := tondu
+		_calculs[t] = [WorkerThreadPool.add_task(func() -> void: boite[0] = _calculer(g, t, niv, de, rase)), niv, boite]
 
 
 var _calculs := {}                      # tuile → [tâche, niveau, résultat]
@@ -219,9 +221,26 @@ func _exit_tree() -> void:
 	attendre()
 
 
+## Coupe l'herbe sur ces carrés ; seules les tuiles qui changent repoussent
+func tondre(d: Dictionary) -> void:
+	var touche := {}
+	for a: Dictionary in [d, tondu]:
+		var b: Dictionary = tondu if a == d else d
+		for k: Vector2i in a:
+			if not b.has(k):
+				touche[Vector2i(floori(k.x / TUILE), floori(k.y / TUILE))] = true
+	if touche.is_empty():
+		return
+	attendre()
+	tondu = d
+	for t in touche:
+		if _niveaux.has(t):
+			_niveaux[t] = 9
+
+
 ## Tout ce qui pousse sur une tuile, prêt à être envoyé à la carte graphique : [nom, nombre, données]
-static func _calculer(g: GenMonde, t: Vector2i, niveau: int, de: float) -> Array:
-	var r := [_construire(g, t, niveau, de)]
+static func _calculer(g: GenMonde, t: Vector2i, niveau: int, de: float, rase := {}) -> Array:
+	var r := [_construire(g, t, niveau, de, rase)]
 	if niveau <= 1:
 		r.append_array(_pierres(g, t))
 	return r
@@ -270,7 +289,7 @@ func _niveau_pour(ecart: Vector2i) -> int:
 	return 0 if d <= 1.5 else (1 if d <= 3.0 else 2)
 
 
-static func _construire(gen: GenMonde, t: Vector2i, niveau: int, densite: float) -> Array:
+static func _construire(gen: GenMonde, t: Vector2i, niveau: int, densite: float, rase := {}) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(t) ^ gen.graine
 	var x0 := t.x * TUILE
@@ -282,6 +301,8 @@ static func _construire(gen: GenMonde, t: Vector2i, niveau: int, densite: float)
 		var x := x0 + rng.randf() * TUILE
 		var z := z0 + rng.randf() * TUILE
 		var k := gen.idx(x, z)
+		if rase.has(Vector2i(floori(x), floori(z))):
+			continue
 		var m: int = gen.marque[k]
 		# l'herbe s'arrête au bord exact des rues et des routes (avec quelques brins qui débordent)
 		var debord := 0.5 + rng.randf_range(-0.05, 0.02)

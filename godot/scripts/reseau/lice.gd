@@ -189,6 +189,8 @@ func _camp() -> void:
 	add_child(b)
 	b.position = CAMP
 	for x in c.batis:
+		if Vector2(x[1], x[2]).length() > 31.0:
+			continue                             # l'île ne porte que le cœur du village
 		var n := Camp.poser(monde, self, x, centre() + CAMP + Vector3(x[1], -0.05, x[2]), c)
 		if x[0] == "tour":
 			_tours.append([n, randf() * 2.0])

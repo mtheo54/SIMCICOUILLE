@@ -168,6 +168,8 @@ func _copier() -> void:
 
 ## Ce qui ne suit pas la caméra
 func _dessiner_calme(vp: Vector2) -> void:
+	if PoseCamp.en_cours and PoseCamp.en_cours.ciel:
+		return
 	_amis()
 	_etat_heros(vp)
 	_sorts(vp)
@@ -224,6 +226,9 @@ func _draw() -> void:
 		else:
 			_carte(vp)
 		_curseur_carte(vp)
+		return
+	if PoseCamp.en_cours and PoseCamp.en_cours.ciel:
+		HudLice.pose(self, vp, _pas)          # sur la maquette : rien que le village
 		return
 	if Arene.dedans is Lice:
 		_viseur(vp * 0.5)

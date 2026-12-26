@@ -117,7 +117,7 @@ func _draw() -> void:
 	var pas := int(_t * 8.0) if Qualite.o.fremissement else 0
 	draw_set_transform(Vector2(112, 128), -0.04)
 	var col := Blason.couleur(c.mien.teinte) if c.a_un_clan() else Color(1.0, 0.16, 0.3)
-	Decoupe.etiquette(self, Vector2.ZERO, {"fonder": "FONDER UN CLAN", "defi": "LANCER UN DÉFI"}.get(page, c.mien.nom if c.a_un_clan() else "CLAN ET DÉFIS"), 76, Decoupe.NOIR, Decoupe.BLANC, 0.0, 9, pas, col)
+	Decoupe.etiquette(self, Vector2.ZERO, {"fonder": "FONDER UNE GUILDE", "defi": "LANCER UN DÉFI"}.get(page, c.mien.nom if c.a_un_clan() else "GUILDE ET DÉFIS"), 76, Decoupe.NOIR, Decoupe.BLANC, 0.0, 9, pas, col)
 	draw_set_transform(Vector2.ZERO)
 	var d: Dictionary = _neuf if page == "fonder" else c.mien
 	if page == "fonder" or c.a_un_clan():
@@ -217,25 +217,34 @@ func _accueil(c: Clans, du: Duel) -> void:
 	if c.a_un_clan():
 		var n := c.niveau()
 		var g := int(c.camp().get("gloire", 0))
-		_texte(_gauche, "Clan niveau %d   ·   gloire %d%s" % [n, g, " sur %d" % Clans.GLOIRE[n] if n < Clans.GLOIRE.size() else ""], ThemeOnirique.TEXTE, 28)
+		_texte(_gauche, "Guilde niveau %d   ·   gloire %d%s" % [n, g, " sur %d" % Clans.GLOIRE[n] if n < Clans.GLOIRE.size() else ""], ThemeOnirique.TEXTE, 28)
 		var l := c.membres(c.mien.nom).map(func(i): return Reseau.joueurs[i].nom if Reseau.joueurs.has(i) else "Toi")
 		_texte(_gauche, "Ici : %s" % ", ".join(l))
+		if c.plante():
+			var bil := Clans.bilan(c.camp())
+			_texte(_gauche, "Caisse : %d pièces, +%d par minute   ·   %d habitants" % [c.camp().get("tresor", Clans.TRESOR), bil.rend, bil.hab], ThemeOnirique.OR)
 		_espace(_gauche, 10)
 		if c.plante():
-			_item(_gauche, "CONSTRUIRE LE CAMP", _construire)
-			_item(_gauche, "REVENIR AU CAMP", func():
+			if c.festin > 0.0:
+				_texte(_gauche, "Le festin tient encore %d minutes : vie +12 %%, dégâts +10 %%." % ceili(c.festin / 60.0))
+			elif (c.camp().batis as Array).any(func(b: Array) -> bool: return b[0] == "taverne"):
+				_item(_gauche, "FESTIN À LA TAVERNE (%d PIÈCES)" % Clans.FESTIN, func():
+					var r := c.festoyer()
+					_dire(r if r != "" else "Tout le monde a chanté. Vie +12 %, dégâts +10 %, un quart d'heure."), 34)
+			_item(_gauche, "BÂTIR LE VILLAGE", _construire)
+			_item(_gauche, "REVENIR AU VILLAGE", func():
 				var r := c.rentrer()
 				if r == "":
 					fermer()
 				else:
 					_dire(r))
-			_item(_gauche, "DÉPLACER LE CAMP", _planter)
+			_item(_gauche, "DÉPLACER LE VILLAGE", _planter)
 		else:
-			_item(_gauche, "PLANTER LE CAMP", _planter, 46)
+			_item(_gauche, "PLANTER LA BANNIÈRE", _planter, 46)
 	else:
-		_texte(_gauche, "Un clan, c'est un nom, une bannière et un camp à bâtir où tu veux dans le monde du dessus. Tes amis peuvent le rejoindre.")
+		_texte(_gauche, "Une guilde, c'est un nom, une bannière et un village à bâtir où tu veux dans le monde du dessus : des chemins, des maisons, des champs, des gens. Tes amis peuvent te rejoindre.")
 		_espace(_gauche, 8)
-		_item(_gauche, "FONDER UN CLAN", _vers.bind("fonder"), 46)
+		_item(_gauche, "FONDER UNE GUILDE", _vers.bind("fonder"), 46)
 	_espace(_gauche, 6)
 	_item(_gauche, "LANCER UN DÉFI", _vers.bind("defi"), 46 if Reseau.actif else 40)
 	if not Reseau.actif:
@@ -246,35 +255,35 @@ func _accueil(c: Clans, du: Duel) -> void:
 	_espace(_droite, 40)
 	var autres := c.connus().values().filter(func(x): return x.nom != c.mien.nom)
 	if not autres.is_empty():
-		_droite.add_child(ThemeOnirique.texte("LES AUTRES CLANS", 32, ThemeOnirique.TEXTE, true))
+		_droite.add_child(ThemeOnirique.texte("LES AUTRES GUILDES", 32, ThemeOnirique.TEXTE, true))
 		for x in autres.slice(0, 6):
-			_texte(_droite, "%s   ·   niveau %d%s" % [x.nom, c.niveau(x.nom), "   ·   un camp ici" if c.plante(x.nom) else ""], Blason.couleur(x.teinte).lightened(0.3))
+			_texte(_droite, "%s   ·   niveau %d%s" % [x.nom, c.niveau(x.nom), "   ·   un village ici" if c.plante(x.nom) else ""], Blason.couleur(x.teinte).lightened(0.3))
 			_item(_droite, "REJOINDRE %s" % x.nom, func():
 				c.rejoindre(x.nom)
 				_dire("Te voilà chez %s." % x.nom), 30)
 		_espace(_droite, 12)
 	_droite.add_child(ThemeOnirique.texte("TES COMBATS", 32, ThemeOnirique.TEXTE, true))
 	_texte(_droite, "%d gagné%s, %d perdu%s" % [c.duels[0], "s" if c.duels[0] > 1 else "", c.duels[1], "s" if c.duels[1] > 1 else ""])
-	_texte(_droite, "La gloire du clan se gagne en battant un boss (3), en finissant une mine (2), en gagnant un défi contre un autre clan (1 à 6).")
+	_texte(_droite, "La gloire de la guilde se gagne en battant un boss (3), en finissant une mine (2), en gagnant un défi contre une autre guilde (1 à 6). Chaque point rapporte aussi 15 pièces.")
 	if c.a_un_clan():
 		_espace(_droite, 14)
-		_item(_droite, "QUITTER LE CLAN", func():
+		_item(_droite, "QUITTER LA GUILDE", func():
 			c.quitter()
-			_dire("Tu n'as plus de clan. Son camp reste là."), 30)
+			_dire("Tu n'as plus de guilde. Son village reste là."), 30)
 
 
 func _planter() -> void:
 	if monde.en_bas or Arene.dedans:
-		_dire("Un camp se plante dans le monde du dessus.")
+		_dire("Un village se bâtit dans le monde du dessus.")
 		return
 	fermer()
 	PoseCamp.ouvrir(monde, true)
 
 
 func _construire() -> void:
-	var l: Array = Reseau.clans.ici(Clans.RAYON + 8.0)
+	var l: Array = Reseau.clans.ici(Reseau.clans.rayon() + 8.0)
 	if monde.en_bas or Arene.dedans or l.is_empty() or l[0] != Reseau.clans.mien.nom:
-		_dire("Va d'abord à ton camp.")
+		_dire("Va d'abord à ton village.")
 		return
 	fermer()
 	PoseCamp.ouvrir(monde, false)
@@ -308,10 +317,10 @@ func _page_fonder() -> void:
 		_neuf.teinte = (int(_neuf.teinte) + 1) % Blason.COULEURS.size()
 		_revoir(), 38, "couleur")
 	_espace(_gauche, 16)
-	_item(_gauche, "FONDER CE CLAN", func():
+	_item(_gauche, "FONDER CETTE GUILDE", func():
 		if Reseau.clans.fonder(_neuf.nom, _neuf.blason, _neuf.teinte):
 			_vers("")
-			_dire("Le clan existe. Plante maintenant son camp où tu veux.")
+			_dire("La guilde existe. Plante maintenant son village où tu veux.")
 		else:
 			_dire("Il lui faut un nom."), 48)
 	_item(_gauche, "RETOUR", _vers.bind(""), 38)
@@ -341,8 +350,8 @@ func _page_defi() -> void:
 		_defi.mode = modes[(modes.find(_defi.mode) + 1) % modes.size()]
 		_defi.contre = 0
 		_revoir(), 44, "mode")
-	_texte(_gauche, {"duel": "Un contre un.", "equipes": "Tous ceux qui acceptent, en deux équipes équilibrées.", "clans": "Les membres présents de deux clans, face à face.",
-		"assaut": "Quatre minutes pour abattre la bannière d'un autre clan, dans une copie de son camp. Ses tours tirent. À terre, on revient. Le vrai camp ne craint rien."}[_defi.mode])
+	_texte(_gauche, {"duel": "Un contre un.", "equipes": "Tous ceux qui acceptent, en deux équipes équilibrées.", "clans": "Les membres présents de deux guildes, face à face.",
+		"assaut": "Quatre minutes pour abattre la bannière d'une autre guilde, dans une copie de son village. Ses tours tirent. À terre, on revient. Le vrai village ne craint rien."}[_defi.mode])
 	_espace(_gauche, 8)
 	if _defi.mode != "equipes":
 		_item(_gauche, "CONTRE : %s" % (qui.to_upper() if qui != "" else "PERSONNE"), func():
