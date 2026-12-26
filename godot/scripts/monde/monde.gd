@@ -120,6 +120,7 @@ var tournee: Tournee                    # les services de nuit de Monsieur Lune
 var carnet: Carnet
 var trame: Trame                        # l'histoire principale et son fil d'or
 var surprises: Surprises                # coffres, colporteur, bête immense, étoile, arches
+var fkc: QueteFKC                       # stand FKC, employé et mini-boss Gérard en skate
 var premiers_pas: PremiersPas          # la leçon des premières minutes, tant qu'elle dure
 var porte_bleue: Node3D
 var reverberes: Array[Node3D] = []
@@ -296,6 +297,11 @@ func construire(graine: int) -> void:
 	add_child(surprises)
 	surprises.preparer(self)
 	combat.talents.surprises = surprises
+	if fkc:
+		fkc.queue_free()
+	fkc = QueteFKC.new()
+	add_child(fkc)
+	fkc.preparer(self)
 	if envers == null:
 		envers = Envers.new()
 		add_child(envers)

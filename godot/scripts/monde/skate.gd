@@ -69,6 +69,8 @@ var _nez := 0.0                          # assiette de la planche
 var _t := 0.0
 
 var _planche: Node3D
+var _vehicule: Node3D
+var _veh_classe := ""
 var _roues: Array[Node3D] = []
 var _etincelles := 0.0
 
@@ -83,6 +85,102 @@ func _ready() -> void:
 	visible = false
 
 
+func _equiper_vehicule(cl: String) -> void:
+	if _veh_classe == cl:
+		return
+	_veh_classe = cl
+	if is_instance_valid(_vehicule):
+		_vehicule.queue_free()
+		_vehicule = null
+	_planche.visible = false
+	var n := Node3D.new()
+	add_child(n)
+	_vehicule = n
+	match cl:
+		"conducteur":
+			var tr: Node3D = (load("res://assets/monde/bb26000_corail.glb") as PackedScene).instantiate()
+			tr.scale = Vector3.ONE * 0.20
+			tr.rotation.y = PI
+			tr.position = Vector3(0, -0.02, -0.65)
+			n.add_child(tr)
+		"ingenieur":
+			var ve: Node3D = (load("res://assets/monde/vehicule_vespa.glb") as PackedScene).instantiate()
+			ve.scale = Vector3.ONE * 1.05
+			ve.rotation.y = PI
+			ve.position = Vector3(0, 0.0, 0.05)
+			n.add_child(ve)
+		"hors_la_loi":
+			var mo: Node3D = (load("res://assets/monde/vehicule_moto.glb") as PackedScene).instantiate()
+			mo.scale = Vector3.ONE * 1.02
+			mo.rotation.y = PI
+			mo.position = Vector3(0, 0.0, 0.05)
+			n.add_child(mo)
+		"magicien":
+			_planche.visible = true
+			_anneau_veh(n, Color(0.68, 0.35, 1.0), 0.58, 0.06)
+			_anneau_veh(n, Color(1.0, 0.85, 0.35), 0.38, 0.04)
+		"furry":
+			_planche.visible = true
+			_anneau_veh(n, Color(1.0, 0.35, 0.65), 0.55, 0.06)
+			for sx in [-0.16, 0.16]:
+				_boite_veh(n, Vector3(0.11, 0.16, 0.06), Vector3(sx, 0.22, 0.44), Color(1.0, 0.35, 0.65), true)
+		"scientifique":
+			_boite_veh(n, Vector3(0.42, 0.08, 1.15), Vector3(0, 0.14, 0), Color(0.18, 0.22, 0.28), false)
+			_anneau_veh(n, Color(0.32, 0.88, 1.0), 0.42, 0.07)
+			for dz in [-0.38, 0.38]:
+				_boite_veh(n, Vector3(0.46, 0.06, 0.16), Vector3(0, 0.12, dz), Color(0.35, 0.9, 1.0), true)
+		"policier":
+			_boite_veh(n, Vector3(0.58, 0.10, 0.50), Vector3(0, 0.18, 0), Color(0.12, 0.18, 0.42), false)
+			_boite_veh(n, Vector3(0.08, 0.92, 0.08), Vector3(0, 0.62, 0.18), Color(0.2, 0.22, 0.28), false)
+			_boite_veh(n, Vector3(0.54, 0.07, 0.07), Vector3(0, 1.06, 0.18), Color(0.12, 0.12, 0.15), false)
+			_boite_veh(n, Vector3(0.14, 0.09, 0.09), Vector3(-0.1, 1.14, 0.18), Color(0.2, 0.45, 1.0), true)
+			_boite_veh(n, Vector3(0.14, 0.09, 0.09), Vector3(0.1, 1.14, 0.18), Color(1.0, 0.18, 0.16), true)
+		"samourai":
+			_boite_veh(n, Vector3(0.46, 0.07, 1.25), Vector3(0, 0.14, 0), Color(0.68, 0.08, 0.12), false)
+			_boite_veh(n, Vector3(0.50, 0.04, 1.28), Vector3(0, 0.14, 0), Color(1.0, 0.82, 0.25), true)
+		"pilote":
+			_boite_veh(n, Vector3(0.42, 0.10, 1.25), Vector3(0, 0.15, 0), Color(0.95, 0.45, 0.1), false)
+			_boite_veh(n, Vector3(1.15, 0.05, 0.42), Vector3(0, 0.15, -0.1), Color(0.92, 0.94, 0.96), false)
+			_boite_veh(n, Vector3(0.22, 0.14, 0.16), Vector3(0, 0.15, -0.66), Color(0.35, 0.85, 1.0), true)
+		"medecin":
+			_boite_veh(n, Vector3(0.56, 0.10, 1.32), Vector3(0, 0.20, 0), Color(0.95, 0.96, 0.98), false)
+			_boite_veh(n, Vector3(0.32, 0.04, 0.10), Vector3(0, 0.26, 0.2), Color(0.95, 0.14, 0.14), true)
+			_boite_veh(n, Vector3(0.10, 0.04, 0.32), Vector3(0, 0.26, 0.2), Color(0.95, 0.14, 0.14), true)
+		_:
+			_planche.visible = true
+			if Specialites.LISTE.has(cl):
+				_anneau_veh(n, Specialites.LISTE[cl].couleur, 0.44, 0.05)
+
+
+func _boite_veh(p: Node3D, taille: Vector3, pos: Vector3, col: Color, lumineux: bool) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = taille
+	mi.mesh = bm
+	mi.position = pos
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	if lumineux:
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = 2.2
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.add_child(mi)
+
+
+func _anneau_veh(p: Node3D, col: Color, rayon: float, y: float) -> void:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = rayon * 0.86
+	tm.outer_radius = rayon
+	mi.mesh = tm
+	mi.position = Vector3(0, y, 0)
+	mi.material_override = Vfx.mat_lumiere(col, 2.2)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.add_child(mi)
+
+
 func basculer() -> void:
 	if sur:
 		descendre()
@@ -91,6 +189,7 @@ func basculer() -> void:
 
 
 func monter() -> void:
+	_equiper_vehicule(h.classe)
 	sur = true
 	visible = true
 	etat = "sol" if h.au_sol else "air"
@@ -729,8 +828,10 @@ func placer(dt: float) -> void:
 		visible = true
 	var ech := 1.12 * (1.0 - clampf(_apparition / 0.3, 0.0, 1.0) * 0.7)
 	global_transform = Transform3D(h.grav, h.global_position) * Transform3D(pb.orthonormalized().scaled(Vector3.ONE * ech), p + Vector3.UP * (0.03 + leve))
-	for r in _roues:
-		r.rotate_object_local(Vector3.RIGHT, vit * dt / 0.065 if etat != "barre" else 0.0)
+	if _planche.visible:
+		for r in _roues:
+			if is_instance_valid(r):
+				r.rotate_object_local(Vector3.RIGHT, vit * dt / 0.065 if etat != "barre" else 0.0)
 
 
 func _base_pente(yaw: float) -> Basis:
