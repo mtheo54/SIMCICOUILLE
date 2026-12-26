@@ -416,8 +416,45 @@ def furry():
     return creer(Os)
 
 
+def conducteur():
+    corps("h_marine", "h_marine_f", "h_noir", "h_cheveux")
+    with Os("torse"):
+        # veste d'uniforme bleu marine à revers + cravate orange SNCF + gilet haute visibilité
+        lp_bloc("plastron", (0, -0.185, 1.17), (0.11, 0.04, 0.2), "lp_blanc")
+        lp_bloc("cravate", (0, -0.205, 1.14), (0.04, 0.025, 0.2), "h_orange")
+        # gilet de sécurité orange ouvert sur la veste avec bandes réfléchissantes
+        for s in (-1, 1):
+            lp_bloc("gilet", (s * 0.125, -0.11, 1.11), (0.12, 0.16, 0.28), "h_orange")
+            lp_bloc("bande_g", (s * 0.128, -0.185, 1.03), (0.125, 0.025, 0.03), "lp_blanc")
+            lp_bloc("bande_g2", (s * 0.128, -0.185, 1.13), (0.125, 0.025, 0.03), "lp_blanc")
+            lp_bloc("epaulette", (s * 0.19, 0, 1.29), (0.09, 0.06, 0.025), "h_or")
+        lp_bloc("gilet_dos", (0, 0.135, 1.11), (0.34, 0.07, 0.28), "h_orange")
+        lp_bloc("bande_dos", (0, 0.17, 1.05), (0.35, 0.02, 0.035), "lp_blanc")
+        # sifflet de chef de bord au cou
+        lp_tube("cordon", (0.04, -0.14, 1.28), (0.0, -0.215, 1.16), 0.008, "h_or", n=4)
+        lp_tube("cordon2", (-0.04, -0.14, 1.28), (0.0, -0.215, 1.16), 0.008, "h_or", n=4)
+        lp_tube("sifflet", (0.0, -0.22, 1.15), (0.035, -0.225, 1.14), 0.018, "h_metal", n=6)
+    with Os("hanches"):
+        # sacoche de contrôleur en cuir sur le côté
+        lp_bloc("sacoche", (0.22, -0.02, 0.84), (0.09, 0.17, 0.16), "h_cuir")
+        lp_bloc("rabat", (0.225, -0.02, 0.89), (0.095, 0.175, 0.05), "h_cuir_f")
+        lp_bloc("fermoir", (0.27, -0.02, 0.85), (0.02, 0.035, 0.035), "h_or")
+    with Os("echarpe"):
+        # ruban / écharpe orange ferroviaire
+        lp_bloc("echarpe_c", (0.02, 0.22, 1.2), (0.125, 0.31, 0.038), "h_orange", rot=(0.45, 0, 0.05))
+    gants("h_noir")
+    with Os("tete"):
+        # casquette de conducteur SNCF : calotte marine, galon or, visière noire brillante, macaron doré
+        lp_cone("casquette_base", (0, 0.01, 1.59), (0, 0.01, 1.67), 0.215, "h_marine", n=10, r2=0.235)
+        lp_cone("casquette_haut", (0, 0.02, 1.66), (0, 0.03, 1.72), 0.245, "h_marine", n=10, r2=0.19)
+        lp_cone("galon", (0, 0.01, 1.595), (0, 0.01, 1.625), 0.22, "h_or", n=10, r2=0.222)
+        lp_bloc("visiere", (0, -0.21, 1.59), (0.27, 0.17, 0.024), "h_noir", rot=(0.18, 0, 0), effile=0.75)
+        lp_boule("macaron", (0, -0.225, 1.655), 0.032, "h_or", sy=0.4, sub=1)
+        lp_boule("moustache_c", (0, -0.205, 1.425), 0.042, "h_cheveux", sx=1.5, sy=0.45, sz=0.4, sub=1)
+
+
 VARIANTES = {"heros_" + f.__name__: f for f in (aventurier, magicien, athlete, scientifique, combattant, policier, medecin, ingenieur, batisseur, pilote,
-             survivaliste, artiste, hors_la_loi, entrepreneur, samourai, furry)}
+             survivaliste, artiste, hors_la_loi, entrepreneur, samourai, furry, conducteur)}
 SEUL = os.environ.get("SEUL", "")
 if SEUL:
     VARIANTES = {k: f for k, f in VARIANTES.items() if k[6:] in SEUL.split(",")}

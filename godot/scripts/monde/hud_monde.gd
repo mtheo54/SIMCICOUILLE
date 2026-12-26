@@ -527,7 +527,7 @@ func _maitre(vp: Vector2) -> void:
 		Decoupe.etiquette(self, Vector2.ZERO, String(Maitres.LISTE[x.actif][0]).to_upper(), 74, NOIR, BLANC, 0.0, 671, _pas, col)
 		Decoupe.etiquette(self, Vector2(6, 48), "COUP DE MAÎTRE", 24, BLANC, NOIR, 0.0, 672, 0)
 		_droit()
-	if x.fougue < 0.03 or x.actif != "":
+	if x.actif != "":
 		return
 	var pret := x.pret()
 	var bat := 0.5 + 0.5 * sin(_t * 7.0) if pret else 0.0
@@ -535,10 +535,14 @@ func _maitre(vp: Vector2) -> void:
 	if pret:
 		Decoupe.piece(self, Decoupe.eclat(Vector2.ZERO, 14, 58.0 + 6.0 * bat, 40.0, 675, _pas), OR, NOIR, 3.0)
 	draw_circle(Vector2.ZERO, 37.0, NOIR)
-	draw_arc(Vector2.ZERO, 30.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(x.fougue, 0.01, 1.0), 48, col, 8.0, true)
-	Talents.icone(self, id, Vector2.ZERO, 16.0, BLANC if pret else Color(BLANC, 0.45))
+	draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 48, Color(BLANC, 0.14), 8.0, true)
+	if x.fougue > 0.005:
+		draw_arc(Vector2.ZERO, 30.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(x.fougue, 0.01, 1.0), 48, col, 8.0, true)
+	Talents.icone(self, id, Vector2.ZERO, 16.0, BLANC if pret else Color(BLANC, 0.5))
 	if pret:
 		Decoupe.etiquette(self, Vector2(0, 58), Touches.nom("maitre"), 19, NOIR, OR, 0.5, 676, 0)
+	else:
+		Decoupe.etiquette(self, Vector2(0, 58), "%s %d%%" % [Touches.nom("maitre"), int(x.fougue * 100.0)], 15, BLANC, Color(NOIR, 0.85), 0.5, 676, 0)
 	_droit()
 
 

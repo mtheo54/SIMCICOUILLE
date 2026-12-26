@@ -225,8 +225,7 @@ func changer_classe(c: String) -> void:
 		corps.queue_free()
 	_flammes.clear()
 	_canons.clear()
-	var tenue := "policier" if c == "conducteur" else c
-	corps = (load("res://assets/heros/heros_%s.glb" % tenue) as PackedScene).instantiate()
+	corps = (load("res://assets/heros/heros_%s.glb" % c) as PackedScene).instantiate()
 	salto.add_child(corps)
 	corps.position.y = -0.85
 	# armes à la texture sale et pixelisée, comme les monstres

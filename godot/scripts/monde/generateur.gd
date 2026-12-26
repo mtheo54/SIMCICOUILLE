@@ -203,6 +203,19 @@ func _creuser(c: Vector2, rayon: float, niveau_fond: float, m := 5) -> void:
 				marque[k] = m
 
 
+## Hauteurs min et max autour du périmètre d'un bassin (empêche tout lac flottant sur une pente ou falaise)
+func _bord_bassin(centre: Vector2, rayon: float) -> Vector2:
+	var h_min := 1e9
+	var h_max := -1e9
+	for i in 16:
+		var a := float(i) * TAU / 16.0
+		var q := centre + Vector2(cos(a), sin(a)) * (rayon * 1.05)
+		var hh := hauteur(q.x, q.y)
+		h_min = minf(h_min, hh)
+		h_max = maxf(h_max, hh)
+	return Vector2(h_min, h_max)
+
+
 ## Lacs perchés et chutes d'eau des plateaux, sources des montagnes (après le relief, avant les couleurs)
 func _cascades(rng: RandomNumberGenerator) -> void:
 	cascades.clear()
@@ -219,8 +232,9 @@ func _cascades(rng: RandomNumberGenerator) -> void:
 				break
 			bord = q
 		var pl_lac := c + dirn * (c.distance_to(bord) * 0.42)
-		var niveau := haut - 1.0
-		_creuser(pl_lac, 14.0, niveau - 3.5)
+		var b_lac := _bord_bassin(pl_lac, 13.0)
+		var niveau := minf(haut - 1.0, b_lac.x - 0.35)
+		_creuser(pl_lac, 14.0, niveau - 3.2)
 		# canal du lac jusqu'au bord
 		var debut := pl_lac + dirn * 10.0
 		var fin := bord - dirn * 1.0
@@ -232,15 +246,25 @@ func _cascades(rng: RandomNumberGenerator) -> void:
 				var k := idx(qq.x, qq.y)
 				h[k] = minf(h[k], niveau - 1.0)
 				marque[k] = 5
-		var pied := bord + dirn * 9.0
+		# on descend vraiment jusqu'au pied plat de la falaise
+		var pied := bord + dirn * 6.0
+		for s in 7:
+			var suiv := pied + dirn * 3.0
+			if hauteur(pied.x, pied.y) - hauteur(suiv.x, suiv.y) < 1.2:
+				break
+			pied = suiv
 		var hb := hauteur(pied.x, pied.y)
 		var bassin := []
-		var niveau_bas := hb - 0.7
-		if hb < NIVEAU_EAU + 1.0:
+		var niveau_bas := hb - 0.15
+		if hb < NIVEAU_EAU + 1.5:
 			niveau_bas = NIVEAU_EAU
 		else:
-			_creuser(pied + dirn * 3.0, 11.0, hb - 3.0)
-			bassin = [Vector3(pied.x + dirn.x * 3.0, niveau_bas, pied.y + dirn.y * 3.0), 10.0]
+			var c_bas := pied + dirn * 3.0
+			var b_bas := _bord_bassin(c_bas, 10.0)
+			if b_bas.y - b_bas.x <= 4.5 and b_bas.x > NIVEAU_EAU + 0.6:
+				niveau_bas = b_bas.x - 0.35
+				_creuser(c_bas, 11.0, niveau_bas - 2.4)
+				bassin = [Vector3(c_bas.x, niveau_bas, c_bas.y), 10.0]
 		cascades.append({"haut": Vector3(bord.x, niveau - 0.2, bord.y), "bas": Vector3(pied.x, niveau_bas, pied.y), "dir": dirn,
 			"largeur": rng.randf_range(5.0, 8.0), "lac": [Vector3(pl_lac.x, niveau - 0.3, pl_lac.y), 13.0], "bassin": bassin,
 			"canal": [Vector3(debut.x, niveau - 0.3, debut.y), Vector3(fin.x, niveau - 0.3, fin.y)]})
@@ -278,12 +302,16 @@ func _cascades(rng: RandomNumberGenerator) -> void:
 				pied = r
 			var hb := hauteur(pied.x, pied.y)
 			var bassin := []
-			var niveau_bas := hb - 0.6
-			if hb < NIVEAU_EAU + 1.0:
+			var niveau_bas := hb - 0.15
+			if hb < NIVEAU_EAU + 1.5:
 				niveau_bas = NIVEAU_EAU
 			else:
-				_creuser(pied + dirn * 2.0, 9.0, hb - 2.5)
-				bassin = [Vector3(pied.x + dirn.x * 2.0, niveau_bas, pied.y + dirn.y * 2.0), 8.0]
+				var c_bas := pied + dirn * 2.0
+				var b_bas := _bord_bassin(c_bas, 8.0)
+				if b_bas.y - b_bas.x <= 4.0 and b_bas.x > NIVEAU_EAU + 0.6:
+					niveau_bas = b_bas.x - 0.35
+					_creuser(c_bas, 9.0, niveau_bas - 2.2)
+					bassin = [Vector3(c_bas.x, niveau_bas, c_bas.y), 8.0]
 			trouvees.append(p)
 			cascades.append({"haut": Vector3(p.x, hp - 0.3, p.y), "bas": Vector3(pied.x, niveau_bas, pied.y), "dir": dirn,
 				"largeur": rng.randf_range(3.0, 5.0), "lac": [], "bassin": bassin, "canal": []})

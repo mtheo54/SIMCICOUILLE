@@ -267,6 +267,13 @@ func _physics_process(dt: float) -> void:
 	titre_t = maxf(titre_t - dt, 0.0)
 	pres = move_toward(pres, 1.0 if actif != "" else 0.0, dt * (3.5 if actif != "" else 1.6))
 	if actif == "":
+		# recharge passive de la jauge W avec le temps (se remplit en ~25 s, plus vite en frappant/parant)
+		if combat != null and heros != null and heros.actif and combat.pv > 0.0 and not Reseau.duel.dans_la_lice() and fougue < 1.0:
+			var avant := fougue
+			fougue = minf(fougue + dt * 0.04, 1.0)
+			if avant < 1.0 and fougue >= 1.0:
+				Bruits.jouer(heros, "sonnette", heros.global_position, 1.5, 0.0)
+				Vfx.onde(sorts, heros.global_position + Vector3.UP * 0.2, Specialites.LISTE[combat.duo[0]].couleur, 3.5, 0.45)
 		return
 	if combat.pv <= 0.0 or heros.fige or not heros.actif_combat():
 		_finir()
@@ -585,21 +592,20 @@ func _conducteur() -> Array:
 	l.append([0.28, func() -> void:
 		var pack := _bb26000(depart, arrivee)
 		var tr: Node3D = pack[0]
-		var mats: Array = pack[1]
-		var base_cols: Array = pack[2]
+		var entries: Array = pack[1]
 		_trains.append(tr)
 		var maj_opacite := func(a: float) -> void:
 			var fantome := clampf(1.0 - a, 0.0, 1.0)
-			for idx in mats.size():
-				var m: StandardMaterial3D = mats[idx]
-				var bc: Color = base_cols[idx]
-				# teinte spectrale bleutée quand il est encore fantôme, puis couleurs réelles en solide
-				var c_mix := bc.lerp(Color(0.65, 0.88, 1.0, bc.a), fantome * 0.65)
+			for ent: Array in entries:
+				var m: StandardMaterial3D = ent[0]
+				var bc: Color = ent[1]
+				var be: Color = ent[2]
+				var be_s: float = ent[3]
+				var c_mix := bc.lerp(Color(0.62, 0.88, 1.0, bc.a), fantome * 0.65)
 				m.albedo_color = Color(c_mix.r, c_mix.g, c_mix.b, a)
-				if idx < 4:
-					m.emission_enabled = fantome > 0.05 or idx == 2
-					m.emission = Color(0.55, 0.82, 1.0) if (idx != 2 and fantome > 0.05) else Color(0.98, 0.42, 0.08)
-					m.emission_energy_multiplier = 0.45 + fantome * 1.4 if idx == 2 else fantome * 1.6
+				m.emission_enabled = be_s > 0.01 or fantome > 0.04
+				m.emission = be.lerp(Color(0.55, 0.85, 1.0), fantome * (0.35 if be_s > 0.5 else 0.9))
+				m.emission_energy_multiplier = be_s * a + fantome * 1.6
 		maj_opacite.call(0.14)
 		var tw_op := tr.create_tween()
 		tw_op.tween_method(maj_opacite, 0.14, 1.0, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -755,64 +761,27 @@ func _rails_ciel(depart: Vector3, arrivee: Vector3) -> void:
 				seg.queue_free())
 
 
-## Locomotive SNCF BB-26000 Sybic (gris béton + bande orange + pantographe + phares) + 2 voitures Corail
+## Modèle 3D Blender de la locomotive SNCF BB-26000 Sybic + 2 voitures Corail
 func _bb26000(pos: Vector3, vers: Vector3) -> Array:
 	var racine := Node3D.new()
 	sorts.add_child(racine)
 	racine.top_level = true
 	racine.global_position = pos
 	racine.look_at(vers, Vector3.UP)
-	var m_beton := StandardMaterial3D.new()
-	m_beton.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m_beton.albedo_color = Color(0.56, 0.58, 0.62)
-	m_beton.metallic = 0.25
-	m_beton.roughness = 0.45
-	var m_corail := StandardMaterial3D.new()
-	m_corail.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m_corail.albedo_color = Color(0.8, 0.82, 0.85)
-	m_corail.roughness = 0.4
-	var m_orange := StandardMaterial3D.new()
-	m_orange.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m_orange.albedo_color = Color(0.98, 0.42, 0.08)
-	m_orange.emission_enabled = true
-	m_orange.emission = Color(0.98, 0.42, 0.08)
-	m_orange.emission_energy_multiplier = 0.45
-	var m_sombre := StandardMaterial3D.new()
-	m_sombre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m_sombre.albedo_color = Color(0.14, 0.16, 0.2)
-	m_sombre.roughness = 0.35
-	var m_phare := Vfx.mat_lumiere(Color(1.0, 0.96, 0.72), 4.0)
-	m_phare.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var mats := [m_beton, m_corail, m_orange, m_sombre, m_phare]
-	var base_cols := [Color(0.56, 0.58, 0.62), Color(0.8, 0.82, 0.85), Color(0.98, 0.42, 0.08), Color(0.14, 0.16, 0.2), Color(1.0, 0.96, 0.72)]
-	var boite := func(taille: Vector3, decal: Vector3, mat: Material, rot := Vector3.ZERO) -> void:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = taille
-		mi.mesh = bm
-		mi.material_override = mat
-		mi.position = decal
-		mi.rotation = rot
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		racine.add_child(mi)
-	# Locomotive BB-26000 en tête (regarde vers -Z)
-	boite.call(Vector3(2.8, 2.5, 9.2), Vector3(0, 1.95, 0), m_beton)
-	boite.call(Vector3(2.86, 0.48, 9.26), Vector3(0, 1.55, 0), m_orange)          # bande Sybic orange
-	boite.call(Vector3(2.5, 0.65, 9.0), Vector3(0, 0.45, 0), m_sombre)           # châssis / bogies
-	boite.call(Vector3(2.6, 0.85, 0.35), Vector3(0, 2.55, -4.55), m_sombre, Vector3(-0.22, 0, 0))  # pare-brise incliné
-	boite.call(Vector3(0.45, 0.35, 0.25), Vector3(-0.85, 1.25, -4.65), m_phare)  # phare gauche
-	boite.call(Vector3(0.45, 0.35, 0.25), Vector3(0.85, 1.25, -4.65), m_phare)   # phare droit
-	boite.call(Vector3(0.35, 0.25, 0.25), Vector3(0, 3.05, -4.58), m_phare)      # fanal supérieur
-	# Pantographe sur le toit
-	boite.call(Vector3(1.5, 0.1, 0.14), Vector3(0, 4.05, 1.2), m_sombre)
-	boite.call(Vector3(0.12, 1.05, 0.12), Vector3(0, 3.6, 1.6), m_sombre, Vector3(0.5, 0, 0))
-	boite.call(Vector3(0.12, 1.05, 0.12), Vector3(0, 3.6, 0.8), m_sombre, Vector3(-0.5, 0, 0))
-	# 2 voitures Corail attelées derrière (+Z)
-	for w in 2:
-		var zc := 10.6 + 10.4 * w
-		boite.call(Vector3(2.75, 2.45, 9.6), Vector3(0, 1.9, zc), m_corail)
-		boite.call(Vector3(2.8, 0.78, 9.0), Vector3(0, 2.25, zc), m_sombre)      # bandeau fenêtres Corail
-		boite.call(Vector3(2.82, 2.1, 0.85), Vector3(0, 1.8, zc - 4.1), m_orange) # portes orange Corail
-		boite.call(Vector3(2.82, 2.1, 0.85), Vector3(0, 1.8, zc + 4.1), m_orange)
-		boite.call(Vector3(2.45, 0.62, 9.2), Vector3(0, 0.45, zc), m_sombre)
-	return [racine, mats, base_cols]
+	var modele: Node3D = (load("res://assets/monde/bb26000_corail.glb") as PackedScene).instantiate()
+	racine.add_child(modele)
+	var entries: Array = []
+	for mi in modele.find_children("*", "MeshInstance3D", true, false):
+		var m_inst := mi as MeshInstance3D
+		m_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if m_inst.mesh == null:
+			continue
+		for s in m_inst.mesh.get_surface_count():
+			var src := m_inst.get_active_material(s)
+			var mat := StandardMaterial3D.new()
+			if src is StandardMaterial3D:
+				mat = (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m_inst.set_surface_override_material(s, mat)
+			entries.append([mat, mat.albedo_color, mat.emission, mat.emission_energy_multiplier if mat.emission_enabled else 0.0])
+	return [racine, entries]
