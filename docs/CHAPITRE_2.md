@@ -19,5 +19,5 @@ Avancement au 26/12/2026, en attente de son avis : fin du chapitre 1, Olympia, g
 11. Les boss battus ne reviennent plus : **fait** (`Repaires.pour_de_bon`). Des bugs restent à relever avec lui.
 
 ## À trancher avec lui
-- Les cinq classes principales choisies par Claude (magicien, combattant, samouraï, athlète, scientifique) lui vont-elles ? FURRY a son propre coup de maître ; les autres restent jouables.
+- Tranché le 26/12/2026 : les cinq classes principales sont magicien, combattant, samouraï, athlète, scientifique. FURRY a son propre coup de maître ; les autres restent jouables.
 - Tranché : le compte à rebours du mode rapide dure **15 minutes**.
