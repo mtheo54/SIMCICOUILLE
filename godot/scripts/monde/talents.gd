@@ -131,6 +131,7 @@ func vider() -> void:
 func amplifie(c: Cible, d: float) -> float:
 	if d <= 0.0:
 		return d
+	combat.maitres.nourrir(0.012)
 	if combat.missions:
 		d *= combat.missions.mult_degats()
 	d = gestes.amplifie(c, d) * Serie.mult_degats(combat) * (surprises.mult_degats() if surprises else 1.0) * Reliques.mult_degats(combat, c) * Reseau.clans.mult_degats()

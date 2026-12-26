@@ -10,7 +10,7 @@ extends Node
 ## Le transport est interchangeable : Steam (salon.gd) entre amis, ou une adresse IP. Rien ici ne dépend de Steam.
 ## Mode d'emploi : docs/PORTAGE_GODOT.md, « Jeu en ligne ».
 
-const VERSION := 8                        # à augmenter dès que les messages ou la génération du monde changent
+const VERSION := 9                        # à augmenter dès que les messages ou la génération du monde changent
 const PORT := 24555
 const PLACES := 8
 const COULEURS := [Color(1.0, 0.78, 0.25), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.6), Color(0.55, 1.0, 0.5),
@@ -20,7 +20,7 @@ const ORDRES := ["commencer_numero", "_agir", "_commencer", "_nouvelle", "_ordon
 	"lancer", "briser", "ouvrir", "_casser", "_nuit", "_changer", "_faire_la_morte", "_avaler", "_lancer_renvoi"]      # les boss de duel, dans la galerie
 ## Ce qu'un joueur fait à un boss qu'il ne dirige pas : le directeur le joue pour tous
 const DEMANDES := ["se_blesser", "etre_paree", "briser", "ouvrir", "_lancer_renvoi", "_ailleurs"]
-const ACTES := ["incanter", "rate", "sort", "coup", "tirer", "salto", "talent", "art"]
+const ACTES := ["incanter", "rate", "sort", "coup", "tirer", "salto", "talent", "art", "maitre"]
 
 signal change                             # liste des joueurs, état de la connexion
 signal echec(texte: String)

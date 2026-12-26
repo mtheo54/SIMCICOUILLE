@@ -1,6 +1,6 @@
 # Chapitre 2 et suite (demandé par le créateur le 26/12/2026)
 
-Avancement au 26/12/2026, en attente de son avis : fin du chapitre 1, Olympia, guildes, police, ville neuve, mode rapide, lisibilité de Soleil et de la Nuit blanche (points 1 à 7) sont faits. Reste : du nouveau à plusieurs et seul (8), cinq classes (9), mort du héros (10). Secrets : ne rien montrer du chapitre 2 dans l'intro, les menus ou les notes de version avant son accord.
+Avancement au 26/12/2026, en attente de son avis : fin du chapitre 1, Olympia, guildes, police, ville neuve, mode rapide, lisibilité de Soleil et de la Nuit blanche (points 1 à 7), cinq classes principales avec leur coup de maître (9, aucune classe retirée), mort du héros (10). Reste : du nouveau à plusieurs et seul (8). Secrets : ne rien montrer du chapitre 2 dans l'intro, les menus ou les notes de version avant son accord.
 
 ## Ce qu'il a demandé
 1. **Une vraie fin au chapitre 1**, après Monsieur Soleil puis la vraie Nuit blanche, qui mène au chapitre 2.

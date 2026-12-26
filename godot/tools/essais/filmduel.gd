@@ -29,6 +29,18 @@ func equiper(id, av, niv := 26):
 func scenario():
 	part = OS.get_environment("PART") + OS.get_environment("PRISE") + ("_" + OS.get_environment("BOSS") if OS.has_environment("BOSS") else ""); monter(); c.invincible = true; seed(3)
 	match OS.get_environment("PART"):
+		"maitre":                              # CLASSE= ; PAS= une image sur combien (planche) ; les six coups de maître
+			var id = OS.get_environment("CLASSE"); part = id; m.repaires.process_mode = 4; Monstre.aveugle = true; equiper(id, "combattant" if id != "combattant" else "samourai"); place(); await att(0.6); c.invincible = true
+			for k in 4: m.menaces.apparaitre("sanglier", h.global_position + Vector3([0, -2.6, 2.8, 0.4][k], 0, [-6.0, -7.5, -7.0, -9.0][k]), 60)
+			await att(0.8); var nm = 0; h.yaw_cam = 0.0; h.pitch_cam = -0.16; var pv0 = 0.0
+			for x in get_tree().get_nodes_in_group("monstres"): if x.global_position.distance_to(h.global_position) < 20.0: x.pv_max = 9e5; x.pv = 9e5; nm += 1
+			c.maitres.fougue = 1.0; await film(0.3); var la = h.global_position; var ok = c.maitres.lancer();
+			for k in 90:
+				await get_tree().process_frame
+				var w = (c.maitres._point() - h.global_position).slide(Vector3.UP)
+				await image()
+			for x in get_tree().get_nodes_in_group("monstres"): if x.pv_max == 9e5: pv0 += 9e5 - x.pv
+			print("  MAITRE %s lancé %s, %d cibles, %d dégâts, fini %s, à %.1f m du départ, au sol %s" % [id, ok, nm, pv0, c.maitres.actif == "", h.global_position.distance_to(la), h.au_sol])
 		"fil":
 			var t = m.trame; t.n = 2; await att(0.4)
 			var q = t.cible(); var d = (q - h.global_position).slide(Vector3.UP).normalized(); h.yaw_cam = atan2(-d.x, -d.z); await att(1.0)

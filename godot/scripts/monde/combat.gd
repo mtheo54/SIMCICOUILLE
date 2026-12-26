@@ -141,6 +141,9 @@ func preparer(h: Heros, camera: Camera3D, s: Sorts, m: Magie, ecran: Node3D) -> 
 	else:
 		Reseau.clans.charger({})
 	recompiler()
+	maitres = Maitres.new()
+	add_child(maitres)
+	maitres.preparer(self)
 	talents = Talents.new()
 	add_child(talents)
 	talents.preparer(self)
@@ -402,6 +405,8 @@ func entree(e: InputEvent) -> void:
 		talents.lancer(0)
 	elif Touches.appui(e, "talent2"):
 		talents.lancer(1)
+	elif Touches.appui(e, "maitre") or parade and e is InputEventJoypadButton and Touches.appui(e, "glisse"):
+		maitres.lancer()                   # à la manette : garde tenue + glissade
 	if parade and e is InputEventJoypadButton and Touches.appui(e, "sort_suivant"):
 		talents.lancer(0)                  # garde tenue : le bouton suivant devient le premier talent
 		return
@@ -887,7 +892,12 @@ func a_touche(f: Dictionary, fort: bool) -> void:
 
 
 ## La technique de l'arme : puissante, puis il faut attendre qu'elle se recharge
+var maitres: Maitres                     # la jauge et le coup de maître
+
+
 func technique() -> void:
+	if maitres.actif != "":
+		return
 	parade = false
 	if not _peut_frapper() or heros._art != "":
 		return
@@ -992,6 +1002,7 @@ func _agresseur() -> Cible:
 
 
 func _parade_nette() -> void:
+	maitres.nourrir(0.13, true)
 	parades_nettes += 1
 	_protege = false
 	Reliques.parade(self)

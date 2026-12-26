@@ -459,7 +459,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_clic_saut = true
 	elif Touches.appui(e, "dash"):
 		_clic_dash = true
-	elif Touches.appui(e, "glisse"):
+	elif Touches.appui(e, "glisse") and not (combat and combat.parade and e is InputEventJoypadButton):
 		_clic_c = true
 	elif Touches.appui(e, "skate"):
 		skate.basculer()
@@ -1307,6 +1307,7 @@ func tomber() -> void:
 	_anim_en("tapis")
 
 
+var _agonie_t := 0.0                       # secondes à genoux avant de s'effondrer
 var mort := false                          # il est tombé pour de bon (mort.gd le relève)
 
 ## Il s'écroule où qu'il soit : en l'air il retombe, sur son skate il en saute
@@ -1317,7 +1318,12 @@ func mourir() -> void:
 	mort = true
 	fige = true
 	_coup = -2
-	_anim_en("tapis")
+	_agonie_t = 0.0
+	if au_sol and not nage:                  # le choc, les genoux, puis il s'effondre
+		_agonie_t = 0.52
+		art("mort", _agonie_t, "lame")
+	else:
+		_anim_en("tapis")
 
 
 func revivre(au_refuge: bool) -> void:
@@ -1336,6 +1342,12 @@ func revivre(au_refuge: bool) -> void:
 
 ## Étendu : seule la chute compte encore
 func _gisant(dt: float) -> void:
+	if _agonie_t > 0.0:
+		_agonie_t -= dt
+		if _agonie_t <= 0.0:
+			_art = ""
+			salto.rotation = Vector3.ZERO
+			_anim_en("tapis")
 	velocity = velocity.slide(up_direction) * exp(-dt * 5.0) + velocity.project(up_direction)
 	if is_on_floor():
 		velocity = velocity.slide(up_direction)
@@ -2182,9 +2194,11 @@ func _poser_art(dt: float) -> void:
 	if _art == "":
 		return
 	_art_t += dt
-	var l: Array = POSES_ART[_art]
+	var l: Array = POSES_ART[_art] if POSES_ART.has(_art) else Maitres.POSES[_art]
 	var u := _art_t / _art_duree
 	if u >= 1.0 or skate.sur or nage:
+		if l[0].size() > 10:
+			salto.rotation.x = 0.0
 		_art = ""
 		salto.rotation.y = 0.0
 		return
@@ -2213,6 +2227,11 @@ func _poser_art(dt: float) -> void:
 	salto.position.y += h * (1.0 if _leve < 0.05 else 0.0)
 	var tours: float = lerpf(l[i][9], l[i + 1][9], (u - float(l[i][0])) / (float(l[i + 1][0]) - float(l[i][0])) if _art == "tourbillon" else e)
 	salto.rotation.y = fposmod(tours, 1.0) * TAU
+	if l[i].size() > 10:                     # coups de maître et mort : les jambes et les saltos sont réglés eux aussi
+		var os_j := ["cuisse_g", "jambe_g", "cuisse_d", "jambe_d"]
+		for k in 4:
+			_p(os_j[k], (l[i][10][k] as Vector3).lerp(l[i + 1][10][k], e))
+		salto.rotation.x = fposmod(lerpf(l[i][11], l[i + 1][11], e), 1.0) * TAU
 
 
 func _genoux(k: float) -> void:
@@ -2302,8 +2321,10 @@ func _camera(dt: float) -> void:
 	pivot_cam.global_basis = _grav_cam * Basis.from_euler(Vector3(pitch_cam, yaw_cam, 0))
 	# en combat, la caméra passe à l'épaule (le viseur est dégagé) et recule pendant les grands sorts
 	var recul := 0.28 * _geste_rang * _geste_u if _geste != "" and not _geste_lache else 0.0
+	var maitre := combat.maitres.pres if combat and combat.maitres else 0.0      # le coup de maître se regarde de près
+	recul -= (0.9 + recul_boss * _champ_boss * 0.35) * maitre
 	bras_cam.spring_length = lerpf(bras_cam.spring_length, (3.6 if mort else float(Qualite.o.distance_cam) + recul + recul_boss * _champ_boss) + clampf(_vitesse_plate - MARCHE, 0.0, 20.0) * (0.02 if dessous else 0.08), 1.0 - exp(-dt * 3.0))
-	cam.fov = lerpf(cam.fov, float(Qualite.o.champ_vision) + 6.0 * _champ_boss + (clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6 if Qualite.o.fov_vitesse else 0.0), 1.0 - exp(-dt * 5.0))
+	cam.fov = lerpf(cam.fov, float(Qualite.o.champ_vision) - 7.0 * maitre + 6.0 * _champ_boss + (clampf(_vitesse_plate - MARCHE, 0.0, 25.0) * 0.6 if Qualite.o.fov_vitesse else 0.0), 1.0 - exp(-dt * 5.0))
 	_degager(dt)
 	_secousse = maxf(_secousse - dt * 1.5, 0.0)
 	var sx := _secousse * _secousse

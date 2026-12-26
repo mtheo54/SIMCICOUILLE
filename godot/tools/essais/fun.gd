@@ -19,6 +19,7 @@ func s_ready():
 		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: print(d, " ", Vector2i(4, 4) + d in a._ouvert[Vector2i(4, 4)])
 	elif OS.get_environment("PART") == "olympia": await olympia()
 	elif OS.get_environment("PART") == "rapide": await rapide()
+	elif OS.get_environment("PART") == "maitre": await maitre()
 	elif OS.get_environment("PART") == "defi_vues":
 		c.formes = {"titan": 3}; c.reliques = {"caillou": 1, "cime": 2}; c.relique = "cime"; await att(1.0); m.defi.ouvrir("titan"); m.defi.difficulte = 3; m.defi._remplir(); await get_tree().process_frame; await photo("defi_titan"); m.defi.fermer(); await att(0.3); m.defi.ouvrir("roi_gobelin"); await get_tree().process_frame; await get_tree().process_frame; await photo("defi_grosh"); m.defi.fermer()
 	elif OS.get_environment("PART") == "monde": await surprises()
@@ -149,6 +150,17 @@ func secrets():
 	if im: var cam3 = Camera3D.new(); a.add_child(cam3); cam3.global_position = a.centre() + Vector3(5, 5, -92); cam3.look_at(a._tete.global_position + Vector3.UP * 7.5); cam3.make_current(); a._regarde = true; a._reste = 3.0; a._fige = h.global_position; await att(0.4); await photo("sec_regard_pres"); h.cam.make_current()
 	v("  en s'arrêtant à temps, on arrive (%.0f s, vu %d fois)" % [t1, a.essais], a._pres_du_nez(h.global_position) and a.essais == 1); await att(0.1); v("  on lui ferme les yeux", a.agir() and a.fini); await dehors()
 	v("les trois sont dans la sauvegarde", c.secrets.size() == 3 and c.etat_partie().secrets.size() == 3 and c.reliques.size() == 3)
+func maitre():
+	var x = c.maitres; v("cinq classes principales, FURRY, et personne d'oublié", Maitres.PRINCIPALES.size() == 5 and Maitres.ordre().size() == Specialites.LISTE.size() and Specialites.LISTE.keys().all(func(k): return Maitres.LISTE.has(Maitres.de(k))))
+	v("chaque enchaînement a sa pose et son nom", Maitres.LISTE.keys().all(func(k): return Maitres.POSES.has("m_" + k) and x.has_method("_" + k)))
+	x.fougue = 0.0; x._frein = 0.09; for k in 60: x.nourrir(0.012)
+	v("on ne remplit pas la jauge d'une rafale (%.2f)" % x.fougue, x.fougue < 0.12); await att(2.0); for k in 60: x.nourrir(0.012)
+	v("elle monte avec le temps (%.2f)" % x.fougue, x.fougue > 0.12 and x.fougue < 0.25); var f0 = x.fougue; c._parade_nette(); v("une parade nette la remplit bien plus", x.fougue > f0 + 0.12); v("trop tôt : rien ne part", not x.lancer() and x.actif == "")
+	c.duo = ["policier", "magicien"]; c.niveaux_spe = [10, 10]; c.calculer_stats(true); m.repaires.process_mode = 4; x.fougue = 1.0; for q in get_tree().get_nodes_in_group("cibles"): if q.global_position.distance_to(h.global_position) < 40.0: q.queue_free()
+	await att(0.3); v("personne à portée : la jauge reste pleine", not x.lancer() and x.fougue == 1.0); c.invincible = false; var g = m.menaces.apparaitre("sanglier", h.global_position + Vector3(0, 0, -5), 30); await att(0.5); g.pv_max = 1e6; g.pv = 1e6; c._invuln = 0.0; c.pv = c.pv_max; v("un policier emprunte celui du combattant", x.lancer() and x.actif == "combattant" and x.fougue == 0.0)
+	await att(0.5); c.subir(200.0, Vector3.ZERO); v("intouchable pendant l'enchaînement", c.pv == c.pv_max); await att(3.0); v("il finit, debout, la main rendue (%d dégâts)" % (1e6 - g.pv), x.actif == "" and h._art == "" and h.salto.rotation.x == 0.0 and g.pv < 1e6 - 150.0 and not h.fige); var p0 = h.global_position; h.force_entree = Vector2(0, 1); await att(0.6); h.force_entree = Vector2.ZERO; v("il repart", h.global_position.distance_to(p0) > 1.5)
+	x.fougue = 1.0; x.lancer(); await att(0.3); c._invuln = 0.0; c.pv = 1.0; c.invincible = false; c.subir(1e6, Vector3.ZERO, true); await att(0.1); v("tué en plein milieu : tout s'arrête", x.actif == "" and h.mort); c.mort.passer(); await att(0.6); v("et l'on se relève droit", not h.mort and h.salto.rotation.x == 0.0 and c.pv == c.pv_max)
+	Touches.manette = true; v("à la manette : %s" % Touches.nom("maitre"), Touches.nom("maitre").contains("+")); Touches.manette = false
 func rapide():
 	var im = DisplayServer.get_name() != "headless"; Partie.rapide = true; var r = Rapide.new(); m.rapide = r; m.add_child(r); r.preparer(m); r.partir(); Arene.actives = true; v("sa propre sauvegarde", Partie.fichier() == "user://rapide.json")
 	v("quinze minutes, douze boss", Rapide.TEMPS == 900.0 and Rapide.liste().size() == 12); v("le grappin est là", h.grappin.debloque()); v("pas d'histoire", m.trame.chapitre().is_empty() and m.trame.ligne().is_empty())

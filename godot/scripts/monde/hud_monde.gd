@@ -454,6 +454,7 @@ func _sorts(vp: Vector2) -> void:
 			Decoupe.etiquette(self, Vector2(a - 6, 22), "USÉ −%d %%" % roundi(las * 100.0), 19, NOIR, Color(1.0, 0.55, 0.15), 1.0, 33, _pas)
 		_droit()
 	_talents(vp)
+	_maitre(vp)
 	# l'arme
 	draw_set_transform(Vector2(vp.x - 30, vp.y - 20), -0.035)
 	var f := combat.arme()
@@ -511,6 +512,33 @@ func _talents(vp: Vector2) -> void:
 				draw_circle(Vector2(-7 + k * 14, 31), 5.5, NOIR)
 				draw_circle(Vector2(-7 + k * 14, 31), 3.6, OR if int(j[0]) > k else Color(BLANC, 0.25))
 		Decoupe.etiquette(self, Vector2(0, 56), Touches.nom("talent%d" % (i + 1)), 17, NOIR, OR if pret else Color(0.6, 0.58, 0.62), 0.5, 81 + i, 0)
+	_droit()
+
+
+## La fougue : un soleil qui se remplit à gauche des talents, et bat quand le coup de maître est prêt. Puis son nom, en grand.
+func _maitre(vp: Vector2) -> void:
+	var x := combat.maitres
+	var id := Maitres.de(combat.duo[0])
+	var col: Color = Color(Specialites.LISTE[id].couleur).lightened(0.15)
+	if x.titre_t > 0.0 and x.actif != "":
+		var u := 1.5 - x.titre_t
+		var dx := -700.0 * pow(1.0 - minf(u / 0.14, 1.0), 2.0) - 900.0 * smoothstep(1.25, 1.5, u)
+		draw_set_transform(Vector2(60 + dx, vp.y * 0.42), -0.07)
+		Decoupe.etiquette(self, Vector2.ZERO, String(Maitres.LISTE[x.actif][0]).to_upper(), 74, NOIR, BLANC, 0.0, 671, _pas, col)
+		Decoupe.etiquette(self, Vector2(6, 48), "COUP DE MAÎTRE", 24, BLANC, NOIR, 0.0, 672, 0)
+		_droit()
+	if x.fougue < 0.03 or x.actif != "":
+		return
+	var pret := x.pret()
+	var bat := 0.5 + 0.5 * sin(_t * 7.0) if pret else 0.0
+	draw_set_transform(Vector2(vp.x - 256, vp.y - 326), -0.05, Vector2.ONE * (1.0 + 0.09 * bat))
+	if pret:
+		Decoupe.piece(self, Decoupe.eclat(Vector2.ZERO, 14, 58.0 + 6.0 * bat, 40.0, 675, _pas), OR, NOIR, 3.0)
+	draw_circle(Vector2.ZERO, 37.0, NOIR)
+	draw_arc(Vector2.ZERO, 30.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(x.fougue, 0.01, 1.0), 48, col, 8.0, true)
+	Talents.icone(self, id, Vector2.ZERO, 16.0, BLANC if pret else Color(BLANC, 0.45))
+	if pret:
+		Decoupe.etiquette(self, Vector2(0, 58), Touches.nom("maitre"), 19, NOIR, OR, 0.5, 676, 0)
 	_droit()
 
 

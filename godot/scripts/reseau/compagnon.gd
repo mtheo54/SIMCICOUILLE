@@ -210,6 +210,16 @@ func acte_talent(c: Color) -> void:
 	magie.cercle_runes(global_position, 1.5, c, 0.8)
 
 
+func acte_maitre(id_: String, point: Vector3) -> void:
+	if not visible or not Maitres.LISTE.has(id_):
+		return
+	regarder(point)
+	art("m_" + id_, float(Maitres.LISTE[id_][2]), "lame")
+	var c_: Color = Specialites.LISTE[id_].couleur
+	magie.cercle_runes(global_position, 2.4, c_, 1.6)
+	magie.faisceau(point + Vector3.UP * 14.0, point, 0.4, c_, 0.6)
+
+
 func acte_rate() -> void:
 	lacher_sort(true)
 

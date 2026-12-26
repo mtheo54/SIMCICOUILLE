@@ -22,16 +22,16 @@ func scenario():
 func mourir():
 	var g = monstre(); await att(0.3); c._invuln = 0.0; var la = h.global_position
 	h.subir(1e6, Vector3(3, 2, 0)); await att(0.05)
-	v("mort : vie à zéro, il s'écroule sur place", c.pv == 0.0 and h.mort and h._anim == "tapis" and h.global_position.distance_to(la) < 2.0)
+	v("mort : vie à zéro, il tombe à genoux sur place", c.pv == 0.0 and h.mort and h._art == "mort" and h.global_position.distance_to(la) < 2.0)
 	print("   ", c.pv, " ", h.mort, " ", h._anim, " ", h.global_position.distance_to(la))
 	v("ce qui l'a eu est nommé : « %s »" % c.mort.cause, c.mort.cause != "")
 	var yaw = h.yaw_cam
 	if OS.has_environment("IMAGES"):
 		for i in 7: await reel(0.45); await photo("mort_%d" % i)
-	else: await reel(1.5)
+	else: await reel(2.2)
 	v("à terre, la tête au sol, plus rien ne le touche", h.squelette.get_bone_global_pose(h._idx.tete).origin.y < 0.8 and not c.subir(50.0, Vector3.ZERO) and c.mort != null)
 	v("la caméra tourne autour", absf(h.yaw_cam - yaw) > 0.1)
-	await reel(3.4); v("relevé à l'abri, entier", c.mort == null and not h.mort and not h.fige and c.pv == c.pv_max and h.global_position.distance_to(la) > 3.0)
+	await reel(2.7); v("relevé à l'abri, entier", c.mort == null and not h.mort and not h.fige and c.pv == c.pv_max and h.global_position.distance_to(la) > 3.0)
 	await reel(0.8); v("l'écran est rendu", m.get_children().all(func(n): return not n is Mort))
 	place(); await att(0.4); c._invuln = 0.0; h.subir(1e6, Vector3.ZERO); await reel(0.1); await touche("saut")
 	v("trop tôt pour passer sans le vouloir", c.mort != null)

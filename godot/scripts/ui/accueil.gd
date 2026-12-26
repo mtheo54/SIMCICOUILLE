@@ -336,8 +336,8 @@ func _interface() -> void:
 		Partie.classe = _un
 		_maj_duo())
 	h.add_child(_ligne_un)
-	_ligne_deux = LigneReglage.liste("Seconde classe", Specialites.LISTE.keys().map(Specialites.nom), Specialites.LISTE.keys().find(_deux), func(i):
-		_deux = Specialites.LISTE.keys()[int(i)]
+	_ligne_deux = LigneReglage.liste("Seconde classe", Maitres.ordre().map(func(x: String) -> String: return Specialites.nom(x) + ("  ★" if x in Maitres.PRINCIPALES else "")), Maitres.ordre().find(_deux), func(i):
+		_deux = Maitres.ordre()[int(i)]
 		_maj_duo())
 	h.add_child(_ligne_deux)
 	_duo_texte = ThemeOnirique.texte("", 22, ThemeOnirique.DOUX)
@@ -486,7 +486,7 @@ func _maj_duo() -> void:
 	_ligne_un.visible = c == "aventurier"
 	if _deux == un:
 		# pas deux fois la même : on passe à la suivante
-		var ids := Specialites.LISTE.keys()
+		var ids := Maitres.ordre()
 		_deux = ids[(ids.find(un) + 1) % ids.size()]
 		_ligne_deux.valeur = ids.find(_deux)
 		_ligne_deux.queue_redraw()

@@ -1,5 +1,7 @@
 ## Nouveau dans cette version
 
+- Coup de maître : touche, et surtout pare, pour remplir la jauge. Pleine, elle déchaîne un grand enchaînement propre à ta première classe. Cinq classes principales, marquées d'une étoile, ont le leur, FURRY aussi. Aucune classe n'a été retirée.
+- Une nouvelle mort du héros : il encaisse, tombe à genoux, puis s'effondre.
 - Mode rapide, au choix en créant un monde : quinze minutes pour battre douze boss, grappin dès le départ, expérience rapide. Le temps écoulé, les boss grandissent toutes les dix secondes.
 - Dans les arènes, un anneau se referme sur toi et devient doré au moment de parer, avec une flèche du côté d'où vient le coup. Les duels écrivent aussi le nom de leurs attaques.
 - Une police de robots dans la ville du dessous : trop vite en skate dans les rues, et elle te prend en chasse. Il faut la battre pour repartir.
