@@ -1,5 +1,11 @@
 ## Nouveau dans cette version
 
+- **Nouvelle classe jouable : le Conducteur de train** (modèle 3D Blender), avec son flash aveuglant **Phare plein feu** (`T`) et son coup de maître **BB-26000 Corail** (`W`) qui invoque une vraie locomotive BB-26000 + voitures Corail sur rails fantômes dans le ciel, infligeant des dégâts massifs selon le niveau et repoussant tous les monstres et boss selon leur taille.
+- **Un véhicule unique par classe** avec postures et animations dédiées : mini BB-26000 Corail (flammes aux roues au dash), Vespa rétro (Ingénieur) et Moto chopper (Hors-la-loi) avec **wheelie** au dash, skate magique (Magicien), hover-skate néon (FURRY), gyropode (Policier), hoverboard plasma (Scientifique), aile delta (Pilote) et brancard turbo (Médecin).
+- **Faiblesses et résistances élémentaires des boss** (×1,45 sur faiblesse, ×0,6 sur résistance), parade anti-spam (0,4 s) + épuisement/rage des boss au bout de 3 parades, et jauge `W` visible dès le départ avec recharge passive.
+- **FURRY** : 3 lames d'air diagonales sur `T` et transformation quadrupède **Fureur sauvage** (`W`, crinière agrandie et yeux rouge feu) ; **Hors-la-loi** : coup de maître *Dernière chasse* ; niveau max porté à **100** et changement d'arme libre + grimoire de sorts.
+- **Quête secondaire « FKC »** près de la place du marché, avec son employé et le mini-boss **Gérard** en skate + AK-47.
+- **Corrections** : génération de terrain/routes/bâtiments, disparition des mini-lacs flottants au pied des falaises, Monsieur Soleil (P2/P3), menu de choix des personnages centré en 2 étapes sans chevauchement, et nouveaux bruitages synthé.
 - Grosh a maintenant cinq formes. Une fois battu, une arche se dresse chez lui : c'est toi qui le rappelles, plus gros, avec un nouveau coup à chaque fois. Quatre reliques à gagner.
 - Sur le dos d'un dragon, on n'est plus décroché sans raison quand il change d'allure.
 - La nuit des cauchemars : depuis la bannière de ta guilde, des vagues sans fin marchent sur ton village. Seul ou à plusieurs, tiens le plus longtemps possible. Les tours tirent, les remparts renforcent la bannière, la caisse se remplit, et le record reste.
