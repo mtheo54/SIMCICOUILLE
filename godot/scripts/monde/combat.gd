@@ -84,6 +84,7 @@ var _parade_ouverte := false            # la fenêtre court encore, même la tou
 var _parade_pari := false               # levée en pleine charge : réussie, la charge continue ; ratée, elle est perdue
 var _pv_avant := 0.0                    # la vie d'avant le dernier coup, pour la parade en retard
 var _coup_age := 9.0
+var _protege := false                    # l'instant sans dégâts vient d'un coup reçu, pas d'une parade : parer y compte quand même
 var _parade_repos := 0.0
 
 
@@ -982,6 +983,7 @@ func _agresseur() -> Cible:
 
 func _parade_nette() -> void:
 	parades_nettes += 1
+	_protege = false
 	Reliques.parade(self)
 	if missions:
 		missions.compter("parer", "")
@@ -1031,6 +1033,9 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 		if degats > 0.0 and heros.intouchable():
 			_nuit_blanche()
 		if _parade_ouverte and degats > 0.0 and _parade_t <= _parade_fenetre:
+			if _protege and _coup_age < 0.5 and not heros.intouchable():       # deux ennemis en décalé : le second se pare
+				_parade_nette()
+				return false
 			_parade_t = 0.0                  # le reste d'une rafale : la fenêtre se prolonge tant qu'il tient sa garde
 			_parade_repos = 0.0
 		return false
@@ -1049,6 +1054,7 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 		Bruits.jouer(heros, "metal", face, 0.9, 4.0)
 	if not propre and degats > 0.0:
 		_invuln = 0.5
+		_protege = true
 		_sans_coup = 0.0
 		if a("batisseur"):
 			degats *= 0.85
