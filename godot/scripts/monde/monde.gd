@@ -1136,8 +1136,9 @@ func _campagne() -> void:
 			var p: Vector2 = route[i]
 			var q: Vector2 = route[i - 1]
 			var n := (p - q).normalized()
-			var l := p + Vector2(-n.y, n.x) * 4.0
-			poser("lanterne", _sol(l, 0.1), atan2(n.x, n.y), 1.0, false)
+			var l := p + Vector2(-n.y, n.x) * 4.6
+			if not _sur_voie(l, 0.8):
+				poser("lanterne", _sol(l, 0.1), atan2(n.x, n.y), 1.0, false)
 
 
 func _vegetation() -> void:
@@ -1160,6 +1161,8 @@ func _vegetation() -> void:
 				var x := -demi + (i + rng.randf()) * GenMonde.PAS
 				var z := -demi + (j + rng.randf()) * GenMonde.PAS
 				if Vector2(x, z).length() < GenMonde.R_PLATEAU:
+					continue
+				if _sur_voie(Vector2(x, z), 2.8 if etage == 0 else 0.9):
 					continue
 				var hh := gen.hauteur(x, z)
 				# bord de l'eau : roseaux et nénuphars

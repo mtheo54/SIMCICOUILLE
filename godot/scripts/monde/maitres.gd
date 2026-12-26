@@ -15,7 +15,7 @@ const LISTE := {
 	"athlete": ["Record battu", "Coup de genou, dix coups de pied en l'air, puis le talon qui ramène tout le monde au sol.", 2.1, 14.0],
 	"scientifique": ["Surtension", "Trois bobines tournent autour de l'ennemi et s'y déchargent ; tu diriges, puis tout saute.", 2.6, 26.0],
 	"hors_la_loi": ["Dernière chasse", "Esquive d'ombre, rafale de balles d'argent autour de la cible, puis coup de grâce à bout portant.", 2.15, 24.0],
-	"furry": ["Loup-garou", "Transformation en énorme loup-garou pendant 20 s : ×2 dégâts, sauts géants et lames d'air à chaque coup de griffe.", 1.25, 18.0],
+	"furry": ["Fureur sauvage", "Transformation en énorme bête à quatre pattes pendant 10 s : ×1,5 taille, ×1,5 vitesse, ×1,5 dégâts et parades renvoyées ×1,5.", 1.25, 18.0],
 }
 const NUL := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 const GENOU := [Vector3(-1.45, 0, 0.1), Vector3(1.6, 0, 0), Vector3(0.25, 0, -0.1), Vector3(1.5, 0, 0)]
@@ -533,9 +533,10 @@ func _furry() -> Array:
 			combat.arene.assombrir(0.5, 0.12, 1.0)
 			Vfx.gerbe(sorts, heros.global_position + Vector3.UP * 0.9, "magie", 30, 1.2, col)],
 		[0.45, func() -> void:
-			heros.activer_loup_garou(20.0)
+			heros.activer_loup_garou(10.0)
+			magie.etoile(heros.global_position + Vector3.UP * 1.4, col, 3.4, 0.55)
 			combat.arene.flash_ecran(0.35)
-			combat.arene.message("LOUP-GAROU (20 s) : ×2 dégâts · lames d'air · sauts géants !", col)
+			combat.arene.message("★ FUREUR SAUVAGE (10 s) : ×1,5 taille · ×1,5 vitesse · ×1,5 dégâts · parades ×1,5 !", col)
 			var p := _sol(heros.global_position)
 			_choc(p, 7.5, col, 1.5)
 			_zone(p, 7.5, 90.0, 5.0)],

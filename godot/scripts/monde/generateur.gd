@@ -142,8 +142,8 @@ func _h_biome(b: int, x: float, z: float, base: float) -> float:
 		B.MARAIS:
 			return base * 0.25 + NIVEAU_EAU + 0.6
 		B.DESERT:
-			var d := absf(sin((x * 0.6 + z * 0.35) / 16.0 + _dune.get_noise_2d(x, z) * 4.0))
-			return base * 0.5 + 3.0 + d * d * 6.0
+			var d := absf(sin((x * 0.6 + z * 0.35) / 28.0 + _dune.get_noise_2d(x, z) * 3.0))
+			return base * 0.45 + 1.5 + d * d * 4.0
 		B.TOUNDRA:
 			return base * 1.1 + 4.0
 		B.MONTAGNE:
@@ -583,11 +583,11 @@ func _tracer_routes(rng: RandomNumberGenerator) -> void:
 			var hs := hauteur(suiv.x, suiv.y)
 			if hs < NIVEAU_EAU + 0.6 or suiv.length() < R_VILLE + 6.0:
 				break
-			if absf(hs - hp) > 4.2 or pente(suiv.x, suiv.y) > 0.48 or _sur_plateau(suiv, 8.0):
+			if absf(hs - hp) > 5.5 or pente(suiv.x, suiv.y) > 0.62 or _sur_plateau(suiv, 8.0):
 				break
 			if biome_en(suiv.x, suiv.y) == B.MONTAGNE and hs > 26.0:
 				break
-			_peindre_segment(pos, suiv, 2.6, 1, 0.55)
+			_peindre_segment(pos, suiv, 2.6, 1, 0.65)
 			ligne.append(suiv)
 			pos = suiv
 		routes.append(ligne)

@@ -529,18 +529,48 @@ func _furry(p: float) -> bool:
 	if proches.is_empty():
 		combat.arene.message("Personne à portée", col)
 		return false
-	heros.art("tourbillon", 0.52, "poings")
+	var v := combat.visee()
+	heros.regarder(v.point)
+	heros.art("vague", 0.56, "poings")
 	combat._coup_t = maxf(combat._coup_t, 0.42)
-	Bruits.jouer(heros, "lame", o, 1.4)
+	Bruits.jouer(heros, "lame", o, 1.35, 3.0)
+	magie.etoile(o + heros.avant_monde() * 1.1, col, 2.2, 0.35)
 	var cote := combat.cam.global_basis.x
-	var entaille := cote * 0.6 + heros.grav.y * 0.8
+	var entaille_d := cote * 0.45 + heros.grav.y * 1.1
+	var entaille_g := -cote * 0.45 + heros.grav.y * 1.1
 	for cible in proches:
 		var c := cible as Cible
 		var point := c.point_proche(o) if c is Boss else c.milieu()
 		for i in range(-1, 2):
-			var centre := point + cote * i * 0.23
-			magie.faisceau(centre - entaille, centre + entaille, 0.045, col if i == 0 else Color.WHITE, 0.28, 3.0)
+			var centre := point + cote * i * 0.24
+			magie.faisceau(centre - entaille_d, centre + entaille_d, 0.05, col if i == 0 else Color(1.0, 0.72, 0.35), 0.3, 4.0)
 		sorts.toucher(c, 44.0 * p, (point - o).normalized() * 4.0, point)
+	# 1er coup de griffe (diagonale droite) : 3 lames d'air ultra puissantes
+	var f_griffe := combat.arme().duplicate()
+	f_griffe.couleur = Color(1.0, 0.45, 0.25)
+	var d_base: Vector3 = ((v.point as Vector3) - o).slide(Vector3.UP).normalized()
+	if d_base == Vector3.ZERO:
+		d_base = heros.avant_monde()
+	for ang: float in [-0.24, 0.0, 0.24]:
+		var cible_p: Vector3 = o + d_base.rotated(Vector3.UP, ang) * 20.0
+		combat.maniement._lancer_croissant(f_griffe, 48.0 * p, cible_p, 0.95, 26.0, 1.85)
+	# 2e coup de griffe (diagonale gauche) 0,18 s plus tard : 3 lames d'air ultra puissantes
+	get_tree().create_timer(0.18, false, true).timeout.connect(func() -> void:
+		if not is_instance_valid(heros) or combat.pv <= 0.0:
+			return
+		var o2 := heros.global_position + heros.grav.y * 0.9
+		Bruits.jouer(heros, "lame", o2, 1.5, 4.0)
+		var f2 := combat.arme().duplicate()
+		f2.couleur = col
+		for ang: float in [-0.24, 0.0, 0.24]:
+			var cible_p2: Vector3 = o2 + d_base.rotated(Vector3.UP, ang) * 20.0
+			combat.maniement._lancer_croissant(f2, 48.0 * p, cible_p2, -0.95, 26.0, 1.85)
+		for cible2 in _ennemis(o2, 8.5):
+			var c2 := cible2 as Cible
+			var pt2 := c2.point_proche(o2) if c2 is Boss else c2.milieu()
+			for i in range(-1, 2):
+				var ctr := pt2 + cote * i * 0.24
+				magie.faisceau(ctr - entaille_g, ctr + entaille_g, 0.05, Color.WHITE if i == 0 else col, 0.28, 4.0))
 	combat.soigner(combat.pv_max * 0.03 * mini(proches.size(), 3))
 	return true
 

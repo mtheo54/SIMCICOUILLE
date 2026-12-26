@@ -832,7 +832,7 @@ func degats_arme(f: Dictionary) -> float:
 	if not avec_magie():
 		deg *= 0.66                          # deux familles d'armes et leurs techniques en continu : mesuré au banc de duel
 	if heros and heros.loup_garou_t > 0.0:
-		deg *= 2.0                           # Loup-garou : ×2 dégâts pendant 20 s
+		deg *= 1.5                           # Forme Furry géant : ×1,5 dégâts pendant 10 s
 	return deg
 
 
@@ -1064,8 +1064,11 @@ func _parade_nette() -> void:
 	mana = minf(mana + mana_max * 0.12, mana_max)
 	surcharge = maxf(surcharge - 10.0, 0.0)
 	var de := heros.global_position + heros.avant_monde()
+	var mult_loup := 1.5 if heros and heros.loup_garou_t > 0.0 else 1.0
 	if is_instance_valid(Danger.tireur):
 		de = Danger.tireur.global_position
+		if mult_loup > 1.0:
+			Danger.tireur.degats *= mult_loup
 		Danger.tireur.renvoyer(heros)
 	else:
 		var c := _agresseur()
@@ -1075,7 +1078,7 @@ func _parade_nette() -> void:
 				c.call("etre_pare")
 			if a("policier") and not c is Boss:
 				c.affaiblir(1.3, 4.0)
-			c.subir((4.0 + 2.0 * niveau_heros()) * (3.0 if a("policier") else 1.0), (c.global_position - heros.global_position).slide(Vector3.UP).normalized() * 5.0)
+			c.subir((4.0 + 2.0 * niveau_heros()) * (3.0 if a("policier") else 1.0) * mult_loup, (c.global_position - heros.global_position).slide(Vector3.UP).normalized() * 5.0)
 	heros.regarder(de)
 	var av := (de - heros.global_position).slide(Vector3.UP).normalized()
 	var p := heros.global_position + Vector3.UP * 1.1 + av * 0.7
@@ -1124,6 +1127,8 @@ func subir(degats: float, impulsion: Vector3, propre := false) -> bool:
 		_sans_coup = 0.0
 		if a("batisseur"):
 			degats *= 0.85
+		if heros and heros.loup_garou_t > 0.0:
+			degats *= 0.5                    # Loup-garou : tank ×2 les dégâts
 		degats = talents.encaisse(degats)
 	if bouclier_pv > 0.0 and not propre:
 		var absorbe := minf(bouclier_pv, degats)
