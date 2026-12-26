@@ -41,6 +41,14 @@ func scenario():
 				await image()
 			for x in get_tree().get_nodes_in_group("monstres"): if x.pv_max == 9e5: pv0 += 9e5 - x.pv
 			print("  MAITRE %s lancé %s, %d cibles, %d dégâts, fini %s, à %.1f m du départ, au sol %s" % [id, ok, nm, pv0, c.maitres.actif == "", h.global_position.distance_to(la), h.au_sol])
+		"grosh":                               # FO= la forme : elle se montre, puis fait ses deux derniers coups
+			part = "grosh" + OS.get_environment("FO"); Arene.actives = true; m.repaires.process_mode = 4; Arene.entrer(m, "roi_gobelin", int(OS.get_environment("FO")), 1); await regler(null, func(): return Arene.dedans != null and not m.envers.occupe, 40.0)
+			var a = Arene.dedans; var b = a.boss; equiper("magicien", "combattant"); c.invincible = true; h.global_position = a.centre() + Vector3(0, 0.4, b._rayon() + 17.0); await att(0.4); b._attente = 99.0
+			var l = b.fiche.attaques.keys(); m.interface.visible = false
+			for x in [l[-1]]:
+				b._attente = 99.0; h.yaw_cam = 0.0; h.pitch_cam = 0.05; await film(1.4); b._commencer(x); b._attente = 99.0
+				for k in int(b._ad * b._l * 30) + 20:
+					await get_tree().process_frame; b._attente = 99.0; var w = (b.global_position - h.global_position).slide(Vector3.UP); h.yaw_cam = lerp_angle(h.yaw_cam, atan2(-w.x, -w.z), 0.1); h.pitch_cam = -0.12 ; await image()
 		"fil":
 			var t = m.trame; t.n = 2; await att(0.4)
 			var q = t.cible(); var d = (q - h.global_position).slide(Vector3.UP).normalized(); h.yaw_cam = atan2(-d.x, -d.z); await att(1.0)
