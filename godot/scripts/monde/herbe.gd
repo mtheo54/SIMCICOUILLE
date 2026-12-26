@@ -163,6 +163,13 @@ func presser(heros: Vector3, autres: Array, dt: float) -> void:
 func suivre(pos: Vector3, tout_de_suite := false) -> void:
 	if gen == null:
 		return
+	if rayon <= 0 or densite <= 0.0:
+		if not _tuiles.is_empty():
+			for t in _tuiles.values():
+				(t as Node).queue_free()
+			_tuiles.clear()
+		_attente.clear()
+		return
 	var c := Vector2i(int(floor(pos.x / TUILE)), int(floor(pos.z / TUILE)))
 	var voulues := {}
 	for dj in range(-rayon, rayon + 1):
@@ -181,10 +188,15 @@ func suivre(pos: Vector3, tout_de_suite := false) -> void:
 	_attente.sort_custom(func(a, b): return (a - c).length_squared() < (b - c).length_squared())
 	if tout_de_suite:
 		attendre()
+		var reste: Array[Vector2i] = []
 		for t: Vector2i in _attente:
-			var niv := _niveau_pour(t - c)
-			_planter(t, niv, _calculer(gen, t, niv, densite, tondu))
-		_attente.clear()
+			# au chargement : on ne construit synchronement que les tuiles collées au joueur, le reste arrive en fond
+			if (t - c).length_squared() <= 2:
+				var niv := _niveau_pour(t - c)
+				_planter(t, niv, _calculer(gen, t, niv, densite, tondu))
+			else:
+				reste.append(t)
+		_attente = reste
 		return
 	# le calcul se fait à côté, sur un autre cœur ; l'image ne fait que poser une tuile finie à la fois
 	for t: Vector2i in _calculs.keys():
@@ -277,7 +289,7 @@ func _planter(t: Vector2i, niv: int, lots: Array) -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = _mat if l[0] == "herbe" else _mat_pierre
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if l[0] == "herbe" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		noeud.add_child(mmi)
 	add_child(noeud)
 	_tuiles[t] = noeud

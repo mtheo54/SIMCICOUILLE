@@ -22,8 +22,8 @@ const VALEURS := {
 	"sol_rayon": [0.0, 16.0, 24.0, 32.0],        # maillage fin en vrai relief autour du joueur (m) ; 0 = sans
 	"sol_maille": [1.0, 0.5, 0.25, 0.2],         # finesse de ce maillage (m)
 	"lod_terrain": [110.0, 170.0, 260.0, 400.0], # facettes de 4 m jusque-là, puis 8 m, puis 16 m (× 3)
-	"ombres": [0.0, 120.0, 220.0, 320.0],        # portée des ombres du soleil ; 0 = sans
-	"ombres_taille": [1024, 2048, 4096, 8192],
+	"ombres": [0.0, 110.0, 200.0, 300.0],        # portée des ombres du soleil ; 0 = sans
+	"ombres_taille": [512, 1024, 2048, 4096],    # 8192 écrasait les GPU AMD Vulkan
 	"echelle_rendu": [0.75, 0.9, 1.0, 1.0],
 	"animaux": [18, 32, 55, 80],
 	"monstres": [9, 13, 18, 26],
@@ -67,8 +67,20 @@ const NOMS_TAILLES := ["Native (100 %)", "Qualité (67 %)", "Équilibré (59 %)"
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440), Vector2i(3840, 2160)]
 const IPS := [0, 30, 45, 60, 75, 90, 120, 144, 165, 240]
 
+## Mode Patate (PC très faible / 10 FPS) : coupe tout le superflu (herbe, ombres, contours, nuages, AA, résolution 50 %)
+const PATATE := {
+	"herbe_rayon": 0, "herbe_densite": 0.0,
+	"portee_arbres": 200.0, "arbres_complets": 0.0, "lod_arbres": 26.0, "portee_sous_bois": 0.15,
+	"contour": 0.0, "details_sol": 0.0, "sol_rayon": 0.0, "sol_maille": 1.0,
+	"lod_terrain": 60.0, "ombres": 0.0, "ombres_taille": 512, "echelle_rendu": 0.50,
+	"animaux": 6, "monstres": 6, "nuees": 0, "foule": 2,
+	"brouillard": 0.0024, "lod_maillages": 8.0, "lointain": 500.0,
+	"halo": 0, "ssao": 0, "nuages": 0, "flou_lointain": 0.0,
+}
+
 ## Toutes les autres options, avec leur valeur de départ
 const DEFAUTS := {
+	"patate": false,
 	"anticrenelage": 0, "methode": "auto", "taille_rendu": 1, "nettete": 0.5, "champ_vision": 72.0, "fov_vitesse": true,
 	"fenetre": 1, "resolution": 3, "ecran": 0, "synchro": 1, "ips_max": 0, "luminosite": 1.0, "contraste": 1.0, "saturation": 1.0,
 	"volume": 0.8, "musique": 0.8, "effets": 1.0, "interface": 0.8, "voix": 1.0, "intro_vue": false, "muet_fond": true,
@@ -87,10 +99,14 @@ static var _charge := false
 
 
 static func v(cle: String):
+	if bool(o.get("patate", false)) and PATATE.has(cle):
+		return PATATE[cle]
 	return VALEURS[cle][detail.get(GROUPE_DE.get(cle, ""), niveau)]
 
 
 static func nom_niveau() -> String:
+	if bool(o.get("patate", false)):
+		return "Patate"
 	return NOMS[niveau] if detail.is_empty() else "Personnalisé"
 
 
@@ -208,6 +224,9 @@ static func son(active: bool) -> void:
 
 ## [méthode réellement utilisée, échelle du rendu]
 static func echelle() -> Array:
+	if bool(o.get("patate", false)):
+		var ep := 0.50 * finesse
+		return ["fsr1" if Materiel.verdict("fsr1")[0] else "natif", clampf(ep, 0.36, 0.65)]
 	var m: String = o.methode
 	if m == "auto":
 		var e: float = VALEURS.echelle_rendu[niveau] * (finesse if niveau == 0 else 1.0)
@@ -217,15 +236,16 @@ static func echelle() -> Array:
 	return [m, TAILLES[o.taille_rendu]]
 
 
-## En « Bas » et en automatique, la finesse du rendu suit la carte : si une image lui prend plus de 8 ms, on dessine moins de points
-## (jusqu'à la moitié de la largeur) ; dès qu'elle respire, l'image redevient fine. L'interface reste toujours nette.
+## En « Bas » ou « Patate » et en automatique, la finesse du rendu suit la carte : si une image lui prend trop longtemps, on dessine
+## moins de points ; dès qu'elle respire, l'image redevient fine. L'interface reste toujours nette.
 static var finesse := 1.0
 static var _carte_ms := 0.0
 static var _depuis := 0.0
 
 
 static func adapter(vp: Viewport, dt: float) -> void:
-	if niveau != 0 or o.methode != "auto":
+	var est_patate := bool(o.get("patate", false))
+	if not est_patate and (niveau != 0 or o.methode != "auto"):
 		return
 	var id := vp.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(id, true)
@@ -234,10 +254,11 @@ static func adapter(vp: Viewport, dt: float) -> void:
 	if _depuis < 2.0:
 		return
 	var f := finesse
-	if _carte_ms > 8.0:
-		f = maxf(finesse - (0.17 if _carte_ms > 14.0 else 0.09), 0.66)
-	elif _carte_ms < 5.0:
-		f = minf(finesse + 0.09, 1.0)
+	var plancher := 0.72 if est_patate else 0.55
+	if _carte_ms > 10.0:
+		f = maxf(finesse - (0.18 if _carte_ms > 16.0 else 0.09), plancher)
+	elif _carte_ms < 6.0:
+		f = minf(finesse + 0.08, 1.0)
 	if f != finesse:
 		finesse = f
 		_depuis = 0.0
@@ -245,13 +266,24 @@ static func adapter(vp: Viewport, dt: float) -> void:
 
 
 static func _lissage(vp: Viewport) -> void:
+	if bool(o.get("patate", false)):
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		vp.use_taa = false
+		var ep := echelle()
+		vp.scaling_3d_scale = ep[1]
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if ep[0] == "fsr1" else Viewport.SCALING_3D_MODE_BILINEAR
+		vp.fsr_sharpness = 1.0
+		return
 	var a: int = o.anticrenelage
 	var petite: bool = Materiel.puissance(Materiel.info().carte) == 0
+	var est_amd: bool = Materiel.info().famille in ["amd", "rdna2", "rdna3", "rdna4", "ryzen_ai"]
 	if a == 0:
-		a = 2 if petite else [2, 4, 5, 5][niveau]      # 2 Go de mémoire : le MSAA en plein écran natif la remplit, l'image se casse (GTX 1050)
+		# MSAA 4× + TAA en même temps plombait les GPU AMD Vulkan : FXAA jusqu'en Haut, MSAA 2× en Ultra seulement
+		a = 2 if (petite or est_amd) else [2, 2, 2, 4][niveau]
 	vp.msaa_3d = {4: Viewport.MSAA_2X, 5: Viewport.MSAA_4X, 6: Viewport.MSAA_8X}.get(a, Viewport.MSAA_DISABLED)
 	vp.screen_space_aa = {2: Viewport.SCREEN_SPACE_AA_FXAA, 3: Viewport.SCREEN_SPACE_AA_SMAA}.get(a, Viewport.SCREEN_SPACE_AA_DISABLED)
-	vp.use_taa = a == 7 or (o.anticrenelage == 0 and niveau >= 2 and not petite)
+	vp.use_taa = a == 7 or (o.anticrenelage == 0 and niveau >= 2 and not petite and not est_amd)
 	var e := echelle()
 	vp.scaling_3d_scale = e[1]
 	vp.scaling_3d_mode = {"fsr1": Viewport.SCALING_3D_MODE_FSR, "fsr2": Viewport.SCALING_3D_MODE_FSR2, "metalfx": Viewport.SCALING_3D_MODE_METALFX_TEMPORAL}.get(e[0], Viewport.SCALING_3D_MODE_BILINEAR)
@@ -271,10 +303,11 @@ static func _globale(nom: String, valeur: float) -> void:
 static func appliquer(vp: Viewport, env: Environment, soleil: DirectionalLight3D, cam: Camera3D) -> void:
 	_globale("contour_portee", v("contour"))
 	_globale("details_portee", v("details_sol"))
+	var est_patate := bool(o.get("patate", false))
 	if vp:
 		_lissage(vp)
-		vp.msaa_2d = Viewport.MSAA_4X if niveau >= 1 else Viewport.MSAA_2X   # interface aux bords nets
-		vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X if niveau >= 1 else Viewport.ANISOTROPY_DISABLED
+		vp.msaa_2d = Viewport.MSAA_DISABLED if (est_patate or niveau == 0) else Viewport.MSAA_2X
+		vp.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED if (est_patate or niveau == 0) else Viewport.ANISOTROPY_4X
 		vp.mesh_lod_threshold = v("lod_maillages")
 	if env:
 		env.fog_density = v("brouillard")

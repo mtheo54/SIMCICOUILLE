@@ -1,5 +1,6 @@
 ## Nouveau dans cette version
 
+- **Optimisation AMD / Vulkan, chargement plus rapide & Mode Patate (PC faible)** : baisse du coût des ombres/SSAO/brouillard, arrêt du double MSAA 4× + TAA sur AMD, chargement asynchrone de l'herbe au démarrage, et nouveau bouton **Mode Patate** dans PARAMÈTRES → Graphismes (0 herbe, 0 ombre, 0 contour, résolution 50 %).
 - **5 formes (`I → V`) pour tous les boss du monde** (Grosh, Basalte, Vieux Chêne, Yéti, Kitsune, Kaitaï-09, La Dérivante, Hydre, Gueule-des-sables, Kokuryū, Tetsuryū) : vitesse et difficulté nettement accrues, résistance face aux joueurs sous-nivelés, 4 nouveaux patterns progressifs (`onde_croix`, `assaut_triple`, `pluie_etoilee`, `cataclysme`) et **skins 3D évolutifs** (épaulettes, couronnes, anneaux, orbes, ailes et halo en Forme V).
 - **7 skins troll / mèmes pour tous les persos** dans le menu d'accueil : *Employé FKC*, *Employé McDon*, *Giga Chad*, *Giga Chat*, *Homme-Banane*, *Cône de chantier* et *Sus*.
 - **Nouvelle classe jouable : le Conducteur de train** (modèle 3D Blender), avec son flash aveuglant **Phare plein feu** (`T`) et son coup de maître **BB-26000 Corail** (`W`) qui invoque une vraie locomotive BB-26000 + voitures Corail sur rails fantômes dans le ciel, infligeant des dégâts massifs selon le niveau et repoussant tous les monstres et boss selon leur taille.

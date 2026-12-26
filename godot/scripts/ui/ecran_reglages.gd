@@ -202,6 +202,7 @@ func _remplir() -> void:
 
 func _graphismes() -> void:
 	_titre("QUALITÉ GÉNÉRALE")
+	_oui("Mode Patate (PC faible)", "patate", "Ultra-léger : coupe l'herbe, les ombres, les contours, les nuages et passe en résolution 50 % pour gagner un maximum d'IPS.", 3)
 	var noms: Array = Qualite.NOMS.duplicate()
 	if not Qualite.detail.is_empty():
 		noms.append("Personnalisé")
