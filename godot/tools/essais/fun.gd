@@ -27,6 +27,7 @@ func pas():
 	h.global_position = Vector3(0, m.gen.hauteur(0, 32) + 0.4, 32); await att(0.6); c.tues = 0; m.trame.vus.clear()
 	c._invuln = 0.0; c.parade = false; c._parade_repos = 0.0; c._coup_age = 9.0; var n0 = c.parades_nettes; c.subir(3.0, Vector3.ZERO); await att(0.2); c.parer(); c.subir(3.0, Vector3.ZERO); v("touché par l'un, on pare quand même l'autre", c.parades_nettes == n0 + 1)
 	c.subir(3.0, Vector3.ZERO); v("le reste de la rafale ne compte pas deux fois", c.parades_nettes == n0 + 1); c.parade = false; c._parade_ouverte = false; await att(0.6); c.pv = c.pv_max
+	c.boss_vaincus["roi_gobelin"] = 1; v("un boss battu ne revient pas", not m.repaires.present("roi_gobelin") and m.repaires.present("dragon")); c.boss_vaincus.erase("roi_gobelin")
 	v("la note", Note.calcul(7, 5, 0, 0) == 4 and Note.calcul(0, 1, 15, 3) == 0 and Note.calcul(3, 3, 5, 0) == 2)
 	Partie.dev = true; v("pas en mode développeur", PremiersPas.lancer(m) == null); Partie.dev = false
 	var q = PremiersPas.lancer(m); v("elle commence", q != null and m.premiers_pas == q); await att(0.2)

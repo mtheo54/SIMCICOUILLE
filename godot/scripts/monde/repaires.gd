@@ -92,7 +92,13 @@ func vaincu(id: String) -> bool:
 
 
 func present(id: String) -> bool:
-	return not _morts.has(id)
+	return not _morts.has(id) and not pour_de_bon(monde, id)
+
+
+## Un boss battu ne revient plus (demandé par le créateur) : on le retrouve dans la galerie. Sauf en ligne, où les autres ne l'ont
+## peut-être pas battu, en mode développeur, et pour les combats de l'histoire qui se rejouent autrement.
+static func pour_de_bon(m: Monde, id: String) -> bool:
+	return m.combat.boss_vaincus.has(id) and not Reseau.actif and not Partie.libre() and not id in ["lune", "soleil", "nuit"]
 
 
 func _process(dt: float) -> void:
@@ -114,7 +120,7 @@ func _process(dt: float) -> void:
 			vivants.erase(id)
 			b = null
 		# visible de loin : on l'aperçoit au-dessus des arbres avant d'arriver chez lui
-		if b == null and d < 260.0 and not _morts.has(id) and monde.menaces.actif:
+		if b == null and d < 260.0 and present(id) and monde.menaces.actif:
 			appeler(id)
 		elif b != null and d > 330.0 and not b.mort:
 			b.queue_free()

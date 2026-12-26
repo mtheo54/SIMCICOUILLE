@@ -63,5 +63,7 @@ Voir « Mode développeur » dans `docs/PORTAGE_GODOT.md`.
 12. Demandé le 25/12/2026 au soir, fait, en attente de son avis : première Nuit blanche en deux parties, qui ouvre la suite ; galerie des boss (tous ouverts, niveau du boss, partie, son propre niveau et celui de chaque sort), seul ou à plusieurs. Dragons sans escalade à plusieurs. Personne n'a encore joué la galerie à la main.
 13. Fait dans la nuit du 26/12/2026, sur son feu vert, en attente de son avis : bruitages libres, premières minutes guidées, un geste par classe, série de cinq boss et défi du jour, surprises dans le monde, deux nouveaux boss (Basalte, la Dérivante). Personne n'y a encore joué à la main ; à écouter et à régler avec lui.
 14. Demandé le 26/12/2026, fait, en attente de son avis : difficulté au choix avant chaque boss, Basalte en cinq formes de plus en plus grosses, reliques, trois niveaux secrets. Personne n'y a encore joué à la main. À lui proposer ensuite : des formes pour d'autres boss, une note après chaque combat.
-15. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
+15. Faits le 26/12/2026, en attente de son avis : une note de D à S après chaque boss (`scripts/monde/note.gd`) ; un boss battu ne revient plus (`Repaires.pour_de_bon`).
+16. **À faire, demandé le 26/12/2026 : lire `docs/CHAPITRE_2.md`** (chapitre 2, l'Olympia, mode rapide, guildes à bâtir, police des robots, cinq classes, multijoueur).
+17. Plus tard, à confirmer : modèles plus détaillés ; glace, foudre et vent au niveau du feu.
 Pas de nouveaux essais du multijoueur sauf demande de sa part.

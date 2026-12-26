@@ -150,7 +150,7 @@ func _poster(i: int, c: Vector3, r: float) -> void:
 # ---------------------------------------------------------------- boss
 
 func present(id: String) -> bool:
-	return not _vides.has(id)
+	return not _vides.has(id) and not Repaires.pour_de_bon(envers.monde, id)
 
 
 func _boss() -> void:
@@ -163,7 +163,7 @@ func _boss() -> void:
 		if b != null and not is_instance_valid(b):
 			boss.erase(id)
 			b = null
-		if b == null and d < 300.0 and actif and not _vides.has(id):
+		if b == null and d < 300.0 and actif and present(id):
 			appeler(id)
 		elif b != null and d > 380.0 and not b.mort:
 			b.queue_free()
