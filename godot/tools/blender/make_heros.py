@@ -492,16 +492,41 @@ def floriste():
             lp_boule("pupille_f", (s * 0.066, -0.254, 1.508), 0.028, "lp_noir", sy=0.4, sub=1)
             lp_boule("reflet_f", (s * 0.056, -0.266, 1.520), 0.011, "lp_blanc", sub=1)
             lp_boule("joue_f", (s * 0.105, -0.228, 1.468), 0.026, "h_rose", sy=0.35, sub=1)
-        # Fleurs colorées cousues sur sa cagoule (couronne + côtés)
-        fleurs_pos = [
-            (0.0, -0.13, 1.70, "h_rose"), (-0.17, -0.05, 1.63, "lp_jaune"), (0.17, -0.05, 1.63, "lp_blanc"),
-            (-0.14, 0.14, 1.61, "h_rose"), (0.14, 0.14, 1.61, "h_orange"), (0.0, 0.19, 1.67, "lp_jaune"),
+        # Petites fleurs 3D brodées en relief sur toute la cagoule : un petit "+" rose + un point jaune légèrement surélevé
+        cx, cy, cz = 0.0, 0.0, 1.49
+        rx, ry, rz = 0.228 * 1.06, 0.228 * 1.02, 0.228 * 1.06
+        # (azimut en degrés autour de Z où 0 = devant -Y, élévation en degrés depuis l'équateur, couleur pétales)
+        motifs = [
+            (0, 44, "h_rose"), (-38, 38, "h_rose"), (38, 38, "h_rose"),
+            (-78, 22, "h_rose"), (78, 22, "h_rose"), (-115, 28, "h_rose"), (115, 28, "h_rose"),
+            (180, 34, "h_rose"), (-145, 52, "h_rose"), (145, 52, "h_rose"),
+            (0, 74, "h_rose"), (-65, 62, "h_rose"), (65, 62, "h_rose"),
+            (0, -34, "h_rose"), (-46, -26, "h_rose"), (46, -26, "h_rose"),
+            (-98, -14, "h_rose"), (98, -14, "h_rose"), (180, -10, "h_rose"),
         ]
-        for fx, fy, fz, fcol in fleurs_pos:
-            lp_boule("fl_c", (fx, fy, fz), 0.032, "h_or", sub=1)
-            for k in range(5):
-                a = k * math.tau / 5.0
-                lp_boule("fl_p", (fx + math.cos(a) * 0.046, fy + math.sin(a) * 0.024, fz + math.sin(a) * 0.042), 0.024, fcol, sub=1)
+        for az_d, el_d, fcol in motifs:
+            az = math.radians(az_d)
+            el = math.radians(el_d)
+            # direction unitaire depuis le centre de la cagoule (az=0 => devant -Y)
+            nx = math.sin(az) * math.cos(el)
+            ny = -math.cos(az) * math.cos(el)
+            nz = math.sin(el)
+            # position sur la surface de la cagoule
+            px = cx + nx * rx
+            py = cy + ny * ry
+            pz = cz + nz * rz
+            # repère local (u, v tangents à la surface, n normale sortante)
+            n_vec = V((nx, ny, nz)).normalized()
+            up_ref = V((0, 0, 1)) if abs(nz) < 0.92 else V((0, 1, 0))
+            u_vec = up_ref.cross(n_vec).normalized()
+            v_vec = n_vec.cross(u_vec).normalized()
+            # petit "+" en relief (2 branches croisées) posé juste sur la cagoule
+            base = V((px, py, pz)) + n_vec * 0.004
+            for d_vec in (u_vec, v_vec):
+                lp_tube("fl_plus", tuple(base - d_vec * 0.022), tuple(base + d_vec * 0.022), 0.0085, fcol, n=4)
+            # petit point jaune légèrement plus haut pour l'effet 3D
+            centre_j = base + n_vec * 0.009
+            lp_boule("fl_dot", tuple(centre_j), 0.011, "h_or", sub=1)
     for s, c in ((1, "g"), (-1, "d")):
         with Os("bras_" + c):
             lp_boule("bras_gros", (s * 0.30, 0, 1.13), 0.115, "h_vert", sx=0.95, sy=0.95, sz=1.35, sub=1)
