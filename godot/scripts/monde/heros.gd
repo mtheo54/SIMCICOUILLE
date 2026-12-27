@@ -131,6 +131,7 @@ var _art_duree := 0.6
 var combat: Combat
 var skate: Skate
 var grappin: Grappin
+var emotes: Emotes
 var force_grappin := false
 var mult_vitesse := 1.0
 var charges_max := DASH_CHARGES
@@ -2013,6 +2014,8 @@ func _animer(dt: float, souhait: Vector3) -> void:
 		_poser_grappin()
 	if skate.sur:
 		skate.poser(dt)
+	elif emotes != null and _art == "" and _coup < 0:
+		emotes.poser(self)
 	_garde = maxf(_garde - dt, 0.0)
 	_allant = move_toward(_allant, 1.0 if souhait.length() > 0.1 or vit > 6.0 else 0.0, dt * 7.0)
 	_poser_coup(dt, etat)
