@@ -78,7 +78,11 @@ var _turbo_t := 0.0
 
 
 func _est_moto() -> bool:
-	return _veh_classe in ["ingenieur", "hors_la_loi", "floriste"]
+	return _veh_classe in ["ingenieur", "hors_la_loi"]
+
+
+func _est_frigo() -> bool:
+	return _veh_classe == "floriste"
 
 
 func _est_train() -> bool:
@@ -86,7 +90,7 @@ func _est_train() -> bool:
 
 
 func _est_face() -> bool:
-	return _veh_classe in ["ingenieur", "hors_la_loi", "conducteur", "floriste", "policier", "medecin", "pilote"]
+	return _veh_classe in ["ingenieur", "hors_la_loi", "conducteur", "policier", "medecin", "pilote"]
 
 
 func _flammes_roues_train() -> void:
@@ -169,8 +173,8 @@ func _equiper_vehicule(cl: String) -> void:
 			n.add_child(br)
 		"floriste":
 			var fr: Node3D = (load("res://assets/monde/vehicule_frigo.glb") as PackedScene).instantiate()
-			fr.scale = Vector3.ONE * 1.05
-			fr.position = Vector3(0, 0.0, 0.20)
+			fr.scale = Vector3.ONE * 1.0
+			fr.position = Vector3(0, 0.0, 0.0)
 			Toon.appliquer(fr, 0.008, false)
 			n.add_child(fr)
 		_:
@@ -270,6 +274,17 @@ func physique(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu
 	dernier_t = maxf(dernier_t - dt, 0.0)
 	if _est_train() and _turbo_t > 0.0 and fmod(_t, 0.07) < dt:
 		_flammes_roues_train()
+	if _est_frigo() and etat == "sol" and vit > 1.2:
+		var cadence := clampf(0.11 - vit * 0.0022, 0.032, 0.11)
+		if fmod(_t, cadence) < dt:
+			var av_f := _av()
+			var cote_f := Vector3.UP.cross(av_f).normalized()
+			var nb_et := int(clampf(3.0 + vit * 0.22, 3.0, 10.0))
+			for sx: float in [-0.36, 0.36]:
+				var pt_f: Vector3 = h.global_position + cote_f * sx - av_f * 0.45 + h.grav.y * 0.04
+				Vfx.gerbe(h.get_parent(), pt_f, "etincelles", nb_et, 0.48 + vit * 0.02, Color(1.0, 0.72, 0.24))
+			if fmod(_t, 0.24) < dt:
+				Vfx.gerbe(h.get_parent(), h.global_position - av_f * 0.85 + h.grav.y * 0.16, "fumee", 2, 0.45, Color(0.75, 0.90, 1.0))
 	match etat:
 		"sol":
 			_au_sol(dt, souhait, brut, appui_saut, tenu_saut, appui_dash, tenu_c)
@@ -341,12 +356,17 @@ func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_
 			# Hors-la-loi sur sa moto : tire une onde d'argent devant lui en wheelie !
 			if _veh_classe == "hors_la_loi" and h.combat and h.combat.sorts:
 				h.combat.sorts.souffle(h.global_position + _av() * 4.5, 4.0, 9.0, 28.0, false, 0.4, true)
-			elif _veh_classe == "floriste":
-				_ajouter("Blumen-Turbo !", 150)
-				Vfx.gerbe(h.get_parent(), h.global_position + _av() * 0.5 + h.grav.y * 0.4, "magie", 20, 0.9, Color(1.0, 0.5, 0.74))
-				Vfx.gerbe(h.get_parent(), h.global_position + _av() * 0.5 + h.grav.y * 0.4, "etincelles", 14, 0.8, Color(1.0, 0.86, 0.28))
-				if h.combat and h.combat.sorts:
-					h.combat.sorts.souffle(h.global_position + _av() * 3.5, 4.5, 11.0, 32.0, false, 0.4, true)
+		elif _est_frigo():
+			_turbo_t = 0.65
+			_ajouter("Frigo-Glissade !", 160)
+			var cote_d := Vector3.UP.cross(_av()).normalized()
+			for sx: float in [-0.4, 0.4]:
+				var pe: Vector3 = h.global_position + cote_d * sx - _av() * 0.55 + h.grav.y * 0.08
+				Vfx.gerbe(h.get_parent(), pe, "etincelles", 22, 0.95, Color(1.0, 0.72, 0.22))
+			Vfx.gerbe(h.get_parent(), h.global_position + _av() * 0.4 + h.grav.y * 0.5, "magie", 18, 0.85, Color(1.0, 0.58, 0.78))
+			Bruits.jouer(h, "crisse", h.global_position, 0.95, 2.0)
+			if h.combat and h.combat.sorts:
+				h.combat.sorts.souffle(h.global_position + _av() * 3.2, 4.8, 13.0, 36.0, false, 0.45, true)
 		elif _est_train():
 			_turbo_t = 0.7
 			_ajouter("Turbo Corail", 150)
@@ -604,6 +624,12 @@ func _reposer(avant: Vector3) -> void:
 	h._atterri = clampf(-avant.y / 20.0, 0.2, 1.0)
 	Bruits.jouer(h, "os", h.global_position, 1.3, -3.0)
 	Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.08, "poussiere", 8, 0.7)
+	if _est_frigo():
+		# Atterrissage ultra lourd du frigo en métal : pluie d'étincelles + onde !
+		h.secouer(0.28)
+		Bruits.jouer(h, "crisse", h.global_position, 0.85, 3.0)
+		Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.08, "etincelles", 32, 1.15, Color(1.0, 0.74, 0.24))
+		Vfx.onde(h.get_parent(), h.global_position + h.grav.y * 0.12, Color(1.0, 0.76, 0.35), 4.2, 0.35)
 	if not noms.is_empty():
 		combo_t = 0.9
 		vit = minf(vit + 1.5, vmax)               # une figure propre relance
@@ -771,8 +797,11 @@ func _sons(dt: float) -> void:
 	if _son_t > 0.0:
 		return
 	if etat == "sol" and vit > 2.0:
-		_son_t = 0.3
-		Bruits.jouer(h, "roule", h.global_position, 1.5 + vit * 0.03, -17.0 + minf(vit * 0.35, 9.0))
+		_son_t = 0.26 if _est_frigo() else 0.3
+		if _est_frigo():
+			Bruits.jouer(h, "crisse", h.global_position, 0.85 + minf(vit * 0.015, 0.4), -13.0 + minf(vit * 0.28, 7.0))
+		else:
+			Bruits.jouer(h, "roule", h.global_position, 1.5 + vit * 0.03, -17.0 + minf(vit * 0.35, 9.0))
 	elif etat == "barre":
 		_son_t = 0.18
 		Bruits.jouer(h, "crisse", h.global_position, 1.7, -8.0)
@@ -973,6 +1002,8 @@ func placer(dt: float) -> void:
 		haut = 0.68
 	elif _est_moto():
 		haut = 0.34
+	elif _est_frigo():
+		haut = 0.56
 	h.modele.basis = tourne * corps
 	h.modele.position = pivot + tourne * (Vector3.UP * haut - pivot)
 	# planche / véhicule

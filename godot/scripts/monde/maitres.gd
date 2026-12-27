@@ -805,49 +805,58 @@ func _bb26000(pos: Vector3, vers: Vector3) -> Array:
 
 
 func _floriste() -> Array:
-	# Frühlingskühlschrank : un frigo géant tombe du ciel et explose en un déluge de fleurs colorées !
+	# Frühlingskühlschrank : le gros frigo vintage (sans roues !) s'écrase avec une gerbe d'étincelles,
+	# libère un cyclone de vraies fleurs 3D et fait pousser un champ fleuri (soin + dégâts).
 	var cible := _sol(_point())
-	var rose := Color(1.0, 0.48, 0.72)
+	var rose := Color(1.0, 0.54, 0.76)
 	var or_c := Color(1.0, 0.85, 0.25)
-	var menthe := Color(0.55, 0.94, 0.72)
 	var frigo_ref: Array = [null]
 	return [
 		[0.05, func() -> void:
 			combat.arene.message("« Frisch aus dem Kühlschrank ! »", Color(1.0, 0.68, 0.84))
-			magie.cercle_runes(cible, 6.5, rose, 1.9)
+			magie.cercle_runes(cible, 7.0, rose, 1.9)
 			Bruits.jouer(heros, "incante", _p0, 1.15, 3.0)
 			var fr: Node3D = (load("res://assets/monde/vehicule_frigo.glb") as PackedScene).instantiate()
 			sorts.add_child(fr)
 			fr.top_level = true
-			fr.global_position = cible + Vector3.UP * 14.0
-			fr.scale = Vector3.ONE * 2.7
+			fr.global_position = cible + Vector3.UP * 15.0
+			fr.rotation = Vector3(0.24, randf_range(0.0, TAU), 0.14)
+			fr.scale = Vector3.ONE * 3.1
 			Toon.appliquer(fr, 0.014, false)
 			_trains.append(fr)
 			frigo_ref[0] = fr
 			var tw := fr.create_tween()
-			tw.tween_property(fr, "global_position", cible + Vector3.UP * 0.2, 0.58).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)],
-		[0.65, func() -> void:
-			_choc(cible, 10.0, rose, 1.2)
-			_zone(cible, 10.5, 95.0, 5.5)
-			combat.soigner(combat.pv_max * 0.12)
-			Vfx.gerbe(sorts, cible + Vector3.UP * 2.0, "magie", 36, 1.4, rose)
-			Vfx.gerbe(sorts, cible + Vector3.UP * 2.0, "magie", 28, 1.3, or_c)],
-		[1.15, func() -> void:
-			# Le frigo s'ouvre et libère une tempête de fleurs tout autour !
-			var cols := [rose, or_c, menthe, Color(1.0, 0.96, 1.0), Color(1.0, 0.58, 0.28)]
-			for k in 14:
-				var a := TAU * float(k) / 14.0
-				var fp := cible + Vector3(cos(a), 0.0, sin(a)) * (3.2 + float(k % 3) * 2.2)
-				Vfx.onde(sorts, fp + Vector3.UP * 0.2, cols[k % cols.size()], 3.2, 0.4)
-				Vfx.gerbe(sorts, fp + Vector3.UP * 1.2, "magie", 14, 1.0, cols[k % cols.size()])
-			_choc(cible, 13.5, or_c, 1.45)
-			_zone(cible, 13.5, 165.0, 8.0)
+			tw.tween_property(fr, "global_position", cible + Vector3.UP * 0.12, 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.parallel().tween_property(fr, "rotation:x", 0.0, 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.parallel().tween_property(fr, "rotation:z", 0.0, 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)],
+		[0.64, func() -> void:
+			_choc(cible, 10.5, rose, 1.25)
+			_zone(cible, 10.8, 95.0, 5.5)
+			# Énorme gerbe d'étincelles métalliques sous le frigo lourd !
+			Bruits.jouer(heros, "crisse", cible, 0.8, 4.0)
+			Vfx.gerbe(sorts, cible + Vector3.UP * 0.35, "etincelles", 48, 1.65, Color(1.0, 0.74, 0.22))
+			Vfx.gerbe(sorts, cible + Vector3.UP * 1.2, "magie", 28, 1.2, Color(0.75, 0.90, 1.0))
+			combat.soigner(combat.pv_max * 0.12)],
+		[1.12, func() -> void:
+			# Éclosion d'un immense champ de vraies fleurs 3D + pluie de fleurs dans les airs (soin + dégâts continus) !
+			var champ := Talents.ChampFleurs.new()
+			champ.talents = combat.talents
+			champ.rayon = 11.5
+			champ.duree = 8.0
+			champ.degats = 36.0 * _force
+			champ.soin_pct = 0.045
+			champ.nb_touffes = 16
+			champ.nb_air = 18
+			sorts.add_child(champ)
+			champ.global_position = cible
+			_choc(cible, 13.5, or_c, 1.4)
+			_zone(cible, 13.5, 160.0, 7.5)
 			combat.arene.message("« Wunderschön ! »", or_c)],
-		[1.85, func() -> void:
+		[1.82, func() -> void:
 			var fr: Node3D = frigo_ref[0] as Node3D
 			if is_instance_valid(fr):
 				var tw := fr.create_tween()
-				tw.tween_property(fr, "scale", Vector3.ONE * 0.05, 0.24)
+				tw.tween_property(fr, "scale", Vector3.ONE * 0.05, 0.26)
 				tw.tween_callback(func() -> void:
 					if is_instance_valid(fr):
 						fr.queue_free())],

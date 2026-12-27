@@ -534,21 +534,24 @@ func _conducteur() -> Array:
 
 
 func _floriste() -> Array:
-	# Mini-frigo fleuri (style DA Onirique : corps crème/ivoire, poignée chromée, bouquet de fleurs sans nourriture)
-	var e: float = 1.0 + 0.10 * _f
+	# Mini-frigo rétro lourd fleuri (double porte, poignée chromée, joint, petites fleurs pastel — sans nourriture)
+	var e: float = 1.0 + 0.08 * _f
 	_poignee(0.24, "cuir", 0.026)
-	_tube("acier", Vector3(0, 0, 0.10), Vector3(0, 0, 0.28), 0.028, 0.032, 6)
-	# caisse du frigo
-	var c := Vector3(0, 0.02, 0.50)
-	_bloc(_choix(["ivoire", "ivoire", "acier", "ivoire", "or"]), c, Vector3(0.32, 0.26, 0.44) * e)
-	# porte et poignée chromée
-	_bloc("acier", c + Vector3(0, 0.135 * e, 0.01), Vector3(0.30 * e, 0.025, 0.41 * e))
-	_bloc("or", c + Vector3(0.11 * e, 0.155 * e, 0.04), Vector3(0.028, 0.026, 0.16 * e))
-	# cœur lumineux + bouquet de fleurs qui dépasse du haut du frigo !
-	var top := c + Vector3(0, 0.04, 0.24 * e)
-	_boule("lueur", top, 0.055 + 0.008 * _f)
+	_tube("acier", Vector3(0, 0, 0.10), Vector3(0, 0, 0.26), 0.028, 0.032, 6)
+	var c := Vector3(0, 0.02, 0.49)
+	# caisse principale
+	_bloc(_choix(["ivoire", "ivoire", "acier", "ivoire", "or"]), c, Vector3(0.32, 0.24, 0.44) * e)
+	# porte congélateur + grande porte avec joint sombre et poignées chromées
+	_bloc("noir", c + Vector3(0, 0.115 * e, 0.04 * e), Vector3(0.325 * e, 0.018, 0.022))
+	_bloc("acier", c + Vector3(0, 0.130 * e, 0.13 * e), Vector3(0.30 * e, 0.022, 0.15 * e))
+	_bloc("acier", c + Vector3(0, 0.130 * e, -0.07 * e), Vector3(0.30 * e, 0.022, 0.23 * e))
+	_bloc("or", c + Vector3(0.11 * e, 0.152 * e, -0.05 * e), Vector3(0.026, 0.022, 0.12 * e))
+	_bloc("or", c + Vector3(0.11 * e, 0.152 * e, 0.13 * e), Vector3(0.026, 0.022, 0.07 * e))
+	# petites fleurs pastel 3D écloses au sommet
+	var top := c + Vector3(0, 0.02, 0.24 * e)
+	_boule("lueur", top, 0.048 + 0.007 * _f)
 	for k in 5 + _f:
 		var a := TAU * float(k) / float(5 + _f)
-		var fp := top + Vector3(cos(a) * 0.11 * e, sin(a) * 0.09 * e, 0.05 + 0.02 * (k % 2))
-		_boule("rouge" if k % 2 == 0 else ("or" if k % 3 == 0 else "lueur"), fp, 0.042 + 0.004 * _f)
+		var fp := top + Vector3(cos(a) * 0.115 * e, sin(a) * 0.095 * e, 0.04 + 0.018 * (k % 2))
+		_boule("lueur" if k % 2 == 0 else "or", fp, 0.036 + 0.003 * _f)
 	return [_finir(), null]

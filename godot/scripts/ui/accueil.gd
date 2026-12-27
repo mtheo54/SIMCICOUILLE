@@ -12,7 +12,7 @@ const HEROS := [
 	{"classe": "hors_la_loi", "nom": "HORS-LA-LOI", "role": "Revolvers jumeaux, moto chopper et chasse d'ombre", "saut": "Vrille", "texte": "25 % de critiques (×2) et coup de maître Dernière chasse."},
 	{"classe": "furry", "nom": "FURRY", "role": "Six griffes, bond félin et Fureur sauvage", "saut": "Bond félin", "texte": "Bondis dans la direction voulue en plein vol. Coup de maître : Fureur sauvage (10 s à quatre pattes)."},
 	{"classe": "conducteur", "nom": "CONDUCTEUR", "role": "Flash de phare aveuglant et BB-26000 Corail", "saut": "Vrille", "texte": "Talent T : Phare plein feu (lumière). Coup de maître W : balance un train BB-26000 Corail dans la face des boss !"},
-	{"classe": "floriste", "nom": "BLUMENMANN", "role": "Très lent, hyper tanky, frappe ×2 au frigo fleuri", "saut": "Vrille", "texte": "« Blumen für alle ! » Conduit son frigo, lance des déluges de fleurs (T) et un frigo géant fleuri (W)."},
+	{"classe": "floriste", "nom": "BLUMENMANN", "role": "Très lent, hyper tanky, frappe ×2 au frigo fleuri", "saut": "Vrille", "texte": "« Blumen für alle ! » Slide sur son frigo lourd (étincelles), fait pousser un champ de fleurs 3D qui soigne et blesse (T) et écrase un frigo géant fleuri (W)."},
 ]
 const TITRE := """shader_type canvas_item;
 void fragment() {

@@ -625,24 +625,27 @@ func _floriste(p: float) -> bool:
 		d = heros.avant_monde()
 	heros.art("seisme", 0.52, "masse")
 	combat._coup_t = maxf(combat._coup_t, 0.35)
-	var palette := [Color(1.0, 0.45, 0.72), Color(1.0, 0.85, 0.25), Color(0.98, 0.96, 1.0), Color(1.0, 0.58, 0.28), Color(0.55, 0.92, 0.68)]
 	combat.arene.message("« Blumen für alle ! »", Color(1.0, 0.65, 0.82))
 	Bruits.jouer(heros, "incante", o, 1.25, 2.0)
-	Vfx.onde(sorts, heros.global_position + Vector3.UP * 0.2, Color(1.0, 0.52, 0.75), 11.0, 0.45)
-	# Pluie de fleurs colorées tout autour et devant le Blumenmann
-	for k in 12:
-		var a := TAU * float(k) / 12.0
-		var dist := 2.4 + float(k % 3) * 2.2
-		var cible_p := magie.sol_pres(heros.global_position + Vector3(cos(a), 0.0, sin(a)) * dist + d * 2.0, heros.global_position.y)
-		var col: Color = palette[k % palette.size()]
-		Vfx.gerbe(sorts, cible_p + Vector3.UP * 1.4, "magie", 12, 0.8, col)
-		Vfx.onde(sorts, cible_p + Vector3.UP * 0.12, col, 2.2, 0.35)
-	for cible in _ennemis(heros.global_position + d * 2.5, 11.0):
+	var centre := magie.sol_pres(heros.global_position + d * 1.8, heros.global_position.y)
+	Vfx.onde(sorts, centre + Vector3.UP * 0.18, Color(1.0, 0.58, 0.78), 8.2, 0.48)
+	# Un vrai champ de fleurs 3D pousse du sol : soigne le Blumenmann et blesse/ralentit les ennemis + pluie de fleurs dans les airs !
+	var champ := ChampFleurs.new()
+	champ.talents = self
+	champ.rayon = 7.8
+	champ.duree = 6.5
+	champ.degats = 24.0 * p
+	champ.soin_pct = 0.038
+	champ.nb_touffes = 10
+	champ.nb_air = 12
+	sorts.add_child(champ)
+	champ.global_position = centre
+	for cible in _ennemis(centre, 8.2):
 		var c := cible as Cible
 		var pt := c.point_proche(o) if c is Boss else c.milieu()
-		sorts.toucher(c, 74.0 * p, (pt - o).slide(Vector3.UP).normalized() * 6.5 + Vector3.UP * 3.0, pt)
-		c.geler(1.6)
-		Vfx.gerbe(sorts, pt, "magie", 16, 0.9, Color(1.0, 0.52, 0.75))
+		sorts.toucher(c, 58.0 * p, (pt - centre).slide(Vector3.UP).normalized() * 6.0 + Vector3.UP * 2.8, pt)
+		c.geler(1.5)
+		Vfx.gerbe(sorts, pt, "magie", 14, 0.85, Color(1.0, 0.58, 0.78))
 	return true
 
 
@@ -1134,6 +1137,121 @@ class Leurre extends Node3D:
 
 
 # ================================================================ dessin (HUD, fiche, accueil)
+
+## Champ de vraies fleurs 3D (fleur_touffe.glb + fleurs volantes fleur_magique.glb) :
+## pousse du terrain, soigne le Blumenmann quand il est dedans, et blesse/ralentit les ennemis.
+class ChampFleurs extends Node3D:
+	var talents: Talents
+	var rayon := 7.5
+	var duree := 6.5
+	var degats := 22.0
+	var soin_pct := 0.035
+	var nb_touffes := 10
+	var nb_air := 12
+	var _t := 0.0
+	var _tic := 0.55
+	var _fini := false
+	var _touffes: Array[Node3D] = []
+	var _volantes: Array = []   # [node, rayon, angle, vit_ang, phase, y_base, vit_chute]
+
+	func _ready() -> void:
+		top_level = true
+		var sc_t: PackedScene = load("res://assets/monde/fleur_touffe.glb") as PackedScene
+		var sc_f: PackedScene = load("res://assets/monde/fleur_magique.glb") as PackedScene
+		# Cercle discret lumineux au sol
+		var sol := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = rayon
+		cm.bottom_radius = rayon
+		cm.height = 0.06
+		cm.radial_segments = 24
+		sol.mesh = cm
+		var mat_s := StandardMaterial3D.new()
+		mat_s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat_s.albedo_color = Color(0.98, 0.62, 0.80, 0.18)
+		mat_s.emission_enabled = true
+		mat_s.emission = Color(0.98, 0.62, 0.80)
+		mat_s.emission_energy_multiplier = 0.45
+		sol.material_override = mat_s
+		sol.position.y = 0.05
+		sol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(sol)
+		# Vraies touffes de fleurs 3D qui poussent du terrain !
+		for k in nb_touffes:
+			var a := TAU * float(k) / float(nb_touffes) + randf_range(-0.22, 0.22)
+			var dist := randf_range(rayon * 0.24, rayon * 0.88)
+			var p_monde := global_position + Vector3(cos(a) * dist, 0.0, sin(a) * dist)
+			if talents and talents.magie:
+				p_monde = talents.magie.sol_pres(p_monde, global_position.y)
+			var fl: Node3D = sc_t.instantiate()
+			Toon.appliquer(fl, 0.01, false)
+			add_child(fl)
+			fl.global_position = p_monde
+			fl.rotation.y = randf_range(0.0, TAU)
+			var ech := randf_range(0.95, 1.55)
+			fl.scale = Vector3.ONE * 0.02
+			var tw := fl.create_tween()
+			tw.tween_interval(0.05 * float(k))
+			tw.tween_property(fl, "scale", Vector3.ONE * ech, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_touffes.append(fl)
+		# Vraies fleurs 3D qui tournoient et tombent dans les airs !
+		for k in nb_air:
+			var fv: Node3D = sc_f.instantiate()
+			Toon.appliquer(fv, 0.008, false)
+			add_child(fv)
+			var r_v := randf_range(1.2, rayon * 0.92)
+			var a_v := TAU * float(k) / float(nb_air)
+			var ech_v := randf_range(0.85, 1.5)
+			fv.scale = Vector3.ONE * ech_v
+			fv.position = Vector3(cos(a_v) * r_v, randf_range(2.2, 6.5), sin(a_v) * r_v)
+			_volantes.append([fv, r_v, a_v, randf_range(0.9, 1.8) * (1.0 if k % 2 == 0 else -1.0), randf_range(0.0, TAU), randf_range(3.5, 7.0), randf_range(0.9, 1.6)])
+
+	func _physics_process(dt: float) -> void:
+		_t += dt
+		# Mouvement gracieux des fleurs volantes
+		for ent in _volantes:
+			var fv: Node3D = ent[0] as Node3D
+			if not is_instance_valid(fv):
+				continue
+			ent[2] = float(ent[2]) + float(ent[3]) * dt
+			var r_v := float(ent[1])
+			var a_v := float(ent[2])
+			var y_v := fv.position.y - float(ent[6]) * dt
+			if y_v < 0.35:
+				y_v = float(ent[5])
+			fv.position = Vector3(cos(a_v) * r_v, y_v, sin(a_v) * r_v)
+			fv.rotation.y += dt * 2.8
+			fv.rotation.x = sin(_t * 3.0 + float(ent[4])) * 0.45
+			fv.rotation.z = cos(_t * 2.4 + float(ent[4])) * 0.35
+		# Doux balancement des fleurs au sol
+		for i in _touffes.size():
+			var fl := _touffes[i]
+			if is_instance_valid(fl):
+				fl.rotation.z = sin(_t * 2.2 + float(i) * 0.8) * 0.08
+		# Soin du Blumenmann + dégâts périodiques aux ennemis
+		_tic -= dt
+		if _tic <= 0.0 and not _fini and talents != null and is_instance_valid(talents.heros):
+			_tic = 0.62
+			var hp := talents.heros.global_position
+			if Vector2(hp.x - global_position.x, hp.z - global_position.z).length() <= rayon:
+				talents.combat.soigner(talents.combat.pv_max * soin_pct)
+				Vfx.gerbe(talents.sorts, hp + Vector3.UP * 1.1, "magie", 8, 0.6, Color(0.55, 0.96, 0.68))
+			for cible in talents._ennemis(global_position, rayon):
+				var c := cible as Cible
+				var pt := c.point_proche(global_position + Vector3.UP) if c is Boss else c.milieu()
+				talents.sorts.toucher(c, degats, Vector3.UP * 1.6, pt)
+				c.geler(0.85)
+				Vfx.gerbe(talents.sorts, pt, "magie", 8, 0.6, Color(1.0, 0.62, 0.82))
+		if _t >= duree and not _fini:
+			_fini = true
+			for fl in _touffes:
+				if is_instance_valid(fl):
+					fl.create_tween().tween_property(fl, "scale", Vector3.ONE * 0.01, 0.35)
+			for ent in _volantes:
+				var fv: Node3D = ent[0] as Node3D
+				if is_instance_valid(fv):
+					fv.create_tween().tween_property(fv, "scale", Vector3.ONE * 0.01, 0.3)
+			get_tree().create_timer(0.4).timeout.connect(queue_free)
 
 ## Le petit signe de chaque talent, tracé au trait
 static func icone(ci: CanvasItem, id: String, c: Vector2, r: float, col: Color) -> void:

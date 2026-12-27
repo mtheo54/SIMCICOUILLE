@@ -245,7 +245,6 @@ class BossFKC extends Cible:
 	var _visuel: Node3D
 	var _skate: Node3D
 	var _ak: Node3D
-	var _lbl: Label3D
 	var _t := 0.0
 	var _t_tir := 1.4
 	var _rafale := 0
@@ -286,28 +285,6 @@ class BossFKC extends Cible:
 		global_position = pos
 		add_to_group("cibles")
 
-	func _faire_ak47() -> Node3D:
-		var g := Node3D.new()
-		var b := func(taille: Vector3, pos: Vector3, col: Color, rot := Vector3.ZERO) -> void:
-			var mi := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = taille
-			mi.mesh = bm
-			mi.position = pos
-			mi.rotation = rot
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = col
-			mi.material_override = mat
-			g.add_child(mi)
-		var bois := Color(0.52, 0.28, 0.12)
-		var acier := Color(0.14, 0.15, 0.18)
-		b.call(Vector3(0.07, 0.11, 0.34), Vector3(0, -0.02, -0.22), bois)          # crosse bois
-		b.call(Vector3(0.08, 0.12, 0.36), Vector3(0, 0.0, 0.08), acier)            # boîtier
-		b.call(Vector3(0.07, 0.10, 0.26), Vector3(0, 0.0, 0.36), bois)             # garde-main bois
-		b.call(Vector3(0.04, 0.04, 0.42), Vector3(0, 0.02, 0.62), acier)           # canon
-		b.call(Vector3(0.06, 0.26, 0.10), Vector3(0, -0.15, 0.20), acier, Vector3(0.28, 0, 0))  # chargeur banane
-		return g
-
 	func milieu() -> Vector3:
 		return global_position + Vector3.UP * 1.15
 
@@ -331,8 +308,6 @@ class BossFKC extends Cible:
 			_cumul = 0.0
 			_t_chiffre = 0.25
 		projeter(impulsion)
-		if _lbl:
-			_lbl.text = "GÉRARD — %d / %d PV" % [maxi(int(pv), 0), int(pv_max)]
 		if pv <= 0.0:
 			mort = true
 			Vfx.gerbe(monde, milieu(), "etincelles", 45, 2.0, Color(1.0, 0.82, 0.25))
