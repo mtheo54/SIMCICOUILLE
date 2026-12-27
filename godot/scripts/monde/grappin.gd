@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func debloque() -> bool:
-	return Partie.rapide or Arene.dedans != null and Arene.dedans.grappin_prete() or h.combat != null and (not h.combat.boss_vaincus.is_empty() or not h.combat.formes.is_empty() or h.combat.maitrise.tout_debloque)
+	return Partie.rapide or (h.global_position.y > 220.0) or Arene.dedans != null and Arene.dedans.grappin_prete() or h.combat != null and (not h.combat.boss_vaincus.is_empty() or not h.combat.formes.is_empty() or h.combat.maitrise.tout_debloque)
 
 
 func _viser() -> Dictionary:

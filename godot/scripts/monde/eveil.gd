@@ -169,7 +169,13 @@ func jouer(m: Node) -> void:
 	m.trame._occupe = false
 	m.trame.vus["eveil"] = true
 	m.combat.sauver()
-	PremiersPas.lancer(m)
+	if not OS.has_environment("ONIRIQUE_ESSAI") and not Partie.dev and not Reseau.actif:
+		var intro := IntroEveil.new()
+		m.add_child(intro)
+		intro.preparer(m)
+		intro.demarrer(m, h.global_position)
+	else:
+		PremiersPas.lancer(m)
 	queue_free()
 
 

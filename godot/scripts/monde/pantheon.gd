@@ -18,6 +18,7 @@ var manche := 0
 var chrono := 0.0
 var _autel: Node3D
 var _arene: Node3D
+var _paradis: ParadisRuine
 var _boss_courant: Boss
 var _retour_pos := Vector3.ZERO
 var _e_tenu := false
@@ -121,11 +122,20 @@ func _physics_process(dt: float) -> void:
 
 func _demarrer() -> void:
 	_construire_arene()
+	if _paradis == null:
+		_paradis = ParadisRuine.new()
+		add_child(_paradis)
+		_paradis.preparer(monde)
+	_retour_pos = monde.heros.global_position
+	# Direction le PARADIS EN RUINE d'abord (parcours + Gardes Fantômes) avant d'atteindre l'arène !
+	_paradis.demarrer()
+
+
+func entrer_arene() -> void:
+	_construire_arene()
 	actif = true
 	manche = 0
 	chrono = 0.0
-	_retour_pos = monde.heros.global_position
-	# Téléportation directe dans l'arène céleste dédiée — jamais dans la ville !
 	var arrivee := ARENE_POS + Vector3(0.0, 1.2, 18.0)
 	monde.heros.global_position = arrivee
 	monde.heros.velocity = Vector3.ZERO
@@ -178,6 +188,8 @@ func _terminer(victoire: bool) -> void:
 		monde.ecran.message("★ PANTHÉON VAINCU EN %.1f s ! (+3000 XP · La 1re place t'attend…)" % chrono, Color(1.0, 0.9, 0.3))
 	else:
 		monde.ecran.message("Panthéon interrompu au gardien %d / %d — retour devant l'autel." % [manche + 1, ORDRE.size()], Color(1.0, 0.4, 0.35))
+	if _paradis:
+		_paradis.arreter()
 	get_tree().create_timer(1.8 if victoire else 0.6).timeout.connect(func() -> void:
 		if is_instance_valid(self) and is_instance_valid(monde.heros):
 			monde.heros.global_position = _retour_pos + Vector3.UP * 0.5

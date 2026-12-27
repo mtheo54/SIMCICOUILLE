@@ -34,9 +34,21 @@ func _construire(cl: String) -> void:
 		"furry":
 			chemin = "res://assets/monde/familier_chat.glb"
 			ech = 1.15
-		"samourai", "combattant":
+		"samourai":
 			chemin = "res://assets/monde/familier_dragon.glb"
+			ech = 1.25
+		"combattant":
+			chemin = "res://assets/monde/familier_lion.glb"
+			ech = 1.18
+		"floriste":
+			chemin = "res://assets/monde/familier_abeille.glb"
+			ech = 1.22
+		"magicien":
+			chemin = "res://assets/monde/familier_chouette.glb"
 			ech = 1.15
+		"hors_la_loi":
+			chemin = "res://assets/monde/familier_corbeau.glb"
+			ech = 1.20
 	_corps = (load(chemin) as PackedScene).instantiate()
 	_corps.scale = Vector3.ONE * ech
 	Toon.appliquer(_corps, 0.008, false)
