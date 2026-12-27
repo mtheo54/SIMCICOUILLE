@@ -27,11 +27,11 @@ var _garde := 0.0
 
 
 static func liste() -> Array:
-	return Galerie.LISTE.filter(func(x: String) -> bool: return not x in ["lune", "soleil", "nuit"])
+	return Galerie.LISTE.filter(func(x: String) -> bool: return not x in ["lune", "soleil", "nuit"] and not x in BossPretendant.QUI)
 
 
 static func pour(id: String) -> float:
-	return 1.0 if id in ["lune", "soleil", "nuit"] or Olympiens.existe(id) else k
+	return 1.0 if id in ["lune", "soleil", "nuit"] or Olympiens.existe(id) or id in BossPretendant.QUI else k
 
 
 ## Ce que reçoit le héros, face à un boss

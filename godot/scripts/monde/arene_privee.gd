@@ -45,6 +45,8 @@ static func entrer(m: Node, nom: String, forme_ := 1, diff := -1) -> void:
 		"nuit": a = ArenaNuit.new()
 		"colosse": a = ArenaChantier.new()
 		"olympia": a = Olympia.new()
+		"palais": a = Palais.new()
+		"bombance", "roucoule", "majeste": a = SalleDuTrone.new()
 		"noir": a = SecretNoir.new()
 		"haut": a = SecretHaut.new()
 		"regard": a = SecretRegard.new()
@@ -271,6 +273,8 @@ func _ouvrir() -> void:
 
 ## Le rideau tombe pendant qu'on bâtit, puis se lève
 func _couvrir() -> void:
+	if Plaque.nuage:                         # la plaque nous a déjà mis dans les nuages
+		return
 	var v: Ascenseur.Voile = monde.envers.voile
 	if v.k > 1.99:
 		v.k = 0.0
@@ -278,6 +282,9 @@ func _couvrir() -> void:
 
 
 func _decouvrir() -> void:
+	if Plaque.nuage:
+		Plaque.dissiper()
+		return
 	monde.envers.voile.aller(2.0, 0.8)
 
 

@@ -125,7 +125,7 @@ var emotes: Emotes                      # roue d'emotes (Y)
 var familier: Familier                  # compagnon flottant
 var synergies: Synergies                # attaques combinées double classe (Alt)
 var evenements: EvenementsMonde         # événements mondiaux aléatoires
-var pantheon_rush: PantheonRush         # mode Boss Rush / Panthéon (5 boss)
+var plaque: Plaque                     # au milieu de la place : elle monte au palais du ciel (chapitre 2)
 var premiers_pas: PremiersPas          # la leçon des premières minutes, tant qu'elle dure
 var porte_bleue: Node3D
 var reverberes: Array[Node3D] = []
@@ -307,14 +307,14 @@ func construire(graine: int) -> void:
 	fkc = QueteFKC.new()
 	add_child(fkc)
 	fkc.preparer(self)
-	for x in [emotes, familier, synergies, evenements, pantheon_rush]:
+	for x in [emotes, familier, synergies, evenements, plaque]:
 		if is_instance_valid(x):
 			(x as Node).queue_free()
 	emotes = Emotes.new(); add_child(emotes); emotes.preparer(self); heros.emotes = emotes
 	familier = Familier.new(); add_child(familier); familier.preparer(self)
 	synergies = Synergies.new(); add_child(synergies); synergies.preparer(self)
 	evenements = EvenementsMonde.new(); add_child(evenements); evenements.preparer(self)
-	pantheon_rush = PantheonRush.new(); add_child(pantheon_rush); pantheon_rush.preparer(self)
+	plaque = Plaque.new(); add_child(plaque); plaque.preparer(self, false); plaque.position = _sol(PLACE, 0.02)
 	if envers == null:
 		envers = Envers.new()
 		add_child(envers)
@@ -838,13 +838,13 @@ func _ville() -> void:
 	# château sur sa butte, église, place du marché
 	poser("donjon", _sol(Vector2(0, -52), 0.6), 0.0)
 	_batis.append([Vector2(0, -52), 13.0])
-	var place := Vector2(0, 18)
+	var place := PLACE
 	var pe := Vector2(40, 10)
 	poser("eglise", _sol(pe, 0.4), atan2(place.x - pe.x, place.y - pe.y))
 	_batis.append([pe, 12.0])
 	_batis.append([place, 20.0])
 	_ascenseur()
-	poser("puits", _sol(place, 0.1), 0.3)
+	poser("puits", _sol(place + Vector2(-8.2, 4.6), 0.1), 0.3)
 	tableau = poser("tableau_quetes", _sol(place + Vector2(4.6, 6.5), 0.1), 0.45)
 	_punaiser()
 	for k in 7:
@@ -990,6 +990,7 @@ func _lieux_de_nuit() -> void:
 ## L'ascenseur du monde à l'envers, en bordure de la place du marché
 const AVIS_Z := 0.09                     # devant la planche du panneau
 const POSTE := Vector2(-26.5, 16.5)
+const PLACE := Vector2(0, 18)            # le milieu de la ville du dessus
 
 func _ascenseur() -> void:
 	var a := Ascenseur.new()
@@ -1746,7 +1747,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		pass
 	elif not libre and Touches.appui(e, "agir") and surprises.agir():
 		pass
-	elif not libre and Touches.appui(e, "agir") and pantheon_rush.agir():
+	elif not libre and Touches.appui(e, "agir") and plaque.agir():
 		pass
 	elif not libre and Touches.appui(e, "agir") and fkc.agir():
 		pass
@@ -1849,7 +1850,7 @@ func _process(dt: float) -> void:
 				if seuil == "":
 					seuil = surprises.invite()       # même ordre que le bouton : une mine passe avant un coffre
 				if seuil == "":
-					seuil = pantheon_rush.invite()
+					seuil = plaque.invite()
 				if seuil == "":
 					seuil = fkc.invite()
 				if Reseau.duel.invite() != "":

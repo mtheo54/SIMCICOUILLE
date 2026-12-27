@@ -112,6 +112,7 @@ static func _toon(m: Material, mesh: Mesh, epaisseur: float, radial: bool, ombre
 	t.shader = load("res://shaders/toon.gdshader")
 	t.set_shader_parameter("couleur", s.albedo_color)
 	t.set_shader_parameter("pixels", 0.0 if s.emission_enabled else pixels)
+	t.set_shader_parameter("contraste", float(m.get_meta("contraste", 1.0)) if m else 1.0)
 	t.set_shader_parameter("perce", 0.0 if pixels > 0.0 else 1.0)
 	t.set_shader_parameter("recoit_ombres", 1.0 if ombres else 0.0)
 	if s.albedo_texture:

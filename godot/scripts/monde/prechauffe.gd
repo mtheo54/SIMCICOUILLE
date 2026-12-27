@@ -97,7 +97,7 @@ func jouer(m: Node) -> void:
 	var divers := Node3D.new()             # le train, les familiers, les gardes, le stand et l'arène du ciel
 	m.add_child(divers)
 	divers.global_position = p
-	for f in ["bb26000_corail", "fkc_stand", "employe_fkc", "garde_corps", "garde_jambe_g", "garde_bras_d", "familier_chat", "familier_dragon_tete", "familier_drone", "arme_ak47", "arene_pantheon", "paradis_arche"]:
+	for f in ["bb26000_corail", "fkc_stand", "employe_fkc", "familier_chat", "familier_dragon_tete", "familier_drone", "arme_ak47"]:
 		var chemin := "res://assets/monde/%s.glb" % f
 		if ResourceLoader.exists(chemin):
 			var x: Node3D = (load(chemin) as PackedScene).instantiate()
@@ -105,6 +105,12 @@ func jouer(m: Node) -> void:
 			_garder(x)
 			divers.add_child(x)
 	Ruines.dalle(divers, Vector3.ZERO, Vector3(4, 1, 4))
+	for f in ["garde_seau", "archange", "archange_chef", "cherubin", "bombance", "roucoule", "majeste"]:
+		var x: Node3D = (load("res://assets/arsenal/lowpoly/palais/%s.glb" % f) as PackedScene).instantiate()
+		Toon.appliquer(x, 0.012, false, true, 0.05)
+		_garder(x)
+		divers.add_child(x)
+	Palais.feu(divers, Vector3.ZERO, 1.0)
 	await _vitrine(divers, 0.86, 0.87)
 	divers.queue_free()
 	var camp := Node3D.new()               # un camp de clan : sa bannière et chacun de ses bâtiments

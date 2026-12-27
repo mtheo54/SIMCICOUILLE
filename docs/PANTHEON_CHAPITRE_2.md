@@ -1,3 +1,5 @@
+> **Remplacé le 27/12/2026** par le palais du ciel (« Le palais du ciel » dans `CHAPITRE_2.md`). Ce texte est l'idée de départ, gardée pour mémoire.
+
 # Chapitre 2 — Le Panthéon du Roi Soleil
 
 ## Synopsis

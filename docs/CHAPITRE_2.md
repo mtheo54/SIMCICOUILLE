@@ -28,3 +28,11 @@ Avancement au 26/12/2026, en attente de son avis : fin du chapitre 1, Olympia, g
 - Dans la galerie, on choisit la forme et le niveau pour s'entraîner (déjà en place pour Grosh et Basalte).
 - À reprendre alors : les formes 2 à 5 de Grosh, publiées en v0.1.192, s'ouvrent aujourd'hui par une arche chez lui dès le chapitre 1. Les déplacer à l'Olympia. Voir avec lui si leurs coups accélèrent aussi, et si Basalte suit.
 - Ne pas commencer ni publier d'autres formes avant son feu vert.
+
+## Le palais du ciel (27/12/2026)
+Demandé par le créateur à la place du Panthéon fait avec Gemini : une plaque au milieu de la ville, un gros levier, une montée toute prête, et un grand palace en ruine, pixelisé, avec la Porte du ciel.
+- **La plaque** (`scripts/monde/plaque.gd`) : une au milieu de la place du village, une en bas près de l'arrivée (elle remplace l'escalier de l'Olympia). Rouillée tant que le jour n'est pas levé. Montée d'environ 12 secondes, qu'on peut passer ; les nuages cachent le chargement. Seul uniquement, pas en ligne. Les trois prétendants battus, elle mène à l'Olympia.
+- **Le palais** (`scripts/monde/palais.gd`) : quai, pont brisé (les dalles sombres lâchent), deux cours tenues par des archanges et des chérubins (`vigile.gd`, `cherubin.gd`), chemin qui remonte quand une cour est vidée, grand escalier où le plafond tombe (annoncé), puis la Porte. Tomber ramène au dernier drapeau, sans rien perdre.
+- **Derrière la Porte : à décider avec lui.** Une première version existe (salle du trône, trois prétendants dans `boss_pretendant.gd`), faite avant qu'il demande d'attendre. Ne rien y ajouter sans lui. Idées : `docs/IDEES_APRES_LA_PORTE.md`.
+- **Pixels** : `shaders/pixels_ecran.gdshader` pour l'image, l'interface reste nette. Modèles : `tools/blender/make_palais.py`.
+- **Contrôles** : `lance.py neuf` (de la plaque à la Porte), `jour` (plaque du bas) ; images : `--image neuf PART=palais` ou `PART=montee`.

@@ -32,6 +32,16 @@ const FICHES_BAS := {
 		"couleur": Color(1.0, 0.55, 0.12), "attaques": {"poing": 2.6, "foreuse": 3.2, "fournaise": 4.4, "missiles": 3.2, "pietine": 2.0}},
 	"dragon": {"geant": 3.2, "lourd": 1.35, "nom": "Tetsuryū", "titre": "Le dragon d'acier", "niveau": 20, "pv": 2700.0, "vitesse": 16.0, "degats": 27.0, "taille": [1.4, 3.0], "xp": 3600.0,
 		"couleur": Color(0.5, 0.35, 1.0), "attaques": {}},
+	# les prétendants du palais du ciel (chapitre 2, Palais)
+	"bombance": {"geant": 2.9, "lourd": 1.25, "nom": "Bombance", "titre": "Il a mangé les réserves du ciel", "niveau": 33, "pv": 3600.0, "vitesse": 4.2, "degats": 24.0, "taille": [1.5, 5.4], "xp": 6000.0,
+		"couleur": Color(1.0, 0.62, 0.55), "attaques": {"massue": 2.0, "saut": 2.4, "glands": 2.9, "souffle": 3.3},
+		"conseil": "Lent, lourd, repu. Son pilon éclabousse derrière toi : pare-le plutôt que de reculer. Quand il se tasse, il va sauter."},
+	"roucoule": {"geant": 2.7, "lourd": 1.1, "nom": "Sire Roucoule", "titre": "Chevalier, dit-il", "niveau": 34, "pv": 3900.0, "vitesse": 6.5, "degats": 25.0, "taille": [1.35, 5.2], "xp": 7000.0,
+		"couleur": Color(0.55, 0.75, 1.0), "attaques": {"joute": 2.9, "saut": 2.3, "glands": 2.5, "pics": 3.2},
+		"conseil": "Il joute d'un bord à l'autre de la salle, plusieurs fois de suite. Un pas de côté à chaque bande, et frappe après la dernière."},
+	"majeste": {"geant": 3.1, "lourd": 1.2, "nom": "Sa Majesté Moi", "titre": "Premier, d'après lui", "niveau": 35, "pv": 4600.0, "vitesse": 4.0, "degats": 26.0, "taille": [1.6, 5.4], "xp": 9000.0,
+		"couleur": Color(1.0, 0.78, 0.3), "attaques": {"massue": 2.3, "poings": 2.3, "saut": 2.1, "glands": 3.0, "croix": 3.4},
+		"conseil": "C'est le trône qui se bat, le roi ne fait que crier. L'étoile de son décret tourne d'un cran à chaque fois : décale-toi d'autant."},
 	# derrière les deux arches du monde du dessus (Surprises) : l'histoire ne les réclame pas
 	"meduse": {"geant": 2.6, "lourd": 1.2, "nom": "La Dérivante", "titre": "La mer lui manque", "niveau": 15, "pv": 1700.0, "vitesse": 5.5, "degats": 23.0, "taille": [1.35, 4.5], "xp": 2000.0,
 		"couleur": Color(0.55, 0.45, 1.0), "attaques": {"fouet": 2.9, "bulles": 3.2, "maree": 2.9, "pluie": 3.3}},
@@ -144,6 +154,8 @@ static func creer(esp: String) -> Boss:
 			return BossTitan.new()
 		"meduse":
 			return BossMeduse.new()
+		"bombance", "roucoule", "majeste":
+			return BossPretendant.new()
 	return Boss.new()
 
 

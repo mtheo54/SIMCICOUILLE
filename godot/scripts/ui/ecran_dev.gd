@@ -169,6 +169,10 @@ func _remplir() -> void:
 			for b in GenMonde.NOMS.size():
 				_bouton(String(GenMonde.NOMS[b]).to_upper(), "Au cœur de ce biome.", _biome.bind(b))
 			_titre("CHAPITRE 2")
+			_bouton("LA PLAQUE", "Au milieu de la place. Tire le levier.", dev.aller_haut.bind(Monde.PLACE + Vector2(0, 8)))
+			_bouton("LE PALAIS DU CIEL", "Tu arrives directement sur le quai, ou dans la salle si la Porte est ouverte.", func(): Arene.entrer(m, "palais"))
+			_choix("Prétendants battus", ["0", "1", "2", "3"], c.pretendants, "Le palais reprend à celui qui suit.", func(v: float): c.pretendants = int(v))
+			_choix("La Porte du ciel", ["Fermée", "Ouverte"], int(c.porte_ciel), "Ouverte, on arrive dans la salle du trône.", func(v: float): c.porte_ciel = v > 0.5)
 			_bouton("L'OLYMPIA", "Le parvis, au-dessus du jour. On y défie toujours le suivant.", func(): Arene.entrer(m, "olympia"))
 			_choix("Ton rang", ["10", "9", "8", "7", "6", "5", "4", "3", "2", "1"], 10 - c.olympia, "Choisis qui sera le suivant à défier.", func(v: float): c.olympia = 10 - int(v))
 			_titre("NIVEAUX SECRETS ET ARCHES")

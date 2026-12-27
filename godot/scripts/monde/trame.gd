@@ -60,7 +60,7 @@ var _remontoir: Node3D
 var _occupe := false
 var vus := {}                            # boss dont on a déjà vu l'entrée
 var cadran: Cadran                       # le deuxième secret
-var _marche: Node3D                      # l'escalier de l'Olympia, une fois le jour levé
+var _marche: Plaque                      # la plaque du bas, une fois le jour levé
 var jour := false                        # le jour s'est levé en bas (Matin) : on y vit, le village est un rêve
 var reves := 0                           # nuits passées chez soi depuis
 var _dormeur: Node3D
@@ -233,39 +233,21 @@ func _ranger(c: Dictionary) -> void:
 		_poser_marche()
 	if bas and monde.envers and monde.envers.rondes:
 		monde.envers.agrandir()
-	if _marche:
-		_marche.visible = bas
 
 
-## Le jour levé, Monsieur Soleil attend en haut de la ville, au pied d'un escalier qui ne mène nulle part : l'Olympia (chapitre 2)
+## Le jour levé, une plaque de pierre et son levier attendent près de l'arrivée : c'est le chemin du ciel (Plaque, chapitre 2)
 func _poser_marche() -> void:
 	var e: Envers = monde.envers
-	_marche = Node3D.new()
+	_marche = Plaque.new()
 	monde.add_child(_marche)
+	_marche.preparer(monde, true)
 	_marche.global_position = e.to_global(Vector3(-7.0, Cite.sol(-7.0, 5.0), 5.0))
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.95, 0.9, 0.8)
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.75, 0.35)
-	m.emission_energy_multiplier = 0.5
-	for k in 9:
-		var mi := MeshInstance3D.new()
-		mi.mesh = Reveil._boite(3.2 - 0.2 * k, 0.25, 0.8)
-		mi.material_override = m
-		mi.position = Vector3(0, 0.15 + 0.5 * k, -0.8 * k)
-		_marche.add_child(mi)
-	var a := Acteur.new()
-	_marche.add_child(a)
-	a.installer("samourai")
-	a.scale = Vector3.ONE * 1.5
-	BossSoleil._vetir(a)
-	a.position = Vector3(2.8, 0, 0.6)
-	a.vivre(0.05, Vector3.ZERO, 0.4, true)
-	monde.ecran.message("Monsieur Soleil t'attend en haut de la ville, près de l'arrivée. Il a quelque chose à te montrer.", OR)
+	if monde.combat.pretendants == 0 and monde.combat.olympia >= 10:
+		monde.ecran.message("Le jour s'est arrêté au milieu du ciel. Une plaque de pierre est tombée près de l'arrivée. Elle a un levier.", OR)
 
 
 func pres_de_la_marche() -> bool:
-	return _marche != null and monde.en_bas and not Arene.dedans and not Reseau.actif and _marche.global_position.distance_to(monde.heros.global_position) < 4.5
+	return _marche != null and monde.en_bas and _marche.invite() != ""
 
 
 static func _rang(id: String) -> int:
@@ -336,7 +318,7 @@ func _pres() -> String:
 
 func invite() -> String:
 	if pres_de_la_marche():
-		return "%s : MONTER À L'OLYMPIA" % Touches.nom("agir")
+		return _marche.invite()
 	match _pres():
 		"lit" when monde.envers.chez_soi():
 			return "%s : DORMIR, ET RÊVER DU VILLAGE" % Touches.nom("agir")
@@ -351,8 +333,7 @@ func agir() -> bool:
 	if _occupe:
 		return false
 	if pres_de_la_marche():
-		Arene.entrer(monde, "olympia")
-		return true
+		return _marche.agir()
 	match _pres():
 		"lit":
 			if monde.envers.chez_soi():

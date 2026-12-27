@@ -11,7 +11,7 @@ const DEPART := Vector3(240.0, 261.2, 42.0)
 var monde: Monde
 var actif := false
 var _retour_ville := Vector3.ZERO
-var _garde: ParadisRuine.GardeFantome
+var _garde: Vigile
 var _etape := 0
 var _mat_marbre: StandardMaterial3D
 var _mat_obs: StandardMaterial3D
@@ -68,9 +68,9 @@ func demarrer(m: Monde, retour_ville: Vector3) -> void:
 	m.heros.global_position = DEPART
 	m.heros.velocity = Vector3.ZERO
 	m.heros.regarder(ORIGINE + Vector3(0, 1.5, -12.0))
-	_garde = ParadisRuine.GardeFantome.new()
+	_garde = Vigile.new()
 	add_child(_garde)
-	_garde.preparer(m, ORIGINE + Vector3(0, 2.0, -5), false, "Écho du Sanctuaire", true)
+	_garde.preparer(m, ORIGINE + Vector3(0, 2.0, -5), false, "Garde au seau", true)
 	m.ecran.message("Chapelle de l'Éveil : avance vers la lumière dorée (%s : sauter, %s : dash)" % [Touches.nom("saut"), Touches.nom("dash")], Color(1.0, 0.86, 0.35))
 
 

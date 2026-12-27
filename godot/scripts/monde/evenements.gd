@@ -43,7 +43,7 @@ func _physics_process(dt: float) -> void:
 			monde.ecran.message("Butin d'événement : +%d XP !" % int(xp), Color(1.0, 0.88, 0.35))
 			n.queue_free()
 			_lots.remove_at(i)
-	if Arene.dedans != null or monde.en_bas or get_tree().paused or (monde.pantheon_rush and monde.pantheon_rush.actif):
+	if Arene.dedans != null or monde.en_bas or get_tree().paused:
 		return
 	# Ne jamais faire apparaître d'événements ou d'ennemis au milieu de la ville !
 	if Vector2(hp.x, hp.z).length() < GenMonde.R_VILLE + 18.0:

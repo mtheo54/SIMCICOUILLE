@@ -24,6 +24,7 @@ uniform float recoit_ombres = 1.0;   // 0 pour les bras en vue première personn
 
 // texture « pixel art en 3D » (monstres, armes) : taille d'un pixel en mètres (0 = sans), et quantité de crasse
 uniform float pixels = 0.0;
+uniform float contraste = 1.0;    // des taches moins marquées sur les grandes surfaces (la pierre du palais)
 uniform float crasse = 0.6;
 uniform bool fondu = false;          // bâtiments fondus ensemble (Leger.Fonte) : leurs couleurs sont dans les sommets
 
@@ -91,10 +92,10 @@ void fragment() {
 		float tache_l = bruit(vec3(t.xy * 0.21, t.z));
 		// quatre tons seulement, avec un tramage au hasard entre deux tons
 		float ton = floor((tache_l * 0.75 + h1 * 0.35) * 4.0) / 3.0;
-		c *= mix(vec3(0.5, 0.46, 0.56), vec3(1.22, 1.18, 1.08), clamp(ton, 0.0, 1.0));
+		c *= mix(vec3(1.0), mix(vec3(0.5, 0.46, 0.56), vec3(1.22, 1.18, 1.08), clamp(ton, 0.0, 1.0)), contraste);
 		// crasse : plaques de boue, plus nombreuses vers le bas des formes, et points rouillés
 		float boue = bruit(vec3(t.xy * 0.34, t.z + 40.0)) + h1 * 0.18 - n_monde.y * 0.1;
-		c = mix(c, vec3(0.085, 0.058, 0.035), step(1.0 - crasse * 0.45, boue) * 0.72);
+		c = mix(c, vec3(0.085, 0.058, 0.035), step(1.0 - crasse * 0.45, boue) * 0.72 * contraste);
 		c = mix(c, vec3(0.3, 0.1, 0.04), step(0.985, h1) * crasse);
 		// palette réduite (en luminosité perçue : les noirs restent noirs)
 		c = floor(sqrt(max(c, 0.0)) * 20.0 + 0.5) / 20.0;

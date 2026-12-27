@@ -135,6 +135,21 @@ static func _titan(b: Boss, p: Pantin, vit: float) -> void:
 				bd = Vector3(0.8 * plie - 2.8 * vole - 0.6 * ecrase, 0, 0.5 * ecrase)
 				pg = Vector3(-0.6 * plie - 1.0 * vole - 0.5 * ecrase, 0, 0)
 				pd = Vector3(-0.6 * plie - 0.5 * vole - 0.5 * ecrase, 0, 0)
+			"joute":
+				# la lance baissée, le buste couché dessus ; il traverse, puis se redresse
+				var k := fmod(maxf(a - 0.15, 0.0), 1.25)
+				var va := a > 0.15 and a < b._ad - 0.1
+				var vise := _c(0.0, 0.3, 0.68, 0.76, k) if va else 0.0
+				var file := _c(0.7, 0.78, 1.0, 1.2, k) if va else 0.0
+				bd = Vector3(-0.75 * vise - 1.05 * file, 0, 0.05)
+				ad = Vector3(-0.5 * vise - 0.25 * file, 0, 0)
+				bg = Vector3(0.5 * vise + 0.9 * file, 0, -0.35 * file)
+				tenus = true
+				cr = Vector3(-0.12 * vise + 0.5 * file, 0.25 * vise, 0)
+				cd = Vector3(0, -0.15 * vise, 0)
+				tete = Vector3(-0.3 * file, 0, sin(t * 22.0) * 0.05 * vise)
+				pg = Vector3(-0.5 * vise + 0.8 * file, 0, 0)
+				pd = Vector3(0.4 * vise - 0.8 * file, 0, 0)
 			"horde", "pics", "racines", "ronces", "pillage", "partage":
 				# il lève les bras, puis martèle le sol des deux poings
 				var leve := _c(0.0, 0.4, 0.5, 0.62, a)

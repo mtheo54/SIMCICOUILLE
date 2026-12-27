@@ -11,6 +11,8 @@ const ROCHE := Color(0.46, 0.38, 0.46)
 const OR := Color(0.93, 0.66, 0.16)
 
 static var _mats := {}
+static var pave := 1.9                    # côté d'un pavé
+static var pixels := 0.0                  # taille des pixels de la pierre, tant qu'on bâtit le palais du ciel
 
 
 static func mat(c: Color, lueur := 0.0) -> StandardMaterial3D:
@@ -18,6 +20,7 @@ static func mat(c: Color, lueur := 0.0) -> StandardMaterial3D:
 	if not _mats.has(cle):
 		var m := StandardMaterial3D.new()
 		m.albedo_color = c
+		m.set_meta("contraste", 0.38)
 		if lueur > 0.0:
 			m.emission_enabled = true
 			m.emission = c
@@ -104,7 +107,7 @@ static func _corps(parent: Node3D, p: Vector3, s: Vector3, rot: Vector3, tas: Ta
 	cs.shape = sh
 	sb.add_child(cs)
 	sb.add_child(tas.rendre())
-	Toon.appliquer(sb, 0.02, false)
+	Toon.appliquer(sb, 0.02, false, true, pixels)
 	parent.add_child(sb)
 	return sb
 
@@ -120,8 +123,8 @@ static func dalle(parent: Node3D, p: Vector3, s: Vector3, sombre := false, rot :
 	var h := s.y * 0.5
 	# le lit de pierre, à peine plus bas que les pavés : les joints
 	t.bloc(fonce, Vector3(0, -0.05, 0), Vector3(s.x * 0.985, s.y - 0.1, s.z * 0.985), Basis.IDENTITY, 1.0)
-	var nx := maxi(roundi(s.x / 1.9), 2)
-	var nz := maxi(roundi(s.z / 1.9), 2)
+	var nx := maxi(roundi(s.x / pave), 2)
+	var nz := maxi(roundi(s.z / pave), 2)
 	var px := s.x / nx
 	var pz := s.z / nz
 	for i in nx:
@@ -264,5 +267,5 @@ static func eboulis(parent: Node3D, z0: float, z1: float, nombre: int, creux := 
 	var mi := t.rendre()
 	var n := Node3D.new()
 	n.add_child(mi)
-	Toon.appliquer(n, 0.02, false)
+	Toon.appliquer(n, 0.02, false, true, pixels)
 	parent.add_child(n)

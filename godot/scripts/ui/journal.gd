@@ -246,13 +246,13 @@ func _page_evenements(vp: Vector2) -> void:
 	var etat_fkc := "À DÉCOUVRIR (PLACE DU MARCHÉ)"
 	if monde.fkc:
 		etat_fkc = {"suit": "EN COURS — PARLE À L'EMPLOYÉ DU FKC", "boss": "EN COMBAT — GÉRARD EN SKATE !", "fini": "TERMINÉE"}.get(monde.fkc.etat, etat_fkc)
-	var etat_pan := "EN LIGNE UNIQUEMENT · AUTEL DORÉ"
-	if PantheonRush.ouvert():
-		etat_pan = "PRÊT — AUTEL DORÉ, PLACE DU MARCHÉ"
-	if monde.pantheon_rush and monde.pantheon_rush.actif:
-		etat_pan = "ARÈNE CÉLESTE — GARDIEN %d / 5" % [monde.pantheon_rush.manche + 1]
+	var etat_pan := "LE LEVIER EST ROUILLÉ"
+	var texte_pan := "Au milieu de la place, une vieille plaque de pierre et un levier plus haut que toi. Personne au village ne sait qui l'a posée là, ni pourquoi elle regarde le ciel."
+	if monde.trame.jour or Partie.dev:
+		etat_pan = "TIRE LE LEVIER" if monde.combat.pretendants == 0 else "%d PRÉTENDANT%s SUR 3" % [monde.combat.pretendants, "S" if monde.combat.pretendants > 1 else ""]
+		texte_pan = "La plaque monte jusqu'au palais du ciel. Trois prétendants l'ont mis en ruine et y font la loi. Traverse ce qui reste, pousse la Porte, et va leur parler."
 	var cartes := [
-		["PANTHÉON DU ROI SOLEIL", etat_pan, "Bâti par le Roi Soleil pour prouver sa suprématie, ce sanctuaire céleste vit des héros plus puissants le détrôner et le reléguer à la 2e place. En mode EN LIGNE, l'autel t'envoie dans l'arène céleste dédiée : cinq gardiens d'affilée, un peu de vie rendue entre chacun, et environ un niveau à gagner.", Color(0.98, 0.76, 0.18)],
+		["LA PLAQUE DE LA PLACE", etat_pan, texte_pan, Color(0.98, 0.76, 0.18)],
 		["ÉVÉNEMENTS MONDIAUX", "PROCHAIN DANS %d S" % maxi(prochain, 0), "Hors de la ville, toutes les 3 minutes : Pluie de météores dorés, Train fou BB-26000 dans la plaine ou Prime dorée (chaque orbe vaut une part de ton prochain niveau).", Color(1.0, 0.56, 0.16)],
 		["L'AFFAIRE DU FKC", etat_fkc, "Passe devant le restaurant FKC près de la place du marché, parle à l'employé et affronte Gérard en skate + AK-47.", Color(0.92, 0.22, 0.22)],
 	]

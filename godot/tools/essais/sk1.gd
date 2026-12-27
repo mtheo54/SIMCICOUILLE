@@ -64,7 +64,7 @@ func scenario():
 	# grappin
 	await mettre(Vector3(0, m.gen.hauteur(0, 32) + 0.2, 32), Vector2(0, -1)); sk.descendre(); await im(30)
 	h.grappin.appuyer() if h.grappin.debloque() else null; ok("grappin verrouillé au départ", not h.grappin.debloque())
-	c.boss_vaincus = {"chene": 1}; h.pitch_cam = 0.12; h.yaw_cam = 0.0; await im(40); var p0: Vector3 = h.global_position
+	c.boss_vaincus = {"chene": 1}; h.pitch_cam = 0.12; h.yaw_cam = 0.717; await im(40); var p0: Vector3 = h.global_position
 	print("visée ", h.grappin._viser(), " ", h.grappin.etat, " ", h.grappin.recharge, " cam ", h.cam.global_position, h.global_position, h.cam.get_parent()); h.force_grappin = true; await im(3); print("etat ", h.grappin.etat, h.grappin._but); var t := 0; for i in 150: await im(1); t += int(h.grappin.etat == "tire")
 	ok("grappin : tiré %d images, %.1f m parcourus" % [t, p0.distance_to(h.global_position)], t > 5 and p0.distance_to(h.global_position) > 6.0)
 	await im(60); ok("grappin rangé", h.grappin.etat == "")
