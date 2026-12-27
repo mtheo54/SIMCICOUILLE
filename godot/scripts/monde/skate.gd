@@ -122,20 +122,20 @@ func _equiper_vehicule(cl: String) -> void:
 		"conducteur":
 			var tr: Node3D = (load("res://assets/monde/bb26000_corail.glb") as PackedScene).instantiate()
 			tr.scale = Vector3.ONE * 0.20
-			tr.rotation.y = PI
-			tr.position = Vector3(0, -0.02, -0.65)
+			tr.position = Vector3(0, -0.02, 0.55)
+			Toon.appliquer(tr, 0.008, false)
 			n.add_child(tr)
 		"ingenieur":
 			var ve: Node3D = (load("res://assets/monde/vehicule_vespa.glb") as PackedScene).instantiate()
-			ve.scale = Vector3.ONE * 1.05
-			ve.rotation.y = PI
-			ve.position = Vector3(0, 0.0, 0.05)
+			ve.scale = Vector3.ONE * 1.08
+			ve.position = Vector3(0, 0.0, 0.22)
+			Toon.appliquer(ve, 0.008, false)
 			n.add_child(ve)
 		"hors_la_loi":
 			var mo: Node3D = (load("res://assets/monde/vehicule_moto.glb") as PackedScene).instantiate()
-			mo.scale = Vector3.ONE * 1.02
-			mo.rotation.y = PI
-			mo.position = Vector3(0, 0.0, 0.05)
+			mo.scale = Vector3.ONE * 1.05
+			mo.position = Vector3(0, 0.0, 0.20)
+			Toon.appliquer(mo, 0.008, false)
 			n.add_child(mo)
 		"magicien":
 			_planche.visible = true

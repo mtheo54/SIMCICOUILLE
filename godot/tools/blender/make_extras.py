@@ -1,6 +1,9 @@
-# Véhicules de classes (Vespa, Moto) + Stand FKC dans Blender 5.2, sans interface :
-#   blender -b --factory-startup --python make_extras.py -- <dossier_sortie>
-# Repère Blender : Z vers le haut, avant vers -Y (export_yup=True -> -Z dans Godot).
+# Modèles 3D low-poly stylisés (style Onirique, non cubique) dans Blender 5.2 :
+#   - vehicule_vespa.glb, vehicule_moto.glb, fkc_stand.glb (améliorés)
+#   - pnj_gerard.glb (doudoune noire matelassée, barbe grise, style make_heros)
+#   - pnj_fkc.glb (employé FKC en uniforme rouge/blanc + casquette + tablier)
+#   - arme_ak47.glb (AK-47 low-poly détaillée)
+# Repère Blender : Z vers le haut, avant vers -Y (export_yup=True -> +Z dans Godot).
 
 import bpy, bmesh, sys, os, math
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -10,18 +13,26 @@ ARGS = sys.argv[sys.argv.index("--") + 1:]
 OUT = ARGS[0]
 
 EXTRA_MATS = {
-    "v_menthe": (0.42, 0.85, 0.72, 0.35, 0.15, (0, 0, 0), 0.0),
-    "v_creme": (0.96, 0.94, 0.86, 0.40, 0.05, (0, 0, 0), 0.0),
-    "v_cuir": (0.42, 0.22, 0.10, 0.65, 0.05, (0, 0, 0), 0.0),
-    "v_noir": (0.10, 0.10, 0.12, 0.55, 0.25, (0, 0, 0), 0.0),
-    "v_chrome": (0.78, 0.82, 0.86, 0.18, 0.85, (0, 0, 0), 0.0),
-    "v_violet": (0.48, 0.18, 0.68, 0.30, 0.35, (0, 0, 0), 0.0),
+    "v_menthe": (0.36, 0.84, 0.72, 0.30, 0.18, (0, 0, 0), 0.0),
+    "v_creme": (0.96, 0.94, 0.86, 0.38, 0.05, (0, 0, 0), 0.0),
+    "v_cuir": (0.42, 0.22, 0.10, 0.62, 0.05, (0, 0, 0), 0.0),
+    "v_noir": (0.10, 0.10, 0.12, 0.52, 0.22, (0, 0, 0), 0.0),
+    "v_doudoune": (0.08, 0.09, 0.11, 0.42, 0.08, (0, 0, 0), 0.0),
+    "v_jean": (0.20, 0.24, 0.34, 0.75, 0.0, (0, 0, 0), 0.0),
+    "v_peau": (0.94, 0.74, 0.58, 0.75, 0.0, (0, 0, 0), 0.0),
+    "v_barbe": (0.58, 0.58, 0.61, 0.85, 0.0, (0, 0, 0), 0.0),
+    "v_cheveux": (0.32, 0.20, 0.12, 0.80, 0.0, (0, 0, 0), 0.0),
+    "v_rose": (0.95, 0.55, 0.58, 0.75, 0.0, (0, 0, 0), 0.0),
+    "v_chrome": (0.80, 0.84, 0.88, 0.16, 0.88, (0, 0, 0), 0.0),
+    "v_violet": (0.48, 0.18, 0.68, 0.28, 0.35, (0, 0, 0), 0.0),
     "v_phare": (1.0, 0.96, 0.75, 0.10, 0.0, (1.0, 0.95, 0.72), 3.0),
     "v_rouge": (0.86, 0.10, 0.12, 0.38, 0.05, (0, 0, 0), 0.0),
     "v_rouge_em": (0.98, 0.16, 0.14, 0.20, 0.0, (0.98, 0.16, 0.14), 2.2),
     "v_blanc": (0.96, 0.96, 0.97, 0.45, 0.0, (0, 0, 0), 0.0),
     "v_or": (1.0, 0.82, 0.24, 0.30, 0.45, (1.0, 0.80, 0.22), 0.8),
-    "v_vitre": (0.14, 0.24, 0.34, 0.15, 0.25, (0.2, 0.35, 0.45), 0.3),
+    "v_vitre": (0.16, 0.28, 0.40, 0.12, 0.28, (0.2, 0.35, 0.45), 0.3),
+    "v_bois": (0.50, 0.27, 0.11, 0.68, 0.0, (0, 0, 0), 0.0),
+    "v_acier": (0.16, 0.17, 0.20, 0.35, 0.75, (0, 0, 0), 0.0),
 }
 
 
@@ -61,37 +72,43 @@ def exporter(nom):
 
 
 def roue(y, z, r=0.28, large=0.12):
-    lp_tube("pneu", (-large * 0.5, y, z), (large * 0.5, y, z), r, "v_noir", n=14)
-    lp_tube("jante", (-large * 0.56, y, z), (large * 0.56, y, z), r * 0.58, "v_chrome", n=10)
+    lp_tube("pneu", (-large * 0.5, y, z), (large * 0.5, y, z), r, "v_noir", n=16)
+    lp_tube("jante", (-large * 0.56, y, z), (large * 0.56, y, z), r * 0.58, "v_chrome", n=12)
+    lp_tube("moyeu", (-large * 0.62, y, z), (large * 0.62, y, z), r * 0.22, "v_noir", n=8)
 
 
 def faire_vespa():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     creer_mats()
     PARTS.clear()
-    # 2 roues rétro + plancher plat + carrosserie arrière arrondie
-    roue(-0.68, 0.25, 0.25, 0.13)
-    roue(0.62, 0.25, 0.25, 0.14)
-    # Garde-boue avant
-    lp_boule("garde_boue", (0, -0.68, 0.42), 0.22, "v_menthe", sx=0.75, sy=1.15, sz=0.65, sub=1)
-    # Plancher
-    lp_bloc("plancher", (0, -0.05, 0.22), (0.46, 0.92, 0.07), "v_creme")
-    # Tablier avant galbé
-    lp_bloc("tablier", (0, -0.52, 0.64), (0.50, 0.12, 0.78), "v_menthe", rot=(0.18, 0, 0), effile=0.82)
-    lp_bloc("nez_vespa", (0, -0.58, 0.62), (0.14, 0.10, 0.44), "v_chrome", rot=(0.18, 0, 0))
-    # Colonne & guidon + phare rond
-    lp_tube("colonne", (0, -0.52, 0.45), (0, -0.44, 1.06), 0.055, "v_menthe", n=8)
-    lp_bloc("guidon_tete", (0, -0.44, 1.08), (0.64, 0.14, 0.12), "v_menthe")
-    lp_tube("poignees", (-0.40, -0.42, 1.08), (0.40, -0.42, 1.08), 0.032, "v_noir", n=8)
-    lp_tube("phare_corps", (0, -0.52, 1.10), (0, -0.59, 1.10), 0.11, "v_chrome", n=12)
-    lp_tube("phare_verre", (0, -0.58, 1.10), (0, -0.61, 1.10), 0.095, "v_phare", n=12)
-    # Coque arrière Vespa (coques latérales rondes)
-    lp_boule("coque_arr", (0, 0.52, 0.48), 0.36, "v_menthe", sx=0.92, sy=1.45, sz=0.72, sub=1)
-    # Selle en cuir marron
-    lp_bloc("selle", (0, 0.34, 0.76), (0.36, 0.64, 0.14), "v_cuir", effile=0.85)
+    roue(-0.70, 0.26, 0.26, 0.14)
+    roue(0.64, 0.26, 0.26, 0.15)
+    # Garde-boue avant arrondi + fourche
+    lp_boule("garde_boue", (0, -0.70, 0.43), 0.23, "v_menthe", sx=0.78, sy=1.2, sz=0.65, sub=2)
+    lp_tube("fourche_v", (0, -0.70, 0.26), (0, -0.54, 0.65), 0.045, "v_chrome", n=8)
+    # Plancher plat avec baguettes chromées
+    lp_bloc("plancher", (0, -0.05, 0.22), (0.48, 0.94, 0.07), "v_creme")
+    for sx in (-0.16, 0.0, 0.16):
+        lp_bloc("baguette", (sx, -0.05, 0.26), (0.03, 0.82, 0.015), "v_chrome")
+    # Tablier avant galbé + cravate chromée
+    lp_bloc("tablier", (0, -0.54, 0.64), (0.54, 0.13, 0.78), "v_menthe", rot=(0.18, 0, 0), effile=0.80)
+    lp_boule("cravate", (0, -0.61, 0.64), 0.11, "v_chrome", sx=0.65, sy=0.55, sz=2.1, sub=1)
+    # Colonne, guidon, rétroviseurs & phare rond
+    lp_tube("colonne", (0, -0.54, 0.45), (0, -0.46, 1.06), 0.058, "v_menthe", n=10)
+    lp_boule("guidon_tete", (0, -0.46, 1.08), 0.14, "v_menthe", sx=2.3, sy=0.75, sz=0.65, sub=1)
+    lp_tube("poignees", (-0.42, -0.43, 1.08), (0.42, -0.43, 1.08), 0.034, "v_noir", n=8)
+    for sx in (-0.30, 0.30):
+        lp_tube("retro_tige", (sx, -0.46, 1.12), (sx * 1.25, -0.48, 1.26), 0.014, "v_chrome", n=6)
+        lp_boule("retro", (sx * 1.25, -0.48, 1.28), 0.065, "v_chrome", sy=0.45, sub=1)
+    lp_tube("phare_corps", (0, -0.54, 1.10), (0, -0.62, 1.10), 0.115, "v_chrome", n=14)
+    lp_tube("phare_verre", (0, -0.61, 1.10), (0, -0.64, 1.10), 0.098, "v_phare", n=14)
+    # Coque arrière galbée (ailes rondes de Vespa)
+    lp_boule("coque_arr", (0, 0.50, 0.49), 0.37, "v_menthe", sx=0.95, sy=1.48, sz=0.72, sub=2)
+    # Selle cuir biplace bien sculptée
+    lp_boule("selle", (0, 0.32, 0.77), 0.24, "v_cuir", sx=0.88, sy=1.55, sz=0.42, sub=1)
     # Feu arrière + porte-bagages chromé
-    lp_bloc("feu_arr", (0, 0.98, 0.56), (0.12, 0.08, 0.10), "v_rouge_em")
-    lp_bloc("porte_bag", (0, 0.96, 0.70), (0.32, 0.24, 0.04), "v_chrome")
+    lp_bloc("feu_arr", (0, 0.99, 0.56), (0.12, 0.08, 0.10), "v_rouge_em")
+    lp_bloc("porte_bag", (0, 0.97, 0.70), (0.34, 0.24, 0.04), "v_chrome")
     exporter("vehicule_vespa")
 
 
@@ -99,23 +116,18 @@ def faire_moto():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     creer_mats()
     PARTS.clear()
-    roue(-0.88, 0.32, 0.32, 0.14)
-    roue(0.76, 0.32, 0.32, 0.18)
-    # Châssis & bloc moteur
+    roue(-0.88, 0.32, 0.32, 0.15)
+    roue(0.76, 0.32, 0.32, 0.19)
     lp_bloc("moteur", (0, 0.0, 0.38), (0.38, 0.85, 0.40), "v_noir")
-    lp_bloc("cylindres", (0, -0.05, 0.48), (0.44, 0.42, 0.26), "v_chrome")
-    # Réservoir sombre & violet
-    lp_boule("reservoir", (0, -0.22, 0.78), 0.26, "v_violet", sx=0.88, sy=1.45, sz=0.72, sub=1)
-    # Selle basse
-    lp_bloc("selle_m", (0, 0.35, 0.66), (0.32, 0.58, 0.12), "v_noir", rot=(-0.12, 0, 0))
-    # Fourche avant inclinée style chopper
+    lp_bloc("cylindres", (0, -0.05, 0.48), (0.46, 0.44, 0.28), "v_chrome")
+    lp_boule("reservoir", (0, -0.22, 0.78), 0.27, "v_violet", sx=0.90, sy=1.48, sz=0.72, sub=2)
+    lp_boule("selle_m", (0, 0.34, 0.67), 0.20, "v_noir", sx=0.88, sy=1.45, sz=0.38, sub=1)
     for sx in (-0.12, 0.12):
-        lp_tube("fourche", (sx, -0.88, 0.32), (sx, -0.45, 1.02), 0.032, "v_chrome", n=8)
-    lp_tube("guidon_m", (-0.42, -0.42, 1.08), (0.42, -0.42, 1.08), 0.028, "v_chrome", n=8)
-    lp_tube("phare_m", (0, -0.60, 0.90), (0, -0.72, 0.90), 0.11, "v_phare", n=10)
-    # Double pot d'échappement chromé
-    for sx in (-0.24, 0.24):
-        lp_tube("pot", (sx, -0.1, 0.24), (sx, 0.95, 0.32), 0.048, "v_chrome", n=8)
+        lp_tube("fourche", (sx, -0.88, 0.32), (sx, -0.45, 1.02), 0.034, "v_chrome", n=8)
+    lp_tube("guidon_m", (-0.44, -0.42, 1.08), (0.44, -0.42, 1.08), 0.030, "v_chrome", n=8)
+    lp_tube("phare_m", (0, -0.60, 0.90), (0, -0.73, 0.90), 0.115, "v_phare", n=12)
+    for sx in (-0.25, 0.25):
+        lp_tube("pot", (sx, -0.1, 0.24), (sx, 0.96, 0.32), 0.05, "v_chrome", n=10)
     exporter("vehicule_moto")
 
 
@@ -128,42 +140,119 @@ def faire_fkc():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     creer_mats()
     PARTS.clear()
-    # Socle & murs du stand fast-food FKC (façade vers -Y)
     lp_bloc("sol_fkc", (0, 0, 0.12), (7.6, 5.8, 0.24), "v_noir")
     lp_bloc("corps_fkc", (0, 0.2, 2.0), (7.0, 5.0, 3.6), "v_blanc")
-    # Bandes rouges verticales emblématiques sur les côtés et la façade
     for sx in (-3.2, -1.8, 1.8, 3.2):
         lp_bloc("bande_r", (sx, -2.32, 2.0), (0.55, 0.08, 3.55), "v_rouge")
-    # Bandeau supérieur rouge
     lp_bloc("bandeau_fkc", (0, 0.2, 3.85), (7.4, 5.4, 0.65), "v_rouge")
     lp_bloc("toit_fkc", (0, 0.2, 4.25), (7.2, 5.2, 0.22), "v_noir")
-    # Comptoir de service + vitre + auvent rayé
     lp_bloc("comptoir", (0, -2.55, 0.72), (3.6, 0.75, 1.15), "v_rouge")
     lp_bloc("comptoir_top", (0, -2.55, 1.32), (3.8, 0.85, 0.10), "v_blanc")
     lp_bloc("vitrine", (0, -2.32, 2.25), (3.2, 0.12, 1.65), "v_vitre")
     for i in range(7):
         col = "v_rouge" if i % 2 == 0 else "v_blanc"
         lp_bloc("auvent", (-2.7 + i * 0.9, -2.85, 3.25), (0.9, 1.2, 0.16), col, rot=(0.25, 0, 0))
-    # Seau géant FKC sur le toit !
-    lp_cone("seau_base", (0, 0.0, 4.35), (0, 0.0, 6.45), 1.05, "v_blanc", n=14, r2=1.42)
+    lp_cone("seau_base", (0, 0.0, 4.35), (0, 0.0, 6.45), 1.05, "v_blanc", n=16, r2=1.42)
     for k in range(6):
         a = k * math.pi / 3.0
         lp_bloc("seau_bande", (math.cos(a) * 1.24, math.sin(a) * 1.24, 5.4), (0.36, 0.12, 2.02), "v_rouge", rot=(0, 0, a + math.pi * 0.5))
-    lp_cone("seau_bord", (0, 0.0, 6.38), (0, 0.0, 6.56), 1.48, "v_rouge", n=14, r2=1.50)
-    # Morceaux de poulet croustillants dorés qui dépassent du seau !
+    lp_cone("seau_bord", (0, 0.0, 6.38), (0, 0.0, 6.56), 1.48, "v_rouge", n=16, r2=1.50)
     for pos_p in [(-0.5, 0.2, 6.65), (0.45, -0.2, 6.72), (0.0, 0.35, 6.82), (-0.25, -0.4, 6.62), (0.55, 0.35, 6.58)]:
-        lp_boule("poulet", pos_p, 0.42, "v_or", sx=1.2, sy=0.9, sz=0.75, sub=1)
-    # Lettres 3D lumineuses "F K C" sur le bandeau avant
-    # F
+        lp_boule("poulet", pos_p, 0.42, "v_or", sx=1.2, sy=0.9, sz=0.75, sub=2)
     lettre_bloc([(-0.22, 0.0, 0.14, 0.62), (0.04, 0.24, 0.46, 0.14), (0.0, 0.02, 0.38, 0.12)], -1.15, -2.55, 3.85, "v_or")
-    # K
     lettre_bloc([(-0.22, 0.0, 0.14, 0.62), (0.05, 0.14, 0.36, 0.14), (0.08, -0.14, 0.38, 0.14)], 0.0, -2.55, 3.85, "v_or")
-    # C
     lettre_bloc([(-0.22, 0.0, 0.14, 0.62), (0.04, 0.24, 0.46, 0.14), (0.04, -0.24, 0.46, 0.14)], 1.15, -2.55, 3.85, "v_or")
     exporter("fkc_stand")
+
+
+def perso_base(tunique, pantalon, bottes, cheveux, doudoune=False, fkc=False):
+    """Vrai personnage low-poly stylisé Onirique (proportions et formes arrondies de make_heros.py)."""
+    # Bassin & ceinture
+    lp_boule("bassin", (0, 0, 0.86), 0.17, pantalon, sx=1.15, sy=0.88, sz=0.72, sub=1)
+    lp_cone("ceinture", (0, 0, 0.89), (0, 0, 0.95), 0.195, "v_noir", n=10, r2=0.195)
+    # Torse
+    if doudoune:
+        # Vraie doudoune noire matelassée en boudins arrondis !
+        for z, r in [(0.96, 0.22), (1.06, 0.24), (1.16, 0.25), (1.25, 0.21)]:
+            lp_boule("boudin", (0, 0, z), r, tunique, sx=1.12, sy=0.88, sz=0.42, sub=1)
+        lp_cone("col_doud", (0, 0, 1.26), (0, 0, 1.35), 0.18, tunique, n=10, r2=0.16)
+        lp_bloc("zip", (0, -0.21, 1.11), (0.025, 0.03, 0.36), "v_chrome")
+    else:
+        lp_cone("torse", (0, 0, 0.94), (0, 0, 1.28), 0.19, tunique, n=10, r2=0.23)
+        lp_boule("epaules", (0, 0, 1.22), 0.22, tunique, sx=1.18, sy=0.78, sz=0.46, sub=1)
+        if fkc:
+            # Tablier blanc + col blanc + noeud papillon noir FKC
+            lp_cone("tablier", (0, -0.02, 0.62), (0, -0.02, 1.18), 0.21, "v_blanc", n=10, r2=0.18)
+            lp_bloc("noeud", (0, -0.21, 1.26), (0.09, 0.03, 0.045), "v_noir")
+    # Tête expressive style Onirique
+    lp_boule("tete", (0, -0.01, 1.47), 0.20, "v_peau", sx=1.04, sy=0.96, sz=1.0, sub=2)
+    for s in (-1, 1):
+        lp_boule("oeil", (s * 0.072, -0.178, 1.50), 0.052, "v_blanc", sy=0.45, sub=1)
+        lp_boule("pupille", (s * 0.070, -0.202, 1.50), 0.030, "v_noir", sy=0.40, sub=1)
+        lp_bloc("sourcil", (s * 0.078, -0.184, 1.565), (0.072, 0.022, 0.018), cheveux, rot=(0, -s * (0.22 if doudoune else 0.10), 0))
+        lp_boule("oreille", (s * 0.202, 0, 1.47), 0.048, "v_peau", sx=0.5, sub=1)
+        lp_boule("joue", (s * 0.105, -0.162, 1.43), 0.028, "v_rose", sy=0.3, sub=1)
+    lp_boule("nez", (0, -0.202, 1.46), 0.028, "v_peau", sub=1)
+    lp_bloc("bouche", (0, -0.188, 1.395), (0.058, 0.02, 0.015), "v_noir")
+    if doudoune:
+        # Gérard : dégarni sur le dessus, couronne de cheveux gris sur les côtés + barbe grise fournie
+        lp_boule("cheveux_ar", (0, 0.05, 1.54), 0.19, cheveux, sx=1.06, sy=0.85, sz=0.55, sub=1)
+        lp_boule("barbe", (0, -0.15, 1.38), 0.125, cheveux, sx=1.18, sy=0.72, sz=0.78, sub=1)
+        lp_boule("moustache", (0, -0.205, 1.425), 0.048, cheveux, sx=1.65, sy=0.48, sz=0.42, sub=1)
+    elif fkc:
+        # Employé FKC : cheveux courts + casquette rouge & visière blanche
+        lp_boule("cheveux_f", (0, 0.02, 1.56), 0.195, cheveux, sx=1.06, sy=1.0, sz=0.55, sub=1)
+        lp_cone("casq", (0, 0.01, 1.58), (0, 0.01, 1.69), 0.215, "v_rouge", n=12, r2=0.19)
+        lp_bloc("visiere_f", (0, -0.20, 1.59), (0.26, 0.16, 0.024), "v_blanc", rot=(0.15, 0, 0), effile=0.78)
+        lp_boule("badge_f", (0, -0.215, 1.64), 0.032, "v_or", sy=0.4, sub=1)
+    # Bras, mains, jambes, bottes
+    for s in (-1, 1):
+        lp_cone("bras", (s * 0.20, 0, 1.24), (s * 0.34, -0.02, 1.00), 0.075 if doudoune else 0.065, tunique, n=8, r2=0.06)
+        lp_cone("avbras", (s * 0.34, -0.02, 1.00), (s * 0.38, -0.08, 0.82), 0.062 if doudoune else 0.050, tunique if doudoune else "v_peau", n=8, r2=0.048)
+        lp_boule("main", (s * 0.39, -0.09, 0.78), 0.058, "v_peau", sub=1)
+        lp_cone("cuisse", (s * 0.10, 0, 0.84), (s * 0.11, 0, 0.46), 0.088, pantalon, n=8, r2=0.072)
+        lp_cone("jambe", (s * 0.11, 0, 0.46), (s * 0.11, 0.01, 0.12), 0.070, pantalon, n=8, r2=0.060)
+        lp_bloc("pied", (s * 0.11, -0.05, 0.05), (0.13, 0.26, 0.10), bottes, effile=0.84)
+
+
+def faire_gerard():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    perso_base("v_doudoune", "v_jean", "v_noir", "v_barbe", doudoune=True, fkc=False)
+    exporter("pnj_gerard")
+
+
+def faire_employe_fkc():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    perso_base("v_rouge", "v_noir", "v_noir", "v_cheveux", doudoune=False, fkc=True)
+    exporter("pnj_fkc")
+
+
+def faire_ak47():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    # Avant vers -Y (devient +Z dans Godot)
+    lp_bloc("crosse", (0, 0.28, -0.03), (0.065, 0.34, 0.11), "v_bois", rot=(0.12, 0, 0), effile=0.85)
+    lp_bloc("boitier", (0, -0.02, 0.0), (0.075, 0.34, 0.11), "v_acier")
+    lp_bloc("poignee", (0, 0.08, -0.12), (0.055, 0.07, 0.15), "v_bois", rot=(-0.28, 0, 0))
+    lp_bloc("garde_main", (0, -0.32, 0.0), (0.068, 0.28, 0.095), "v_bois")
+    lp_tube("canon", (0, -0.44, 0.02), (0, -0.86, 0.02), 0.020, "v_acier", n=8)
+    lp_tube("tube_gaz", (0, -0.18, 0.065), (0, -0.58, 0.065), 0.016, "v_acier", n=8)
+    lp_bloc("mire", (0, -0.82, 0.06), (0.025, 0.03, 0.065), "v_acier")
+    # Chargeur banane incurvé
+    lp_bloc("charg_1", (0, -0.14, -0.14), (0.055, 0.09, 0.16), "v_acier", rot=(0.18, 0, 0))
+    lp_bloc("charg_2", (0, -0.20, -0.27), (0.052, 0.085, 0.15), "v_acier", rot=(0.45, 0, 0))
+    exporter("arme_ak47")
 
 
 os.makedirs(OUT, exist_ok=True)
 faire_vespa()
 faire_moto()
 faire_fkc()
+faire_gerard()
+faire_employe_fkc()
+faire_ak47()

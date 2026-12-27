@@ -769,6 +769,7 @@ func _bb26000(pos: Vector3, vers: Vector3) -> Array:
 	racine.global_position = pos
 	racine.look_at(vers, Vector3.UP)
 	var modele: Node3D = (load("res://assets/monde/bb26000_corail.glb") as PackedScene).instantiate()
+	modele.rotation.y = PI
 	racine.add_child(modele)
 	var entries: Array = []
 	for mi in modele.find_children("*", "MeshInstance3D", true, false):

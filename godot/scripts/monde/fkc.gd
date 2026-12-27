@@ -72,7 +72,8 @@ func _placer_stand() -> void:
 
 
 func _creer_employe() -> void:
-	_employe = _bonhomme(Color(0.88, 0.12, 0.14), Color(0.96, 0.96, 0.97), Color(0.14, 0.14, 0.16), true)
+	_employe = (load("res://assets/monde/pnj_fkc.glb") as PackedScene).instantiate()
+	Toon.appliquer(_employe, 0.01, false)
 	add_child(_employe)
 	_employe.position = pos_fkc
 	var lbl := Label3D.new()
@@ -86,7 +87,8 @@ func _creer_employe() -> void:
 
 
 func _creer_gerard() -> void:
-	_gerard = _bonhomme(Color(0.08, 0.08, 0.10), Color(0.12, 0.12, 0.15), Color(0.25, 0.24, 0.26), false)
+	_gerard = (load("res://assets/monde/pnj_gerard.glb") as PackedScene).instantiate()
+	Toon.appliquer(_gerard, 0.01, false)
 	add_child(_gerard)
 	var p := pos_fkc + Vector3(14.0, 0, 12.0)
 	p.y = monde.gen.hauteur(p.x, p.z)
@@ -274,16 +276,19 @@ class BossFKC extends Cible:
 		cs.shape = cap
 		cs.position.y = 1.0
 		add_child(cs)
-		_visuel = QueteFKC._bonhomme(Color(0.08, 0.08, 0.10), Color(0.12, 0.12, 0.15), Color(0.25, 0.24, 0.26), false)
-		_visuel.position.y = 0.22
+		_visuel = (load("res://assets/monde/pnj_gerard.glb") as PackedScene).instantiate()
+		Toon.appliquer(_visuel, 0.01, false)
+		_visuel.position.y = 0.20
 		add_child(_visuel)
 		# Son skate sous les pieds
 		_skate = (load("res://assets/arsenal/skate/skate.glb") as PackedScene).instantiate()
+		Toon.appliquer(_skate, 0.008, false)
 		_skate.scale = Vector3.ONE * 1.18
 		add_child(_skate)
-		# Son AK-47 low-poly dans les mains
-		_ak = _faire_ak47()
-		_ak.position = Vector3(0.26, 1.08, 0.32)
+		# Son AK-47 Blender dans les mains
+		_ak = (load("res://assets/monde/arme_ak47.glb") as PackedScene).instantiate()
+		Toon.appliquer(_ak, 0.008, false)
+		_ak.position = Vector3(0.26, 1.02, 0.34)
 		_visuel.add_child(_ak)
 		_lbl = Label3D.new()
 		_lbl.text = "GÉRARD (SKATE + AK-47)"

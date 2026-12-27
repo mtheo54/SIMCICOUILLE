@@ -106,7 +106,10 @@ func _declencher(type: int) -> void:
 			var arr := dep + dir * 130.0
 			dep.y = monde.gen.hauteur(dep.x, dep.z) + 0.5
 			arr.y = monde.gen.hauteur(arr.x, arr.z) + 0.5
-			var tr: Node3D = (load("res://assets/monde/bb26000_corail.glb") as PackedScene).instantiate()
+			var tr := Node3D.new()
+			var tr_m: Node3D = (load("res://assets/monde/bb26000_corail.glb") as PackedScene).instantiate()
+			tr_m.rotation.y = PI
+			tr.add_child(tr_m)
 			add_child(tr)
 			tr.global_position = dep
 			tr.look_at(arr, Vector3.UP)

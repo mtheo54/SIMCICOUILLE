@@ -61,12 +61,12 @@ func _construire(cl: String) -> void:
 		_corps.add_child(mi)
 	match cl:
 		"conducteur":
-			# Mini locomotive BB-26000 flottante !
-			boite.call(Vector3(0.28, 0.24, 0.65), Vector3.ZERO, Color(0.58, 0.61, 0.66))
-			boite.call(Vector3(0.30, 0.07, 0.66), Vector3(0, -0.02, 0), Color(0.98, 0.42, 0.08), 0.8)
-			boite.call(Vector3(0.22, 0.09, 0.05), Vector3(0, 0.06, -0.33), Color(0.15, 0.25, 0.35))
-			boite.call(Vector3(0.06, 0.06, 0.04), Vector3(-0.08, -0.06, -0.34), Color(1.0, 0.95, 0.7), 3.0)
-			boite.call(Vector3(0.06, 0.06, 0.04), Vector3(0.08, -0.06, -0.34), Color(1.0, 0.95, 0.7), 3.0)
+			# Mini locomotive BB-26000 Blender flottante !
+			var tr: Node3D = (load("res://assets/monde/bb26000_corail.glb") as PackedScene).instantiate()
+			tr.scale = Vector3.ONE * 0.048
+			tr.rotation.y = PI
+			Toon.appliquer(tr, 0.008, false)
+			_corps.add_child(tr)
 		"furry":
 			# Petit chat volant doré
 			boule.call(0.20, Vector3.ZERO, Color(1.0, 0.78, 0.32), 0.35)

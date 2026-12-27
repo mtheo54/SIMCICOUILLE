@@ -60,7 +60,6 @@ const GROUPE_DE := {
 	"brouillard": "brouillard", "animaux": "vie", "monstres": "vie", "nuees": "vie", "foule": "vie",
 }
 const ANTICRENELAGE := ["Selon le niveau", "Aucun", "FXAA", "SMAA", "MSAA 2×", "MSAA 4×", "MSAA 8×", "TAA"]
-const FRAMEGEN := ["Désactivée", "×2 Léger (tous GPU)", "×2 Flux optique (tous GPU)"]
 const METHODES := ["auto", "natif", "fsr1", "fsr2", "metalfx", "fsr4"]
 const NOMS_METHODES := ["Automatique", "Aucune", "FSR 1.0", "FSR 2.2", "MetalFX", "FSR 4.1"]
 const TAILLES := [1.0, 0.667, 0.59, 0.5, 0.333]
@@ -82,7 +81,6 @@ const PATATE := {
 ## Toutes les autres options, avec leur valeur de départ
 const DEFAUTS := {
 	"patate": false,
-	"framegen": 0,
 	"anticrenelage": 0, "methode": "auto", "taille_rendu": 1, "nettete": 0.5, "champ_vision": 72.0, "fov_vitesse": true,
 	"fenetre": 1, "resolution": 3, "ecran": 0, "synchro": 1, "ips_max": 0, "luminosite": 1.0, "contraste": 1.0, "saturation": 1.0,
 	"volume": 0.8, "musique": 0.8, "effets": 1.0, "interface": 0.8, "voix": 1.0, "intro_vue": false, "muet_fond": true,

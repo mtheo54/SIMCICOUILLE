@@ -125,7 +125,6 @@ var emotes: Emotes                      # roue d'emotes (touche Y)
 var familier: Familier                  # compagnon flottant
 var synergies: Synergies                # attaques combinées double classe (touche V)
 var evenements: EvenementsMonde         # événements mondiaux aléatoires
-var course_veh: CourseVehicules         # course de véhicules à anneaux dorés
 var pantheon_rush: PantheonRush         # mode Boss Rush / Panthéon (5 boss)
 var premiers_pas: PremiersPas          # la leçon des premières minutes, tant qu'elle dure
 var porte_bleue: Node3D
@@ -308,14 +307,13 @@ func construire(graine: int) -> void:
 	fkc = QueteFKC.new()
 	add_child(fkc)
 	fkc.preparer(self)
-	for x in [emotes, familier, synergies, evenements, course_veh, pantheon_rush]:
+	for x in [emotes, familier, synergies, evenements, pantheon_rush]:
 		if is_instance_valid(x):
 			(x as Node).queue_free()
 	emotes = Emotes.new(); add_child(emotes); emotes.preparer(self); heros.emotes = emotes
 	familier = Familier.new(); add_child(familier); familier.preparer(self)
 	synergies = Synergies.new(); add_child(synergies); synergies.preparer(self)
 	evenements = EvenementsMonde.new(); add_child(evenements); evenements.preparer(self)
-	course_veh = CourseVehicules.new(); add_child(course_veh); course_veh.preparer(self)
 	pantheon_rush = PantheonRush.new(); add_child(pantheon_rush); pantheon_rush.preparer(self)
 	if envers == null:
 		envers = Envers.new()

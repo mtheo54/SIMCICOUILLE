@@ -228,7 +228,6 @@ func _graphismes() -> void:
 		_liste("Taille du rendu", "taille_rendu", Qualite.NOMS_TAILLES, "Plus c'est petit, plus c'est fluide, mais l'image perd en finesse.", 3, true)
 		_curseur("Netteté", "nettete", 0.0, 1.0, 0.05, "%", "Renforce les contours après l'agrandissement.", true)
 	_liste("Anticrénelage", "anticrenelage", Qualite.ANTICRENELAGE, "Lisse les bords en escalier. Avec FSR 2.2 ou MetalFX, il est déjà compris.", 2, true)
-	_liste("Génération d'images (×2)", "framegen", Qualite.FRAMEGEN, "Double les IPS sur TOUS les GPU (GTX 1050, AMD, Intel) en interpolant 1 image sur 2 sur la carte graphique. Cumulable avec FSR 1.0 / 2.2.", 0, true)
 	_titre("DÉTAILS")
 	for g in Qualite.GROUPES:
 		var l := LigneReglage.liste(g[1], Qualite.NOMS, int(Qualite.detail.get(g[0], Qualite.niveau)), func(v):

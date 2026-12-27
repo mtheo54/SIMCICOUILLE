@@ -16,7 +16,6 @@ Game="*res://scripts/game.gd"
 Sfx="*res://scripts/audio/sfx.gd"
 Manette="*res://scripts/manette.gd"
 Reseau="*res://scripts/reseau/reseau.gd"
-FrameGen="*res://scripts/framegen.gd"
 
 [display]
 
