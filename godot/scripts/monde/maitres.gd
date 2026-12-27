@@ -17,6 +17,7 @@ const LISTE := {
 	"hors_la_loi": ["Dernière chasse", "Esquive d'ombre, rafale de balles d'argent autour de la cible, puis coup de grâce à bout portant.", 2.15, 24.0],
 	"furry": ["Fureur sauvage", "Transformation en énorme bête à quatre pattes pendant 10 s : ×1,5 taille, ×1,5 vitesse, ×1,5 dégâts et parades renvoyées ×1,5.", 1.25, 18.0],
 	"conducteur": ["BB-26000 Corail", "Invoque une locomotive BB-26000 Sybic et ses voitures Corail lancées à pleine vitesse dans la face des ennemis.", 2.35, 38.0],
+	"floriste": ["Frühlingskühlschrank", "Invoque un frigo géant qui s'ouvre dans un déluge explosif de fleurs ! « Frisch aus dem Kühlschrank ! »", 2.1, 24.0],
 }
 const NUL := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 const GENOU := [Vector3(-1.45, 0, 0.1), Vector3(1.6, 0, 0), Vector3(0.25, 0, -0.1), Vector3(1.5, 0, 0)]
@@ -103,6 +104,12 @@ const POSES := {
 		[0.72, Vector3(-1.52, -0.05, 0.05), Vector3(0.0, 0, 0), Vector3(0.75, 0.0, -0.65), Vector3(-0.2, 0, 0), Vector3(0.35, 0.55, 0), 1.75, 0.65, 0.0, 0.0, FENTE, 0.0],
 		[0.86, Vector3(-1.85, 0.1, 0.15), Vector3(-0.35, 0, 0), Vector3(0.45, 0.0, -0.45), Vector3(-0.5, 0, 0), Vector3(-0.1, 0.25, 0), 1.2, 0.4, 0.0, 0.0, FENTE, 0.0],
 		[1.0, Vector3(-0.4, 0, 0.1), Vector3(-0.6, 0, 0), Vector3(-0.2, 0, -0.2), Vector3(-0.5, 0, 0), Vector3(0.05, 0, 0), 0.3, 0.1, 0.0, 0.0, NUL, 0.0]],
+	"m_floriste": [
+		[0.0, Vector3(-0.5, 0.3, 0.3), Vector3(-1.1, 0, 0), Vector3(-0.5, -0.3, -0.3), Vector3(-1.1, 0, 0), Vector3(0.45, 0, 0), 0.5, 0.8, 0.0, 0.0, GENOU, 0.0],
+		[0.25, Vector3(-2.6, 0.2, -0.3), Vector3(-0.3, 0, 0), Vector3(-2.6, -0.2, 0.3), Vector3(-0.3, 0, 0), Vector3(-0.35, 0, 0), -0.4, 0.0, 0.12, 0.0, PEND, 0.0],
+		[0.52, Vector3(-1.4, 0.0, 0.4), Vector3(-0.2, 0, 0), Vector3(-1.4, 0.0, -0.4), Vector3(-0.2, 0, 0), Vector3(0.55, 0, 0), 1.4, 0.6, 0.0, 0.0, FENTE, 0.0],
+		[0.82, Vector3(-2.4, 0.0, 0.7), Vector3(-0.1, 0, 0), Vector3(-2.4, 0.0, -0.7), Vector3(-0.1, 0, 0), Vector3(-0.2, 0, 0), 0.6, 0.2, 0.0, 0.0, NUL, 0.0],
+		[1.0, Vector3(-0.4, 0, 0.2), Vector3(-0.5, 0, 0), Vector3(-0.4, 0, -0.2), Vector3(-0.5, 0, 0), Vector3(0.05, 0, 0), 0.2, 0.1, 0.0, 0.0, NUL, 0.0]],
 	"m_fusion": [
 		[0.0, Vector3(-0.6, 0.4, 0.25), Vector3(-1.4, 0, 0), Vector3(-0.6, -0.4, -0.25), Vector3(-1.4, 0, 0), Vector3(0.55, 0, 0), 0.4, 0.9, 0.0, 0.0, GENOU, 0.0],
 		[0.24, Vector3(-2.6, 0.2, -0.45), Vector3(-0.5, 0, 0), Vector3(-2.6, -0.2, 0.45), Vector3(-0.5, 0, 0), Vector3(-0.45, 0, 0), -0.5, 0.0, 0.15, 0.0, PEND, 0.0],
@@ -145,7 +152,7 @@ static func de(id: String) -> String:
 
 ## Les classes dans l'ordre où on les propose : les principales, FURRY, Conducteur, puis les autres
 static func ordre() -> Array:
-	return PRINCIPALES + ["furry", "conducteur"] + Specialites.LISTE.keys().filter(func(x: String) -> bool: return not x in PRINCIPALES and x != "furry" and x != "conducteur")
+	return PRINCIPALES + ["furry", "conducteur", "floriste"] + Specialites.LISTE.keys().filter(func(x: String) -> bool: return not x in PRINCIPALES and x != "furry" and x != "conducteur" and x != "floriste")
 
 
 func preparer(c: Combat) -> void:
@@ -795,3 +802,53 @@ func _bb26000(pos: Vector3, vers: Vector3) -> Array:
 			m_inst.set_surface_override_material(s, mat)
 			entries.append([mat, mat.albedo_color, mat.emission, mat.emission_energy_multiplier if mat.emission_enabled else 0.0])
 	return [racine, entries]
+
+
+func _floriste() -> Array:
+	# Frühlingskühlschrank : un frigo géant tombe du ciel et explose en un déluge de fleurs colorées !
+	var cible := _sol(_point())
+	var rose := Color(1.0, 0.48, 0.72)
+	var or_c := Color(1.0, 0.85, 0.25)
+	var menthe := Color(0.55, 0.94, 0.72)
+	var frigo_ref: Array = [null]
+	return [
+		[0.05, func() -> void:
+			combat.arene.message("« Frisch aus dem Kühlschrank ! »", Color(1.0, 0.68, 0.84))
+			magie.cercle_runes(cible, 6.5, rose, 1.9)
+			Bruits.jouer(heros, "incante", _p0, 1.15, 3.0)
+			var fr: Node3D = (load("res://assets/monde/vehicule_frigo.glb") as PackedScene).instantiate()
+			sorts.add_child(fr)
+			fr.top_level = true
+			fr.global_position = cible + Vector3.UP * 14.0
+			fr.scale = Vector3.ONE * 2.7
+			Toon.appliquer(fr, 0.014, false)
+			_trains.append(fr)
+			frigo_ref[0] = fr
+			var tw := fr.create_tween()
+			tw.tween_property(fr, "global_position", cible + Vector3.UP * 0.2, 0.58).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)],
+		[0.65, func() -> void:
+			_choc(cible, 10.0, rose, 1.2)
+			_zone(cible, 10.5, 95.0, 5.5)
+			combat.soigner(combat.pv_max * 0.12)
+			Vfx.gerbe(sorts, cible + Vector3.UP * 2.0, "magie", 36, 1.4, rose)
+			Vfx.gerbe(sorts, cible + Vector3.UP * 2.0, "magie", 28, 1.3, or_c)],
+		[1.15, func() -> void:
+			# Le frigo s'ouvre et libère une tempête de fleurs tout autour !
+			var cols := [rose, or_c, menthe, Color(1.0, 0.96, 1.0), Color(1.0, 0.58, 0.28)]
+			for k in 14:
+				var a := TAU * float(k) / 14.0
+				var fp := cible + Vector3(cos(a), 0.0, sin(a)) * (3.2 + float(k % 3) * 2.2)
+				Vfx.onde(sorts, fp + Vector3.UP * 0.2, cols[k % cols.size()], 3.2, 0.4)
+				Vfx.gerbe(sorts, fp + Vector3.UP * 1.2, "magie", 14, 1.0, cols[k % cols.size()])
+			_choc(cible, 13.5, or_c, 1.45)
+			_zone(cible, 13.5, 165.0, 8.0)
+			combat.arene.message("« Wunderschön ! »", or_c)],
+		[1.85, func() -> void:
+			var fr: Node3D = frigo_ref[0] as Node3D
+			if is_instance_valid(fr):
+				var tw := fr.create_tween()
+				tw.tween_property(fr, "scale", Vector3.ONE * 0.05, 0.24)
+				tw.tween_callback(func() -> void:
+					if is_instance_valid(fr):
+						fr.queue_free())],
+	]

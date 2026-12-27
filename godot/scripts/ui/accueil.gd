@@ -12,6 +12,7 @@ const HEROS := [
 	{"classe": "hors_la_loi", "nom": "HORS-LA-LOI", "role": "Revolvers jumeaux, moto chopper et chasse d'ombre", "saut": "Vrille", "texte": "25 % de critiques (×2) et coup de maître Dernière chasse."},
 	{"classe": "furry", "nom": "FURRY", "role": "Six griffes, bond félin et Fureur sauvage", "saut": "Bond félin", "texte": "Bondis dans la direction voulue en plein vol. Coup de maître : Fureur sauvage (10 s à quatre pattes)."},
 	{"classe": "conducteur", "nom": "CONDUCTEUR", "role": "Flash de phare aveuglant et BB-26000 Corail", "saut": "Vrille", "texte": "Talent T : Phare plein feu (lumière). Coup de maître W : balance un train BB-26000 Corail dans la face des boss !"},
+	{"classe": "floriste", "nom": "BLUMENMANN", "role": "Très lent, hyper tanky, frappe ×2 au frigo fleuri", "saut": "Vrille", "texte": "« Blumen für alle ! » Conduit son frigo, lance des déluges de fleurs (T) et un frigo géant fleuri (W)."},
 ]
 const TITRE := """shader_type canvas_item;
 void fragment() {
@@ -233,7 +234,7 @@ func _decor() -> void:
 		h.actif = false
 		h.changer_classe(Partie.tenue(HEROS[i].classe))
 		h.position = _place(i) + Vector3.UP * 0.1
-		h._cap = [0.3, 0.18, 0.06, -0.04, -0.14, -0.24, -0.36][i]
+		h._cap = [0.34, 0.24, 0.14, 0.04, -0.04, -0.14, -0.24, -0.34][i]
 		h._t = i * 1.7
 		_heros.append(h)
 	_cam = Camera3D.new()
@@ -245,7 +246,7 @@ func _decor() -> void:
 
 
 func _place(i: int) -> Vector3:
-	return Vector3(-2.85 + 0.95 * i, 0.0, [0.9, 0.35, 0.0, -0.1, 0.0, 0.35, 0.9][i])
+	return Vector3(-3.15 + 0.90 * i, 0.0, [0.95, 0.45, 0.1, -0.08, -0.08, 0.1, 0.45, 0.95][i])
 
 
 func _regler() -> void:

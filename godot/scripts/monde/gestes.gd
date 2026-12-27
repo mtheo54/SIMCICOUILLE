@@ -21,6 +21,7 @@ const LISTE := {
 	"samourai": ["Lame au fourreau", "Attends deux secondes sans frapper : le coup suivant fait plus du double."],
 	"furry": ["Neuvième griffe", "Chaque neuvième touche fait le quadruple."],
 	"conducteur": ["Coup de sifflet", "Toutes les cinq touches, un éclair de phare inflige +80 % de dégâts de lumière."],
+	"floriste": ["Edelweiss", "Toutes les trois touches, un bouquet de fleurs éclate : +60 % et « Wunderschön ! »"],
 }
 
 var t: Talents
@@ -148,6 +149,12 @@ func _mult(id: String, c: Cible, d: float) -> float:
 				var p := c.point_proche(h.global_position + Vector3.UP)
 				Vfx.flash(t.sorts, p, Color(1.0, 0.94, 0.72), 6.0, 10.0, 0.22)
 				return 1.0 + 0.8 * plus
+		"floriste":
+			if _compte(id, 3):
+				var p := c.point_proche(h.global_position + Vector3.UP)
+				Vfx.gerbe(t.sorts, p, "magie", 18, 0.9, Color(1.0, 0.48, 0.72))
+				Vfx.gerbe(t.sorts, p, "etincelles", 12, 0.7, Color(1.0, 0.86, 0.3))
+				return 1.0 + 0.6 * plus
 	return 0.0
 
 

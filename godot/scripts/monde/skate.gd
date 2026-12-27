@@ -78,7 +78,7 @@ var _turbo_t := 0.0
 
 
 func _est_moto() -> bool:
-	return _veh_classe in ["ingenieur", "hors_la_loi"]
+	return _veh_classe in ["ingenieur", "hors_la_loi", "floriste"]
 
 
 func _est_train() -> bool:
@@ -86,7 +86,7 @@ func _est_train() -> bool:
 
 
 func _est_face() -> bool:
-	return _veh_classe in ["ingenieur", "hors_la_loi", "conducteur", "policier", "medecin", "pilote"]
+	return _veh_classe in ["ingenieur", "hors_la_loi", "conducteur", "floriste", "policier", "medecin", "pilote"]
 
 
 func _flammes_roues_train() -> void:
@@ -167,6 +167,12 @@ func _equiper_vehicule(cl: String) -> void:
 			var br: Node3D = (load("res://assets/monde/vehicule_brancard.glb") as PackedScene).instantiate()
 			Toon.appliquer(br, 0.008, false)
 			n.add_child(br)
+		"floriste":
+			var fr: Node3D = (load("res://assets/monde/vehicule_frigo.glb") as PackedScene).instantiate()
+			fr.scale = Vector3.ONE * 1.05
+			fr.position = Vector3(0, 0.0, 0.20)
+			Toon.appliquer(fr, 0.008, false)
+			n.add_child(fr)
 		_:
 			_planche.visible = true
 			if Specialites.LISTE.has(cl):
@@ -335,6 +341,12 @@ func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_
 			# Hors-la-loi sur sa moto : tire une onde d'argent devant lui en wheelie !
 			if _veh_classe == "hors_la_loi" and h.combat and h.combat.sorts:
 				h.combat.sorts.souffle(h.global_position + _av() * 4.5, 4.0, 9.0, 28.0, false, 0.4, true)
+			elif _veh_classe == "floriste":
+				_ajouter("Blumen-Turbo !", 150)
+				Vfx.gerbe(h.get_parent(), h.global_position + _av() * 0.5 + h.grav.y * 0.4, "magie", 20, 0.9, Color(1.0, 0.5, 0.74))
+				Vfx.gerbe(h.get_parent(), h.global_position + _av() * 0.5 + h.grav.y * 0.4, "etincelles", 14, 0.8, Color(1.0, 0.86, 0.28))
+				if h.combat and h.combat.sorts:
+					h.combat.sorts.souffle(h.global_position + _av() * 3.5, 4.5, 11.0, 32.0, false, 0.4, true)
 		elif _est_train():
 			_turbo_t = 0.7
 			_ajouter("Turbo Corail", 150)

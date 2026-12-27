@@ -25,6 +25,7 @@ const LISTE := {
 	"samourai": ["Mille entailles", "Le sabre rentre au fourreau, le temps se suspend : tout ce que tu vois à douze mètres est tranché d'un coup.", 18.0],
 	"furry": ["Neuf vies", "Griffe les ennemis à 8 m et récupère 3 % de ta vie par cible, jusqu’à 9 %.", 16.0],
 	"conducteur": ["Phare plein feu", "Un énorme flash aveuglant de lumière frappe et étourdit tout ce qui est devant toi.", 14.0],
+	"floriste": ["Blumenregen", "Fait pleuvoir un déluge de fleurs colorées autour de toi : gros dégâts et ralentissement. « Blumen für alle ! »", 14.0],
 }
 const SOL_Y := 0.12
 
@@ -152,6 +153,8 @@ func amplifie(c: Cible, d: float) -> float:
 		d *= 1.4
 	if combat.a("conducteur") and Sorts.element_courant == "lumiere":
 		d *= 1.25
+	if combat.a("floriste"):
+		d *= 2.0
 	return d
 
 
@@ -159,6 +162,8 @@ func amplifie(c: Cible, d: float) -> float:
 func encaisse(d: float) -> float:
 	if _dome > 0.0 and heros.global_position.distance_to(_dome_c) < 5.8:
 		d *= 0.55
+	if combat.a("floriste"):
+		d *= 0.65
 	return d * (0.7 if force > 0.0 else 1.0) * Serie.mult_recus() * Reliques.mult_recus(combat)
 
 
@@ -608,6 +613,36 @@ func _conducteur(p: float) -> bool:
 		c.geler(2.2)
 		Vfx.gerbe(sorts, pt, "etincelles", 16, 1.1, col)
 	Sorts.element_courant = avant_el
+	return true
+
+
+func _floriste(p: float) -> bool:
+	var o := heros.global_position + heros.grav.y * 1.1
+	var v := combat.visee()
+	heros.regarder(v.point)
+	var d: Vector3 = ((v.point as Vector3) - o).slide(Vector3.UP).normalized()
+	if d == Vector3.ZERO:
+		d = heros.avant_monde()
+	heros.art("seisme", 0.52, "masse")
+	combat._coup_t = maxf(combat._coup_t, 0.35)
+	var palette := [Color(1.0, 0.45, 0.72), Color(1.0, 0.85, 0.25), Color(0.98, 0.96, 1.0), Color(1.0, 0.58, 0.28), Color(0.55, 0.92, 0.68)]
+	combat.arene.message("« Blumen für alle ! »", Color(1.0, 0.65, 0.82))
+	Bruits.jouer(heros, "incante", o, 1.25, 2.0)
+	Vfx.onde(sorts, heros.global_position + Vector3.UP * 0.2, Color(1.0, 0.52, 0.75), 11.0, 0.45)
+	# Pluie de fleurs colorées tout autour et devant le Blumenmann
+	for k in 12:
+		var a := TAU * float(k) / 12.0
+		var dist := 2.4 + float(k % 3) * 2.2
+		var cible_p := magie.sol_pres(heros.global_position + Vector3(cos(a), 0.0, sin(a)) * dist + d * 2.0, heros.global_position.y)
+		var col: Color = palette[k % palette.size()]
+		Vfx.gerbe(sorts, cible_p + Vector3.UP * 1.4, "magie", 12, 0.8, col)
+		Vfx.onde(sorts, cible_p + Vector3.UP * 0.12, col, 2.2, 0.35)
+	for cible in _ennemis(heros.global_position + d * 2.5, 11.0):
+		var c := cible as Cible
+		var pt := c.point_proche(o) if c is Boss else c.milieu()
+		sorts.toucher(c, 74.0 * p, (pt - o).slide(Vector3.UP).normalized() * 6.5 + Vector3.UP * 3.0, pt)
+		c.geler(1.6)
+		Vfx.gerbe(sorts, pt, "magie", 16, 0.9, Color(1.0, 0.52, 0.75))
 	return true
 
 
@@ -1183,3 +1218,8 @@ static func icone(ci: CanvasItem, id: String, c: Vector2, r: float, col: Color) 
 			for i in 8:
 				var a := i * TAU / 8.0
 				ci.draw_line(c + Vector2(cos(a), sin(a)) * r * 0.45, c + Vector2(cos(a), sin(a)) * r * 0.9, col, e)
+		"floriste":
+			for i in 5:
+				var a := -PI * 0.5 + i * TAU / 5.0
+				ci.draw_circle(c + Vector2(cos(a), sin(a)) * r * 0.48, r * 0.3, col)
+			ci.draw_circle(c, r * 0.25, Color(1.0, 0.85, 0.25))

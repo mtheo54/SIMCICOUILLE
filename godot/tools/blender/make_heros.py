@@ -453,8 +453,65 @@ def conducteur():
         lp_boule("moustache_c", (0, -0.205, 1.425), 0.042, "h_cheveux", sx=1.5, sy=0.45, sz=0.4, sub=1)
 
 
+def floriste():
+    # Grand gabarit rond et cute, cagoule fleurie, tablier de fleuriste — 100% DA Onirique
+    corps("h_vert", "h_foret", "h_cuir", "h_cheveux")
+    # Retirer les mèches/cheveux/écharpe rouge de base pour qu'aucun bout ne dépasse de la cagoule
+    for o in list(PARTS):
+        if any(o.name.startswith(p) for p in ("cheveux", "meche", "oreille", "sourcil", "nez", "bouche", "oeil", "pupille", "reflet", "joue", "echarpe", "frange")):
+            PARTS.remove(o)
+            ATTACHES.pop(o.name, None)
+            bpy.data.objects.remove(o, do_unlink=True)
+    with Os("hanches"):
+        lp_boule("ventre_bas", (0, -0.03, 0.88), 0.25, "h_vert", sx=1.22, sy=1.15, sz=0.82, sub=2)
+        lp_cone("ceinture_f", (0, -0.03, 0.90), (0, -0.03, 0.96), 0.315, "h_cuir", n=10, r2=0.315)
+        lp_bloc("boucle_f", (0, -0.345, 0.93), (0.09, 0.03, 0.065), "h_or")
+    with Os("torse"):
+        lp_boule("gros_ventre", (0, -0.04, 1.07), 0.295, "h_vert", sx=1.22, sy=1.12, sz=0.92, sub=2)
+        lp_boule("epaules_f", (0, 0, 1.24), 0.255, "h_vert", sx=1.24, sy=0.92, sz=0.52, sub=1)
+        # tablier de fleuriste crème bien posé sur le devant + bretelles cuir + fleur poitrine
+        lp_boule("tablier", (0, -0.26, 1.04), 0.16, "lp_creme", sx=1.1, sy=0.82, sz=1.18, sub=2)
+        for s in (-1, 1):
+            lp_tube("bretelle", (s * 0.11, -0.31, 1.15), (s * 0.11, -0.17, 1.32), 0.024, "h_cuir", n=5)
+        lp_boule("fleur_coeur", (0.09, -0.39, 1.11), 0.030, "h_or", sub=1)
+        for k in range(5):
+            a = k * math.tau / 5.0
+            lp_boule("petale_c", (0.09 + math.cos(a) * 0.042, -0.392, 1.11 + math.sin(a) * 0.042), 0.022, "h_rose", sub=1)
+    with Os("echarpe"):
+        # petite écharpe pastel rose/crème dans le dos (style Onirique)
+        lp_bloc("echarpe_f", (0.02, 0.24, 1.21), (0.13, 0.28, 0.035), "h_rose", rot=(0.45, 0, 0.05))
+        lp_bloc("frange_f", (0.03, 0.38, 1.14), (0.13, 0.05, 0.02), "h_or", rot=(0.45, 0, 0.05))
+    with Os("tete"):
+        # Cagoule tricotée (balaclava) couvrant toute la tête avec ouverture douce sur les yeux
+        lp_boule("cagoule", (0, 0.0, 1.49), 0.228, "h_marine_f", sx=1.06, sy=1.02, sz=1.06, sub=2)
+        lp_cone("cagoule_cou", (0, 0, 1.27), (0, 0, 1.41), 0.205, "h_marine_f", n=10, r2=0.205)
+        # Ouverture ovale de la cagoule bien visible + grands yeux mignons style Onirique
+        lp_boule("ouverture", (0, -0.205, 1.50), 0.112, "h_peau", sx=1.35, sy=0.35, sz=0.58, sub=2)
+        for s in (-1, 1):
+            lp_boule("oeil_f", (s * 0.068, -0.236, 1.508), 0.045, "lp_blanc", sy=0.45, sub=1)
+            lp_boule("pupille_f", (s * 0.066, -0.254, 1.508), 0.028, "lp_noir", sy=0.4, sub=1)
+            lp_boule("reflet_f", (s * 0.056, -0.266, 1.520), 0.011, "lp_blanc", sub=1)
+            lp_boule("joue_f", (s * 0.105, -0.228, 1.468), 0.026, "h_rose", sy=0.35, sub=1)
+        # Fleurs colorées cousues sur sa cagoule (couronne + côtés)
+        fleurs_pos = [
+            (0.0, -0.13, 1.70, "h_rose"), (-0.17, -0.05, 1.63, "lp_jaune"), (0.17, -0.05, 1.63, "lp_blanc"),
+            (-0.14, 0.14, 1.61, "h_rose"), (0.14, 0.14, 1.61, "h_orange"), (0.0, 0.19, 1.67, "lp_jaune"),
+        ]
+        for fx, fy, fz, fcol in fleurs_pos:
+            lp_boule("fl_c", (fx, fy, fz), 0.032, "h_or", sub=1)
+            for k in range(5):
+                a = k * math.tau / 5.0
+                lp_boule("fl_p", (fx + math.cos(a) * 0.046, fy + math.sin(a) * 0.024, fz + math.sin(a) * 0.042), 0.024, fcol, sub=1)
+    for s, c in ((1, "g"), (-1, "d")):
+        with Os("bras_" + c):
+            lp_boule("bras_gros", (s * 0.30, 0, 1.13), 0.115, "h_vert", sx=0.95, sy=0.95, sz=1.35, sub=1)
+        with Os("cuisse_" + c):
+            lp_boule("cuisse_gros", (s * 0.13, 0, 0.65), 0.128, "h_foret", sx=1.05, sy=1.05, sz=1.55, sub=1)
+    gants("h_cuir")
+
+
 VARIANTES = {"heros_" + f.__name__: f for f in (aventurier, magicien, athlete, scientifique, combattant, policier, medecin, ingenieur, batisseur, pilote,
-             survivaliste, artiste, hors_la_loi, entrepreneur, samourai, furry, conducteur)}
+             survivaliste, artiste, hors_la_loi, entrepreneur, samourai, furry, conducteur, floriste)}
 SEUL = os.environ.get("SEUL", "")
 if SEUL:
     VARIANTES = {k: f for k, f in VARIANTES.items() if k[6:] in SEUL.split(",")}

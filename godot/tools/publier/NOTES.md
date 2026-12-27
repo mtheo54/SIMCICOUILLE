@@ -1,5 +1,6 @@
 ## Nouveau dans cette version
 
+- **Nouvelle classe jouable : Blumenmann** (modèle 3D Blender dans la DA d'Onirique, cagoule fleurie et tablier) : très lent (−32 % vitesse) mais hyper tanky (PV énormes + −35 % dégâts subis), frappe ×2 avec son **frigo fleuri**, conduit un **frigo sur roulettes** (*Blumen-Turbo !*), lance un déluge de fleurs (`T` : *Blumenregen*, *« Blumen für alle ! »*) et un frigo géant fleuri (`W` : *Frühlingskühlschrank*, *« Frisch aus dem Kühlschrank ! »*).
 - **Roue d'Emotes (`Y`)** : *T-Pose*, *Danse*, *Dab*, *Klaxon Train BB-26000*, *Seau FKC* (soigne +15 % PV) et *Salut*.
 - **Attaques combinées de Double Classe (`Alt` ou boutons latéraux de la souris)** : animation cinématique de préparation (double cercle de runes, ralenti) puis *Train Arcanique* (Conducteur + Magicien), *Six Griffes Temporelles* (FURRY + Samouraï), *Orage d'Argent* (Hors-la-loi + Scientifique) ou *Fusion dynamique* pour tous les autres duos.
 - **Compagnon / Familier flottant** adapté à ta classe (Mini BB-26000, Chat doré, Mini-Dragon, Drone) qui collecte automatiquement les gemmes d'XP autour de toi.

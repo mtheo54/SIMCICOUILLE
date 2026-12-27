@@ -34,7 +34,7 @@ const ROULADE := 0.5                       # la roulade finit après l'élan, sa
 const DASH_CHARGES := 3
 const DASH_RECHARGE := 0.9
 const CARBURANT := 1.3                    # secondes de réacteur (scientifique)
-const CLASSES := ["aventurier", "athlete", "magicien", "scientifique", "combattant", "policier", "medecin", "ingenieur", "batisseur", "pilote", "survivaliste", "artiste", "hors_la_loi", "entrepreneur", "samourai", "furry", "conducteur"]
+const CLASSES := ["aventurier", "athlete", "magicien", "scientifique", "combattant", "policier", "medecin", "ingenieur", "batisseur", "pilote", "survivaliste", "artiste", "hors_la_loi", "entrepreneur", "samourai", "furry", "conducteur", "floriste"]
 
 var classe := "aventurier"
 var gen: GenMonde
@@ -561,7 +561,7 @@ func _vivre(dt: float) -> void:
 		loup_garou_t -= dt
 		if loup_garou_t <= 0.0:
 			_fin_loup_garou()
-	var marche := MARCHE * mult_vitesse * (combat.facteur_vitesse() if combat else 1.0) * (1.5 if loup_garou_t > 0.0 else 1.0)
+	var marche := MARCHE * mult_vitesse * (combat.facteur_vitesse() if combat else 1.0) * (1.5 if loup_garou_t > 0.0 else 1.0) * (0.68 if classe == "floriste" else 1.0)
 	_regard_t = maxf(_regard_t - dt, 0.0)
 	if vol:
 		_voler(dt, souhait)

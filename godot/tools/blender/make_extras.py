@@ -396,6 +396,33 @@ def faire_familier_drone():
     exporter("familier_drone")
 
 
+def faire_frigo_vehicule():
+    """Vrai réfrigérateur rétro pastel monté sur 4 roulettes avec porte entrouverte pleine de fleurs (avant vers -Y -> +Z Godot)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    # 4 roulettes sous le frigo couché
+    for sx in (-0.34, 0.34):
+        for dy in (-0.52, 0.52):
+            lp_tube("fr_roue", (sx - 0.05, dy, 0.12), (sx + 0.05, dy, 0.12), 0.12, "v_noir", n=12)
+            lp_tube("fr_jante", (sx - 0.06, dy, 0.12), (sx + 0.06, dy, 0.12), 0.065, "v_chrome", n=8)
+    # Caisse principale du frigo rétro blanc/menthe couché
+    lp_bloc("fr_corps", (0, 0.0, 0.44), (0.82, 1.45, 0.54), "v_creme")
+    lp_bloc("fr_bord", (0, 0.0, 0.72), (0.84, 1.47, 0.06), "v_menthe")
+    # Poignée chromée sur le devant + guidon
+    lp_tube("fr_poignee", (-0.26, -0.74, 0.52), (0.26, -0.74, 0.52), 0.03, "v_chrome", n=8)
+    lp_tube("fr_col", (0, -0.58, 0.72), (0, -0.55, 1.12), 0.038, "v_chrome", n=8)
+    lp_tube("fr_guidon", (-0.36, -0.55, 1.12), (0.36, -0.55, 1.12), 0.026, "v_noir", n=8)
+    # Fleurs colorées qui débordent à l'avant et à l'arrière du frigo !
+    for fx, fy, fz, col in [
+        (-0.22, -0.76, 0.62, "v_rose"), (0.20, -0.76, 0.64, "v_or"), (0.0, -0.78, 0.58, "v_blanc"),
+        (-0.24, 0.74, 0.60, "v_or"), (0.24, 0.74, 0.60, "v_rose"), (0.0, 0.76, 0.64, "v_menthe"),
+    ]:
+        lp_boule("fr_fl", (fx, fy, fz), 0.11, col, sub=1)
+        lp_boule("fr_fl_c", (fx, fy + (-0.06 if fy < 0 else 0.06), fz), 0.05, "v_or", sub=1)
+    exporter("vehicule_frigo")
+
+
 os.makedirs(OUT, exist_ok=True)
 faire_vespa()
 faire_moto()
@@ -411,3 +438,4 @@ faire_brancard()
 faire_familier_chat()
 faire_familier_dragon()
 faire_familier_drone()
+faire_frigo_vehicule()
