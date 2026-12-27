@@ -1,7 +1,7 @@
 ## Nouveau dans cette version
 
 - **Roue d'Emotes (`Y`)** : *T-Pose*, *Danse*, *Dab*, *Klaxon Train BB-26000*, *Seau FKC* (soigne +15 % PV) et *Salut*.
-- **Attaques combinées de Double Classe (`V`)** : *Train Arcanique* (Conducteur + Magicien), *Six Griffes Temporelles* (FURRY + Samouraï), *Pluie de Balles Électriques* (Hors-la-loi + Scientifique) et *Fusion dynamique* pour tous les autres duos.
+- **Attaques combinées de Double Classe (`Alt` ou boutons latéraux de la souris)** : animation cinématique de préparation (double cercle de runes, ralenti) puis *Train Arcanique* (Conducteur + Magicien), *Six Griffes Temporelles* (FURRY + Samouraï), *Orage d'Argent* (Hors-la-loi + Scientifique) ou *Fusion dynamique* pour tous les autres duos.
 - **Compagnon / Familier flottant** adapté à ta classe (Mini BB-26000, Chat doré, Mini-Dragon, Drone) qui collecte automatiquement les gemmes d'XP autour de toi.
 - **Autel du Panthéon Boss Rush (5 boss d'affilée, +3000 XP)** sur la place du marché, et **Événements mondiaux aléatoires** (pluie de météores dorés, train fou BB-26000 dans la plaine, escouade dorée).
 - **Optimisation AMD / Vulkan, chargement plus rapide & Mode Patate (PC faible)** : baisse du coût des ombres/SSAO/brouillard, arrêt du double MSAA 4× + TAA sur AMD, chargement asynchrone de l'herbe au démarrage, et nouveau bouton **Mode Patate** dans PARAMÈTRES → Graphismes (0 herbe, 0 ombre, 0 contour, résolution 50 %).
