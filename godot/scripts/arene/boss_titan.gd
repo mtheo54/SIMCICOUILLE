@@ -9,9 +9,14 @@ extends Boss
 ## sens puis dans l'autre ; couronnement : toute l'arène, sauf un quartier.
 ## orage : la foudre frappe d'abord à ses pieds, puis tout autour. On passe de l'un à l'autre.
 
-const PIERRE := Color(0.66, 0.64, 0.72)
+const PIERRE := Color(0.28, 0.27, 0.34)
 var _coeur: StandardMaterial3D
-var _eclats: Array = []                  # petites pierres en orbite
+var _mat_elec: StandardMaterial3D
+var _eclats: Array = []                  # nuée de pierres en orbite (double ceinture)
+var _eclats_info: Array = []             # [rayon, hauteur, vitesse, inclinaison]
+var _arcs_mi: Array[MeshInstance3D] = [] # vrais éclairs 3D crépitant entre les joints !
+var _arcs_paires: Array = []             # [noeud_a, offset_a, noeud_b, offset_b]
+var _arc_t := 0.0
 var _lueurs: Array = []                  # ce qui brille en même temps que le cœur
 var _menhirs: Array = []                 # Orogène : une roue de pierres levées, derrière elle
 var _petit: Node3D                       # et celui qui la conduit
@@ -22,23 +27,36 @@ func _modeler() -> void:
 	add_child(pantin)
 	pantin.scale = Vector3.ONE * _g
 	var roche := StandardMaterial3D.new()
-	roche.albedo_color = [PIERRE, PIERRE, Color(0.55, 0.52, 0.66), Color(0.36, 0.31, 0.33), Color(0.2, 0.19, 0.25)][forme - 1]
-	roche.roughness = 0.95
-	roche.emission_enabled = true            # souvent à contre-jour : ses pierres gardent un peu de clarté à elles
-	roche.emission = [Color(0.16, 0.14, 0.15), Color(0.14, 0.15, 0.17), Color(0.14, 0.12, 0.18), Color(0.13, 0.08, 0.07), Color(0.09, 0.08, 0.12)][forme - 1]
+	roche.albedo_color = [PIERRE, Color(0.32, 0.31, 0.39), Color(0.24, 0.22, 0.32), Color(0.18, 0.14, 0.16), Color(0.13, 0.12, 0.17)][forme - 1]
+	roche.roughness = 0.88
+	roche.emission_enabled = true
+	roche.emission = [Color(0.06, 0.06, 0.09), Color(0.07, 0.07, 0.10), Color(0.06, 0.05, 0.09), Color(0.08, 0.03, 0.02), Color(0.05, 0.04, 0.07)][forme - 1]
+	var obs := StandardMaterial3D.new()
+	obs.albedo_color = Color(0.10, 0.10, 0.14)
+	obs.roughness = 0.42
+	obs.metallic = 0.45
 	var mousse := StandardMaterial3D.new()
-	mousse.albedo_color = [Color(0.3, 0.42, 0.24), Color(0.86, 0.93, 1.0), Color(0.36, 0.3, 0.5), Color(0.2, 0.17, 0.17), Color(0.95, 0.72, 0.28)][forme - 1]      # mousse, neige, bruyère, cendre, or
-	mousse.roughness = 1.0
+	mousse.albedo_color = [Color(0.30, 0.46, 0.22), Color(0.76, 0.86, 0.96), Color(0.42, 0.28, 0.62), Color(0.86, 0.32, 0.08), Color(0.94, 0.70, 0.22)][forme - 1]
+	mousse.roughness = 0.72
 	_coeur = StandardMaterial3D.new()
-	_coeur.albedo_color = fiche.couleur
+	var c_base: Color = fiche.couleur
+	_coeur.albedo_color = c_base.darkened(0.08)
 	_coeur.emission_enabled = true
-	_coeur.emission = fiche.couleur
-	_coeur.emission_energy_multiplier = 3.0
+	_coeur.emission = c_base
+	_coeur.emission_energy_multiplier = 1.9
+	var c_elec: Color = c_base.lerp(Color(0.28, 0.86, 1.0), 0.55)
+	_mat_elec = StandardMaterial3D.new()
+	_mat_elec.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_elec.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_elec.albedo_color = Color(0.20, 0.90, 1.0)
+	_mat_elec.emission_enabled = true
+	_mat_elec.emission = c_elec
+	_mat_elec.emission_energy_multiplier = 2.6
 	# nom, place de l'articulation, [décalage, largeur, épaisseur, hauteur] de chaque pierre
-	for x in [["corps", Vector3(0, 2.82, 0), [[Vector3(0, 0.55, 0), 1.25, 0.95, 0.75], [Vector3(0, -0.45, 0), 0.8, 0.6, 0.6]]],
-			["tete", Vector3(0, 4.07, 0.2), [[Vector3(0, 0.3, 0), 0.52, 0.55, 0.6]]],
-			["bras_g", Vector3(1.45, 3.52, 0), [[Vector3(0.15, -0.1, 0), 0.55, 0.55, 0.7], [Vector3(0.3, -1.0, 0), 0.38, 0.38, 0.75]]],
-			["bras_d", Vector3(-1.45, 3.52, 0), [[Vector3(-0.15, -0.1, 0), 0.55, 0.55, 0.7], [Vector3(-0.3, -1.0, 0), 0.38, 0.38, 0.75]]],
+	for x in [["corps", Vector3(0, 2.86, 0), [[Vector3(0, 0.62, 0), 1.32, 0.98, 0.82], [Vector3(0, -0.52, 0), 0.86, 0.66, 0.62]]],
+			["tete", Vector3(0, 4.38, 0.16), []],
+			["bras_g", Vector3(1.56, 3.60, 0), []],
+			["bras_d", Vector3(-1.56, 3.60, 0), []],
 			["pied_g", Vector3(0.68, 1.85, 0), []],
 			["pied_d", Vector3(-0.68, 1.85, 0), []]]:
 		var n := Node3D.new()
@@ -46,38 +64,196 @@ func _modeler() -> void:
 		for k in (x[2] as Array).size():
 			var q: Array = x[2][k]
 			_pierre(n, q[0], q[1], q[2], q[3], roche, hash(x[0]) % 900 + k * 7)
-			if k == 0 and x[0] in ["corps", "bras_g", "bras_d"]:
-				_pierre(n, (q[0] as Vector3) + Vector3.UP * float(q[3]) * 0.52, float(q[1]) * 0.8, float(q[2]) * 0.8, 0.12, mousse, k + 31)
 		pantin.ajouter(x[0], n)
-	# Vraies jambes massives de Titan (cuissard + plaque de mousse/or + noyau d'orage au genou + genouillère à pic + grève cannelée + sabaton griffu !)
+	# --- TORSE : cage thoracique blindée + épine dorsale + joints d'obsidienne + cœur enfermé ! ---
+	var corps: Node3D = pantin.pieces.corps
+	_boule(corps, Vector3(0, 0.08, 0.34), 0.46)
+	# Cage thoracique de 6 griffes de basalte qui enserrent le cœur électrique
+	for c: float in [1.0, -1.0]:
+		for k in 3:
+			var yy := 0.38 - k * 0.28
+			_pierre(corps, Vector3(0.46 * c, yy, 0.68), 0.26, 0.14, 0.12, obs, 500 + k)
+			_veine(corps, Vector3(0.58 * c, yy, 0.60), Vector3(0.06, 0.18, 0.06), Vector3(0.2, 0, c * -0.45))
+		_pierre(corps, Vector3(0.88 * c, 0.96, 0.08), 0.56, 0.62, 0.34, obs, 520 + int(c))
+		_pic(corps, Vector3(1.12 * c, 1.10, 0.05), Vector3(0.5 * c, 0.85, 0.1), 0.24, 0.95, roche, 525 + int(c))
+		_pic(corps, Vector3(0.72 * c, 1.18, -0.18), Vector3(0.25 * c, 1.0, -0.2), 0.18, 0.72, mousse, 528 + int(c))
+	# Anneaux-joints d'obsidienne (collier du cou + ceinture de taille + attaches d'épaules)
+	_anneau(corps, Vector3(0, 1.12, 0.08), 0.54, 0.64, obs, Vector3.ZERO)
+	_anneau(corps, Vector3(0, -0.22, 0.0), 0.66, 0.78, obs, Vector3(0.06, 0, 0))
+	for k in 5:
+		_pic(corps, Vector3(0, 0.88 - k * 0.32, -0.68), Vector3(0, 0.35, -1.0), 0.22 - k * 0.02, 0.68 - k * 0.06, obs if k % 2 == 0 else roche, 540 + k)
+	# Petites plaques latérales de flanc + cailloux imbriqués sur le ventre
+	for c: float in [1.0, -1.0]:
+		for k in 2:
+			_pierre(corps, Vector3((0.92 - k * 0.18) * c, 0.18 - k * 0.38, 0.05), 0.30, 0.42, 0.34, roche, 560 + k)
+	# --- TÊTE MÉCHANTE : crâne anguleux, arcade sourcilière écrasée, yeux en fente furieuse, crocs & cornes ! ---
+	var tete: Node3D = pantin.pieces.tete
+	_pierre(tete, Vector3(0, 0.34, 0.02), 0.56, 0.62, 0.64, roche, 600)
+	_pierre(tete, Vector3(0, 0.02, 0.16), 0.46, 0.52, 0.28, obs, 601)
+	_anneau(tete, Vector3(0, -0.10, -0.02), 0.28, 0.36, _coeur, Vector3.ZERO)
+	# Heavy angry brow ridges angled sharply down in center!
+	for c: float in [1.0, -1.0]:
+		var sourcil := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(0.42, 0.14, 0.34)
+		sourcil.mesh = bx
+		sourcil.material_override = obs
+		sourcil.position = Vector3(0.22 * c, 0.52, 0.48)
+		sourcil.rotation = Vector3(0.22, c * -0.18, c * 0.32)
+		tete.add_child(sourcil)
+		# Slanted glowing angry eyes!
+		_veine(tete, Vector3(0.22 * c, 0.37, 0.56), Vector3(0.28, 0.088, 0.08), Vector3(0, c * -0.16, c * 0.28))
+		# Cheek jaw armor + fangs + swept-back basalt horns (bien ancrées dans le crâne !)
+		_pic(tete, Vector3(0.38 * c, 0.04, 0.34), Vector3(0.3 * c, 0.85, 0.5), 0.11, 0.34, mousse, 610 + int(c))
+		_pic(tete, Vector3(0.46 * c, 0.52, -0.05), Vector3(0.62 * c, 0.82, -0.45), 0.18, 0.92, obs, 615 + int(c))
+		_pic(tete, Vector3(0.28 * c, 0.56, -0.06), Vector3(0.30 * c, 1.0, -0.28), 0.13, 0.72, _coeur, 618 + int(c))
+	for k in 3:
+		_pic(tete, Vector3((k - 1) * 0.18, -0.04, 0.48), Vector3(0, 1.0, 0.3), 0.08, 0.22, obs, 622 + k)
+	# --- BRAS MASSIFS : joints d'énergie, coudières rocheuses, avant-bras hérissés & gantelets à griffes ! ---
+	for c: float in [1.0, -1.0]:
+		var br: Node3D = pantin.pieces["bras_g" if c > 0.0 else "bras_d"]
+		var gr := 650 if c > 0.0 else 680
+		# Joint d'épaule (anneau obsidienne + noyau orageux)
+		_anneau(br, Vector3(-0.08 * c, 0.18, 0), 0.30, 0.40, obs, Vector3(0, 0, PI * 0.5))
+		_boule(br, Vector3(-0.02 * c, 0.04, 0), 0.19)
+		_pierre(br, Vector3(0.18 * c, -0.16, 0), 0.60, 0.58, 0.76, roche, gr + 1)
+		_pierre(br, Vector3(0.42 * c, 0.14, 0), 0.40, 0.44, 0.42, obs, gr + 2)
+		_pic(br, Vector3(0.54 * c, 0.26, 0.0), Vector3(0.8 * c, 0.75, 0.0), 0.18, 0.72, mousse, gr + 3)
+		# Joint de coude (noyau + bague + coudière pointue)
+		_boule(br, Vector3(0.28 * c, -0.68, 0), 0.18)
+		_anneau(br, Vector3(0.28 * c, -0.68, 0), 0.28, 0.36, obs, Vector3.ZERO)
+		_pic(br, Vector3(0.48 * c, -0.70, -0.24), Vector3(0.6 * c, 0.0, -0.8), 0.16, 0.52, obs, gr + 4)
+		# Avant-bras cuirassé + veines électriques
+		_pierre(br, Vector3(0.32 * c, -1.16, 0.04), 0.48, 0.48, 0.78, roche, gr + 5)
+		for k in 2:
+			_veine(br, Vector3(0.34 * c, -1.04 - k * 0.26, 0.46), Vector3(0.08, 0.22, 0.06), Vector3(0, 0, c * (0.45 - k * 0.9)))
+			_pierre(br, Vector3(0.56 * c, -1.04 - k * 0.26, 0.0), 0.22, 0.34, 0.26, obs, gr + 6 + k)
+		# Joint de poignet + poing colossal blindé à 4 griffes de pierre !
+		_anneau(br, Vector3(0.34 * c, -1.58, 0.08), 0.32, 0.42, _coeur, Vector3.ZERO)
+		_pierre(br, Vector3(0.35 * c, -2.02, 0.12), 0.80, 0.80, 0.90, obs, gr + 9)
+		_pierre(br, Vector3(0.35 * c, -1.96, 0.48), 0.64, 0.38, 0.62, roche, gr + 10)
+		for fk in 4:
+			var ox := (fk - 1.5) * 0.28
+			_pic(br, Vector3(0.35 * c + ox, -2.38, 0.38), Vector3(ox * 0.25, -0.85, 0.42), 0.15, 0.62, roche if fk % 2 == 0 else mousse, gr + 12 + fk)
+	# --- JAMBES MASSIVES DE TITAN (joints d'obsidienne, genoux orageux, grèves cannelées, sabatons griffus !) ---
 	for c: float in [1.0, -1.0]:
 		var j: Node3D = pantin.pieces["pied_g" if c > 0.0 else "pied_d"]
 		var gr := 700 if c > 0.0 else 730
-		_pierre(j, Vector3(0, -0.32, 0), 0.54, 0.54, 0.72, roche, gr + 1)
-		_pierre(j, Vector3(0.32 * c, -0.06, 0.24), 0.34, 0.28, 0.24, mousse, gr + 2)
+		_anneau(j, Vector3(0, 0.08, 0), 0.32, 0.42, obs, Vector3.ZERO)
+		_pierre(j, Vector3(0, -0.32, 0), 0.56, 0.56, 0.74, roche, gr + 1)
+		_pierre(j, Vector3(0.34 * c, -0.06, 0.24), 0.34, 0.28, 0.24, mousse, gr + 2)
+		_pierre(j, Vector3(0.42 * c, -0.36, -0.04), 0.26, 0.42, 0.48, obs, gr + 19)
 		_boule(j, Vector3(0, -0.82, 0.02), 0.26)
-		_pierre(j, Vector3(0, -0.80, 0.36), 0.42, 0.24, 0.42, roche, gr + 3)
-		_pic(j, Vector3(0, -0.78, 0.54), Vector3(0, 0.22, 1.0), 0.16, 0.48, mousse, gr + 4)
-		_pierre(j, Vector3(0, -1.28, -0.02), 0.46, 0.48, 0.76, roche, gr + 5)
-		for rx in [-0.22, 0.0, 0.22]:
-			_pierre(j, Vector3(rx, -1.28, 0.32), 0.12, 0.15, 0.62, roche, gr + 6 + int(rx * 10))
-		_pierre(j, Vector3(0, -1.68, 0.16), 0.64, 0.84, 0.36, roche, gr + 12)
-		_pic(j, Vector3(0, -1.64, -0.36), Vector3(0, 0.2, -1.0), 0.14, 0.38, mousse, gr + 13)
-		for tx in [-0.28, 0.0, 0.28]:
-			_pic(j, Vector3(tx, -1.72, 0.66), Vector3(tx * 0.25, -0.08, 1.0), 0.13, 0.46, mousse, gr + 14 + int(tx * 10))
-	# les poings, plus gros que tout, au bout de bras que rien ne tient
-	for c: float in [1.0, -1.0]:
-		_pierre(pantin.pieces["bras_g" if c > 0.0 else "bras_d"], Vector3(0.35 * c, -1.95, 0.1), 0.72, 0.72, 0.85, roche, 60 + int(c))
-	_boule(pantin.pieces.corps, Vector3(0, 0.1, 0.45), 0.55)
-	for c: float in [1.0, -1.0]:
-		_boule(pantin.pieces.tete, Vector3(0.2 * c, 0.36, 0.52), 0.1)
+		_anneau(j, Vector3(0, -0.82, 0.02), 0.34, 0.44, obs, Vector3.ZERO)
+		_pierre(j, Vector3(0, -0.80, 0.38), 0.46, 0.26, 0.46, obs, gr + 3)
+		_pic(j, Vector3(0, -0.78, 0.56), Vector3(0, 0.22, 1.0), 0.18, 0.54, mousse, gr + 4)
+		_pierre(j, Vector3(0, -1.28, -0.02), 0.48, 0.50, 0.78, roche, gr + 5)
+		for rx in [-0.24, 0.0, 0.24]:
+			_pierre(j, Vector3(rx, -1.28, 0.34), 0.12, 0.16, 0.64, obs, gr + 6 + int(rx * 10))
+		_veine(j, Vector3(0.28 * c, -1.24, 0.26), Vector3(0.07, 0.46, 0.06), Vector3(0, 0, c * 0.18))
+		_anneau(j, Vector3(0, -1.56, 0.05), 0.34, 0.44, _coeur, Vector3.ZERO)
+		_pierre(j, Vector3(0, -1.68, 0.16), 0.68, 0.88, 0.38, obs, gr + 12)
+		_pic(j, Vector3(0, -1.64, -0.38), Vector3(0, 0.2, -1.0), 0.16, 0.44, mousse, gr + 13)
+		for tx in [-0.30, 0.0, 0.30]:
+			_pic(j, Vector3(tx, -1.72, 0.68), Vector3(tx * 0.25, -0.08, 1.0), 0.14, 0.52, mousse, gr + 14 + int(tx * 10))
 	_parer(roche, mousse)
-	for i in 9 + (forme - 1) * 4:
+	# --- NUÉE DE CAILLOUX ORBITANTS (double ceinture magnétique : 20 → 36 pierres !) ---
+	var nb_ec := 20 + (forme - 1) * 4
+	for i in nb_ec:
 		var e := Node3D.new()
-		_pierre(e, Vector3.ZERO, 0.16 + 0.05 * (i % 3), 0.16, 0.2, roche, i + 200)
+		var petit_ec := i % 3 != 0
+		_pierre(e, Vector3.ZERO, (0.14 if petit_ec else 0.26) + 0.04 * (i % 3), 0.16 + 0.06 * (i % 2), 0.22 + 0.08 * (i % 3), obs if i % 4 == 0 else roche, i + 200)
+		if i % 5 == 0:
+			_veine(e, Vector3(0, 0, 0.16), Vector3(0.05, 0.20, 0.05), Vector3.ZERO)
 		pantin.racine().add_child(e)
 		_eclats.append(e)
+		_eclats_info.append([1.95 + 1.05 * (i % 2) + 0.28 * sin(float(i)), 1.2 + 2.8 * fmod(float(i) * 0.37, 1.0), (0.65 if i % 2 == 0 else -0.52) * (0.85 + 0.3 * float(i % 3)), float(i) * 0.9])
+	_creer_arcs()
 	pantin.habiller(0.075 / (_g * 0.6))
+
+
+func _anneau(n: Node3D, p: Vector3, r_in: float, r_out: float, mat: Material, rot: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = r_in
+	tm.outer_radius = r_out
+	tm.rings = 10
+	tm.ring_segments = 6
+	mi.mesh = tm
+	mi.material_override = mat
+	mi.position = p
+	mi.rotation = rot
+	if mat == _coeur or mat == _mat_elec:
+		mi.set_meta("sans_contour", true)
+	n.add_child(mi)
+
+
+func _creer_arcs() -> void:
+	var p := pantin.pieces
+	# Éclairs vivants reliant cœur ↔ épaules ↔ bras ↔ poings ↔ tête ↔ genoux ↔ nuée de pierres !
+	_arcs_paires = [
+		[p.corps, Vector3(0, 0.15, 0.42), p.bras_g, Vector3(0.0, 0.05, 0.0)],
+		[p.corps, Vector3(0, 0.15, 0.42), p.bras_d, Vector3(0.0, 0.05, 0.0)],
+		[p.bras_g, Vector3(0.18, -0.1, 0.1), p.bras_g, Vector3(0.32, -1.95, 0.2)],
+		[p.bras_d, Vector3(-0.18, -0.1, 0.1), p.bras_d, Vector3(-0.32, -1.95, 0.2)],
+		[p.corps, Vector3(0, 0.85, 0.22), p.tete, Vector3(0, 0.12, 0.12)],
+		[p.corps, Vector3(0.42, -0.55, 0.1), p.pied_g, Vector3(0, -0.82, 0.12)],
+		[p.corps, Vector3(-0.42, -0.55, 0.1), p.pied_d, Vector3(0, -0.82, 0.12)],
+		[p.pied_g, Vector3(0, -0.82, 0.24), p.pied_g, Vector3(0, -1.62, 0.34)],
+		[p.pied_d, Vector3(0, -0.82, 0.24), p.pied_d, Vector3(0, -1.62, 0.34)],
+		[p.corps, Vector3(0.0, 0.18, 0.38), _eclats[0], Vector3.ZERO],
+		[p.corps, Vector3(0.0, 0.18, 0.38), _eclats[3], Vector3.ZERO],
+		[p.bras_g, Vector3(0.35, -1.95, 0.2), _eclats[6], Vector3.ZERO],
+		[p.bras_d, Vector3(-0.35, -1.95, 0.2), _eclats[9], Vector3.ZERO],
+	]
+	for i in _arcs_paires.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = ImmediateMesh.new()
+		mi.material_override = _mat_elec
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("sans_contour", true)
+		pantin.racine().add_child(mi)
+		_arcs_mi.append(mi)
+
+
+func _maj_arcs(fort: float) -> void:
+	var rac := pantin.racine()
+	var ep := (0.095 + 0.068 * fort)
+	for i in _arcs_paires.size():
+		var pr: Array = _arcs_paires[i]
+		var na: Node3D = pr[0]
+		var nb: Node3D = pr[2]
+		var mi := _arcs_mi[i]
+		var im := mi.mesh as ImmediateMesh
+		im.clear_surfaces()
+		if not is_instance_valid(na) or not is_instance_valid(nb):
+			continue
+		var pa := rac.to_local(na.to_global(pr[1] as Vector3))
+		var pb := rac.to_local(nb.to_global(pr[3] as Vector3))
+		var segs := 5
+		var pts: Array[Vector3] = []
+		for s in segs + 1:
+			var u := float(s) / float(segs)
+			var q := pa.lerp(pb, u)
+			if s > 0 and s < segs:
+				var amp := (0.22 + 0.26 * fort) * sin(u * PI)
+				q += Vector3(randf_range(-amp, amp), randf_range(-amp, amp), randf_range(-amp, amp))
+			pts.append(q)
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for s in segs:
+			var a := pts[s]
+			var b := pts[s + 1]
+			var d := (b - a).normalized()
+			var c1 := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized() * ep
+			var c2 := d.cross(c1).normalized() * ep
+			for cr: Vector3 in [c1, c2]:
+				im.surface_add_vertex(a - cr)
+				im.surface_add_vertex(a + cr)
+				im.surface_add_vertex(b + cr)
+				im.surface_add_vertex(a - cr)
+				im.surface_add_vertex(b + cr)
+				im.surface_add_vertex(b - cr)
+		im.surface_end()
 
 
 ## Ce que chaque forme ajoute à la précédente
@@ -300,10 +476,15 @@ func animer(vit: float) -> void:
 	if forme >= 4 and etat == "combat" and randf() < 0.06:
 		Vfx.gerbe(get_parent(), p.pieces.corps.global_position + Vector3.UP * 2.0 * _g, "poussiere", 5, _g * 0.35)
 	for i in _eclats.size():
-		var g := i * TAU / _eclats.size() + _t * (0.5 + leve * 2.0)
-		(_eclats[i] as Node3D).position = Vector3(cos(g) * (2.1 + 0.3 * sin(i * 2.0)), 2.6 + sin(_t * 0.9 + i) * 0.8 + bas.y, sin(g) * 2.0)
-		(_eclats[i] as Node3D).rotation = Vector3(_t * 0.6 + i, _t * 0.4, 0)
-	_coeur.emission_energy_multiplier = 0.4 if dort > 0.0 else 2.4 + sin(_t * (9.0 if fureur else 3.0)) * 0.8 + 4.0 * maxf(leve, arme)
+		var inf: Array = _eclats_info[i]
+		var g: float = float(inf[3]) + _t * (float(inf[2]) + leve * 1.8)
+		(_eclats[i] as Node3D).position = Vector3(cos(g) * float(inf[0]), float(inf[1]) + sin(_t * 1.1 + i) * 0.55 + bas.y, sin(g) * float(inf[0]))
+		(_eclats[i] as Node3D).rotation = Vector3(_t * 0.8 + i, _t * 0.5, i * 0.3)
+	_arc_t -= get_process_delta_time()
+	if _arc_t <= 0.0:
+		_arc_t = 0.055 if (fureur or maxf(leve, arme) > 0.2) else 0.085
+		_maj_arcs(clampf(maxf(leve, arme) + (0.6 if fureur else 0.0), 0.0, 1.0))
+	_coeur.emission_energy_multiplier = 0.4 if dort > 0.0 else 1.8 + sin(_t * (11.0 if fureur else 3.5)) * 0.6 + 2.2 * maxf(leve, arme)
 
 
 func _titan(_vers: Vector3, plat: float) -> Vector3:
