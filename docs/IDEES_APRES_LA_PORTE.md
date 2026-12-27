@@ -23,4 +23,4 @@ Les ailes (5) avec les coulisses du ciel (3) en passage secret : trois ambiances
 ## À lui demander
 - Trois ailes dans l'ordre qu'on veut, ou un seul chemin ?
 - Garde-t-on les trois prétendants tels quels ?
-- « Le code pour la génération d'images » : quelles images, et pour quoi faire ?
+- « Le code pour la génération d'images » : éclairci, c'était le FSR (voir « Images générées » dans `PORTAGE_GODOT.md`).

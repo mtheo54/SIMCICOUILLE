@@ -1,6 +1,28 @@
 # Bilan d'optimisation (27/12/2026)
 
-Demandé par le créateur : recherches, relecture de tout le code, mesures. **Aucun fichier du jeu n'a été modifié pour ce bilan.** Rien n'est à faire sans son feu vert.
+Demandé par le créateur : recherches, relecture de tout le code, mesures. Le bilan lui-même n'a rien modifié.
+
+## Fait ensuite, sur sa demande : plus d'images, même image
+Sa règle (27/12/2026) : **chaque niveau de qualité garde exactement son image** ; on ne gagne que sur du travail qui ne se voit pas. Les idées qui dégradent l'image (textures plus petites en Bas, ombres en 2 tranches) sont donc écartées.
+
+Ancien et nouveau code mesurés en alternance, deux fois chacun, 1080p, RX 9060 XT. Images par seconde, moyenne des deux :
+
+| Lieu | Haut avant | Haut après | Bas avant | Bas après |
+|---|---|---|---|---|
+| Village | 117 | 138 | 208 | 275 |
+| Forêt | 137 | 160 | 326 | 376 |
+| Grand large | 191 | 202 | 414 | 464 |
+| Centre-ville du dessous | 100 | 115 | 153 | 185 |
+| Vieux quartier | 108 | 136 | 204 | 238 |
+| Bois luisant | 143 | 188 | 260 | 309 |
+| Canyon | 221 | 246 | 312 | 330 |
+
+Environ 17 % de plus en moyenne. Le gain est presque tout **côté processeur** : le temps de la carte graphique n'a guère changé. Une machine freinée par sa carte (puce intégrée) y gagnera donc moins. Pas mesuré sur une petite carte.
+
+- **Interface** : la redessiner coûtait 1,2 ms par image en Haut ; affichée sans être redessinée, presque rien. Cinq morceaux qui ne se redessinent que s'ils changent.
+- **Objets soudés** (`Leger.souder`, `Leger.rassembler`) : 2 900 → 2 500 dessins au village.
+- **Oiseaux** : seuls le corps et les ailes font de l'ombre. **Habitants** dans le dos de la caméra : leur pose ne se calcule plus.
+- Essayé sans gain, annulé ou laissé : la copie d'écran des effets d'impact, le lissage 2D, une lecture de texture en trop dans les nuages.
 
 ## Mesures (RX 9060 XT, Ryzen 5 7500F, synchro coupée)
 | Lieu | Haut, 1080p | Bas, 1366 × 768 |

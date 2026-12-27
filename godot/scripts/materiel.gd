@@ -126,6 +126,22 @@ static func verdict(methode: String, i := {}) -> Array:
 	return [false, ""]
 
 
+## Images générées : [possible, comment l'allumer]. Un jeu Godot ne peut pas les faire lui-même (il faut glisser chaque image inventée
+## pile entre deux vraies, dans une file d'affichage à part : l'essai par script doublait le compteur, pas la fluidité). Le pilote,
+## lui, sait le faire pour tout jeu Vulkan : AFMF 2 chez AMD (RX 6000 et plus, puces Radeon 700M et plus), Smooth Motion chez NVIDIA (RTX 40 et 50).
+static func generation(i := {}) -> Array:
+	if i.is_empty():
+		i = info()
+	if i.systeme != "Windows":
+		return [false, "Windows seulement"]
+	var n: String = String(i.carte).to_lower()
+	if i.famille in ["rdna4", "rdna3", "rdna2", "ryzen_ai"] or i.famille == "amd" and RegEx.create_from_string("\\b7[468]0m\\b").search(n):
+		return [true, "Allume aussi « AMD Fluid Motion Frames » dans AMD Software, onglet Jeux."]
+	if i.famille == "nvidia" and RegEx.create_from_string("rtx\\s*[45]0\\d0").search(n):
+		return [true, "Allume aussi « Smooth Motion » pour Onirique dans NVIDIA App, onglet Graphismes."]
+	return [false, "Ta carte ne sait pas le faire : il faut une Radeon RX 6000 ou plus, ou une GeForce RTX 40 ou 50."]
+
+
 ## Réglage conseillé : [niveau de qualité, méthode, taille du rendu]
 static func conseil() -> Array:
 	var i := info()

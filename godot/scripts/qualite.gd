@@ -82,7 +82,7 @@ const PATATE := {
 const DEFAUTS := {
 	"patate": false,
 	"anticrenelage": 0, "methode": "auto", "taille_rendu": 1, "nettete": 0.5, "champ_vision": 72.0, "fov_vitesse": true,
-	"fenetre": 1, "resolution": 3, "ecran": 0, "synchro": 1, "ips_max": 0, "luminosite": 1.0, "contraste": 1.0, "saturation": 1.0,
+	"fenetre": 1, "resolution": 3, "ecran": 0, "synchro": 1, "ips_max": 0, "generation": 0, "luminosite": 1.0, "contraste": 1.0, "saturation": 1.0,
 	"volume": 0.8, "musique": 0.8, "effets": 1.0, "interface": 0.8, "voix": 1.0, "intro_vue": false, "muet_fond": true,
 	"sensibilite": 1.0, "sens_manette": 1.0, "inverser_y": false, "vibrations": true,
 	"secousses": 1.0, "arret_image": true, "chiffres": true, "apercu": true, "epaule": 0, "distance_cam": 4.6, "afficher_ips": true, "boussole": true, "repere_parade": true, "fil_or": true,
@@ -183,23 +183,42 @@ static func sauver() -> void:
 	cf.save(FICHIER)
 
 
+## Les images générées par le pilote demandent : plein écran, pas de synchronisation, et assez de place pour doubler (la moitié
+## de ce que l'écran affiche). Les choix du joueur ne sont pas touchés : il coupe le réglage, tout redevient comme avant.
+static func generees() -> bool:
+	return int(o.generation) == 1 and Materiel.generation()[0]
+
+
+## [images par seconde au plus, affichage, synchronisation] réellement appliqués
+static func affichage(hz: float, gen: bool, famille := "") -> Array:
+	var ips: int = IPS[clampi(o.ips_max, 0, IPS.size() - 1)]
+	if not gen:
+		return [ips, int(o.fenetre), int(o.synchro)]
+	var place := maxi(int(hz * 0.5) - 1, 60) if hz > 0.0 else 0
+	if ips > 0 and (place == 0 or ips < place):
+		place = ips
+	return [place, 2 if famille == "rdna2" else maxi(int(o.fenetre), 1), 0]      # RX 6000 : en plein écran exclusif seulement
+
+
 static func fenetre() -> void:
 	son(true)
 	Distorsion.reglage = o.distorsion
-	Engine.max_fps = IPS[clampi(o.ips_max, 0, IPS.size() - 1)]
+	var gen := generees()
+	var a := affichage(DisplayServer.screen_get_refresh_rate() if gen else 0.0, gen, Materiel.info().famille if gen else "")
+	Engine.max_fps = a[0]
 	Engine.max_physics_steps_per_frame = 4     # machine lente : sous 15 images par seconde le jeu ralentit, au lieu de rattraper son retard et de s'écrouler
 	if DisplayServer.get_name() == "headless" or OS.has_environment("ONIRIQUE_ESSAI"):     # les bancs d'essai choisissent leur taille
 		return
-	var mode: int = [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][o.fenetre]
+	var mode: int = [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][a[1]]
 	var actuel := DisplayServer.window_get_mode()
 	if o.ecran < DisplayServer.get_screen_count() and DisplayServer.window_get_current_screen() != o.ecran and o.ecran > 0:
 		DisplayServer.window_set_current_screen(o.ecran)
-	if o.fenetre == 0:
+	if a[1] == 0:
 		if actuel == DisplayServer.WINDOW_MODE_FULLSCREEN or actuel == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
 			DisplayServer.window_set_mode(mode)
 	elif actuel != mode:
 		DisplayServer.window_set_mode(mode)
-	DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE, DisplayServer.VSYNC_MAILBOX][o.synchro])
+	DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE, DisplayServer.VSYNC_MAILBOX][a[2]])
 
 
 ## Taille de la fenêtre (seulement quand on la choisit : on ne redimensionne pas ce que le joueur a étiré)

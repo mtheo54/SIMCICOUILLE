@@ -1,5 +1,8 @@
 ## Nouveau dans cette version
 
+- **Plus d'images par seconde, même image** : environ 17 % de mieux sur notre ordinateur, en Haut comme en Bas. L'interface ne se redessine plus pour rien, le décor se dessine en moins de fois.
+- **Images générées**, dans PARAMÈTRES, Écran : prépare le jeu pour « AMD Fluid Motion Frames » (Radeon RX 6000 et plus) ou « Smooth Motion » (GeForce RTX 40 et 50), à allumer aussi dans le logiciel de ta carte. À essayer chez vous : dites-nous !
+- **Le Panthéon a fermé ses portes.**
 - **Sept tenues refaites en vrais modèles** : employé FKC et son seau de pilons, chef Burger, musclé, chat musclé, homme-banane, cône de chantier, cosmonaute. En ligne, chacun garde la sienne.
 - **Formes II à V des boss redessinées** : givre, améthyste, braise, éclipse. Le corps change de couleurs, des cristaux lui poussent sur le dos, des éclats tournent autour de lui. Un boss reste difficile à petit niveau, mais plus jamais intouchable.
 - **Chapelle de l'Éveil et Paradis en ruine** : dalles pavées sur leurs rochers, murs taillés, colonnes, pierres qui flottent.

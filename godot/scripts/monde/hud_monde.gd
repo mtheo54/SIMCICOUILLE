@@ -43,13 +43,20 @@ var _pas := 0                           # frémissement du papier (huit découpe
 var _mal := 0.0                         # secousse quand on est blessé
 var _gonfle: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # agrandissement de chaque carte de sort
 var _elan: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-## Tout redessiner à chaque image coûtait plus cher que le monde entier : ce qui ne suit pas la caméra (cartes de sorts, vie, radar)
-## est confié à une copie de cette interface, qui prend ses valeurs ici et ne se redessine que CADENCE fois par seconde.
+## Tout redessiner à chaque image coûtait plus cher que le monde entier (une image affichée sans être redessinée ne coûte rien).
+## Ce qui ne suit pas la caméra est confié à des copies de cette interface, une par MORCEAUX, qui prennent leurs valeurs ici.
+## Chacune ne se redessine que si ce qu'elle montre a changé (_signature), au plus CADENCE fois par seconde ; une
+## vérification toutes les SECOURS secondes rattrape ce que la signature ne regarde pas (touches changées, réglages…).
 const CADENCE := [20.0, 30.0, 30.0, 40.0]
-const A_SOI := ["source", "_calme", "_calme_t", "_noms", "monde", "_gras", "_fin"]
+const MORCEAUX := ["boussole", "titres", "etat", "sorts", "radar"]
+const SECOURS := {"boussole": 0.2, "titres": 0.5, "etat": 0.5, "sorts": 0.5, "radar": 0.25}
+const A_SOI := ["source", "morceau", "_calme", "_copies", "_sig", "_age", "_noms", "monde", "_gras", "_fin"]
 var source: HudMonde                    # la copie : celle dont elle prend les valeurs
-var _calme: HudMonde
-var _calme_t := 0.0
+var morceau := ""                       # et ce qu'elle dessine
+var _sig := []
+var _age := 0.0
+var _calme: Control                     # porte les copies
+var _copies: Array[HudMonde] = []
 static var _noms := []
 var _portrait: SubViewport
 var _portrait_de := ""
@@ -64,10 +71,16 @@ func _ready() -> void:
 	if source:
 		set_process(false)
 		return
-	_calme = HudMonde.new()
-	_calme.source = self
-	_calme.monde = monde
+	_calme = Control.new()
+	_calme.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_calme)
+	for m in MORCEAUX:
+		var c := HudMonde.new()
+		c.source = self
+		c.morceau = m
+		c.monde = monde
+		_calme.add_child(c)
+		_copies.append(c)
 
 
 ## Le portrait : la tête du vrai héros, photographiée une seule fois à chaque changement de classe
@@ -152,10 +165,72 @@ func _process(dt: float) -> void:
 	_annonce_t = maxf(_annonce_t - dt, 0.0)
 	queue_redraw()
 	_calme.visible = trajet < 0.0 and not carte_ouverte and not Arene.dedans is Lice
-	_calme_t -= dt
-	if visible and (_calme_t <= 0.0 or _mal > 0.0):        # blessé, tout tremble : là, à chaque image
-		_calme_t = 1.0 / CADENCE[Qualite.niveau]
-		_calme.queue_redraw()
+	if not visible or combat == null:
+		return
+	for c in _copies:
+		c._age += dt
+		if c.morceau == "boussole":
+			c.visible = not monde.en_bas and Qualite.o.boussole
+			if not c.visible:
+				continue
+		if _mal > 0.0 and c.morceau in ["etat", "sorts"]:        # blessé, tout tremble : là, à chaque image
+			c._sig = []
+		elif c._age < 1.0 / (60.0 if c.morceau == "boussole" else CADENCE[Qualite.niveau]):
+			continue
+		else:
+			var s := _signature(c.morceau)
+			if s == c._sig and c._age < SECOURS[c.morceau]:
+				continue
+			c._sig = s
+		c._age = 0.0
+		c.queue_redraw()
+
+
+## Ce que montre un morceau, arrondi à moins d'un demi-pixel : pareil, pas besoin de le redessiner. _t dedans : il bouge tout le temps.
+func _signature(m: String) -> Array:
+	var h := heros.global_position
+	var bouge := _t if Arene.dedans else 0.0          # en combat de boss, on garde l'ancienne cadence
+	match m:
+		"boussole":
+			return [snappedf(heros.yaw_cam, 0.003), h.snapped(Vector3.ONE * 0.2), Reseau.compagnons.size(), _t if not Reseau.compagnons.is_empty() else 0.0]
+		"titres":
+			var q: Quetes = monde.quetes
+			var i := q.suivi
+			var suit := i >= 0 and q.acceptee(i)
+			return [_pas, monde.premiers_pas.ligne() if monde.premiers_pas else monde.trame.ligne(), monde.trame.niveau_requis(), Arene.dedans != null, monde.en_bas,
+				i, suit, q.etape(i) if suit and not q.finie(i) else -1, q.compte(i) if suit and not q.finie(i) else -1]
+		"etat":
+			var k := combat.pv / combat.pv_max
+			if combat.bloque > 0.0:
+				bouge = _t
+			return [bouge, _pas, _portrait, combat.duo.duplicate(), combat.niveaux_spe.duplicate(), snappedf(k, 0.002), snappedf(_pv, 0.002), ceili(combat.pv), int(combat.pv_max), k < 0.3 and fmod(_t * 5.0, 1.0) < 0.35,
+				snappedf(combat.bouclier_pv, 1.0), int(combat.mana), snappedf(combat.mana / combat.mana_max, 0.003), int(heros.dash_charges), heros.charges_max, combat.xp.duplicate(),
+				ceili(monde.synergies.cd) if monde.synergies else 0, snappedf(heros.carburant, 0.01), snappedf(combat.surcharge, 0.4), Engine.get_frames_per_second() if Qualite.o.afficher_ips else 0]
+		"sorts":
+			var t := combat.talents
+			var x := combat.maitres
+			var magie := combat.avec_magie()
+			var s := [bouge, _pas, magie, combat.choix, combat.duo.duplicate(), snappedf(maxf(_choix_t - 2.2, 0.0), 0.005), combat.parade, combat.arme().nom, combat.arme().art, ceili(combat.attente(combat.cle_technique())),
+				snappedf(x.fougue, 0.005), x.actif, _t if x.titre_t > 0.0 or x.pret() else 0.0, combat.mana_illimitee]
+			for i in 6:
+				var cle: String = String(combat.recettes[i].nom) if magie else combat.cle_technique(i)
+				var a := combat.attente(cle)
+				s.append_array([snappedf(_gonfle[i], 0.004), cle, snappedf(combat.part_attente(cle), 0.006), snappedf(a, 0.1) if a < 1.0 else roundf(a)])
+				if magie:
+					s.append(combat.mana >= combat.cout_sort(combat.recettes[i]))
+			if magie:
+				s.append(roundi(combat.lassitude(String(combat.recette().nom)) * 100.0))
+			else:
+				s.append(combat.mana >= combat.cout_technique(combat.arme()))
+			for id: String in combat.duo:
+				var j: Array = t.jauge(id)
+				s.append_array([int(j[0]), ceili(float(j[1])), snappedf(float(j[1]) / t.recharge(id), 0.003), snappedf(t.eclat.get(id, 0.0), 0.01)])
+			s.append_array([t.force > 0.0, bool(t.concentre), t.triple > 0.0, t._bobine > 0.0, t._dome > 0.0, t._double > 0.0])
+			return s
+	# radar
+	if not Reseau.compagnons.is_empty() or _biome_t > 0.0 or monde.en_bas and monde.envers.construit and (heros.skate.sur or monde.envers.phase == "course" or monde.envers.route.en_route):
+		bouge = _t
+	return [bouge, h.snapped(Vector3.ONE * 0.4), snappedf(heros.rotation.y, 0.03), snappedf(heros.yaw_cam, 0.03), monde.en_bas, Arene.dedans != null, heros.face_boss]
 
 
 func _copier() -> void:
@@ -171,14 +246,23 @@ func _copier() -> void:
 func _dessiner_calme(vp: Vector2) -> void:
 	if PoseCamp.en_cours and PoseCamp.en_cours.ciel:
 		return
-	_amis()
-	_etat_heros(vp)
-	_sorts(vp)
-	if monde.en_bas:
-		_envers(vp)
-	else:
-		_radar_haut(vp)
-		_lieu(vp)
+	match morceau:
+		"boussole":
+			_boussole(vp)
+		"titres":
+			_chapitre()
+			_titre_quete()
+		"etat":
+			_etat_heros(vp)
+		"sorts":
+			_sorts(vp)
+		"radar":
+			_amis()
+			if monde.en_bas:
+				_envers(vp)
+			else:
+				_radar_haut(vp)
+				_lieu(vp)
 
 
 func _texte(p: Vector2, t: String, taille: int, c := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT, larg := -1.0, gras := false) -> void:
@@ -242,8 +326,6 @@ func _draw() -> void:
 	_monstres(vp)
 	_viseur(vp * 0.5)
 	_parade(vp)
-	if not monde.en_bas and Qualite.o.boussole:
-		_boussole(vp)
 	_epreuve(vp)
 	_trame(vp)
 	_quete(vp)
@@ -881,6 +963,11 @@ func _quete(vp: Vector2) -> void:
 		draw_set_transform(Vector2(vp.x * 0.5, vp.y * 0.64), -0.02)
 		Decoupe.etiquette(self, Vector2.ZERO, invite, 36, NOIR, BLANC, 0.5, 94, _pas, BLEU_SK)
 		_droit()
+
+
+## La quête suivie : titre, étape, compte
+func _titre_quete() -> void:
+	var q: Quetes = monde.quetes
 	var i := q.suivi
 	if monde.en_bas or i < 0 or not q.acceptee(i):
 		return
@@ -911,7 +998,7 @@ func _sous_trame() -> float:
 
 
 ## L'histoire : chapitre en cours, consigne, niveau conseillé ; et le but à l'écran
-func _trame(vp: Vector2) -> void:
+func _chapitre() -> void:
 	if monde.premiers_pas:
 		_lecon(monde.premiers_pas.ligne())
 		return
@@ -928,6 +1015,13 @@ func _trame(vp: Vector2) -> void:
 	if n > 0:
 		Decoupe.etiquette(self, Vector2(10 + w, 36), "NIV %d" % n, 21, NOIR, Trame.OR if t.manque() == "" else Color(1.0, 0.5, 0.4), 0.0, 333, 0)
 	_droit()
+
+
+## Le but du chapitre, posé dans le monde
+func _trame(vp: Vector2) -> void:
+	var t: Trame = monde.trame
+	if monde.premiers_pas or t.ligne().is_empty() or Arene.dedans or (monde.en_bas and (monde.envers.chez_lune or monde.envers.occupe)):
+		return
 	var v := t.cible()
 	var cam := get_viewport().get_camera_3d()
 	if v == Vector3.INF or cam == null or heros.face_boss:

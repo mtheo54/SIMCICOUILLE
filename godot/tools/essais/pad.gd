@@ -60,6 +60,11 @@ func scenario():
 	# la qualité de départ suit la carte graphique, une seule fois, et jamais contre un choix du joueur
 	var cartes = {"NVIDIA GeForce GTX 860M": 0, "NVIDIA GeForce GTX 1050": 0, "NVIDIA GeForce GTX 1050 Ti": 0, "GeForce 940M": 0, "NVIDIA GeForce MX450": 0, "NVIDIA GeForce GTX 1060 6GB": 1, "NVIDIA GeForce GTX 1650": 1, "AMD Radeon RX 580 Series": 1, "NVIDIA GeForce RTX 3060 Laptop GPU": 2, "NVIDIA GeForce RTX 4070": 2, "AMD Radeon RX 6700 XT": 2, "NVIDIA GeForce GTX 1660 SUPER": 2,
 		"AMD Radeon(TM) 860M Graphics": 0, "AMD Radeon 780M": 0, "AMD Radeon(TM) Graphics": 0, "AMD Radeon RX 560 Series": 0, "NVIDIA GeForce GTX 660M": 0, "Intel(R) Iris(R) Xe Graphics": 0, "Intel(R) UHD Graphics 620": 0, "Intel(R) Arc(TM) A770 Graphics": 2, "AMD Radeon(TM) 8060S Graphics": 1, "AMD Radeon RX 9060 XT": 2}
+	var gn := {"AMD Radeon RX 9060 XT": true, "AMD Radeon(TM) 860M Graphics": true, "AMD Radeon 780M Graphics": true, "Radeon RX 580 Series": false, "NVIDIA GeForce RTX 4060": true, "NVIDIA GeForce RTX 5070 Ti": true, "NVIDIA GeForce RTX 3060": false, "NVIDIA GeForce GTX 1050": false, "Intel(R) Iris(R) Xe Graphics": false}
+	v("images générées : proposées aux seules cartes qui savent", gn.keys().all(func(x): return Materiel.generation({"carte": x, "famille": Materiel.famille(x), "systeme": "Windows"})[0] == gn[x]))
+	var av := [Qualite.o.ips_max, Qualite.o.fenetre, Qualite.o.synchro]; Qualite.o.ips_max = 0; Qualite.o.fenetre = 0; Qualite.o.synchro = 1
+	v("images générées : place pour doubler, sans synchro, et rien ne change une fois coupé", Qualite.affichage(165.0, true, "rdna4") == [81, 1, 0] and Qualite.affichage(144.0, true, "rdna2") == [71, 2, 0] and Qualite.affichage(165.0, false) == [0, 0, 1])
+	Qualite.o.ips_max = av[0]; Qualite.o.fenetre = av[1]; Qualite.o.synchro = av[2]
 	v("les cartes graphiques sont reconnues", cartes.keys().all(func(x): return Materiel.puissance(x) == cartes[x]))
 	var garde = [Qualite.niveau, Qualite.o.duplicate(), Qualite.detail.duplicate()]; Qualite.niveau = 2; Qualite.detail.clear(); Qualite.o.methode = "auto"; Qualite.o.carte_vue = ""; Qualite.o.allege = false
 	Qualite.selon_carte("GTX 860M", [0, "fsr1", 1]); v("une petite carte démarre en qualité basse", Qualite.niveau == 0 and Qualite.o.methode == "fsr1")

@@ -169,6 +169,11 @@ func vivre(dt: float, heros: Node3D, d: float) -> void:
 		if absf(angle_difference(rotation.y, vise)) > (0.05 if parle else 0.5) or not pres:
 			rotation.y = lerp_angle(rotation.y, vise, 1.0 - exp(-dt * 4.0))
 		_tete = lerpf(_tete, clampf(angle_difference(rotation.y, atan2(v.x, v.z)), -0.9, 0.9) if d < 14.0 else 0.0, 1.0 - exp(-dt * 5.0))
+	if d > 12.0:                           # derrière la caméra : il continue sa vie, mais sa pose ne se calcule plus
+		var cam := get_viewport().get_camera_3d()
+		if cam and (global_position - cam.global_position).normalized().dot(-cam.global_basis.z) < 0.2:
+			_u += _vit * dt / allure
+			return
 	if _cit:
 		_cit.pose_tenue = "parle" if parle or bulle_t > 0.0 else posture
 		_cit.vit = _vit

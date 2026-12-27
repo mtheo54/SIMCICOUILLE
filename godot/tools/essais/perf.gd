@@ -95,13 +95,106 @@ func compte() -> void:
 		g[k][0] += 1; g[k][1] += su; g[k][2] = maxf(g[k][2], dd)
 	var c := g.keys(); c.sort_custom(func(a, b): return g[a][1] > g[b][1])
 	for k in c.slice(0, 45): print("        ", g[k][1], " morceaux ", g[k][0], " nœuds, jusqu'à ", int(g[k][2]), " m : ", k.left(130))
+# Les objets visibles à matière simple, par parent : de quoi les regrouper
+func simples() -> void:
+	var g := {}
+	for n in tous("MeshInstance3D"):
+		if not n.is_visible_in_tree() or n.mesh == null: continue
+		var ma = n.material_override
+		if ma == null and n.mesh.get_surface_count(): ma = n.mesh.surface_get_material(0)
+		if not ma is BaseMaterial3D: continue
+		if OS.has_environment("QUI") and str(n.get_parent().get_parent().name).contains("Decor") and str(n.name).begins_with("@"): print("  QUI ", n.mesh.get_class(), " ", n.mesh.resource_path, " ", (n.mesh.get_aabb().size * n.global_basis.get_scale()).snapped(Vector3.ONE * 0.1), " à ", n.global_position.snapped(Vector3.ONE), " fils ", n.get_parent().get_child_count())
+		var ch := []; var q = n
+		while q and q != m and ch.size() < 5:
+			ch.append(q.scene_file_path.get_file() if q.scene_file_path else str(q.name).rstrip("0123456789@") + ("[" + q.get_script().resource_path.get_file() + "]" if q.get_script() else "")); q = q.get_parent()
+		var k := " < ".join(ch.slice(1)); if not g.has(k): g[k] = [0, 0, 1e9]
+		g[k][0] += 1; g[k][1] += n.mesh.get_surface_count(); g[k][2] = minf(g[k][2], n.global_position.distance_to(h.global_position))
+	var c := g.keys(); c.sort_custom(func(a, b): return g[a][1] > g[b][1])
+	for k in c.slice(0, 25): print("  SI ", g[k][0], " nœuds ", g[k][1], " morceaux, dès ", int(g[k][2]), " m : ", k)
+# Pistes comparées en alternance dans la même partie (A, B, A, B…) : gain médian, sans le bruit d'une partie à l'autre
+func _coup_ab(n: int) -> Array:
+	var vp := get_viewport().get_viewport_rid(); var g := []; await att(0.12); var t0 := Time.get_ticks_usec()
+	for k in n: await get_tree().process_frame; g.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+	g.sort(); return [(Time.get_ticks_usec() - t0) / 1000.0 / n, g[n / 2]]
+# L'interface, fonction par fonction : redessinées une fois de plus pendant le dessin, chronométrées
+func chrono_hud() -> void:
+	var t := {}; var n := [0]
+	var co := {}; for x in m.interface._copies: co[x.morceau] = x
+	for x in [[m.interface, ["_habitants", "_monstres", "_viseur", "_parade", "_epreuve", "_trame", "_quete", "_tournee", "_mission", "_point", "_skate"]], [co.boussole, ["_boussole"]], [co.titres, ["_chapitre", "_titre_quete"]], [co.etat, ["_etat_heros"]], [co.sorts, ["_sorts"]], [co.radar, ["_envers" if m.en_bas else "_radar_haut"]]]:
+		var c = x[0]; var l: Array = x[1]
+		c.draw.connect(func():
+			var vp: Vector2 = c.get_viewport_rect().size / c._ech; n[0] += int(c == m.interface)
+			for f in l:
+				var u := Time.get_ticks_usec(); c.callv(f, [] if f in ["_chapitre", "_titre_quete"] else [vp * 0.5 if f == "_viseur" else vp]); t[f] = t.get(f, 0) + Time.get_ticks_usec() - u)
+	var u0 := Time.get_ticks_usec(); for k in 200: m.interface._process(0.0)
+	print("  HUD _process %.3f ms" % ((Time.get_ticks_usec() - u0) / 200000.0)); await att(3.0)
+	var ks := t.keys(); ks.sort_custom(func(q, w): return t[q] > t[w])
+	for k in ks: print("  HUD %-14s %.3f ms par image" % [k, t[k] / 1000.0 / n[0]])
+func ab() -> void:
+	var vp := get_viewport(); var s: DirectionalLight3D = m._soleil; var ef = m.ecran; var pistes := []
+	var cop = m.find_children("*", "BackBufferCopy", true, false); var ms := vp.msaa_2d; var om := s.directional_shadow_mode; var od := s.directional_shadow_max_distance
+	pistes.append(["sans lissage 2D", func(x): vp.msaa_2d = 0 if x else ms])
+	pistes.append(["sans copies d'écran", func(x): for n in cop: n.visible = not x])
+	pistes.append(["sans voile blanc", func(x): ef._blanc.visible = not x])
+	pistes.append(["sans interface", func(x): m.interface.get_parent().visible = not x])
+	pistes.append(["calme caché", func(x): m.interface._calme.modulate.a = 0.0 if x else 1.0])
+	pistes.append(["interface figée (affichée, pas redessinée)", func(x): m.interface.set_process(not x)])
+	pistes.append(["sans ombres", func(x): s.shadow_enabled = not x])
+	pistes.append(["ombres en 2 tranches", func(x): s.directional_shadow_mode = 1 if x else om])
+	pistes.append(["sans halo", func(x): m._env.glow_enabled = not x])
+	pistes.append(["sans ssao", func(x): m._env.ssao_enabled = not x])
+	pistes.append(["sans occlusion", func(x): vp.use_occlusion_culling = not vp.use_occlusion_culling])
+	var ois = tous("Node3D").filter(func(n): return str(n.name).begins_with("oiseau") and n.visible)
+	pistes.append(["sans oiseaux", func(x): for n in ois: if is_instance_valid(n): n.visible = not x])
+	var omb := []; for n in tous("GeometryInstance3D"): if n.cast_shadow == 1 and n is MeshInstance3D and n.get_aabb().size.length() * n.global_basis.get_scale().x < 1.5: omb.append(n)
+	pistes.append(["petits objets sans ombre (%d)" % omb.size(), func(x): for n in omb: if is_instance_valid(n): n.cast_shadow = 0 if x else 1])
+	var ca := get_viewport().get_camera_3d()
+	var ombre := func(l: Array): return func(x): for n in l: if is_instance_valid(n): n.cast_shadow = 0 if x else 1
+	var geo := tous("GeometryInstance3D").filter(func(n): return n.cast_shadow == 1 and n.is_visible_in_tree())
+	var dans := func(n, r: String):
+		var q = n
+		while q and q != m:
+			if str(q.name).begins_with(r): return true
+			q = q.get_parent()
+		return false
+	var lo := geo.filter(func(n): return dans.call(n, "oiseau")); pistes.append(["ombre oiseaux (%d)" % lo.size(), ombre.call(lo)])
+	var sk := geo.filter(func(n): return n.get_parent() is Skeleton3D); pistes.append(["ombre squelettes (%d)" % sk.size(), ombre.call(sk)])
+	for lim in [30.0, 60.0]:
+		var lp := geo.filter(func(n): var t: float = (n.global_transform * n.get_aabb()).size.length(); return (n.global_transform * n.get_aabb()).get_center().distance_to(ca.global_position) > t * lim)
+		pistes.append(["ombre minuscule x%d (%d)" % [lim, lp.size()], ombre.call(lp)])
+	var ap = tous("AnimationPlayer"); pistes.append(["animations figées (%d)" % ap.size(), func(x): for n in ap: if is_instance_valid(n): n.active = not x])
+	var gens = m.habitants.gens.values() + m.habitants.passants
+	print("  gens ", gens.size(), " visibles ", gens.filter(func(g): return g.is_visible_in_tree()).size(), " squelettes ", tous("Skeleton3D").filter(func(g): return g.is_visible_in_tree()).size(), " / ", tous("Skeleton3D").size())
+	pistes.append(["gens cachés", func(x): m.habitants.visible = not x])
+	pistes.append(["gens arrêtés", func(x): m.habitants.process_mode = 4 if x else 0])
+	pistes.append(["gpu herbe", func(x): m.herbe.visible = not x]); pistes.append(["gpu arbres", func(x): m.arbres.visible = not x]); pistes.append(["gpu nuages", func(x): m.nuages.montrer(not x)])
+	pistes.append(["gpu contours", func(x): RenderingServer.global_shader_parameter_set("contour_portee", 0.0 if x else Qualite.v("contour"))])
+	pistes.append(["gpu 3D entier", func(x): vp.disable_3d = x]); pistes.append(["gpu échelle 50 %", func(x): vp.scaling_3d_scale = 0.5 if x else Qualite.echelle()[1]])
+	pistes.append(["gpu fxaa", func(x): vp.screen_space_aa = 0 if x else 1]); pistes.append(["gpu brouillard", func(x): m._env.fog_enabled = not x]); pistes.append(["gpu ciel", func(x): m._env.background_mode = 1 if x else 2])
+	var gm := {}
+	for n in tous("GeometryInstance3D"):
+		if not n.is_visible_in_tree(): continue
+		var me = n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else (n.mesh if n is MeshInstance3D else null); var ma = n.material_override
+		if ma == null and me and me.get_surface_count(): ma = me.surface_get_material(0)
+		var cl: String = "gpu " + (ma.shader.resource_path.get_file() if ma is ShaderMaterial and ma.shader else (ma.get_class() + str(ma.transparency) if ma is BaseMaterial3D else n.get_class()))
+		if not gm.has(cl): gm[cl] = []
+		gm[cl].append(n)
+	for k in gm: var l: Array = gm[k]; pistes.append(["%s (%d)" % [k, l.size()], func(x): for n in l: if is_instance_valid(n): n.visible = not x])
+	var pq := func(x): for q in tous("Skeleton3D"): q.visible = not x
+	pistes.append(["sans personnages", pq])
+	if OS.has_environment("PISTES"): pistes = pistes.filter(func(z): return Array(OS.get_environment("PISTES").split(",")).any(func(w): return w in z[0]))
+	for z in pistes:
+		var a := []; var b := []; var ga := []; var gb := []; var da := 0; var db := 0
+		for k in 7:
+			z[1].call(false); var r = await _coup_ab(45); a.append(r[0]); ga.append(r[1]); da = RenderingServer.get_rendering_info(R0)
+			z[1].call(true); r = await _coup_ab(45); b.append(r[0]); gb.append(r[1]); db = RenderingServer.get_rendering_info(R0)
+		z[1].call(false); for t in [a, b, ga, gb]: t.sort()
+		print("  AB %-34s %5.2f -> %5.2f ms ips (%+.2f) | carte %5.2f -> %5.2f | dessins %d -> %d" % [z[0], a[3], b[3], b[3] - a[3], ga[3], gb[3], da, db])
 func retrait() -> void:
 	match OS.get_environment("RETRAIT"):
-		"hud":
-			m.interface.CHR.clear(); var f0 := Engine.get_frames_drawn(); await att(2.0); f0 = Engine.get_frames_drawn() - f0
-			var ch: Dictionary = m.interface.CHR; var ks := ch.keys(); ks.sort_custom(func(a, b): return ch[a] > ch[b])
-			for k in ks: print("        ", k, " ", snappedf(ch[k] / 1000.0 / f0, 0.01), " ms")
-			return
+		"ab": await ab(); return
+		"simples": simples(); return
+		"hud": await chrono_hud(); return
 		"branches": await branches(); return
 		"compte": compte(); return
 		"2d": await detail2d(); return

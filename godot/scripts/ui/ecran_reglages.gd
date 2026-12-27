@@ -253,6 +253,10 @@ func _ecran() -> void:
 	_titre("FLUIDITÉ")
 	_liste("Synchronisation verticale", "synchro", ["Non", "Oui", "Adaptative", "Rapide"], "Évite que l'image se déchire. « Rapide » garde le délai le plus court, mais fait travailler la carte à fond.")
 	_liste("Limite d'images", "ips_max", Qualite.IPS.map(func(n): return "Aucune" if n == 0 else "%d par seconde" % n), "Limiter les images fait moins chauffer l'ordinateur.")
+	var ge := Materiel.generation()
+	var lg := _liste("Images générées", "generation", ["Non", "Par la carte"], (("Le pilote glisse une image inventée entre deux vraies. " + ge[1] + " Utile dès 60 img/s, sur un écran de 120 Hz ou plus. Le compteur du jeu ne montre que les vraies.") if ge[0] else String(ge[1])))
+	if not ge[0]:
+		lg.bloques = [1]
 	_titre("VUE")
 	_curseur("Champ de vision", "champ_vision", 60.0, 105.0, 1.0, "%d°", "Largeur de ce que tu vois. Plus grand : plus de sensation de vitesse.", true)
 

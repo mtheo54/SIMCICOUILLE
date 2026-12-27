@@ -175,6 +175,7 @@ func _entree(id: String, c: Vector3, cap: float) -> void:
 		ml.emission = Color(1.0, 0.7, 0.3)
 		ml.emission_energy_multiplier = 2.5
 		Delires.piece(n, la, ml, Vector3(s * 1.5, 3.35, 0.65))
+	Leger.rassembler(n)
 
 
 ## Un gros caillou à facettes

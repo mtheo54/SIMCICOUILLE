@@ -77,6 +77,8 @@ var _iles: Array = []                  # [noeud, hauteur de base, phase]
 var _pales: Array[Node3D] = []
 ## bâtiments et petits objets immobiles : dessinés ensemble, par coin de ville (voir Leger.Fonte)
 const FONDUS := ["rempart", "tour", "donjon", "eglise", "puits", "echoppe_r", "echoppe_b", "tonneau", "caisse", "lanterne", "charrette", "moulin", "porte_ville"]
+## objets dispersés dans le monde, dont rien ne change les matières : chacun en une seule pièce (Leger.souder)
+const SOUDES := ["ile_flottante", "pilier_ruine", "arche_ruine", "totem_gobelin", "autel", "cristaux", "champi_geant", "champi_geant_t", "tremplin", "barre_skate"]
 var _a_fondre: Array[Node3D] = []
 var _traits: Array[MeshInstance3D] = []     # leurs contours
 var _yaw := 0.0
@@ -598,6 +600,8 @@ func appliquer_qualite() -> void:
 				mmi.visibility_range_end = minf(base * sb, ra) if base < 1000.0 else ra
 	for t in _traits:                     # case de 40 m : sa diagonale en plus
 		t.visibility_range_end = float(Qualite.v("contour")) + 45.0
+	for t in get_tree().get_nodes_in_group("contours"):
+		(t as GeometryInstance3D).visibility_range_end = float(Qualite.v("contour")) + float(t.get_meta("marge"))
 	if herbe:
 		herbe.regler(Qualite.v("herbe_rayon"), Qualite.v("herbe_densite"))
 	if arbres:
@@ -720,6 +724,8 @@ func poser(nom: String, pos: Vector3, rot_y := 0.0, echelle := 1.0, collision :=
 			cs.transform = f[1]
 			corps.add_child(cs)
 		n.add_child(corps)
+	if nom in SOUDES:
+		Leger.souder(n)
 	return n
 
 

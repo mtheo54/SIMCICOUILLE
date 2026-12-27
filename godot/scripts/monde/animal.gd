@@ -52,6 +52,11 @@ func preparer(esp: String, g: GenMonde, obs: Node3D, rng: RandomNumberGenerator)
 	add_child(pantin)
 	pantin.charger(esp, true, "res://assets/faune")
 	add_to_group("animaux")
+	Leger.souder(pantin)
+	if vole():                             # de si haut, l'ombre se résume au corps et aux ailes : la petite tête et la queue ne s'y distinguent pas
+		for mi: MeshInstance3D in pantin.find_children("*", "MeshInstance3D", true, false):
+			if mi.get_aabb().size.length() < 0.3:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_t = rng.randf() * 10.0
 	_duree = rng.randf_range(1.0, 5.0)
 	rotation.y = rng.randf() * TAU
