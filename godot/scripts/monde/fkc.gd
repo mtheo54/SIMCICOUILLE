@@ -223,6 +223,26 @@ func _lancer_mini_boss() -> void:
 	Bruits.jouer(monde.heros, "rugit", p, 1.35, 4.0)
 
 
+class BalleFKC extends MeshInstance3D:
+	var monde: Monde
+	var dir := Vector3.FORWARD
+	var deg := 10.0
+	var vie := 1.4
+
+	func _physics_process(dt: float) -> void:
+		if not is_instance_valid(monde) or not is_instance_valid(monde.heros):
+			queue_free()
+			return
+		global_position += dir * 26.0 * dt
+		vie -= dt
+		if global_position.distance_to(monde.heros.global_position + Vector3.UP * 0.95) < 1.15:
+			monde.combat.subir(deg, dir * 5.0)
+			queue_free()
+			return
+		if vie <= 0.0:
+			queue_free()
+
+
 # ============================================================================== Mini-Boss : Gérard en skate + AK-47
 
 class BossFKC extends Cible:
@@ -275,7 +295,6 @@ class BossFKC extends Cible:
 		add_child(_lbl)
 		global_position = pos
 		add_to_group("cibles")
-		add_to_group("monstres")
 
 	func _faire_ak47() -> Node3D:
 		var g := Node3D.new()
@@ -376,33 +395,19 @@ class BossFKC extends Cible:
 	func _tirer_balle(cible_p: Vector3) -> void:
 		var o := global_position + Vector3.UP * 1.3 + Vector3(sin(rotation.y), 0, cos(rotation.y)) * 0.8
 		var d := (cible_p - o).normalized()
+		if d.length() < 0.01:
+			d = Vector3.FORWARD
 		Bruits.jouer(monde.heros, "tir", o, 1.15, 1.0)
 		Vfx.gerbe(monde, o, "etincelles", 6, 0.35, Color(1.0, 0.8, 0.25))
-		var proj := MeshInstance3D.new()
+		var proj := BalleFKC.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.10, 0.10, 0.65)
 		proj.mesh = bm
 		proj.material_override = Vfx.mat_lumiere(Color(1.0, 0.82, 0.22), 4.0)
+		proj.monde = monde
+		proj.dir = d
+		proj.deg = 11.0 * Difficulte.degats(monde.combat.niveau_heros())
 		monde.add_child(proj)
 		proj.global_position = o
-		proj.look_at(o + d, Vector3.UP)
-		var deg := 11.0 * Difficulte.degats(monde.combat.niveau_heros())
-		var m_ref := monde
-		var b_ref := self
-		var vie := 1.4
-		var fn: Callable
-		fn = func() -> void:
-			if not is_instance_valid(proj) or not is_instance_valid(m_ref):
-				return
-			var step := 0.03
-			proj.global_position += d * 26.0 * step
-			vie -= step
-			if is_instance_valid(m_ref.heros) and proj.global_position.distance_to(m_ref.heros.global_position + Vector3.UP * 0.95) < 1.15:
-				m_ref.combat.subir(deg, d * 5.0)
-				proj.queue_free()
-				return
-			if vie <= 0.0:
-				proj.queue_free()
-				return
-			m_ref.get_tree().create_timer(step).timeout.connect(fn)
-		m_ref.get_tree().create_timer(0.03).timeout.connect(fn)
+		if absf(d.y) < 0.98:
+			proj.look_at(o + d, Vector3.UP)
