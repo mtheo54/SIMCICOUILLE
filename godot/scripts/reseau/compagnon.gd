@@ -18,6 +18,7 @@ var _vit := Vector3.ZERO
 var _age := 0.0
 var _recu := false
 var _planche_la := false
+var familier: Familier
 var _lueur: MeshInstance3D
 var _halo: OmniLight3D
 var _etiquette: Label3D
@@ -80,6 +81,9 @@ func installer(i: int, f: Dictionary, m: Node) -> void:
 	_halo = OmniLight3D.new()
 	_halo.omni_range = 7.0
 	_lueur.add_child(_halo)
+	familier = Familier.new()
+	add_child(familier)
+	familier.suivre(self)
 	visible = false
 
 
@@ -104,11 +108,11 @@ func fiche(f: Dictionary) -> void:
 # ---------------------------------------------------------------- ce qu'il envoie, ce qu'on reçoit
 
 static func emballer(h: Heros, c: Combat) -> Array:
-	var f := int(h.au_sol) | int(h.glisse) << 1 | int(h.reacteur) << 2 | int(h.nage) << 3 | int(h.pique) << 4 | int(h.skate.sur) << 5 | int(h._dash_t > 0.0) << 6
+	var f := int(h.au_sol) | int(h.glisse) << 1 | int(h.reacteur) << 2 | int(h.nage) << 3 | int(h.pique) << 4 | int(h.skate.sur) << 5 | int(h._dash_t > 0.0) << 6 | int(h.loup_garou_t > 0.0) << 7
 	var d := [h.global_position, Vector3.ZERO if h.fige else h.velocity, h._cap, h._vitesse_plate, f, h._anim, h.grav.y, c.pv / maxf(c.pv_max, 1.0), h._geste_u, h._geste_charge]
 	if h.skate.sur:
 		var k := h.skate
-		d.append([k.cap, k.etat, k.vrille, k._penche, k.vit, k._fig, k._fig_t, k._n, k._plie, k._chute_t, k.switch, k._air_t, k._barre_nom])
+		d.append([k.cap, k.etat, k.vrille, k._penche, k.vit, k._fig, k._fig_t, k._n, k._plie, k._chute_t, k.switch, k._air_t, k._barre_nom, k._wheelie_t, k._turbo_t])
 	return d
 
 
@@ -140,8 +144,15 @@ func recevoir(d: Array) -> void:
 	pv = d[7]
 	if _geste != "" and not _geste_lache:
 		geste_progres(d[8], d[9])
+	if (f & 128 != 0) != (loup_garou_t > 0.0):      # la bête de FURRY : elle dure autant que chez lui
+		if f & 128:
+			activer_loup_garou(1.0)
+		else:
+			_fin_loup_garou()
 	skate.sur = f & 32 != 0
-	if d.size() > 10 and (d[10] as Array).size() == 13:
+	if skate.sur:
+		skate._equiper_vehicule(classe)       # sa planche à lui, pas la planche ordinaire
+	if d.size() > 10 and (d[10] as Array).size() == 15:
 		var k: Array = d[10]
 		skate.cap = k[0]
 		skate.etat = k[1]
@@ -156,6 +167,8 @@ func recevoir(d: Array) -> void:
 		skate.switch = k[10]
 		skate._air_t = k[11]
 		skate._barre_nom = k[12]
+		skate._wheelie_t = k[13]
+		skate._turbo_t = k[14]
 	elif not skate.sur:
 		skate.visible = false
 	if not _recu or global_position.distance_to(_ici) > 12.0:

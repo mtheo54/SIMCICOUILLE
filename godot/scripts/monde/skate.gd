@@ -16,6 +16,27 @@ const POUSSE := 15.0
 const VMAX := 44.0
 const PESANTEUR := 23.0
 const H_PLANCHE := 0.17
+## Le skate de chaque classe (tools/blender/make_skates.py) : modèle, taille, position en hauteur et vers l'avant, hauteur où se posent les pieds
+const VEHICULES := {
+	"magicien": ["vehicule_grimoire", 1.0, 0.0, 0.0, 0.172],
+	"scientifique": ["vehicule_hoverboard", 1.0, 0.0, 0.0, 0.176],
+	"ingenieur": ["vehicule_vespa", 1.08, 0.0, 0.22, 0.0],
+	"batisseur": ["vehicule_bulldozer", 1.0, 0.0, 0.0, 0.228],
+	"combattant": ["vehicule_bouclier", 1.0, 0.0, 0.0, 0.18],
+	"pilote": ["vehicule_jet", 1.0, 0.0, 0.0, 0.262],
+	"medecin": ["vehicule_brancard", 1.0, 0.0, 0.0, 0.38],
+	"hors_la_loi": ["vehicule_moto", 1.05, 0.0, 0.20, 0.0],
+	"policier": ["vehicule_gyropode", 1.0, 0.0, 0.0, 0.277],
+	"entrepreneur": ["vehicule_lingot", 1.0, 0.0, 0.0, 0.2],
+	"survivaliste": ["vehicule_radeau", 1.0, 0.0, 0.0, 0.179],
+	"artiste": ["vehicule_palette", 1.0, 0.0, 0.0, 0.165],
+	"athlete": ["vehicule_basket", 1.0, 0.0, 0.0, 0.168],
+	"samourai": ["vehicule_nuage", 1.0, 0.0, 0.0, 0.172],
+	"furry": ["vehicule_planche_chat", 1.0, 0.0, 0.0, 0.165],
+	"conducteur": ["bb26000_corail", 0.20, -0.02, 0.55, 0.0],
+	"floriste": ["vehicule_frigo", 1.0, 0.0, 0.0, 0.0],
+}
+const VOLANTS := ["magicien", "scientifique", "samourai", "pilote"]      # ceux qui flottent
 ## [nom, points, durée, tours de vrille de la planche, tours à plat, saltos du corps]
 const FIGURES := {
 	"neutre": ["Kickflip", 100, 0.42, 1.0, 0.0, 0.0], "gauche": ["Heelflip", 120, 0.42, -1.0, 0.0, 0.0],
@@ -71,7 +92,7 @@ var _t := 0.0
 var _planche: Node3D
 var _vehicule: Node3D
 var _veh_classe := ""
-var _roues: Array[Node3D] = []
+var _roues := []                         # [pièce, rayon]
 var _etincelles := 0.0
 var _wheelie_t := 0.0
 var _turbo_t := 0.0
@@ -106,8 +127,7 @@ func _ready() -> void:
 	_planche = (load("res://assets/arsenal/skate/skate.glb") as PackedScene).instantiate()
 	add_child(_planche)
 	Toon.appliquer(_planche, 0.008, false)
-	for i in 4:
-		_roues.append(_planche.find_child("roue_%d" % i, true, false))
+	_trouver_roues(_planche)
 	visible = false
 
 
@@ -118,86 +138,32 @@ func _equiper_vehicule(cl: String) -> void:
 	if is_instance_valid(_vehicule):
 		_vehicule.queue_free()
 		_vehicule = null
-	_planche.visible = false
-	var n := Node3D.new()
-	add_child(n)
-	_vehicule = n
-	match cl:
-		"conducteur":
-			var tr: Node3D = (load("res://assets/monde/bb26000_corail.glb") as PackedScene).instantiate()
-			tr.scale = Vector3.ONE * 0.20
-			tr.position = Vector3(0, -0.02, 0.55)
-			Toon.appliquer(tr, 0.008, false)
-			n.add_child(tr)
-		"ingenieur":
-			var ve: Node3D = (load("res://assets/monde/vehicule_vespa.glb") as PackedScene).instantiate()
-			ve.scale = Vector3.ONE * 1.08
-			ve.position = Vector3(0, 0.0, 0.22)
-			Toon.appliquer(ve, 0.008, false)
-			n.add_child(ve)
-		"hors_la_loi":
-			var mo: Node3D = (load("res://assets/monde/vehicule_moto.glb") as PackedScene).instantiate()
-			mo.scale = Vector3.ONE * 1.05
-			mo.position = Vector3(0, 0.0, 0.20)
-			Toon.appliquer(mo, 0.008, false)
-			n.add_child(mo)
-		"magicien":
-			_planche.visible = true
-			_anneau_veh(n, Color(0.68, 0.35, 1.0), 0.58, 0.06)
-			_anneau_veh(n, Color(1.0, 0.85, 0.35), 0.38, 0.04)
-		"furry":
-			_planche.visible = true
-			_anneau_veh(n, Color(1.0, 0.35, 0.65), 0.55, 0.06)
-			for sx in [-0.16, 0.16]:
-				_boite_veh(n, Vector3(0.11, 0.16, 0.06), Vector3(sx, 0.22, 0.44), Color(1.0, 0.35, 0.65), true)
-		"scientifique":
-			var hb: Node3D = (load("res://assets/monde/vehicule_hoverboard.glb") as PackedScene).instantiate()
-			Toon.appliquer(hb, 0.008, false)
-			n.add_child(hb)
-			_anneau_veh(n, Color(0.32, 0.88, 1.0), 0.44, 0.05)
-		"policier":
-			var gy: Node3D = (load("res://assets/monde/vehicule_gyropode.glb") as PackedScene).instantiate()
-			Toon.appliquer(gy, 0.008, false)
-			n.add_child(gy)
-		"samourai":
-			var nu: Node3D = (load("res://assets/monde/vehicule_nuage.glb") as PackedScene).instantiate()
-			Toon.appliquer(nu, 0.008, false)
-			n.add_child(nu)
-		"pilote":
-			var jt: Node3D = (load("res://assets/monde/vehicule_jet.glb") as PackedScene).instantiate()
-			Toon.appliquer(jt, 0.008, false)
-			n.add_child(jt)
-		"medecin":
-			var br: Node3D = (load("res://assets/monde/vehicule_brancard.glb") as PackedScene).instantiate()
-			Toon.appliquer(br, 0.008, false)
-			n.add_child(br)
-		"floriste":
-			var fr: Node3D = (load("res://assets/monde/vehicule_frigo.glb") as PackedScene).instantiate()
-			fr.scale = Vector3.ONE * 1.0
-			fr.position = Vector3(0, 0.0, 0.0)
-			Toon.appliquer(fr, 0.008, false)
-			n.add_child(fr)
-		_:
-			_planche.visible = true
-			if Specialites.LISTE.has(cl):
-				_anneau_veh(n, Specialites.LISTE[cl].couleur, 0.44, 0.05)
+	_roues.clear()
+	_planche.visible = not VEHICULES.has(cl)
+	if _planche.visible:
+		_trouver_roues(_planche)
+		return
+	_vehicule = Node3D.new()
+	add_child(_vehicule)
+	var f: Array = VEHICULES[cl]
+	var v: Node3D = (load("res://assets/monde/%s.glb" % f[0]) as PackedScene).instantiate()
+	v.scale = Vector3.ONE * float(f[1])
+	v.position = Vector3(0, f[2], f[3])
+	Toon.appliquer(v, 0.006, false)
+	_vehicule.add_child(v)
+	_trouver_roues(v)
+	if cl == "magicien":
+		_anneau_veh(_vehicule, Color(0.68, 0.35, 1.0), 0.42, -0.03)
+		_anneau_veh(_vehicule, Color(1.0, 0.75, 0.3), 0.28, -0.05)
 
 
-func _boite_veh(p: Node3D, taille: Vector3, pos: Vector3, col: Color, lumineux: bool) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = taille
-	mi.mesh = bm
-	mi.position = pos
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	if lumineux:
-		m.emission_enabled = true
-		m.emission = col
-		m.emission_energy_multiplier = 2.2
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.add_child(mi)
+## Les pièces « roue_N » du modèle ; leur rayon se lit sur la forme, pour qu'elles tournent à la bonne vitesse
+func _trouver_roues(n: Node3D) -> void:
+	for r: Node3D in n.find_children("roue_*", "Node3D", true, false):
+		var ray := 0.065
+		if r is MeshInstance3D and n != _planche:
+			ray = maxf((r as MeshInstance3D).get_aabb().size.y * 0.5 * n.scale.x, 0.03)
+		_roues.append([r, ray])
 
 
 func _anneau_veh(p: Node3D, col: Color, rayon: float, y: float) -> void:
@@ -1004,6 +970,10 @@ func placer(dt: float) -> void:
 		haut = 0.34
 	elif _est_frigo():
 		haut = 0.56
+	elif VEHICULES.has(_veh_classe):
+		haut = 0.055 + 1.12 * float(VEHICULES[_veh_classe][4]) + (-0.07 if etat == "chute" else 0.0)
+	var flotte := 0.09 + 0.035 * sin(_t * 3.4) if _veh_classe in VOLANTS and etat != "chute" else 0.0
+	haut += flotte                           # le vol porte la planche et celui qui est dessus
 	h.modele.basis = tourne * corps
 	h.modele.position = pivot + tourne * (Vector3.UP * haut - pivot)
 	# planche / véhicule
@@ -1026,14 +996,12 @@ func placer(dt: float) -> void:
 	elif _pousse_t <= 0.0 and etat == "sol" and _plie > 0.0:
 		pique_ = -0.06
 	pb = pb * Basis(Vector3.RIGHT, pique_) * Basis(Vector3.BACK, _penche * -0.3)
-	var leve := 0.0
-	if _veh_classe in ["scientifique", "pilote"]:
-		leve += 0.08 + 0.04 * sin(_t * 6.0)
+	var leve := flotte
 	var p := Vector3.ZERO
 	if not _fig.is_empty() and _fig[5] == 0.0:
 		var u := clampf(_fig_t / float(_fig[2]), 0.0, 1.0)
 		pb = pb * Basis(Vector3.UP, float(_fig[4]) * TAU * u) * Basis(Vector3.BACK, float(_fig[3]) * TAU * u)
-		leve = -0.12 * sin(u * PI)
+		leve = flotte - 0.12 * sin(u * PI)
 	if etat == "air":
 		leve += 0.1
 	if salto != 0.0 and etat == "air":
@@ -1046,10 +1014,10 @@ func placer(dt: float) -> void:
 		visible = true
 	var ech := 1.12 * (1.0 - clampf(_apparition / 0.3, 0.0, 1.0) * 0.7)
 	global_transform = Transform3D(h.grav, h.global_position) * Transform3D(pb.orthonormalized().scaled(Vector3.ONE * ech), p + Vector3.UP * (0.03 + leve))
-	if _planche.visible:
-		for r in _roues:
-			if is_instance_valid(r):
-				r.rotate_object_local(Vector3.RIGHT, vit * dt / 0.065 if etat != "barre" else 0.0)
+	if etat != "barre":
+		for r: Array in _roues:
+			if is_instance_valid(r[0]):
+				(r[0] as Node3D).rotate_object_local(Vector3.RIGHT, vit * dt / float(r[1]))
 
 
 func _base_pente(yaw: float) -> Basis:

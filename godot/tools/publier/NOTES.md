@@ -1,5 +1,7 @@
 ## Nouveau dans cette version
 
+- **Un skate pour chaque classe** : grimoire volant pour le Magicien, planche-chat pour FURRY, palette de peintre pour l'Artiste, basket géante pour l'Athlète, mini-bulldozer pour le Bâtisseur, bouclier pour le Combattant, lingot d'or pour l'Entrepreneur, radeau de rondins pour le Survivaliste. Vespa, moto, gyropode, planche à plasma, nuage, jet, brancard et frigo sont redessinés, et leurs roues tournent.
+- **En ligne, on voit enfin tout de ses amis** : leur animal de compagnie, leur skate à eux et la bête de FURRY. **Mettez tous votre jeu à jour** pour jouer ensemble.
 - **Chaque classe fait son entrée dans l'arène** : le Blumenmann sort de son frigo et claque la porte, le Conducteur plante son train dans le sol, l'Ingénieur arrive en vespa, le Samouraï fend l'air, FURRY déboule à quatre pattes… Trois à quatre secondes, qu'on passe avec E ou saut. En solo pour l'instant.
 - **FURRY, la bête** : vraie transformation. Son corps devient tout noir, ses yeux s'allument en rouge, sa crinière blanche et rose pousse mèche après mèche, puis il court, saute et griffe à quatre pattes. À la fin, un nuage de fumée, et il est redevenu lui-même.
 - **Les habitants vivent** : une trentaine de gestes. Maud pétrit, Isaure taille la pierre, Zélie cherche une étoile, l'employé du FKC fait la danse du poulet, Gérard se croit suivi. Chacun te salue à sa façon.

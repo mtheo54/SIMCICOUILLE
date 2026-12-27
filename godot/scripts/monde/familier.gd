@@ -2,9 +2,10 @@ class_name Familier
 extends Node3D
 ## Compagnon 3D Blender qui suit le héros tout en douceur (sans jamais avancer/reculer brusquement) :
 ## Mini BB-26000 (Conducteur), Chat ailé doré (FURRY), Mini-Dragon (Samouraï/Combattant), Drone (autres).
-## Ramasse automatiquement les gemmes d'XP proches (rayon 13 m).
+## Ramasse automatiquement les gemmes d'XP proches (rayon 13 m) ; celui d'un ami en ligne ne fait que l'accompagner.
 
 var monde: Monde
+var maitre: Heros                        # celui qu'il suit : notre héros, ou celui d'un ami en ligne
 var _classe := ""
 var _corps: Node3D
 var _ryu_segs: Array[Node3D] = []        # segments articulés du bébé dragon du Samouraï
@@ -14,10 +15,15 @@ var _vel := Vector3.ZERO
 
 func preparer(m: Monde) -> void:
 	monde = m
+	suivre(m.heros)
+
+
+func suivre(h: Heros) -> void:
+	maitre = h
 	top_level = true
-	_construire(m.heros.classe if m.heros else "aventurier")
-	if m.heros:
-		global_position = m.heros.global_position + Vector3(1.4, 1.9, 1.2)
+	_construire(h.classe if h else "aventurier")
+	if h:
+		global_position = h.global_position + Vector3(1.4, 1.9, 1.2)
 
 
 func _construire(cl: String) -> void:
@@ -62,8 +68,8 @@ func _construire(cl: String) -> void:
 				seg.scale = Vector3(ech_s, ech_s, ech_s * 1.48)
 			Toon.appliquer(seg, 0.008, false)
 			add_child(seg)
-			if monde and monde.heros:
-				seg.global_position = monde.heros.global_position + Vector3(1.62, 1.6, float(i) * 0.14)
+			if maitre:
+				seg.global_position = maitre.global_position + Vector3(1.62, 1.6, float(i) * 0.14)
 			_ryu_segs.append(seg)
 		return
 	var chemin := "res://assets/monde/familier_drone.glb"
@@ -94,12 +100,14 @@ func _construire(cl: String) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if monde == null or monde.heros == null or not is_instance_valid(monde.heros):
+	if monde:
+		maitre = monde.heros
+	if not is_instance_valid(maitre) or (monde == null and not maitre.visible):
 		return
-	if monde.heros.classe != _classe:
-		_construire(monde.heros.classe)
+	var h := maitre
+	if h.classe != _classe:
+		_construire(h.classe)
 	_t += dt
-	var h := monde.heros
 	if not _ryu_segs.is_empty():
 		_maj_ryu(dt, h.global_position)
 		return
@@ -175,6 +183,8 @@ func _maj_ryu(dt: float, hp: Vector3) -> void:
 
 
 func _ramasser_gemmes(hp: Vector3) -> void:
+	if monde == null:                        # les gemmes d'ici sont à nous, pas à l'ami
+		return
 	for g in get_tree().get_nodes_in_group("gemmes"):
 		if g is Node3D and is_instance_valid(g):
 			var gp: Vector3 = (g as Node3D).global_position

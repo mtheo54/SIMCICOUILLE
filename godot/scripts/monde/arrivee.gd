@@ -562,7 +562,7 @@ func _policier(_dt: float) -> void:
 	for i in 14:
 		if _a(0.05 + i * 0.16):
 			Vfx.flash(self, h.global_position + Vector3.UP * 1.6, Color(0.2, 0.4, 1.0) if i % 2 else Color(1.0, 0.15, 0.15), 6.0, 9.0, 0.18)
-	_engin("res://assets/monde/vehicule_gyropode.glb", 1.15, 0.24, false)
+	_engin("res://assets/monde/vehicule_gyropode.glb", 1.15, 0.30, false)
 	_geste("garde_a_vous", 1.9, 3.0)
 
 
