@@ -260,7 +260,7 @@ func _draw() -> void:
 
 ## Parer : le rappel de la touche au moment doré (tant qu'on n'a pas pris le pli), et le mot quand c'est réussi
 func _rythme(vp: Vector2) -> void:
-	if not Qualite.o.repere_parade or Arene.dedans == null or not heros.actif_combat() or heros.fige:
+	if not Qualite.o.repere_parade or not heros.actif_combat() or heros.fige:
 		return
 	var cam := get_viewport().get_camera_3d()
 	var h: Vector3 = heros.global_position + Vector3.UP * 1.1
@@ -1584,10 +1584,10 @@ class Messages extends Control:
 
 	func dire(t: String, c: Color) -> void:
 		if not _file.is_empty() and _file[-1][0] == t:
-			_file[-1][2] = 2.6
+			_file[-1][2] = 2.2
 			return
-		_file.append([t, c, 3.0 if t.length() < 45 else 4.5, 0.0])
-		if _file.size() > 3:
+		_file.append([t, c, 2.4 if t.length() < 45 else 3.4, 0.0])
+		if _file.size() > 2:
 			_file.pop_front()
 
 	func _process(dt: float) -> void:
@@ -1600,10 +1600,11 @@ class Messages extends Control:
 
 	func _draw() -> void:
 		var vp := size
+		# Affichés proprement en petit juste au-dessus du portrait du héros (bas gauche), sans encombrer le centre
 		for i in _file.size():
 			var m: Array = _file[_file.size() - 1 - i]
-			var a := minf(float(m[2]) * 2.0, 1.0) * (1.0 - 0.3 * i)
-			var e := maxf(0.18 - float(m[3]), 0.0) / 0.18
-			draw_set_transform(Vector2(vp.x * 0.5 - e * e * 500.0, vp.y * 0.72 - i * 42.0), -0.022 if i % 2 == 0 else 0.016)
-			Decoupe.etiquette(self, Vector2.ZERO, m[0], 27, Decoupe.BLANC, Decoupe.NOIR, 0.5, String(m[0]).length(), 0, m[1], a)
+			var a := minf(float(m[2]) * 2.2, 1.0) * (1.0 - 0.25 * i)
+			var e := maxf(0.16 - float(m[3]), 0.0) / 0.16
+			draw_set_transform(Vector2(34.0 - e * e * 320.0, vp.y - 258.0 - i * 34.0), -0.015 if i % 2 == 0 else 0.01)
+			Decoupe.etiquette(self, Vector2.ZERO, m[0], 18, Decoupe.BLANC, Decoupe.NOIR, 0.0, String(m[0]).length(), 0, m[1], a)
 		draw_set_transform(Vector2.ZERO)

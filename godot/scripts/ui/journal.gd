@@ -14,8 +14,8 @@ var _t := 0.0
 var _avis: Array[Button] = []
 var _bouton: Button
 var _carnet: Button
-const PAGES := [2, 0, 1]
-var page := 0                            # 2 : l'histoire ; 0 : les cinq quêtes secondaires ; 1 : missions et renommée
+const PAGES := [2, 0, 1, 3]
+var page := 0                            # 2 : l'histoire ; 0 : les cinq quêtes secondaires ; 1 : missions ; 3 : événements
 
 
 func _ready() -> void:
@@ -150,7 +150,7 @@ func _input(e: InputEvent) -> void:
 		ThemeOnirique.son(self, 640.0)
 		_t = 0.11
 		var recule: bool = (e is InputEventKey and e.physical_keycode in [KEY_LEFT, KEY_A]) or (e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_LEFT])
-		_tourner(PAGES[posmod(PAGES.find(page) + (-1 if recule else 1), 3)])
+		_tourner(PAGES[posmod(PAGES.find(page) + (-1 if recule else 1), PAGES.size())])
 		get_viewport().set_input_as_handled()
 		return
 	var ferme: bool = Touches.appui(e, "journal") or (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B)
@@ -222,14 +222,49 @@ func _dessiner_bouton() -> void:
 	_bouton.draw_string(ThemeOnirique.gras(), Vector2(0, 45), ("%s   (%s)" % [a[0], Touches.nom("agir")]) if a[1] else a[0], HORIZONTAL_ALIGNMENT_CENTER, 484, 34, NOIR if on else Color(BLANC, 1.0 if a[1] else 0.8))
 
 
-## Les deux onglets, en haut à droite
+## Les onglets, en haut à droite
 func _onglets(vp: Vector2) -> void:
 	if au_tableau:
 		return
-	var x := vp.x - 60.0
-	for k in [1, 0, 2]:
+	var x := vp.x - 50.0
+	for k in [3, 1, 0, 2]:
 		var on: bool = page == k
-		x -= Decoupe.etiquette(self, Vector2(x, 52), ["QUÊTES SECONDAIRES", "MISSIONS ET RENOMMÉE", "HISTOIRE"][k], 27 if on else 23, NOIR if on else Color(BLANC, 0.75), BLANC if on else NOIR, 1.0, 21 + k, _pas() if on else 0, Missions.OR if on else Color.TRANSPARENT) + 20.0
+		x -= Decoupe.etiquette(self, Vector2(x, 52), ["QUÊTES SECONDAIRES", "MISSIONS", "HISTOIRE", "ÉVÉNEMENTS"][k], 25 if on else 21, NOIR if on else Color(BLANC, 0.75), BLANC if on else NOIR, 1.0, 21 + k, _pas() if on else 0, Missions.OR if on else Color.TRANSPARENT) + 16.0
+
+
+## Page 3 : Événements du monde (même DA papier découpé Decoupe que le reste du journal)
+func _page_evenements(vp: Vector2) -> void:
+	var c := ThemeOnirique.OR
+	var gras := ThemeOnirique.gras()
+	var norm := ThemeOnirique.normal()
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(0.04, 0.03, 0.1, 0.8))
+	draw_colored_polygon(PackedVector2Array([Vector2(640, -10), Vector2(1010, -10), Vector2(780, vp.y + 10), Vector2(410, vp.y + 10)]), Color(c, 0.38))
+	draw_set_transform(Vector2(50, 130), -0.045)
+	Decoupe.etiquette(self, Vector2.ZERO, "ÉVÉNEMENTS", 64, NOIR, BLANC, 0.0, 7, _pas(), c)
+	draw_set_transform(Vector2.ZERO)
+	var prochain := ceili(monde.evenements._timer) if monde.evenements else 0
+	var etat_fkc := "À DÉCOUVRIR (PLACE DU MARCHÉ)"
+	if monde.fkc:
+		etat_fkc = {"suit": "EN COURS — PARLE À L'EMPLOYÉ DU FKC", "boss": "EN COMBAT — GÉRARD EN SKATE !", "fini": "TERMINÉE (+1200 XP)"}.get(monde.fkc.etat, etat_fkc)
+	var etat_pan := "AUTEL DORÉ, PLACE DU MARCHÉ (E)"
+	if monde.pantheon_rush and monde.pantheon_rush.actif:
+		etat_pan = "EN COURS — MANCHE %d / 5" % [monde.pantheon_rush.manche + 1]
+	var cartes := [
+		["ÉVÉNEMENTS MONDIAUX", "PROCHAIN DANS %d S" % maxi(prochain, 0), "Toutes les 3 minutes dans le monde ouvert : Pluie de météores dorés, Train fou BB-26000 dans la plaine ou Prime dorée (+200 à +250 XP par orbe).", Color(1.0, 0.65, 0.16)],
+		["L'AFFAIRE DU FKC", etat_fkc, "Passe devant le restaurant FKC près de la place du marché, parle à l'employé (E) et affronte Gérard en skate + AK-47.", Color(0.92, 0.22, 0.22)],
+		["PANTHÉON BOSS RUSH", etat_pan, "Enchaîne 5 boss d'affilée (Grosh, Vieux Chêne, Yéti, Kitsune, Basalte) avec +40 % de soin entre chaque manche et +3000 XP à la clé.", Color(0.45, 0.85, 1.0)],
+	]
+	for i in cartes.size():
+		var d: Array = cartes[i]
+		var col: Color = d[3]
+		var y := 185.0 + float(i) * 195.0
+		var feuille := Decoupe.froisser(Decoupe.biais(Vector2(66, y), minf(vp.x - 140.0, 1380.0), 168.0, 16.0), 91 + i, 4.0)
+		Decoupe.piece(self, feuille, BLANC, NOIR, 4.5, col, Vector2(12, 12))
+		draw_string(gras, Vector2(104, y + 54), String(d[0]), HORIZONTAL_ALIGNMENT_LEFT, 720, 38, NOIR)
+		Decoupe.etiquette(self, Vector2(102, y + 92), String(d[1]), 20, BLANC, NOIR, 0.0, 95 + i, 0, col)
+		draw_multiline_string(norm, Vector2(104, y + 124), String(d[2]), HORIZONTAL_ALIGNMENT_LEFT, minf(vp.x - 240.0, 1240.0), 22, 2, Color(NOIR, 0.82))
+	draw_string(norm, Vector2(56, vp.y - 26), "%s OU %s : FERMER     %s : CHANGER D'ONGLET" % [Touches.nom("journal"), Touches.retour(), "LB / RB" if Touches.manette else "TAB"], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(BLANC, 0.6))
+	_onglets(vp)
 
 
 ## L'histoire : le fil et ses nœuds à gauche, le chapitre en cours à droite
@@ -358,6 +393,9 @@ func _draw() -> void:
 		return
 	if page == 2:
 		_page_histoire(vp)
+		return
+	if page == 3:
+		_page_evenements(vp)
 		return
 	var q := monde.quetes as Quetes
 	var d: Dictionary = Quetes.LISTE[choix]

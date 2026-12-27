@@ -194,8 +194,8 @@ func _maj_gerard_filature(dt: float, hp: Vector3) -> void:
 	if dir_vers_j.length() > 0.01:
 		_gerard.rotation.y = lerp_angle(_gerard.rotation.y, atan2(dir_vers_j.x, dir_vers_j.z), dt * 6.0)
 	_t_replique -= dt
-	if _t_replique <= 0.0 and dist < 32.0:
-		_t_replique = 18.0
+	if _t_replique <= 0.0 and dist < 28.0:
+		_t_replique = 42.0
 		monde.ecran.message(REPLIQUES[_idx_replique % REPLIQUES.size()], Color(0.88, 0.82, 0.72))
 		_idx_replique += 1
 
