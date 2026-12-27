@@ -249,6 +249,131 @@ def faire_ak47():
     exporter("arme_ak47")
 
 
+def faire_hoverboard():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    # Planche futuriste galbée (avant vers -Y -> +Z Godot)
+    lp_boule("hb_corps", (0, 0, 0.14), 0.24, "v_acier", sx=1.05, sy=2.65, sz=0.22, sub=2)
+    lp_boule("hb_bande", (0, 0, 0.16), 0.18, "v_vitre", sx=0.85, sy=2.1, sz=0.16, sub=1)
+    for dy in (-0.42, 0.42):
+        lp_cone("hb_turb", (0, dy, 0.04), (0, dy, 0.13), 0.17, "v_chrome", n=12, r2=0.19)
+        lp_boule("hb_lum", (0, dy, 0.05), 0.14, "v_phare", sz=0.35, sub=1)
+    for sx in (-0.24, 0.24):
+        lp_bloc("hb_ailette", (sx, 0.18, 0.15), (0.08, 0.42, 0.04), "v_chrome", rot=(0, sx * 0.6, 0))
+    exporter("vehicule_hoverboard")
+
+
+def faire_gyropode():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    # Deux grandes roues latérales + plateforme + colonne + guidon + gyrophare
+    for sx in (-0.36, 0.36):
+        lp_tube("g_pneu", (sx - 0.06, 0, 0.24), (sx + 0.06, 0, 0.24), 0.24, "v_noir", n=16)
+        lp_tube("g_jante", (sx - 0.07, 0, 0.24), (sx + 0.07, 0, 0.24), 0.14, "v_chrome", n=12)
+        lp_boule("g_garde", (sx, 0, 0.34), 0.18, "v_jean", sx=0.55, sy=1.35, sz=0.65, sub=1)
+    lp_bloc("g_plat", (0, 0, 0.20), (0.58, 0.46, 0.09), "v_jean")
+    lp_tube("g_col", (0, -0.14, 0.24), (0, -0.20, 1.06), 0.045, "v_chrome", n=10)
+    lp_tube("g_guidon", (-0.34, -0.20, 1.06), (0.34, -0.20, 1.06), 0.028, "v_noir", n=8)
+    lp_bloc("g_gyro_b", (-0.11, -0.22, 1.14), (0.14, 0.10, 0.09), "v_vitre")
+    lp_bloc("g_gyro_r", (0.11, -0.22, 1.14), (0.14, 0.10, 0.09), "v_rouge_em")
+    exporter("vehicule_gyropode")
+
+
+def faire_nuage():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    # Planche nuage céleste écarlate & or pour Samouraï
+    for pos, r, sx, sy in [
+        ((0, 0, 0.15), 0.28, 1.2, 2.2),
+        ((0, -0.45, 0.18), 0.22, 1.0, 1.2),
+        ((0, 0.48, 0.14), 0.24, 1.1, 1.3),
+        ((-0.22, 0.12, 0.14), 0.18, 0.9, 1.2),
+        ((0.22, 0.12, 0.14), 0.18, 0.9, 1.2),
+    ]:
+        lp_boule("nuage", pos, r, "v_rouge", sx=sx, sy=sy, sz=0.45, sub=2)
+    lp_boule("nuage_or", (0, 0, 0.22), 0.20, "v_or", sx=0.95, sy=2.0, sz=0.22, sub=1)
+    exporter("vehicule_nuage")
+
+
+def faire_jet():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    # Mini jet-board supersonique pour Pilote
+    lp_cone("jet_nez", (0, -0.10, 0.18), (0, -0.88, 0.18), 0.20, "v_or", n=12, r2=0.04)
+    lp_cone("jet_corps", (0, 0.62, 0.18), (0, -0.10, 0.18), 0.18, "v_blanc", n=12, r2=0.20)
+    lp_bloc("jet_ailes", (0, 0.18, 0.17), (1.28, 0.46, 0.05), "v_rouge", effile=0.72)
+    for sx in (-0.28, 0.28):
+        lp_bloc("jet_derive", (sx, 0.46, 0.28), (0.04, 0.26, 0.20), "v_or", rot=(0.25, 0, sx * -0.4))
+    lp_cone("jet_tuyere", (0, 0.62, 0.18), (0, 0.78, 0.18), 0.15, "v_acier", n=12, r2=0.12)
+    lp_boule("jet_flamme", (0, 0.80, 0.18), 0.12, "v_phare", sy=1.6, sub=1)
+    exporter("vehicule_jet")
+
+
+def faire_brancard():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    # Brancard turbo médical avec roulettes, barres chromées, matelas blanc et croix rouge
+    lp_bloc("br_cadre", (0, 0, 0.22), (0.58, 1.38, 0.07), "v_chrome")
+    lp_boule("br_matelas", (0, 0, 0.28), 0.28, "v_blanc", sx=1.0, sy=2.35, sz=0.22, sub=1)
+    lp_bloc("br_croix1", (0, -0.25, 0.34), (0.28, 0.08, 0.02), "v_rouge_em")
+    lp_bloc("br_croix2", (0, -0.25, 0.34), (0.08, 0.28, 0.02), "v_rouge_em")
+    for sx in (-0.28, 0.28):
+        lp_tube("br_barre", (sx, -0.58, 0.34), (sx, 0.58, 0.34), 0.02, "v_chrome", n=6)
+        for dy in (-0.52, 0.52):
+            lp_tube("br_pied", (sx, dy, 0.08), (sx, dy, 0.22), 0.022, "v_chrome", n=6)
+            lp_tube("br_roue", (sx - 0.04, dy, 0.07), (sx + 0.04, dy, 0.07), 0.07, "v_noir", n=10)
+    exporter("vehicule_brancard")
+
+
+def faire_familier_chat():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    lp_boule("fc_corps", (0, 0.08, 0.0), 0.17, "v_or", sx=0.88, sy=1.25, sz=0.82, sub=2)
+    lp_boule("fc_tete", (0, -0.14, 0.10), 0.16, "v_or", sx=1.08, sy=0.95, sz=0.92, sub=2)
+    for sx in (-0.09, 0.09):
+        lp_cone("fc_oreille", (sx, -0.14, 0.22), (sx * 1.35, -0.14, 0.36), 0.065, "v_or", n=6, r2=0.01)
+        lp_boule("fc_oeil", (sx * 0.65, -0.27, 0.12), 0.036, "v_noir", sy=0.4, sub=1)
+        lp_boule("fc_reflet", (sx * 0.60, -0.285, 0.13), 0.012, "v_blanc", sub=1)
+        lp_boule("fc_aile", (sx * 2.4, 0.08, 0.10), 0.13, "v_blanc", sx=1.35, sy=0.75, sz=0.22, sub=1)
+    lp_boule("fc_nez", (0, -0.29, 0.07), 0.02, "v_rose", sub=1)
+    lp_tube("fc_queue", (0, 0.26, 0.02), (0, 0.42, 0.16), 0.035, "v_or", n=8)
+    exporter("familier_chat")
+
+
+def faire_familier_dragon():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    lp_boule("fd_corps", (0, 0.08, 0.0), 0.16, "v_rouge", sx=0.85, sy=1.45, sz=0.78, sub=2)
+    lp_boule("fd_tete", (0, -0.18, 0.10), 0.13, "v_rouge", sx=0.92, sy=1.25, sz=0.85, sub=2)
+    lp_boule("fd_ventre", (0, 0.06, -0.05), 0.13, "v_or", sx=0.75, sy=1.3, sz=0.55, sub=1)
+    for sx in (-0.07, 0.07):
+        lp_cone("fd_corne", (sx, -0.14, 0.19), (sx * 1.5, -0.06, 0.32), 0.032, "v_or", n=6, r2=0.008)
+        lp_boule("fd_oeil", (sx * 0.85, -0.29, 0.12), 0.028, "v_phare", sub=1)
+        lp_bloc("fd_aile", (sx * 3.4, 0.06, 0.12), (0.38, 0.24, 0.03), "v_or", rot=(0.15, 0, sx * 0.5))
+    lp_cone("fd_queue", (0, 0.28, 0.0), (0, 0.56, 0.06), 0.055, "v_rouge", n=8, r2=0.012)
+    exporter("familier_dragon")
+
+
+def faire_familier_drone():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    creer_mats()
+    PARTS.clear()
+    lp_boule("dr_corps", (0, 0, 0), 0.19, "v_acier", sub=2)
+    lp_boule("dr_coque", (0, 0.02, 0.06), 0.18, "v_blanc", sx=1.05, sy=1.05, sz=0.65, sub=2)
+    lp_boule("dr_oeil", (0, -0.17, 0.0), 0.085, "v_vitre", sy=0.5, sub=1)
+    lp_boule("dr_coeur", (0, -0.20, 0.0), 0.042, "v_phare", sub=1)
+    for sx in (-0.26, 0.26):
+        lp_boule("dr_aile", (sx, 0.02, 0.04), 0.09, "v_chrome", sx=0.45, sy=1.35, sz=0.85, sub=1)
+    exporter("familier_drone")
+
+
 os.makedirs(OUT, exist_ok=True)
 faire_vespa()
 faire_moto()
@@ -256,3 +381,11 @@ faire_fkc()
 faire_gerard()
 faire_employe_fkc()
 faire_ak47()
+faire_hoverboard()
+faire_gyropode()
+faire_nuage()
+faire_jet()
+faire_brancard()
+faire_familier_chat()
+faire_familier_dragon()
+faire_familier_drone()

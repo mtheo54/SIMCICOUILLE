@@ -1,12 +1,14 @@
 class_name Familier
 extends Node3D
-## Compagnon flottant qui suit le héros : adapté à sa classe (Mini BB-26000, Chat doré, Mini-Dragon, Drone),
-## ramasse automatiquement les gemmes d'XP proches (rayon 13 m) et éclaire autour de lui.
+## Compagnon 3D Blender qui suit le héros tout en douceur (sans jamais avancer/reculer brusquement) :
+## Mini BB-26000 (Conducteur), Chat ailé doré (FURRY), Mini-Dragon (Samouraï/Combattant), Drone (autres).
+## Ramasse automatiquement les gemmes d'XP proches (rayon 13 m).
 
 var monde: Monde
 var _classe := ""
 var _corps: Node3D
 var _t := 0.0
+var _vel := Vector3.ZERO
 
 
 func preparer(m: Monde) -> void:
@@ -14,7 +16,7 @@ func preparer(m: Monde) -> void:
 	top_level = true
 	_construire(m.heros.classe if m.heros else "aventurier")
 	if m.heros:
-		global_position = m.heros.global_position + Vector3(1.2, 1.9, -0.8)
+		global_position = m.heros.global_position + Vector3(1.4, 1.9, 1.2)
 
 
 func _construire(cl: String) -> void:
@@ -23,75 +25,22 @@ func _construire(cl: String) -> void:
 	_classe = cl
 	if is_instance_valid(_corps):
 		_corps.queue_free()
-	_corps = Node3D.new()
-	add_child(_corps)
-	var boite := func(t: Vector3, p: Vector3, col: Color, em := 0.0, rot := Vector3.ZERO) -> void:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = t
-		mi.mesh = bm
-		mi.position = p
-		mi.rotation = rot
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = col
-		if em > 0.0:
-			mat.emission_enabled = true
-			mat.emission = col
-			mat.emission_energy_multiplier = em
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_corps.add_child(mi)
-	var boule := func(r: float, p: Vector3, col: Color, em := 0.0) -> void:
-		var mi := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = r
-		sm.height = r * 2.0
-		sm.radial_segments = 8
-		sm.rings = 5
-		mi.mesh = sm
-		mi.position = p
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = col
-		if em > 0.0:
-			mat.emission_enabled = true
-			mat.emission = col
-			mat.emission_energy_multiplier = em
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_corps.add_child(mi)
+	var chemin := "res://assets/monde/familier_drone.glb"
+	var ech := 1.0
 	match cl:
 		"conducteur":
-			# Mini locomotive BB-26000 Blender flottante !
-			var tr: Node3D = (load("res://assets/monde/bb26000_corail.glb") as PackedScene).instantiate()
-			tr.scale = Vector3.ONE * 0.048
-			tr.rotation.y = PI
-			Toon.appliquer(tr, 0.008, false)
-			_corps.add_child(tr)
+			chemin = "res://assets/monde/bb26000_corail.glb"
+			ech = 0.052
 		"furry":
-			# Petit chat volant doré
-			boule.call(0.20, Vector3.ZERO, Color(1.0, 0.78, 0.32), 0.35)
-			for sx: float in [-0.11, 0.11]:
-				boite.call(Vector3(0.08, 0.14, 0.06), Vector3(sx, 0.20, 0), Color(1.0, 0.42, 0.7), 0.6, Vector3(0, 0, sx * -2.2))
-				boite.call(Vector3(0.05, 0.05, 0.04), Vector3(sx * 0.6, 0.03, -0.19), Color(1.0, 0.2, 0.2), 2.5)
+			chemin = "res://assets/monde/familier_chat.glb"
+			ech = 1.15
 		"samourai", "combattant":
-			# Mini-dragon flottant écarlate & or
-			boite.call(Vector3(0.22, 0.18, 0.52), Vector3.ZERO, Color(0.85, 0.16, 0.16), 0.35)
-			for sx: float in [-0.26, 0.26]:
-				boite.call(Vector3(0.32, 0.04, 0.22), Vector3(sx, 0.06, 0), Color(1.0, 0.78, 0.24), 0.7, Vector3(0, 0, sx * 0.6))
-			boite.call(Vector3(0.16, 0.14, 0.18), Vector3(0, 0.08, -0.32), Color(1.0, 0.82, 0.25), 0.5)
-		_:
-			# Drone lumineux aux couleurs de la classe
-			var col := Color(Specialites.LISTE[cl].couleur) if Specialites.LISTE.has(cl) else Color(0.45, 0.85, 1.0)
-			boule.call(0.17, Vector3.ZERO, Color(0.2, 0.22, 0.28))
-			boule.call(0.09, Vector3(0, 0, -0.15), col, 2.8)
-			var an := MeshInstance3D.new()
-			var tm := TorusMesh.new()
-			tm.inner_radius = 0.24
-			tm.outer_radius = 0.29
-			an.mesh = tm
-			an.material_override = Vfx.mat_lumiere(col, 1.8)
-			an.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_corps.add_child(an)
+			chemin = "res://assets/monde/familier_dragon.glb"
+			ech = 1.15
+	_corps = (load(chemin) as PackedScene).instantiate()
+	_corps.scale = Vector3.ONE * ech
+	Toon.appliquer(_corps, 0.008, false)
+	add_child(_corps)
 
 
 func _physics_process(dt: float) -> void:
@@ -101,18 +50,34 @@ func _physics_process(dt: float) -> void:
 		_construire(monde.heros.classe)
 	_t += dt
 	var h := monde.heros
-	var droite := h.avant_monde().cross(Vector3.UP).normalized()
-	var cible := h.global_position + droite * 1.15 - h.avant_monde() * 0.75 + Vector3.UP * (1.85 + 0.18 * sin(_t * 3.8))
-	if global_position.distance_to(cible) > 35.0:
-		global_position = cible
-	else:
-		global_position = global_position.lerp(cible, 1.0 - exp(-dt * 5.5))
-	var av := h.avant_monde()
-	if av.length() > 0.05:
-		rotation.y = lerp_angle(rotation.y, atan2(-av.x, -av.z), dt * 6.0)
+	var hp := h.global_position + Vector3.UP * (1.85 + 0.14 * sin(_t * 3.2))
+	var diff := hp - global_position
+	var d_horiz := Vector2(diff.x, diff.z).length()
+	if d_horiz > 38.0:
+		global_position = hp + Vector3(1.6, 0.0, 1.4)
+		_vel = Vector3.ZERO
+		return
+	# Suivi en laisse souple avec zone morte (1,6 m -> 2,4 m) : ne fait JAMAIS d'allers-retours quand le joueur tourne !
+	var cible_v := Vector3.ZERO
+	if d_horiz > 2.3:
+		var dir_h := Vector3(diff.x, 0.0, diff.z) / d_horiz
+		var vit := clampf((d_horiz - 1.8) * 3.8, 0.0, 26.0)
+		cible_v = dir_h * vit
+	elif d_horiz < 1.25 and d_horiz > 0.05:
+		var dir_h := Vector3(diff.x, 0.0, diff.z) / d_horiz
+		cible_v = -dir_h * 1.5
+	cible_v.y = clampf((hp.y - global_position.y) * 4.5, -10.0, 10.0)
+	_vel = _vel.lerp(cible_v, 1.0 - exp(-dt * 6.5))
+	global_position += _vel * dt
+	# Orientation fluide vers sa propre direction de vol (ou vers le joueur à l'arrêt)
+	var v_h := Vector2(_vel.x, _vel.z)
+	if v_h.length() > 0.45:
+		rotation.y = lerp_angle(rotation.y, atan2(_vel.x, _vel.z), 1.0 - exp(-dt * 6.0))
+	elif d_horiz > 0.2:
+		rotation.y = lerp_angle(rotation.y, atan2(diff.x, diff.z), 1.0 - exp(-dt * 3.0))
 	if is_instance_valid(_corps):
-		_corps.rotation.z = sin(_t * 2.8) * 0.12
-	# Aimante doucement les gemmes d'XP proches vers le héros (collecte auto !)
+		_corps.rotation.z = sin(_t * 2.6) * 0.09
+	# Collecte automatique des gemmes d'XP dans un rayon de 13 m
 	if fmod(_t, 0.18) < dt:
 		for g in get_tree().get_nodes_in_group("gemmes"):
 			if g is Node3D and is_instance_valid(g):

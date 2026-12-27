@@ -10,6 +10,10 @@ extends RefCounted
 const PV_BASE := 100.0
 const MANA_BASE := 40.0
 const NIVEAU_MAX := 150
+const CACHEES := ["batisseur", "policier", "pilote", "survivaliste", "artiste", "athlete", "entrepreneur"]
+
+static func jouables() -> Array:
+	return ["magicien", "combattant", "samourai", "scientifique", "hors_la_loi", "furry", "conducteur", "ingenieur", "medecin"]
 
 ## pv / mana : gain par niveau ; vitesse : multiplicateur de course ; affinites : éléments des runes
 const LISTE := {

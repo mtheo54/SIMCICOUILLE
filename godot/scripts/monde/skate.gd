@@ -147,27 +147,26 @@ func _equiper_vehicule(cl: String) -> void:
 			for sx in [-0.16, 0.16]:
 				_boite_veh(n, Vector3(0.11, 0.16, 0.06), Vector3(sx, 0.22, 0.44), Color(1.0, 0.35, 0.65), true)
 		"scientifique":
-			_boite_veh(n, Vector3(0.42, 0.08, 1.15), Vector3(0, 0.14, 0), Color(0.18, 0.22, 0.28), false)
-			_anneau_veh(n, Color(0.32, 0.88, 1.0), 0.42, 0.07)
-			for dz in [-0.38, 0.38]:
-				_boite_veh(n, Vector3(0.46, 0.06, 0.16), Vector3(0, 0.12, dz), Color(0.35, 0.9, 1.0), true)
+			var hb: Node3D = (load("res://assets/monde/vehicule_hoverboard.glb") as PackedScene).instantiate()
+			Toon.appliquer(hb, 0.008, false)
+			n.add_child(hb)
+			_anneau_veh(n, Color(0.32, 0.88, 1.0), 0.44, 0.05)
 		"policier":
-			_boite_veh(n, Vector3(0.58, 0.10, 0.50), Vector3(0, 0.18, 0), Color(0.12, 0.18, 0.42), false)
-			_boite_veh(n, Vector3(0.08, 0.92, 0.08), Vector3(0, 0.62, 0.18), Color(0.2, 0.22, 0.28), false)
-			_boite_veh(n, Vector3(0.54, 0.07, 0.07), Vector3(0, 1.06, 0.18), Color(0.12, 0.12, 0.15), false)
-			_boite_veh(n, Vector3(0.14, 0.09, 0.09), Vector3(-0.1, 1.14, 0.18), Color(0.2, 0.45, 1.0), true)
-			_boite_veh(n, Vector3(0.14, 0.09, 0.09), Vector3(0.1, 1.14, 0.18), Color(1.0, 0.18, 0.16), true)
+			var gy: Node3D = (load("res://assets/monde/vehicule_gyropode.glb") as PackedScene).instantiate()
+			Toon.appliquer(gy, 0.008, false)
+			n.add_child(gy)
 		"samourai":
-			_boite_veh(n, Vector3(0.46, 0.07, 1.25), Vector3(0, 0.14, 0), Color(0.68, 0.08, 0.12), false)
-			_boite_veh(n, Vector3(0.50, 0.04, 1.28), Vector3(0, 0.14, 0), Color(1.0, 0.82, 0.25), true)
+			var nu: Node3D = (load("res://assets/monde/vehicule_nuage.glb") as PackedScene).instantiate()
+			Toon.appliquer(nu, 0.008, false)
+			n.add_child(nu)
 		"pilote":
-			_boite_veh(n, Vector3(0.42, 0.10, 1.25), Vector3(0, 0.15, 0), Color(0.95, 0.45, 0.1), false)
-			_boite_veh(n, Vector3(1.15, 0.05, 0.42), Vector3(0, 0.15, -0.1), Color(0.92, 0.94, 0.96), false)
-			_boite_veh(n, Vector3(0.22, 0.14, 0.16), Vector3(0, 0.15, -0.66), Color(0.35, 0.85, 1.0), true)
+			var jt: Node3D = (load("res://assets/monde/vehicule_jet.glb") as PackedScene).instantiate()
+			Toon.appliquer(jt, 0.008, false)
+			n.add_child(jt)
 		"medecin":
-			_boite_veh(n, Vector3(0.56, 0.10, 1.32), Vector3(0, 0.20, 0), Color(0.95, 0.96, 0.98), false)
-			_boite_veh(n, Vector3(0.32, 0.04, 0.10), Vector3(0, 0.26, 0.2), Color(0.95, 0.14, 0.14), true)
-			_boite_veh(n, Vector3(0.10, 0.04, 0.32), Vector3(0, 0.26, 0.2), Color(0.95, 0.14, 0.14), true)
+			var br: Node3D = (load("res://assets/monde/vehicule_brancard.glb") as PackedScene).instantiate()
+			Toon.appliquer(br, 0.008, false)
+			n.add_child(br)
 		_:
 			_planche.visible = true
 			if Specialites.LISTE.has(cl):
@@ -333,25 +332,46 @@ func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_
 			_ajouter("Wheelie !", 140)
 			Vfx.gerbe(h.get_parent(), h.global_position - _av() * 0.7 + h.grav.y * 0.15, "fumee", 14, 0.65)
 			Vfx.gerbe(h.get_parent(), h.global_position - _av() * 0.7 + h.grav.y * 0.15, "etincelles", 14, 0.7, Color(1.0, 0.65, 0.2))
+			# Hors-la-loi sur sa moto : tire une onde d'argent devant lui en wheelie !
+			if _veh_classe == "hors_la_loi" and h.combat and h.combat.sorts:
+				h.combat.sorts.souffle(h.global_position + _av() * 4.5, 4.0, 9.0, 28.0, false, 0.4, true)
 		elif _est_train():
 			_turbo_t = 0.7
 			_ajouter("Turbo Corail", 150)
 			_flammes_roues_train()
 			Bruits.jouer(h, "sonnette", h.global_position, 0.9, 3.0)
-		elif _veh_classe == "policier":
+			# Mini BB-26000 : bouscule et renverse les monstres sur la voie !
+			if h.combat and h.combat.sorts:
+				h.combat.sorts.souffle(h.global_position + _av() * 3.0, 4.5, 16.0, 34.0, false, 0.5, true)
+		elif _veh_classe == "scientifique":
 			_turbo_t = 0.6
-			_ajouter("Intervention", 130)
-			Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.8, "etincelles", 12, 0.6, Color(0.2, 0.5, 1.0))
-			Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.8, "etincelles", 12, 0.6, Color(1.0, 0.2, 0.2))
-		elif _veh_classe in ["scientifique", "pilote"]:
+			_ajouter("Arc Plasma", 140)
+			Vfx.gerbe(h.get_parent(), h.global_position - _av() * 0.6 + h.grav.y * 0.2, "boule", 16, 0.55, Color(0.32, 0.9, 1.0))
+			if h.combat and h.combat.sorts:
+				h.combat.sorts.souffle(h.global_position, 5.0, 8.0, 26.0, false, 0.3, true)
+		elif _veh_classe == "samourai":
 			_turbo_t = 0.6
-			_ajouter("Post-combustion", 140)
-			var c_jet := Color(0.32, 0.9, 1.0) if _veh_classe == "scientifique" else Color(1.0, 0.55, 0.15)
-			Vfx.gerbe(h.get_parent(), h.global_position - _av() * 0.6 + h.grav.y * 0.2, "boule", 16, 0.55, c_jet)
+			_ajouter("Coupe-Vent", 140)
+			Vfx.onde(h.get_parent(), h.global_position + h.grav.y * 0.3, Color(1.0, 0.25, 0.35), 5.0, 0.35)
+			if h.combat and h.combat.sorts:
+				h.combat.sorts.souffle(h.global_position + _av() * 4.0, 4.5, 10.0, 30.0, false, 0.4, true)
+		elif _veh_classe == "magicien":
+			_turbo_t = 0.55
+			_ajouter("Élan Arcanique", 140)
+			Vfx.onde(h.get_parent(), h.global_position + h.grav.y * 0.2, Color(0.68, 0.35, 1.0), 5.5, 0.4)
+			if h.combat and h.combat.sorts:
+				h.combat.sorts.souffle(h.global_position, 5.2, 11.0, 22.0, false, 0.5, true)
+		elif _veh_classe == "furry":
+			_turbo_t = 0.55
+			_ajouter("Bond Néon", 140)
+			h.velocity.y = maxf(h.velocity.y, 7.5)
+			Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.2, "magie", 20, 0.85, Color(1.0, 0.35, 0.65))
 		elif _veh_classe == "medecin":
 			_turbo_t = 0.6
-			_ajouter("Code Rouge", 130)
+			_ajouter("Code Rouge (+PV)", 130)
 			Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.3, "magie", 18, 0.7, Color(1.0, 0.2, 0.2))
+			if h.combat:
+				h.combat.soigner(h.combat.pv_max * 0.05)
 		else:
 			var c_sk := Color(Specialites.LISTE[_veh_classe].couleur) if Specialites.LISTE.has(_veh_classe) else Color(0.4, 0.55, 1.0)
 			Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.1, "magie", 22, 0.8, c_sk)

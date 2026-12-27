@@ -5,13 +5,12 @@ extends Node3D
 ## Souris, clavier (flèches, Entrée, Échap) ou manette.
 
 const HEROS := [
-	{"classe": "aventurier", "nom": "AVENTURIER", "role": "Épée au poing, polyvalent (choisis ton métier)", "saut": "Vrille", "texte": "Un second élan rapide, dans n'importe quelle direction."},
-	{"classe": "magicien", "nom": "MAGICIEN", "role": "Maître des sorts forgés et de la mana", "saut": "Frappe magique", "texte": "Un sort frappe le sol là où tu vises et te propulse en l'air."},
-	{"classe": "athlete", "nom": "ATHLÈTE", "role": "Le plus rapide, le plus haut", "saut": "Salto arrière", "texte": "Un salto groupé qui monte plus haut que les autres."},
-	{"classe": "scientifique", "nom": "SCIENTIFIQUE", "role": "Armes légendaires et réacteur dorsal", "saut": "Réacteur dorsal", "texte": "Tiens Espace pour voler, les mitrailleuses arrosent le sol."},
-	{"classe": "samourai", "nom": "SAMOURAÏ", "role": "Katana tranchant et parades mortelles", "saut": "Vrille", "texte": "Chacun de ses coups lance une lame d'air."},
-	{"classe": "hors_la_loi", "nom": "HORS-LA-LOI", "role": "Revolvers jumeaux, critiques et chasse d'ombre", "saut": "Vrille", "texte": "25 % de critiques (×2) et coup de maître Dernière chasse."},
-	{"classe": "furry", "nom": "FURRY", "role": "Six griffes, bond félin et forme Loup-garou", "saut": "Bond félin", "texte": "Bondis dans la direction voulue en plein vol. Coup de maître : Fureur sauvage (10 s à quatre pattes, ×1,5 taille/vitesse/dégâts)."},
+	{"classe": "aventurier", "nom": "AVENTURIER", "role": "Combattant, Ingénieur (Vespa) ou Médecin (Brancard)", "saut": "Vrille", "texte": "Choisis ton métier ci-dessous (Combattant, Ingénieur ou Médecin)."},
+	{"classe": "magicien", "nom": "MAGICIEN", "role": "Maître des sorts forgés et skate arcanique", "saut": "Frappe magique", "texte": "Un sort frappe le sol là où tu vises et te propulse en l'air."},
+	{"classe": "scientifique", "nom": "SCIENTIFIQUE", "role": "Armes légendaires, réacteur et hoverboard plasma", "saut": "Réacteur dorsal", "texte": "Tiens Espace pour voler, les mitrailleuses arrosent le sol."},
+	{"classe": "samourai", "nom": "SAMOURAÏ", "role": "Katana tranchant, nuage céleste et parades mortelles", "saut": "Vrille", "texte": "Chacun de ses coups lance une lame d'air."},
+	{"classe": "hors_la_loi", "nom": "HORS-LA-LOI", "role": "Revolvers jumeaux, moto chopper et chasse d'ombre", "saut": "Vrille", "texte": "25 % de critiques (×2) et coup de maître Dernière chasse."},
+	{"classe": "furry", "nom": "FURRY", "role": "Six griffes, bond félin et Fureur sauvage", "saut": "Bond félin", "texte": "Bondis dans la direction voulue en plein vol. Coup de maître : Fureur sauvage (10 s à quatre pattes)."},
 	{"classe": "conducteur", "nom": "CONDUCTEUR", "role": "Flash de phare aveuglant et BB-26000 Corail", "saut": "Vrille", "texte": "Talent T : Phare plein feu (lumière). Coup de maître W : balance un train BB-26000 Corail dans la face des boss !"},
 ]
 const TITRE := """shader_type canvas_item;
@@ -56,7 +55,7 @@ var _duo_texte: Label
 var _un := "combattant"
 var _deux := "magicien"
 ## classes que porte l'aventurier (les autres héros ont la leur)
-const METIERS := ["combattant", "policier", "survivaliste", "medecin", "ingenieur", "batisseur", "pilote", "artiste", "entrepreneur"]
+const METIERS := ["combattant", "ingenieur", "medecin"]
 const SKINS := [["defaut", "Classique"], ["fkc", "Employé FKC"], ["mcdon", "Employé McDon"], ["gigachad", "Giga Chad"], ["gigachat", "Giga Chat"], ["banane", "Homme-Banane"], ["cone", "Cône de chantier"], ["sus", "Sus (Astronaute)"]]
 var _ligne_skin: LigneReglage
 var _graine: LineEdit
@@ -234,7 +233,7 @@ func _decor() -> void:
 		h.actif = false
 		h.changer_classe(Partie.tenue(HEROS[i].classe))
 		h.position = _place(i) + Vector3.UP * 0.1
-		h._cap = [0.32, 0.22, 0.12, 0.03, -0.05, -0.14, -0.24, -0.34][i]
+		h._cap = [0.3, 0.18, 0.06, -0.04, -0.14, -0.24, -0.36][i]
 		h._t = i * 1.7
 		_heros.append(h)
 	_cam = Camera3D.new()
@@ -246,7 +245,7 @@ func _decor() -> void:
 
 
 func _place(i: int) -> Vector3:
-	return Vector3(-3.15 + 0.9 * i, 0.0, [0.95, 0.45, 0.1, -0.1, -0.1, 0.1, 0.45, 0.95][i])
+	return Vector3(-2.85 + 0.95 * i, 0.0, [0.9, 0.35, 0.0, -0.1, 0.0, 0.35, 0.9][i])
 
 
 func _regler() -> void:
@@ -392,13 +391,13 @@ func _interface() -> void:
 	_bloc_etape2.add_theme_constant_override("separation", 6)
 	_bloc_etape2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_bloc_etape2.visible = false
-	_ligne_deux = LigneReglage.liste("2e classe", Maitres.ordre().map(func(x: String) -> String: return Specialites.nom(x) + ("  ★" if x in Maitres.PRINCIPALES else "")), Maitres.ordre().find(_deux), func(i):
-		var cand: String = Maitres.ordre()[int(i)]
+	var ids2 := Specialites.jouables()
+	_ligne_deux = LigneReglage.liste("2e classe", ids2.map(func(x: String) -> String: return Specialites.nom(x) + ("  ★" if x in Maitres.PRINCIPALES else "")), maxi(ids2.find(_deux), 0), func(i):
+		var cand: String = ids2[int(i)]
 		var c0: String = _un if HEROS[_choix].classe == "aventurier" else String(HEROS[_choix].classe)
 		if cand == c0:
-			var ids := Maitres.ordre()
-			cand = ids[(int(i) + 1) % ids.size()]
-			_ligne_deux.valeur = ids.find(cand)
+			cand = ids2[(int(i) + 1) % ids2.size()]
+			_ligne_deux.valeur = ids2.find(cand)
 			_ligne_deux.queue_redraw()
 		_deux = cand
 		_maj_duo())
@@ -642,8 +641,8 @@ func _maj_duo() -> void:
 	_ligne_un.visible = c == "aventurier"
 	if _deux == un:
 		# pas deux fois la même : on passe à la suivante
-		var ids := Maitres.ordre()
-		_deux = ids[(ids.find(un) + 1) % ids.size()]
+		var ids := Specialites.jouables()
+		_deux = ids[(maxi(ids.find(un), 0) + 1) % ids.size()]
 		_ligne_deux.valeur = ids.find(_deux)
 		_ligne_deux.queue_redraw()
 	Partie.duo = [un, _deux]
