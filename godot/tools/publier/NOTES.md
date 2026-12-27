@@ -1,7 +1,7 @@
 ## Nouveau dans cette version
 
 - **Chaque classe fait son entrée dans l'arène** : le Blumenmann sort de son frigo et claque la porte, le Conducteur plante son train dans le sol, l'Ingénieur arrive en vespa, le Samouraï fend l'air, FURRY déboule à quatre pattes… Trois à quatre secondes, qu'on passe avec E ou saut. En solo pour l'instant.
-- **FURRY, la bête** : vraie transformation. Il se plie, hurle, sa crinière pousse mèche après mèche, puis il court, saute et griffe à quatre pattes.
+- **FURRY, la bête** : vraie transformation. Son corps devient tout noir, ses yeux s'allument en rouge, sa crinière blanche et rose pousse mèche après mèche, puis il court, saute et griffe à quatre pattes. À la fin, un nuage de fumée, et il est redevenu lui-même.
 - **Les habitants vivent** : une trentaine de gestes. Maud pétrit, Isaure taille la pierre, Zélie cherche une étoile, l'employé du FKC fait la danse du poulet, Gérard se croit suivi. Chacun te salue à sa façon.
 - **Arrivée face à un boss** : il est toujours à bonne distance, le sol tient, et rien ne te blesse avant que tu sortes du cercle.
 - **Interface allégée** : plus de cadre autour de la vie, moins d'étiquettes.

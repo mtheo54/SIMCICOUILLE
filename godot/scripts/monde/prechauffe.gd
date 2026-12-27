@@ -106,6 +106,15 @@ func jouer(m: Node) -> void:
 			_garder(x)
 			divers.add_child(x)
 	Ruines.dalle(divers, Vector3.ZERO, Vector3(4, 1, 4))
+	var cr := MeshInstance3D.new()           # la crinière de la bête (FURRY) : ses mèches se fabriquent ici, pas en plein combat
+	for os: String in ["tete", "torse"]:
+		if not Bete._mailles.has(os):
+			Bete._mailles[os] = Bete._meches(os)
+	cr.mesh = Bete._mailles.tete
+	var mc := ShaderMaterial.new()
+	mc.shader = load("res://shaders/criniere.gdshader")
+	cr.material_override = mc
+	divers.add_child(cr)
 	for f in ["garde_seau", "archange", "archange_chef", "cherubin", "bombance", "roucoule", "majeste"]:
 		var x: Node3D = (load("res://assets/arsenal/lowpoly/palais/%s.glb" % f) as PackedScene).instantiate()
 		Toon.appliquer(x, 0.012, false, true, 0.05)
@@ -295,7 +304,7 @@ func _sorts(p: Vector3, de: float, a: float) -> void:
 	var sol: Vector3 = m.magie.sol_pres(p, p.y)
 	if sol == Vector3.INF:
 		sol = p
-	for k in ["feu", "fumee", "etincelles", "magie"]:
+	for k in ["feu", "fumee", "etincelles", "magie", "ninja"]:
 		Vfx.gerbe(m, p, k, 12, 0.5)
 	Vfx.flash(m, p, Color.WHITE, 1.0, 5.0)
 	Vfx.onde(m, sol, Color.WHITE, 3.0)

@@ -30,4 +30,9 @@ func controle(a):                                  # sans image : chacune finit 
 		v("%s : %.1f s, à %.1f m du départ, tenu %s" % [q, t, d, tenu], t > 2.0 and t < 5.5 and d < 0.6 and h.visible and tenu and c.pv >= pv and a.etat == "attente" and a.boss.etat == "dort" and h.modele.scale.is_equal_approx(Vector3.ONE) and h.bete == null and a.get_child_count() <= n0 and m.interface.process_mode == Node.PROCESS_MODE_INHERIT)
 	Arrivee.jouer(a); await att(0.8); m.envers._passer = true; await att(0.2); v("on peut la passer", h.arrivee == null)
 	h.changer_classe("furry"); h.fige = false; h.activer_loup_garou(2.0); await att(1.5); v("la bête est à quatre pattes et grande", h.bete != null and h.bete.a_terre() > 0.9 and h.modele.scale.x > 1.4)
+	var mi = h.bete._peau[0][0]; var orig = h.bete._peau.map(func(x): return x[2]); v("toute noire, les yeux allumés", h.bete._peau.size() >= 10 and h.bete._peau.all(func(x): return x[3].get_shader_parameter("couleur").v < 0.05) and h.bete._yeux.visible)
 	await att(1.6); v("puis il se relève, sans crinière", h.bete == null and h.modele.scale.is_equal_approx(Vector3.ONE))
+	v("il a retrouvé ses couleurs", range(orig.size()).all(func(i): return mi.get_surface_override_material(i) == orig[i]))
+	h.activer_loup_garou(5.0); await att(1.0); h.changer_classe("samourai"); await att(0.3); v("changer de classe en pleine transformation ne casse rien", h.bete == null and h.loup_garou_t == 0.0 and h.modele.scale.is_equal_approx(Vector3.ONE))
+	for t in ["fkc", "banane", "gigachad"]:
+		h._skin_nom = t; h.changer_classe("furry"); h.activer_loup_garou(1.4); await att(3.0); v("avec une tenue aussi (%s)" % t, h.bete == null)

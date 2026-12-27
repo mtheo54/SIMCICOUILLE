@@ -221,6 +221,11 @@ func preparer(g: GenMonde, camera: Camera3D) -> void:
 
 
 func changer_classe(c: String) -> void:
+	if bete:                                 # il change de corps en pleine transformation
+		bete.effacer()
+		bete = null
+		loup_garou_t = 0.0
+		modele.scale = Vector3.ONE
 	classe = c
 	_couper_reacteur()
 	if corps:
@@ -883,7 +888,6 @@ func activer_loup_garou(duree := 10.0) -> void:
 		bete.effacer()
 	bete = Bete.new().preparer(self) if squelette else null
 	Bruits.jouer(self, "hurle", global_position, 0.72, 6.0)
-	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 1.1, "magie", 34, 1.3, Specialites.LISTE.furry.couleur)
 
 
 func _fin_loup_garou() -> void:
@@ -892,7 +896,6 @@ func _fin_loup_garou() -> void:
 		bete.ranger()
 	else:
 		modele.scale = Vector3.ONE
-	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 1.0, "fumee", 24, 1.0)
 
 
 ## move_and_slide, la vitesse étant exprimée dans le repère de la pesanteur

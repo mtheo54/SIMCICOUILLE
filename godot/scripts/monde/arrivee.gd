@@ -397,7 +397,6 @@ func _furry(_dt: float) -> void:
 		_remue = 0.7
 	if _a(2.35) and h.bete:
 		h.bete.ranger()
-		Vfx.gerbe(self, h.global_position + Vector3.UP, "poussiere", 18, 1.0)
 	_geste("epaule", 2.9, 3.6)
 
 

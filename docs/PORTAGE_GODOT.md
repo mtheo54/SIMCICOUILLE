@@ -753,6 +753,7 @@ En ligne : l'hôte dirige et doit être en haut ; les bêtes passent par le chem
 - Attention : `Trame.scene` rend la main au héros en finissant (`occupe`, `fige`) ; `Arrivee` la reprend aussitôt.
 - `Arene._au_calme` : boss endormi à 14 m au moins, 3 s sans dégâts ; `Morceaux.garde` : le morceau de sol sous le départ ne tombe pas tant que le combat n'a pas commencé.
 - `scripts/monde/bete.gd` et `shaders/criniere.gdshader` : la forme de bête de FURRY. Les mèches sont fabriquées une fois (`_meches`), « pousse » les fait grandir. Tant qu'elle dure, l'état du corps est « bete » : ni pose ordinaire, ni mouvement capturé.
+  Couleurs voulues par le créateur (27/12/2026) : corps et visage tout noirs, yeux rouges et méchants, crinière aux couleurs du perso (blanc et rose), retour caché dans une fumée de ninja (`Vfx.gerbe` « ninja »). `_prendre_peau` copie les matières du corps, `_rendre_peau` remet celles d'origine.
 - `scripts/monde/manies.gd` : les gestes de chaque habitant (`DE` : ses gestes, son salut). `Habitant._choisir_manie` les lance quand il ne fait rien ; les gens de la ville du dessous s'en servent aussi. Gérard et l'employé du FKC sont des `Habitant` menés par `fkc.gd` (`animer_seul`).
 - Contrôles : `entrees` (toutes les classes ; avec `QUI=` et `--image`, des photos), `arrivee` (`QUI=` boss), `petite`. Images : `bete`, `manies`, `hud_lanterne`.
 - `Qualite.noter` : une ligne « suivi » toutes les 15 s dans le journal. `Qualite.part_1080` : sur une petite carte, en Bas automatique, jamais plus de points qu'en 1080p.

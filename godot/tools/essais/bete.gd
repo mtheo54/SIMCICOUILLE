@@ -7,6 +7,9 @@ func scenario():
 	h.changer_classe("furry") if h.has_method("changer_classe") else null
 	m.interface.visible = false; m.interface.process_mode = 4; m.herbe.visible = false; m.menaces.actif = false; cam = Camera3D.new(); cam.fov = 42; add_child(cam); cam.make_current(); c.invincible = true
 	p = Vector2(0, 20); place(); await att(0.6); cam.make_current()
+	if OS.has_environment("TENUE"):
+		for t in ["fkc", "gigachat", "banane", "sus"]: h._skin_nom = t; h.changer_classe("furry"); h.activer_loup_garou(9.0); await att(2.4); await vue("t_" + t, Vector3(1.4, 1.2, 3.6))
+		return
 	await vue("0", Vector3(1.6, 1.2, 2.6)); h.activer_loup_garou(30.0)
 	m.messages.visible = false
 	for x in [["1", 0.17], ["2", 0.32], ["3", 0.33], ["4", 0.3]]:
@@ -18,3 +21,5 @@ func scenario():
 		h._vitesse_plate = 11.0; h._cap = 0.0
 		for j in 9: h.bete._quatre_pattes(11.0, 0.016); h._animer(0.03, Vector3.ZERO)
 		await vue("galop%d" % k, Vector3(4.4, 1.0, 0.4))
+	h.actif = true; h.fige = true; h._fin_loup_garou()
+	for x in [["fin1", 0.1], ["fin2", 0.12], ["fin3", 0.14], ["fin4", 0.25], ["fin5", 0.5]]: await att(x[1]); await vue(x[0], Vector3(2.2, 1.3, 3.4))

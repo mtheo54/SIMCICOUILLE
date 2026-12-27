@@ -4,8 +4,8 @@ render_mode cull_disabled;
 // CUSTOM0 : racine de la mèche, et son tour de pousser ; UV.y : de la racine (0) à la pointe (1) ; COLOR.r : mèche claire ou sombre.
 uniform float pousse = 1.0;
 uniform float vent = 0.0;
-uniform vec4 racine : source_color = vec4(0.07, 0.05, 0.12, 1.0);
-uniform vec4 pointe : source_color = vec4(0.72, 0.12, 0.3, 1.0);
+uniform vec4 racine : source_color = vec4(0.86, 0.82, 0.95, 1.0);
+uniform vec4 pointe : source_color = vec4(1.0, 0.2, 0.4, 1.0);
 uniform float trait_ = 0.0;          // plus grand que 0 : c'est le contour
 varying float v_t;
 varying float v_c;
@@ -31,8 +31,8 @@ void fragment() {
 		ALBEDO = vec3(0.02, 0.012, 0.03);
 		SPECULAR = 0.0;
 	} else {
-		float m = smoothstep(0.25, 1.0, v_t + (v_c - 0.5) * 0.5);
-		vec3 c = mix(racine.rgb * (0.75 + v_c * 0.7), pointe.rgb, m);
+		float m = smoothstep(0.4, 0.95, v_t + (v_c - 0.5) * 0.5);
+		vec3 c = mix(racine.rgb * (0.8 + v_c * 0.25), pointe.rgb, m);
 		c *= 0.9 + 0.2 * step(0.5, fract(UV.x * 3.0 + v_c));
 		ALBEDO = c;
 		EMISSION = pointe.rgb * m * m * 0.18;

@@ -3,11 +3,15 @@ extends Node
 ## La bête de FURRY (coup de maître « Fureur sauvage »). Il se plie en deux, se cambre et hurle pendant que sa crinière pousse mèche
 ## après mèche et que son corps grossit, puis retombe sur ses quatre pattes. Tant que ça dure, il court, saute et griffe à quatre
 ## pattes ; à la fin, la crinière rentre et il se relève.
+## Pendant ce temps son corps est tout noir, visage compris, avec deux yeux rouges ; seule la crinière garde ses couleurs à lui (blanc
+## et rose). Un nuage de fumée le rend à ses couleurs.
 ## Heros._animer appelle « poser » à la place des poses ordinaires ; les angles sont ceux de Heros._p.
 
 const MUE := 1.15                        # durée de la transformation
 const RETOUR := 0.55
 const TAILLE := 1.5
+const NOIR := Color(0.014, 0.011, 0.02)
+const FUMEE := Color(0.05, 0.04, 0.075)
 
 var h: Heros
 var t := 0.0                             # depuis le début
@@ -21,6 +25,8 @@ var _griffe_t := 9.0
 var _cote := 1.0
 var _dernier := -1
 var _yeux: Node3D
+var _peau := []                          # [maillage, surface, matière d'origine, la nôtre, couleur, teinte d'ombre]
+var _nuage_t := 0.0
 
 static var _mailles := {}
 
@@ -49,6 +55,7 @@ func preparer(heros: Heros) -> Bete:
 			mi.transform = h.squelette.get_bone_global_rest(h._idx[os]).affine_inverse()
 			ba.add_child(mi)
 			_mats.append(m)
+	_prendre_peau()
 	_faire_yeux()
 	for os: String in ["main_d", "main_g"]:
 		if h._idx.has(os):
@@ -138,7 +145,38 @@ static func _meche(st: SurfaceTool, p: Vector3, vers: Vector3, l: float, large: 
 				st.add_vertex(s[q[1]])
 
 
-## Deux yeux en amande qui rougeoient, et des griffes courbes
+## Ses matières, copiées pour les noircir sans toucher à celles des autres
+func _prendre_peau() -> void:
+	for mi: MeshInstance3D in h.squelette.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D):
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_surface_override_material(i) as ShaderMaterial
+			if m == null or m.get_shader_parameter("couleur") == null:
+				continue
+			var n: ShaderMaterial = m.duplicate()
+			mi.set_surface_override_material(i, n)
+			_peau.append([mi, i, m, n, m.get_shader_parameter("couleur"), m.get_shader_parameter("teinte_ombre")])
+
+
+func _noircir(k: float) -> void:
+	for x: Array in _peau:
+		var m: ShaderMaterial = x[3]
+		m.set_shader_parameter("couleur", (x[4] as Color).lerp(NOIR, k))
+		if x[5] != null:
+			m.set_shader_parameter("teinte_ombre", (x[5] as Color).lerp(Color(0.25, 0.2, 0.35), k))
+		m.set_shader_parameter("brillance", 0.35 * (1.0 - k))
+		m.set_shader_parameter("lisere", Color(0.1, 0.03, 0.07) * k)      # à peine un reflet au bord : on lit encore ses formes
+
+
+func _rendre_peau() -> void:
+	for x: Array in _peau:
+		if is_instance_valid(x[0]):
+			(x[0] as MeshInstance3D).set_surface_override_material(x[1], x[2])
+	_peau.clear()
+
+
+## Deux yeux rouges fendus, le coin intérieur bas : l'air mauvais ; et des griffes courbes
 func _faire_yeux() -> void:
 	if not h._idx.has("tete"):
 		return
@@ -146,6 +184,30 @@ func _faire_yeux() -> void:
 	_yeux = Node3D.new()
 	_yeux.transform = h.squelette.get_bone_global_rest(h._idx["tete"]).affine_inverse()
 	ba.add_child(_yeux)
+	for s in [1.0, -1.0]:
+		for couche: Array in [[1.0, Color(0.85, 0.0, 0.015), 2.2, 0.0], [0.5, Color(1.0, 0.16, 0.08), 5.0, 0.006]]:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var c := Vector3(0.098, 1.49, 0.252 + couche[3])
+			var pts: Array[Vector3] = []
+			for q: Vector3 in [Vector3(0.026, 1.448, 0.256), Vector3(0.09, 1.508, 0.254), Vector3(0.176, 1.566, 0.2), Vector3(0.158, 1.494, 0.224), Vector3(0.1, 1.449, 0.25)]:
+				var v := c + (Vector3(q.x, q.y, q.z + couche[3]) - c) * float(couche[0])
+				pts.append(Vector3(v.x * s, v.y, v.z))
+			c.x *= s
+			for i in 5:
+				st.add_vertex(c)
+				st.add_vertex(pts[i])
+				st.add_vertex(pts[(i + 1) % 5])
+			var mi := MeshInstance3D.new()
+			mi.mesh = st.commit()
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.albedo_color = Color(couche[1].r * couche[2], couche[1].g * couche[2], couche[1].b * couche[2])
+			mi.material_override = m
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_yeux.add_child(mi)
+	_yeux.visible = false
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.2, 0.12)
 	l.light_energy = 0.0
@@ -195,6 +257,18 @@ func _armes(oui: bool) -> void:
 func ranger() -> void:
 	if fin < 0.0:
 		fin = 0.0
+		_fumer(56, 1.45)
+		var cam := h.get_viewport().get_camera_3d()
+		if cam:                              # et devant lui, vu d'ici : on ne le voit pas changer
+			var v := (cam.global_position - h.global_position).slide(Vector3.UP).normalized()
+			for y in [0.4, 1.0, 1.5]:
+				Vfx.gerbe(h.get_parent(), h.global_position + v * 0.9 + Vector3.UP * y, "ninja", 16, 1.2, FUMEE)
+		Bruits.jouer(h, "dash", h.global_position, 0.6, 4.0)
+
+
+func _fumer(n: int, taille: float) -> void:
+	for y in [0.35, 1.05]:
+		Vfx.gerbe(h.get_parent(), h.global_position + Vector3.UP * y * h.modele.scale.y, "ninja", maxi(n / 2, 1), taille, FUMEE)
 
 
 func effacer() -> void:
@@ -202,6 +276,7 @@ func effacer() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	_noeuds.clear()
+	_rendre_peau()
 	_armes(true)
 	queue_free()
 
@@ -224,7 +299,15 @@ func avancer(dt: float) -> bool:
 	for n in _griffes:
 		if is_instance_valid(n):
 			n.scale = Vector3.ONE * maxf(k * 1.25, 0.01)
+	# le noir le gagne pendant qu'il se plie ; au retour, il ne le quitte que caché dans la fumée
+	var noir := smoothstep(0.08, 0.36, t / MUE) if fin < 0.0 else 1.0 - smoothstep(0.24, 0.34, fin)
+	_noircir(noir)
+	_nuage_t -= dt
+	if fin < 0.0 and _nuage_t <= 0.0:        # des volutes s'échappent de lui
+		_nuage_t = 0.1 if t < MUE else 0.3
+		_fumer(8 if t < MUE else 4, 0.8 if t < MUE else 0.6)
 	if is_instance_valid(_yeux):
+		_yeux.visible = noir > 0.6
 		(_yeux.get_meta("lampe") as OmniLight3D).light_energy = 1.6 * k
 	if not _tombe and t > MUE * 0.86 and fin < 0.0:      # les quatre pattes touchent le sol
 		_tombe = true

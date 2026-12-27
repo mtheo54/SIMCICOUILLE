@@ -125,6 +125,19 @@ static func gerbe(parent: Node, pos: Vector3, kind: String, quantite := 40, eche
 			pm.scale_curve = _courbe(1.0, 0.3)
 			quad.size = Vector2.ONE * 0.25 * echelle
 			vie = 1.4
+		"ninja":                                  # un nuage sombre qui gonfle vite et se dissipe aussitôt
+			additif = false
+			pm.initial_velocity_min = 0.6 * echelle
+			pm.initial_velocity_max = 3.2 * echelle
+			pm.gravity = Vector3(0, 1.6, 0)
+			pm.damping_min = 2.0
+			pm.damping_max = 3.5
+			pm.color_ramp = _rampe(couleur, couleur.lightened(0.18), 0.9)
+			pm.scale_min = 0.6
+			pm.scale_max = 1.2
+			pm.scale_curve = _courbe(0.7, 1.7)
+			quad.size = Vector2.ONE * 1.1 * echelle
+			vie = 1.0
 		"poussiere":
 			additif = false
 			pm.direction = Vector3(0, 0.2, 0)
