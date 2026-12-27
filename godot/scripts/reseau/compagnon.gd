@@ -89,7 +89,9 @@ func fiche(f: Dictionary) -> void:
 	ou = f.zone
 	var c := Clans.sur(f.get("clan", {}))
 	_etiquette.text = nom if c.nom == "" else "%s\n%s" % [nom, c.nom]
-	if classe != f.classe:
+	var t := String(f.get("tenue", "defaut")).validate_filename()
+	if classe != f.classe or _skin_nom != t:
+		_skin_nom = t
 		changer_classe(f.classe)
 	var a := Reseau.arme_sure(f.get("arme", []))
 	if a.size() == 4:

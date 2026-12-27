@@ -350,7 +350,7 @@ func _nom() -> String:
 
 
 func _fiche_moi() -> Dictionary:
-	var f := {"nom": _nom().left(24), "classe": "aventurier", "niveau": 1, "zone": ma_zone, "teinte": 0, "arme": [], "clan": Clans.sur(clans.mien)}
+	var f := {"nom": _nom().left(24), "classe": "aventurier", "tenue": Partie.skin, "niveau": 1, "zone": ma_zone, "teinte": 0, "arme": [], "clan": Clans.sur(clans.mien)}
 	if monde and is_instance_valid(monde):
 		f.classe = monde.heros.classe
 		f.niveau = monde.combat.niveau_heros()

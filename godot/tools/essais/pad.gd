@@ -44,7 +44,9 @@ func scenario():
 	ch = c.choix; await b(JOY_BUTTON_DPAD_RIGHT); v("croix droite : sort précédent", c.choix == (ch + 5) % 6)
 	await b(JOY_BUTTON_LEFT_SHOULDER, 0.02); v("LB relâché : garde baissée", not c.parade)
 	await cle(KEY_I); await att(0.1); var fi = m.fiche; var duo = c.duo.duplicate()
-	await b(JOY_BUTTON_DPAD_DOWN); await b(JOY_BUTTON_DPAD_RIGHT)
+	for k in 8:                            # jusqu'à la carte d'une autre classe
+		if fi._survol != "" and not fi._survol in c.duo: break
+		await b(JOY_BUTTON_DPAD_RIGHT if k % 2 else JOY_BUTTON_DPAD_DOWN)
 	if OS.has_environment("PHOTO"): await photo("pad_fiche")
 	await b(JOY_BUTTON_X); v("la fiche change la seconde spécialité (%s → %s)" % [duo, c.duo], fi.visible and c.duo != duo); await b(JOY_BUTTON_B)
 	# menu, réglages

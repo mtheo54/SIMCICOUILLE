@@ -39,6 +39,7 @@ func preparer(r: RouteSkate, i: int, u: float, temps: float) -> void:
 	corps.preparer(null, muette)
 	corps.actif = false
 	corps.dessous = true
+	corps._skin_nom = "defaut"
 	corps.changer_classe(TENUES[i][0])
 	corps.collision_layer = 0
 	corps.set_physics_process(false)

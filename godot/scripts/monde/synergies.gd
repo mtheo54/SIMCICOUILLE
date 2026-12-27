@@ -1,14 +1,14 @@
 class_name Synergies
 extends Node3D
-## Attaques combinées de Double Classe (Alt gauche ou bouton latéral de la souris, recharge 22 s) :
+## Attaques combinées de Double Classe (Alt, bouton latéral de la souris, ou garde tenue + croix gauche à la manette ; recharge 30 s) :
 ## Animation de préparation stylée (double cercle de runes, élévation, ralenti) puis déchaînement puissant
 ## combinant les deux classes (Train Arcanique, Six Griffes Temporelles, Orage d'Argent, ou Fusion dynamique).
 
-const RECHARGE := 22.0
+const RECHARGE := 30.0
 
 var monde: Monde
 var cd := 0.0
-var _tenu := false
+var _arme := false                       # Alt enfoncé seul : ça part quand on le relâche (Alt + Tab ne lance rien)
 var _en_cours := false
 
 
@@ -16,18 +16,39 @@ func preparer(m: Monde) -> void:
 	monde = m
 
 
-func _touche_synergie() -> bool:
-	return Input.is_key_pressed(KEY_ALT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_XBUTTON1) or Input.is_mouse_button_pressed(MOUSE_BUTTON_XBUTTON2)
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_arme = false
+
+
+func _input(e: InputEvent) -> void:
+	if monde == null or not is_instance_valid(monde.heros) or monde.libre or not monde.heros.actif or get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	if e is InputEventJoypadButton and monde.combat.parade and Touches.appui(e, "classes"):
+		get_viewport().set_input_as_handled()    # garde tenue : le bouton des classes les réunit
+		_essayer()
+		return
+	if e is InputEventKey and Touches.de("synergie") == KEY_ALT:
+		if (e as InputEventKey).physical_keycode != KEY_ALT:
+			_arme = false
+		elif e.pressed:
+			_arme = true
+		elif _arme:
+			_arme = false
+			_essayer()
+	elif Touches.appui(e, "synergie") or (e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]):
+		_essayer()
+
+
+func _essayer() -> void:
+	if not _en_cours and monde.heros.actif and monde.heros.actif_combat() and not monde.heros.fige and monde.combat.pv > 0.0:
+		lancer()
 
 
 func _physics_process(dt: float) -> void:
 	cd = maxf(cd - dt, 0.0)
 	if monde == null or monde.heros == null or not is_instance_valid(monde.heros) or get_tree().paused:
 		return
-	var appui := _touche_synergie()
-	if appui and not _tenu and not _en_cours and monde.heros.actif and monde.heros.actif_combat():
-		lancer()
-	_tenu = appui
 
 
 func _duo_contient(a: String, b: String) -> bool:
@@ -39,11 +60,11 @@ func lancer() -> bool:
 	if _en_cours:
 		return false
 	if cd > 0.0:
-		monde.ecran.message("Synergie (Alt / Souris) : encore %d s" % ceili(cd), Color(1.0, 0.85, 0.45))
+		monde.ecran.message("Fusion : encore %d s" % ceili(cd), Color(1.0, 0.85, 0.45))
 		return false
 	var h := monde.heros
 	var c := monde.combat
-	var niv_k := 1.0 + 0.25 * float(c.niveau_heros() - 1)
+	var niv_k := c.maitres.puissance() * 1.3         # la même échelle que le coup de maître
 	cd = RECHARGE
 	_en_cours = true
 	var p := h.global_position
@@ -60,21 +81,21 @@ func lancer() -> bool:
 	monde.magie.cercle_runes(p + Vector3.UP * 0.15, 2.6, col2, 1.35, 0.25)
 	Vfx.gerbe(monde, p + Vector3.UP * 1.1, "magie", 36, 1.6, mix_c)
 	Vfx.onde(monde, p + Vector3.UP * 0.2, col1, 6.0, 0.45)
-	var titre := "★ FUSION : %s × %s !" % [Specialites.nom(c.duo[0]).to_upper(), Specialites.nom(c.duo[1]).to_upper()]
+	var titre := "FUSION : %s × %s !" % [Specialites.nom(c.duo[0]).to_upper(), Specialites.nom(c.duo[1]).to_upper()]
 	if _duo_contient("conducteur", "magicien"):
-		titre = "★ SYNERGIE : TRAIN ARCANIQUE !"
+		titre = "SYNERGIE : TRAIN ARCANIQUE !"
 	elif _duo_contient("furry", "samourai"):
-		titre = "★ SYNERGIE : SIX GRIFFES TEMPORELLES !"
+		titre = "SYNERGIE : SIX GRIFFES TEMPORELLES !"
 	elif _duo_contient("hors_la_loi", "scientifique"):
-		titre = "★ SYNERGIE : ORAGE D'ARGENT !"
+		titre = "SYNERGIE : ORAGE D'ARGENT !"
 	monde.ecran.message(titre, mix_c.lightened(0.2))
 	# --- Phase 2 : Déchaînement (à 0,55 s) ---
-	get_tree().create_timer(0.55).timeout.connect(func() -> void:
+	get_tree().create_timer(0.55, false).timeout.connect(func() -> void:
 		if not is_instance_valid(self) or not is_instance_valid(monde) or not is_instance_valid(monde.heros):
 			_en_cours = false
 			return
 		_dechainement(niv_k, col1, col2, mix_c))
-	get_tree().create_timer(1.38).timeout.connect(func() -> void:
+	get_tree().create_timer(1.38, false).timeout.connect(func() -> void:
 		_en_cours = false)
 	return true
 

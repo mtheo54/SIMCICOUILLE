@@ -178,7 +178,7 @@ func _allure() -> float:
 ## Rien ne le tue
 func subir(degats: float, impulsion: Vector3, point := Vector3.INF) -> void:
 	if etat == "combat" and not mort:
-		var f := _fragilite()
+		var f := _fragilite() * force * faiblesse() * ecart_niveau() * mult_element(espece, Sorts.element_courant)
 		var seuil := _pose_pv - pv_max * PART_POSE
 		if (_coince or berce > 0.0) and not _bout and seuil > 1.0 and degats * f >= pv - seuil:
 			degats = maxf(pv - seuil, 0.0) / maxf(f, 0.01)      # il en a assez : il se relève

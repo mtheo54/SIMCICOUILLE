@@ -538,8 +538,247 @@ def floriste():
     gants("h_noir")
 
 
+# ---- tenues pour rire (accueil, « Tenue ») : des costumes complets, sur le même squelette
+
+def sans(*debuts):
+    """retire du corps de base les morceaux dont le nom commence ainsi"""
+    for o in list(PARTS):
+        if o.name.startswith(debuts):
+            PARTS.remove(o)
+            ATTACHES.pop(o.name, None)
+            bpy.data.objects.remove(o, do_unlink=True)
+
+
+def cotes():
+    return ((1, "g"), (-1, "d"))
+
+
+def pilon(c, d, r=0.055):
+    """un pilon de poulet, l'os vers d"""
+    c, d = V(c), V(d).normalized()
+    lp_boule("pilon", c, r, "h_cuir", sx=1.0, sy=1.0, sz=1.15, sub=1, bruit=0.12, graine=c.x)
+    lp_tube("os_p", c, c + d * r * 2.0, r * 0.28, "lp_blanc", n=5)
+    lp_boule("os_b", c + d * r * 2.1, r * 0.42, "lp_blanc", sub=1)
+
+
+def skin_fkc():
+    corps("h_rouge", "h_noir", "h_basket", "h_cheveux")
+    with Os("torse"):
+        lp_cone("tablier", (0, -0.035, 0.95), (0, -0.03, 1.2), 0.2, "lp_blanc", n=8, r2=0.215)
+        for s in (-1, 1):
+            lp_bloc("bretelle", (s * 0.1, -0.2, 1.25), (0.035, 0.03, 0.12), "lp_blanc", rot=(-0.35, 0, 0))
+        lp_cone("badge", (0.1, -0.245, 1.14), (0.1, -0.262, 1.14), 0.035, "h_or", n=8, r2=0.035)
+        pilon((-0.02, -0.25, 1.07), (0.5, 0, 0.6), 0.04)
+    with Os("hanches"):
+        lp_cone("bas_tablier", (0, -0.03, 0.6), (0, -0.03, 0.93), 0.225, "lp_blanc", n=8, r2=0.19)
+        lp_cone("lisere_t", (0, -0.03, 0.6), (0, -0.03, 0.635), 0.23, "h_rouge", n=8, r2=0.228)
+    with Os("tete"):       # le seau, posé sur la tête, à rayures, plein de pilons
+        lp_cone("seau", (0, 0.02, 1.6), (0, 0.03, 1.87), 0.205, "lp_blanc", n=16, r2=0.265)
+        for k in range(8):
+            a = k * math.tau / 8
+            q = lambda z, r: (math.cos(a) * r, 0.025 + math.sin(a) * r, z)
+            lp_cone("rayure", q(1.605, 0.192), q(1.865, 0.25), 0.03, "h_rouge", n=4, r2=0.038)
+        lp_cone("rebord", (0, 0.03, 1.86), (0, 0.03, 1.895), 0.278, "lp_blanc", n=16, r2=0.278)
+        for k, (x, y, z) in enumerate(((-0.13, -0.05, 1.93), (0.12, -0.08, 1.94), (0.02, 0.12, 1.95), (0.0, 0.0, 2.0), (-0.1, 0.14, 1.92), (0.16, 0.1, 1.92))):
+            pilon((x, y, z), (x * 2, y * 2 - 0.05, 0.35), 0.075)
+
+
+def skin_mcdon():         # le chef Burger : son couvre-chef est un hamburger
+    corps("h_casque", "h_marine", "h_basket", "h_roux")
+    sans("cheveux", "meche")
+    with Os("torse"):
+        lp_cone("tablier", (0, -0.035, 0.95), (0, -0.03, 1.2), 0.2, "h_vert", n=8, r2=0.215)
+        for s in (-1, 1):
+            lp_bloc("bretelle", (s * 0.1, -0.2, 1.25), (0.035, 0.03, 0.12), "h_vert", rot=(-0.35, 0, 0))
+        lp_bloc("noeud_g", (0.05, -0.2, 1.31), (0.08, 0.04, 0.06), "h_rouge", rot=(0, 0.3, 0))
+        lp_bloc("noeud_d", (-0.05, -0.2, 1.31), (0.08, 0.04, 0.06), "h_rouge", rot=(0, -0.3, 0))
+    with Os("hanches"):
+        lp_cone("bas_tablier", (0, -0.03, 0.62), (0, -0.03, 0.93), 0.225, "h_vert", n=8, r2=0.19)
+        lp_bloc("cornet", (0.23, -0.05, 0.84), (0.09, 0.13, 0.15), "h_rouge", effile=1.15)
+        for k in range(7):
+            lp_bloc("frite", (0.205 + (k % 2) * 0.045, -0.1 + k * 0.017, 0.94 + (k * 5 % 3) * 0.02), (0.02, 0.02, 0.13), "lp_jaune", rot=(0.12 * (k % 3 - 1), 0.1 * (k % 2), 0))
+    with Os("tete"):
+        lp_cone("pain_bas", (0, 0.02, 1.58), (0, 0.02, 1.66), 0.245, "h_cuir", n=14, r2=0.27)
+        for k in range(12):
+            a = k * math.tau / 12
+            lp_boule("salade", (math.cos(a) * 0.255, 0.02 + math.sin(a) * 0.255, 1.665 + (k % 2) * 0.018), 0.07, "h_vert", sz=0.35, sub=1, bruit=0.15, graine=k)
+        lp_cone("steak", (0, 0.02, 1.68), (0, 0.02, 1.745), 0.275, "h_cuir_f", n=14, r2=0.272)
+        lp_bloc("fromage", (0, 0.02, 1.752), (0.42, 0.42, 0.016), "h_casque", rot=(0, 0, 0.78))
+        lp_cone("tomate", (0, 0.02, 1.755), (0, 0.02, 1.785), 0.25, "h_rouge", n=14, r2=0.25)
+        lp_boule("pain_haut", (0, 0.02, 1.785), 0.275, "h_cuir", sz=0.72, sub=2)
+        for k in range(16):
+            a, e = k * 2.4, 0.5 + 0.95 * ((k * 7 % 16) / 16)
+            lp_boule("sesame", (math.cos(a) * math.cos(e) * 0.275, 0.02 + math.sin(a) * math.cos(e) * 0.275, 1.785 + math.sin(e) * 0.198), 0.016, "lp_blanc", sub=1)
+
+
+def muscles(peau):
+    """un torse énorme, nu"""
+    with Os("torse"):
+        lp_cone("dorsaux", (0, 0.01, 0.95), (0, 0.02, 1.27), 0.19, peau, n=10, r2=0.31)
+        for s in (-1, 1):
+            lp_boule("pec", (s * 0.115, -0.17, 1.2), 0.135, peau, sx=1.05, sy=0.6, sz=0.8, sub=2)
+            lp_boule("trapeze", (s * 0.12, 0.01, 1.33), 0.09, peau, sx=1.3, sy=0.9, sz=0.7, sub=1)
+            for k in range(3):
+                lp_boule("abdo", (s * 0.055, -0.185 - k * 0.006, 0.985 + k * 0.062), 0.05, peau, sy=0.5, sz=0.62, sub=1)
+    for s, c in cotes():
+        with Os("bras_" + c):
+            lp_boule("deltoide", (s * 0.27, 0, 1.25), 0.135, peau, sub=2)
+            lp_boule("biceps", (s * 0.325, -0.02, 1.1), 0.1, peau, sx=0.95, sy=1.05, sz=1.25, sub=2)
+        with Os("avbras_" + c):
+            lp_boule("avant", (s * 0.4, -0.01, 0.94), 0.082, peau, sz=1.45, sub=1)
+        with Os("cuisse_" + c):
+            lp_boule("quadri", (s * 0.12, -0.02, 0.67), 0.115, "h_noir", sz=1.45, sub=1)
+
+
+def skin_gigachad():      # le champion de la salle : ceinture d'or, mâchoire carrée
+    corps("h_peau", "h_noir", "h_basket", "h_noir")
+    sans("echarpe", "frange", "col", "meche", "joue")
+    muscles("h_peau")
+    with Os("tete"):
+        lp_bloc("machoire", (0, -0.075, 1.365), (0.27, 0.22, 0.12), "h_peau", effile=1.18)
+        lp_bloc("menton", (0, -0.19, 1.335), (0.12, 0.05, 0.075), "h_peau")
+        lp_bloc("barbe", (0, -0.06, 1.345), (0.285, 0.2, 0.05), "h_cheveux")
+        lp_bloc("coupe", (0, 0.02, 1.68), (0.34, 0.32, 0.12), "h_noir", effile=0.86)
+        for s in (-1, 1):
+            lp_bloc("arcade", (s * 0.08, -0.2, 1.56), (0.115, 0.035, 0.035), "h_noir", rot=(0, s * 0.25, 0))
+    with Os("hanches"):
+        lp_cone("titre", (0, 0, 0.88), (0, 0, 0.99), 0.215, "h_cuir_f", n=10, r2=0.215)
+        lp_cone("plaque", (0, -0.2, 0.935), (0, -0.245, 0.935), 0.095, "h_or", n=8, r2=0.08)
+        for s in (-1, 1):
+            lp_cone("plaque_p", (s * 0.14, -0.15, 0.935), (s * 0.165, -0.185, 0.935), 0.05, "h_or", n=6, r2=0.042)
+
+
+def skin_gigachat():      # le même, en chat
+    corps("h_paille", "h_noir", "h_paille", "h_paille")
+    sans("echarpe", "frange", "col", "meche", "joue", "cheveux", "oreille", "nez", "bouche", "sourcil", "oeil", "pupille", "reflet", "main", "pouce", "tete", "avbras")
+    muscles("h_paille")
+    with Os("torse"):
+        lp_cone("chaine", (0, -0.03, 1.3), (0, -0.05, 1.325), 0.2, "h_or", n=12, r2=0.2)
+        lp_cone("medaille", (0, -0.27, 1.2), (0, -0.29, 1.2), 0.045, "h_or", n=8, r2=0.045)
+    with Os("tete"):
+        lp_boule("crane", (0, 0, 1.52), 0.235, "h_paille", sx=1.12, sy=0.95, sz=0.92, sub=2)
+        for s in (-1, 1):
+            lp_cone("oreille_c", (s * 0.155, 0.0, 1.64), (s * 0.215, 0.01, 1.87), 0.095, "h_paille", n=4)
+            lp_cone("oreille_i", (s * 0.155, -0.035, 1.65), (s * 0.208, -0.025, 1.81), 0.058, "lp_rose", n=4)
+            lp_boule("museau", (s * 0.05, -0.215, 1.44), 0.065, "lp_blanc", sy=0.7, sz=0.8, sub=1)
+            for k in range(3):
+                lp_tube("vibrisse", (s * 0.09, -0.235, 1.45 + k * 0.018), (s * 0.27, -0.24, 1.42 + k * 0.045), 0.006, "lp_blanc", n=3)
+            lp_bloc("verre", (s * 0.09, -0.225, 1.545), (0.145, 0.035, 0.085), "h_noir", effile=1.12)
+            lp_bloc("eclat", (s * 0.075, -0.245, 1.56), (0.022, 0.006, 0.06), "h_verre", rot=(0, 0.5, 0))
+            lp_bloc("branche", (s * 0.2, -0.1, 1.57), (0.02, 0.24, 0.022), "h_noir")
+            for k in range(2):
+                lp_bloc("tigre", (s * 0.235, 0.02 + k * 0.07, 1.55), (0.03, 0.03, 0.12), "h_orange")
+        lp_bloc("pont", (0, -0.232, 1.565), (0.06, 0.03, 0.022), "h_noir")
+        lp_boule("truffe", (0, -0.27, 1.475), 0.026, "lp_rose", sub=1)
+        for k in (-1, 0, 1):
+            lp_bloc("raie", (k * 0.07, -0.13, 1.7), (0.028, 0.14, 0.035), "h_orange", rot=(0.5, 0, 0))
+    for s, c in cotes():
+        with Os("avbras_" + c):
+            lp_cone("avbras_c", (s * 0.36, 0, 1.02), (s * 0.45, -0.02, 0.84), 0.07, "h_paille", n=6, r2=0.055)
+        with Os("main_" + c):
+            lp_boule("patte", (s * 0.47, -0.025, 0.79), 0.085, "lp_blanc", sub=1)
+    with Os("echarpe"):
+        for k in range(6):
+            lp_boule("queue_c", (0, 0.2 + k * 0.06, 0.95 + k * k * 0.018), 0.062 - k * 0.003, "h_orange" if k % 2 else "h_paille", sub=1)
+
+
+def skin_banane():        # la peau s'ouvre sur les épaules, la tête sort du fruit
+    corps("lp_blanc", "h_casque", "h_basket", "h_cheveux")
+    sans("echarpe", "frange", "col", "ceinture", "boucle", "meche", "cheveux", "epaules")
+    pts = [(0, -0.02, 0.5, 0.13), (0, 0.0, 0.62, 0.235), (0, 0.02, 0.85, 0.29), (0, 0.015, 1.1, 0.285), (0, 0.0, 1.28, 0.25)]
+    with Os("hanches"):
+        for a, b in zip(pts[:2], pts[1:3]):
+            lp_cone("peau_b", a[:3], b[:3], a[3], "h_casque", n=6, r2=b[3])
+        lp_cone("bout", (0, -0.03, 0.44), (0, -0.02, 0.51), 0.05, "h_cuir_f", n=6, r2=0.13)
+    with Os("torse"):
+        for a, b in zip(pts[2:4], pts[3:5]):
+            lp_cone("peau_b", a[:3], b[:3], a[3], "h_casque", n=6, r2=b[3])
+        for k in range(5):                       # les pans de peau, rabattus
+            a = -math.pi / 2 + (k + 0.5) * math.tau / 5
+            u = V((math.cos(a), math.sin(a), 0))
+            o = V((0, 0, 1.27))
+            lp_cone("pan_p", o + u * 0.2, o + u * 0.4 + V((0, 0, 0.02)), 0.12, "h_casque", n=4, r2=0.095)
+            lp_cone("pan_q", o + u * 0.39 + V((0, 0, 0.03)), o + u * 0.52 + V((0, 0, -0.2)), 0.095, "h_casque", n=4, r2=0.02)
+            lp_cone("pan_i", o + u * 0.18 + V((0, 0, 0.045)), o + u * 0.41 + V((0, 0, 0.075)), 0.09, "lp_blanc", n=4, r2=0.07)
+    with Os("tete"):
+        lp_boule("chair", (0, 0.05, 1.52), 0.23, "h_paille", sx=1.0, sy=0.9, sz=1.05, sub=2)
+        lp_cone("chair_h", (0, 0.05, 1.64), (0.02, 0.0, 2.02), 0.2, "h_paille", n=8, r2=0.075)
+        lp_cone("tige_b", (0.02, 0.0, 2.0), (0.04, -0.05, 2.14), 0.07, "h_cuir_f", n=6, r2=0.045)
+
+
+def skin_cone():          # un cône de chantier et sa tenue réfléchissante
+    corps("h_orange", "h_marine", "h_noir", "h_cheveux")
+    sans("echarpe", "frange", "col", "meche", "cheveux")
+    with Os("torse"):
+        lp_cone("bande", (0, 0, 1.07), (0, 0, 1.12), 0.222, "lp_blanc", n=8, r2=0.226)
+        for s in (-1, 1):
+            lp_bloc("bretelle", (s * 0.12, -0.02, 1.19), (0.05, 0.42, 0.2), "lp_jaune")
+        lp_bloc("fermeture", (0, -0.225, 1.13), (0.02, 0.02, 0.28), "h_metal_f")
+    with Os("tete"):
+        lp_bloc("socle", (0, 0.01, 1.615), (0.56, 0.56, 0.045), "h_orange")
+        for x in (-1, 1):
+            for y in (-1, 1):
+                lp_bloc("coin", (x * 0.235, 0.01 + y * 0.235, 1.6), (0.09, 0.09, 0.05), "h_noir")
+        z = [1.635, 1.75, 1.85, 1.95, 2.03, 2.16]
+        r = [0.215, 0.175, 0.14, 0.105, 0.077, 0.036]
+        for k in range(5):
+            lp_cone("tronc", (0, 0.01, z[k]), (0, 0.01, z[k + 1]), r[k], "lp_blanc" if k in (1, 3) else "h_orange", n=14, r2=r[k + 1])
+        lp_boule("fanal", (0, 0.01, 2.18), 0.05, "lp_jaune", sub=1)
+    for s, c in cotes():
+        with Os("jambe_" + c):
+            lp_cone("bande_j", (s * 0.11, 0, 0.36), (s * 0.11, 0, 0.4), 0.075, "lp_jaune", n=6, r2=0.075)
+    gants("lp_jaune")
+
+
+def skin_sus():           # le cosmonaute : grand casque rond, réservoir, tuyaux
+    corps("h_basket", "h_basket", "h_gris", "h_cheveux")
+    sans("echarpe", "frange", "col", "meche", "ceinture", "boucle")
+    with Os("torse"):
+        lp_cone("scaphandre", (0, 0, 0.95), (0, 0, 1.27), 0.235, "h_basket", n=10, r2=0.265)
+        lp_cone("joint", (0, 0, 1.27), (0, 0, 1.315), 0.235, "h_orange", n=14, r2=0.235)
+        lp_bloc("pupitre", (0, -0.26, 1.1), (0.2, 0.07, 0.14), "h_metal")
+        for k, c in enumerate(("h_rouge", "lp_jaune", "h_vert")):
+            lp_boule("voyant", (-0.06 + k * 0.06, -0.3, 1.13), 0.02, c, sub=1)
+        lp_bloc("ecran", (0, -0.297, 1.075), (0.14, 0.012, 0.045), "h_marine")
+        lp_bloc("sac", (0, 0.29, 1.11), (0.34, 0.17, 0.42), "h_metal", effile=0.88)
+        for s in (-1, 1):
+            lp_tube("bouteille", (s * 0.1, 0.4, 0.93), (s * 0.1, 0.4, 1.24), 0.065, "h_orange", n=8)
+            lp_tube("tuyau", (s * 0.1, 0.36, 1.27), (s * 0.24, 0.05, 1.25), 0.02, "h_metal_f", n=6)
+            lp_tube("tuyau", (s * 0.24, 0.05, 1.25), (s * 0.12, -0.26, 1.14), 0.02, "h_metal_f", n=6)
+    with Os("hanches"):
+        lp_cone("bague", (0, 0, 0.89), (0, 0, 0.95), 0.235, "h_orange", n=10, r2=0.235)
+    with Os("tete"):
+        # le casque s'ouvre devant : une coque, un cadre rond, et la visière relevée sur le front
+        lp_boule("coque", (0, 0.075, 1.53), 0.285, "h_basket", sx=1.03, sy=0.92, sz=1.02, sub=2)
+        n = 16
+        for k in range(n):
+            a, b = k * math.tau / n, (k + 1) * math.tau / n
+            f = lambda t: (math.sin(t) * 0.262, -0.085, 1.505 + math.cos(t) * 0.245)
+            lp_tube("cadre", f(a), f(b), 0.034, "h_orange", n=6)
+        for k in range(4):
+            a, b = -0.62 + k * 0.31, -0.62 + (k + 1) * 0.31
+            g = lambda t: (math.sin(t) * 0.3, -math.cos(t) * 0.2 - 0.01, 1.775)
+            lp_cone("visiere_v", g(a), g(b), 0.05, "h_or", n=4, r2=0.05)
+        for s in (-1, 1):
+            lp_cone("ecouteur", (s * 0.27, 0.06, 1.52), (s * 0.325, 0.06, 1.52), 0.075, "h_metal_f", n=8, r2=0.06)
+        lp_tube("antenne", (0.3, 0.07, 1.57), (0.33, 0.09, 1.86), 0.01, "h_metal_f", n=4)
+        lp_boule("antenne_b", (0.33, 0.09, 1.88), 0.028, "h_rouge", sub=1)
+    for s, c in cotes():
+        with Os("bras_" + c):
+            lp_boule("manche", (s * 0.27, 0, 1.15), 0.105, "h_basket", sx=1.0, sy=1.0, sz=1.3, sub=1)
+        with Os("avbras_" + c):
+            lp_cone("manche_b", (s * 0.36, 0, 1.03), (s * 0.45, -0.02, 0.86), 0.082, "h_basket", n=8, r2=0.07)
+            lp_cone("poignet", (s * 0.442, -0.018, 0.87), (s * 0.455, -0.02, 0.84), 0.08, "h_orange", n=8, r2=0.08)
+        with Os("cuisse_" + c):
+            lp_boule("jambe_s", (s * 0.12, 0, 0.66), 0.12, "h_basket", sz=1.5, sub=1)
+        with Os("jambe_" + c):
+            lp_cone("bague_j", (s * 0.11, 0, 0.44), (s * 0.11, 0, 0.48), 0.095, "h_orange", n=8, r2=0.095)
+            lp_boule("mollet", (s * 0.11, 0.01, 0.3), 0.1, "h_basket", sz=1.35, sub=1)
+
+
 VARIANTES = {"heros_" + f.__name__: f for f in (aventurier, magicien, athlete, scientifique, combattant, policier, medecin, ingenieur, batisseur, pilote,
-             survivaliste, artiste, hors_la_loi, entrepreneur, samourai, furry, conducteur, floriste)}
+             survivaliste, artiste, hors_la_loi, entrepreneur, samourai, furry, conducteur, floriste,
+             skin_fkc, skin_mcdon, skin_gigachad, skin_gigachat, skin_banane, skin_cone, skin_sus)}
 SEUL = os.environ.get("SEUL", "")
 if SEUL:
     VARIANTES = {k: f for k, f in VARIANTES.items() if k[6:] in SEUL.split(",")}

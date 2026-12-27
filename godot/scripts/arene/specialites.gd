@@ -33,7 +33,7 @@ const LISTE := {
 	"samourai": {"nom": "Samouraï", "pv": 7.0, "mana": 3.0, "couleur": Color(0.92, 0.16, 0.3), "affinites": ["feu", "vent"], "passif": "son katana tranche l'air à chaque coup ; une parade nette rend sa technique prête"},
 	"furry": {"nom": "FURRY", "pv": 7.0, "mana": 4.0, "couleur": Color(1.0, 0.43, 0.57), "affinites": ["vent", "lune"], "passif": "après un dash, ton prochain coup simple dans les 2 s inflige 50 % de dégâts en plus"},
 	"conducteur": {"nom": "Conducteur", "pv": 8.0, "mana": 5.0, "couleur": Color(0.96, 0.5, 0.14), "affinites": ["lumiere", "foudre"], "passif": "dégâts de lumière +25 % ; ses trains BB-26000 écrasent tout sur leur passage"},
-	"floriste": {"nom": "Blumenmann", "pv": 20.0, "mana": 4.0, "couleur": Color(0.95, 0.52, 0.72), "affinites": ["terre", "lumiere"], "passif": "très lent (−32 % vitesse), mais PV énormes, −35 % dégâts subis et frappe ×2 avec son frigo fleuri"},
+	"floriste": {"nom": "Blumenmann", "pv": 14.0, "mana": 4.0, "couleur": Color(0.95, 0.52, 0.72), "affinites": ["terre", "lumiere"], "passif": "très lent (−32 % de vitesse), mais une vie énorme, 25 % de dégâts reçus en moins et des coups 35 % plus lourds"},
 }
 
 ## Titres de quelques duos (docs/SPECIALITES.md, section 3)

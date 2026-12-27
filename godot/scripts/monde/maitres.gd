@@ -176,6 +176,11 @@ func nourrir(q: float, net := false) -> void:
 		Vfx.onde(sorts, heros.global_position + Vector3.UP * 0.2, Specialites.LISTE[combat.duo[0]].couleur, 3.5, 0.45)
 
 
+## Ce que valent ses coups à ce niveau (la même progression pour toutes les classes)
+func puissance() -> float:
+	return 1.0 + 0.045 * float(combat.niveau_heros() - 1)
+
+
 func pret() -> bool:
 	return fougue >= 1.0 and actif == ""
 
@@ -199,7 +204,7 @@ func lancer() -> bool:
 	actif = id
 	titre_t = 1.5
 	_t = 0.0
-	_force = 1.0 + 0.5 * float(combat.talents.niveau(combat.duo[0]) >= 10)
+	_force = (1.0 + 0.5 * float(combat.talents.niveau(combat.duo[0]) >= 10)) * puissance()
 	_p0 = heros.global_position
 	_vol = Vector3.INF
 	# celui que l'on regarde, sinon le plus proche
@@ -283,10 +288,10 @@ func _physics_process(dt: float) -> void:
 	titre_t = maxf(titre_t - dt, 0.0)
 	pres = move_toward(pres, 1.0 if actif != "" else 0.0, dt * (3.5 if actif != "" else 1.6))
 	if actif == "":
-		# recharge passive de la jauge W avec le temps (se remplit en ~25 s, plus vite en frappant/parant)
+		# recharge passive de la jauge W avec le temps (75 s sans rien faire : c'est en touchant, et surtout en parant, qu'elle monte)
 		if combat != null and heros != null and heros.actif and combat.pv > 0.0 and not Reseau.duel.dans_la_lice() and fougue < 1.0:
 			var avant := fougue
-			fougue = minf(fougue + dt * 0.04, 1.0)
+			fougue = minf(fougue + dt / 75.0, 1.0)
 			if avant < 1.0 and fougue >= 1.0:
 				Bruits.jouer(heros, "sonnette", heros.global_position, 1.5, 0.0)
 				Vfx.onde(sorts, heros.global_position + Vector3.UP * 0.2, Specialites.LISTE[combat.duo[0]].couleur, 3.5, 0.45)
@@ -571,7 +576,7 @@ func _furry() -> Array:
 			heros.activer_loup_garou(10.0)
 			magie.etoile(heros.global_position + Vector3.UP * 1.4, col, 3.4, 0.55)
 			combat.arene.flash_ecran(0.35)
-			combat.arene.message("★ FUREUR SAUVAGE (10 s) : ×1,5 taille · ×1,5 vitesse · ×1,5 dégâts · parades ×1,5 !", col)
+			combat.arene.message("FUREUR SAUVAGE (10 s) : ×1,5 taille · ×1,5 vitesse · ×1,5 dégâts · parades ×1,5 !", col)
 			var p := _sol(heros.global_position)
 			_choc(p, 7.5, col, 1.5)
 			_zone(p, 7.5, 90.0, 5.0)],
@@ -596,11 +601,10 @@ func _conducteur() -> Array:
 	var sol_cible := _sol(cible0)
 	var depart := sol_cible - dir * 34.0 + Vector3.UP * 5.2
 	var arrivee := sol_cible + dir * 26.0 + Vector3.UP * 0.4
-	var niv_mult := 1.0 + 0.22 * float(combat.niveau_heros() - 1)
 	var recules := {}
 	var l := [[0.04, func() -> void:
 		combat.arene.assombrir(0.45, 0.12, 1.7)
-		combat.arene.message("★ BB-26000 CORAIL EN APPROCHE — DÉGAGEZ LA VOIE !", col)
+		combat.arene.message("BB-26000 CORAIL EN APPROCHE — DÉGAGEZ LA VOIE !", col)
 		Bruits.jouer(heros, "sonnette", _p0, 0.75, 8.0)
 		Bruits.jouer(heros, "charge", _p0, 0.65, 6.0)
 		_rails_ciel(depart, arrivee)
@@ -644,9 +648,9 @@ func _conducteur() -> Array:
 			_choc(_sol(p), 6.2 + 1.0 * k, col if k % 2 == 0 else phare, 1.2 + 0.2 * k)
 			for c: Cible in _proches(p, 8.5):
 				var q := c.point_proche(p + Vector3.UP) if c is Boss else c.milieu()
-				var deg_base := (75.0 + 22.0 * k) * niv_mult
+				var deg_base := 36.0 + 12.0 * k
 				if not c is Boss:
-					deg_base = maxf(deg_base * 2.2, c.pv_max * 0.95)
+					deg_base *= 1.6                  # ce qui n'est pas un boss vole ; une élite tient quand même debout
 				_frapper(c, deg_base, dir * (26.0 if not c is Boss else 14.0) + Vector3.UP * (8.5 if not c is Boss else 5.0), q)
 				var cid := c.get_instance_id()
 				if k == 0 and not recules.has(cid):
@@ -666,9 +670,9 @@ func _conducteur() -> Array:
 		_choc(p, 10.0, col, 1.95)
 		for c: Cible in _proches(p, 10.0):
 			var q := c.point_proche(p + Vector3.UP) if c is Boss else c.milieu()
-			var deg_fin := 210.0 * niv_mult
+			var deg_fin := 100.0
 			if not c is Boss:
-				deg_fin = maxf(deg_fin * 2.0, c.pv_max)
+				deg_fin *= 1.6
 			_frapper(c, deg_fin, dir * 24.0 + Vector3.UP * 7.5, q)
 			var cid := c.get_instance_id()
 			if not recules.has(cid):
@@ -690,6 +694,8 @@ func _reculer_train(c: Cible, dir: Vector3) -> void:
 		c.projeter(d_horiz * 26.0 + Vector3.UP * 8.5)
 		return
 	var b := c as Boss
+	if b is BossGeant or b is BossChaine or b is BossHydre:
+		return                               # un dragon, une hydre ou un ver ne se poussent pas
 	var g: float = maxf(float(b.fiche.get("geant", 3.0)), 1.5)
 	var dist := clampf(26.0 / g, 5.5, 14.0)
 	var p0 := b.global_position
@@ -843,8 +849,8 @@ func _floriste() -> Array:
 			champ.talents = combat.talents
 			champ.rayon = 11.5
 			champ.duree = 8.0
-			champ.degats = 36.0 * _force
-			champ.soin_pct = 0.045
+			champ.degats = 9.0 * _force
+			champ.soin_pct = 0.014
 			champ.nb_touffes = 16
 			champ.nb_air = 18
 			sorts.add_child(champ)

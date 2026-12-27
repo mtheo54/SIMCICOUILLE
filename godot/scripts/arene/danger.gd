@@ -16,7 +16,12 @@ static var ville := false                # vrai dans la ville du dessous : le so
 static var face := false                 # vrai chez Monsieur Lune
 
 
+static var suspendu := NAN               # hauteur du sol d'un lieu dans le ciel (Panthéon) : sinon les attaques tomberaient sur la ville, dessous
+
+
 static func sol(x: float, z: float) -> float:
+	if not is_nan(suspendu):
+		return suspendu
 	if Arene.dedans:
 		return Arene.dedans.sol(x, z)
 	if face:
@@ -275,7 +280,7 @@ class Tir extends Node3D:
 		vie = 2.5
 		var recul := -v.normalized()
 		var note := -1.0
-		for n in get_tree().get_nodes_in_group("monstres"):
+		for n in get_tree().get_nodes_in_group("monstres") + get_tree().get_nodes_in_group("renvoi"):
 			var c := n as Cible
 			var geant := c is BossGeant
 			if c and not c.mort and (geant or c.global_position.distance_to(global_position) < 45.0):

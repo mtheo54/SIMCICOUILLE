@@ -84,7 +84,7 @@ func _photographier(c: String) -> void:
 	_portrait.msaa_3d = Viewport.MSAA_DISABLED if petite_gpu else Viewport.MSAA_2X
 	_portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_portrait)
-	var corps: Node3D = (load("res://assets/heros/heros_%s.glb" % c) as PackedScene).instantiate()
+	var corps: Node3D = (load(Heros.modele_de(c, Partie.skin)) as PackedScene).instantiate()
 	_portrait.add_child(corps)
 	Toon.appliquer(corps, 0.006 if c == "furry" else 0.012, false)
 	corps.rotation.y = 0.35
@@ -413,8 +413,8 @@ func _etat_heros(vp: Vector2) -> void:
 	_repere(Vector2(236, vp.y - 166), -0.05)
 	var syn_cd: float = monde.synergies.cd if monde.synergies else 0.0
 	var syn_pret := syn_cd <= 0.0
-	var syn_w := Decoupe.etiquette(self, Vector2(0, 0), ("ALT  SYNERGIE" if syn_pret else "ALT  %d S" % ceili(syn_cd)), 17, NOIR if syn_pret else Color(BLANC, 0.72), OR if syn_pret else Color(NOIR, 0.88), 0.0, 18, 0)
-	Decoupe.etiquette(self, Vector2(syn_w + 8.0, 0), "Y  EMOTES", 17, BLANC, Color(NOIR, 0.88), 0.0, 19, 0)
+	var syn_w := Decoupe.etiquette(self, Vector2(0, 0), ("%s  FUSION" % Touches.nom("synergie") if syn_pret else "%s  %d S" % [Touches.nom("synergie"), ceili(syn_cd)]), 17, NOIR if syn_pret else Color(BLANC, 0.72), OR if syn_pret else Color(NOIR, 0.88), 0.0, 18, 0)
+	Decoupe.etiquette(self, Vector2(syn_w + 8.0, 0), "%s  EMOTES" % Touches.nom("emotes"), 17, BLANC, Color(NOIR, 0.88), 0.0, 19, 0)
 	# réacteur du scientifique
 	if heros.classe == "scientifique":
 		_repere(Vector2(236, vp.y - 202), -0.05)

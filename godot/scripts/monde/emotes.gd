@@ -1,7 +1,7 @@
 class_name Emotes
 extends CanvasLayer
-## Roue / barre d'emotes troll en jeu : touche Y pour ouvrir/fermer, puis 1 à 6 (ou clic) pour jouer l'emote !
-## Emotes : T-Pose, Danse, Dab, Klaxon BB-26000, Seau FKC (soigne +15 % PV), Salut.
+## Barre d'emotes : une touche l'ouvre (Y ; garde tenue + croix bas à la manette), puis 1 à 6, ou la croix et A
+## Emotes : T-Pose, Danse, Dab, Klaxon BB-26000, Seau FKC (rend 15 % de vie si on le finit), Salut.
 
 const LISTE := [
 	{"id": "tpose", "nom": "T-Pose", "duree": 3.5},
@@ -20,7 +20,7 @@ var ouverte := false
 var _cd_fkc := 0.0
 var _toile: Control
 var _seau: Node3D
-var _y_tenu := false
+var _choix := 0                          # celle que montre la manette
 var _pas := 0
 
 
@@ -41,43 +41,77 @@ func _construire_ui() -> void:
 
 func _dessiner_roue() -> void:
 	var vp := _toile.get_viewport_rect().size
-	var cx := vp.x * 0.5
-	var cy := vp.y - 294.0
 	var n := LISTE.size()
-	var esp := 158.0
-	var x0 := cx - esp * (float(n - 1) * 0.5)
-	_toile.draw_set_transform(Vector2(cx, cy - 52.0), -0.025)
-	Decoupe.etiquette(_toile, Vector2.ZERO, "EMOTES  ·  1–6  ·  Y : FERMER", 18, Decoupe.NOIR, ThemeOnirique.OR, 0.5, 710, _pas, Decoupe.NOIR)
+	var larg := 188.0
+	var x0 := vp.x * 0.5 - larg * n * 0.5
+	var y := vp.y * 0.5 + 40.0
+	var gras := ThemeOnirique.gras()
+	_toile.draw_set_transform(Vector2(x0 + 6.0, y - 26.0), -0.02)
+	Decoupe.etiquette(_toile, Vector2.ZERO, "EMOTES", 40, Decoupe.NOIR, ThemeOnirique.OR, 0.0, 710, _pas, Decoupe.NOIR)
+	Decoupe.etiquette(_toile, Vector2(170, 0), "%s     %s : FERMER" % ["CROIX PUIS " + Touches.nom_bouton(JOY_BUTTON_A) if Touches.manette else "1 À 6", Touches.retour() if Touches.manette else Touches.nom("emotes")], 20, Decoupe.BLANC, Decoupe.NOIR, 0.0, 709, _pas)
 	for i in n:
-		var e: Dictionary = LISTE[i]
-		var px := x0 + float(i) * esp
-		var py := cy + absf(float(i) - float(n - 1) * 0.5) * 8.0
-		_toile.draw_set_transform(Vector2(px, py), -0.035 if i % 2 == 0 else 0.03)
-		Decoupe.etiquette(_toile, Vector2.ZERO, "%d  %s" % [i + 1, String(e.nom).to_upper()], 17, Decoupe.BLANC, Decoupe.NOIR, 0.5, 711 + i, _pas, ThemeOnirique.OR)
+		var choisie := Touches.manette and i == _choix
+		_toile.draw_set_transform(Vector2(x0 + i * larg, y + (0.0 if i % 2 else 8.0)), -0.02 if i % 2 else 0.018)
+		var carte := Decoupe.froisser(Decoupe.biais(Vector2.ZERO, larg - 16.0, 104.0, 12.0), 720 + i, 3.0)
+		Decoupe.piece(_toile, carte, ThemeOnirique.OR if choisie else Decoupe.BLANC, Decoupe.NOIR, 4.0, ThemeOnirique.OR, Vector2(7, 7))
+		_toile.draw_string(gras, Vector2(16, 52), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 48, Decoupe.NOIR)
+		_toile.draw_string(gras, Vector2(16, 88), String(LISTE[i].nom).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, larg - 44.0, 23, Decoupe.NOIR)
 	_toile.draw_set_transform(Vector2.ZERO, 0.0)
+
+
+func _ouvrir(oui: bool) -> void:
+	ouverte = oui
+	_toile.visible = oui
+	if oui:
+		_pas += 1
+		_toile.queue_redraw()
+
+
+func _input(e: InputEvent) -> void:
+	if monde == null or not is_instance_valid(monde.heros) or monde.libre or not monde.heros.actif or get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	var bouton := (e as InputEventJoypadButton).button_index if e is InputEventJoypadButton and e.pressed else -1
+	if Touches.appui(e, "emotes") or (bouton >= 0 and monde.combat.parade and Touches.appui(e, "journal")):
+		_ouvrir(not ouverte)
+		get_viewport().set_input_as_handled()
+		return
+	if not ouverte:
+		return
+	if e is InputEventKey and e.pressed and not e.echo:
+		var k := (e as InputEventKey).physical_keycode - KEY_1        # la place de la touche : 1 à 6 sur tous les claviers
+		if k >= 0 and k < LISTE.size():
+			lancer(k)
+		elif e.physical_keycode == KEY_ESCAPE:
+			_ouvrir(false)
+		else:
+			return
+	elif bouton in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		_choix = posmod(_choix + (1 if bouton == JOY_BUTTON_DPAD_RIGHT else -1), LISTE.size())
+		_toile.queue_redraw()
+	elif bouton == JOY_BUTTON_A:
+		lancer(_choix)
+	elif bouton == JOY_BUTTON_B:
+		_ouvrir(false)
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _physics_process(dt: float) -> void:
 	if monde == null or monde.heros == null or not is_instance_valid(monde.heros):
 		return
 	_cd_fkc = maxf(_cd_fkc - dt, 0.0)
-	var y_now := Input.is_key_pressed(KEY_Y)
-	if y_now and not _y_tenu and not get_tree().paused and monde.heros.actif:
-		ouverte = not ouverte
-		_toile.visible = ouverte
-		if ouverte:
-			_pas += 1
-			_toile.queue_redraw()
-	_y_tenu = y_now
-	if ouverte:
-		for i in LISTE.size():
-			if Input.is_key_pressed(KEY_1 + i):
-				lancer(i)
-				break
+	if ouverte and not monde.heros.actif:
+		_ouvrir(false)
 	if active != "":
 		temps += dt
 		# Si le héros bouge ou attaque, on annule l'emote proprement
 		if monde.heros.velocity.slide(Vector3.UP).length() > 2.2 or temps >= duree:
+			if active == "fkc" and temps >= duree and _cd_fkc <= 0.0:      # on ne se soigne qu'en finissant son seau, sans bouger
+				_cd_fkc = 45.0
+				monde.combat.soigner(monde.combat.pv_max * 0.15)
+				monde.ecran.message("Seau dévoré : +15 % de vie", Color(1.0, 0.82, 0.3))
+				Bruits.jouer(monde.heros, "gemme", monde.heros.global_position, 1.0, 3.0)
 			arreter()
 
 
@@ -85,8 +119,7 @@ func lancer(idx: int) -> void:
 	if idx < 0 or idx >= LISTE.size() or monde == null or monde.heros == null:
 		return
 	var e: Dictionary = LISTE[idx]
-	ouverte = false
-	_toile.visible = false
+	_ouvrir(false)
 	arreter()
 	active = String(e.id)
 	temps = 0.0
@@ -95,7 +128,7 @@ func lancer(idx: int) -> void:
 	match active:
 		"tpose":
 			Vfx.onde(monde, h.global_position + Vector3.UP * 0.2, Color(1.0, 0.85, 0.35), 2.5, 0.4)
-			monde.ecran.message("★ T-POSE DOMINANCE", Color(1.0, 0.88, 0.35))
+			monde.ecran.message("T-POSE DOMINANCE", Color(1.0, 0.88, 0.35))
 		"danse":
 			Vfx.gerbe(monde, h.global_position + Vector3.UP * 1.2, "etincelles", 20, 1.0, Color(1.0, 0.4, 0.8))
 			Bruits.jouer(h, "sonnette", h.global_position, 1.2, 2.0)
@@ -105,16 +138,11 @@ func lancer(idx: int) -> void:
 		"klaxon":
 			Bruits.jouer(h, "sonnette", h.global_position, 0.72, 10.0)
 			Vfx.gerbe(monde, h.global_position + Vector3.UP * 2.0, "fumee", 24, 1.2)
-			monde.ecran.message("★ TCHOU-TCHOU ! (BB-26000)", Color(1.0, 0.56, 0.14))
+			monde.ecran.message("TCHOU-TCHOU ! (BB-26000)", Color(1.0, 0.56, 0.14))
 		"fkc":
 			_afficher_seau(h)
-			if _cd_fkc <= 0.0 and monde.combat:
-				_cd_fkc = 20.0
-				monde.combat.soigner(monde.combat.pv_max * 0.15)
-				monde.ecran.message("★ Seau FKC dévoré (+15 % PV !)", Color(1.0, 0.82, 0.3))
-				Bruits.jouer(h, "gemme", h.global_position, 1.0, 3.0)
-			else:
-				monde.ecran.message("★ Miam FKC (soin prêt dans %d s)" % ceili(_cd_fkc), Color(0.95, 0.78, 0.45))
+			if _cd_fkc > 0.0:
+				monde.ecran.message("Miam. Il rendra de la vie dans %d s" % ceili(_cd_fkc), Color(0.95, 0.78, 0.45))
 		"salut":
 			Bruits.jouer(h, "sonnette", h.global_position, 1.4, 0.0)
 

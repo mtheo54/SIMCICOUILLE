@@ -40,76 +40,33 @@ func construire() -> void:
 		return
 	_construit = true
 	# --- Zone 1 : Le Parvis Brisé (z = 118 -> 92) ---
-	_dalle(Vector3(0, 0, 118), Vector3(12, 1.2, 10), _mat_marbre)
-	_dalle(Vector3(0, 0.6, 104), Vector3(6.5, 1.0, 8.0), _mat_marbre, Vector3(0, 0, 0.08))
-	_dalle(Vector3(-4.2, 1.3, 94), Vector3(7.0, 1.0, 7.0), _mat_obs)
+	Ruines.dalle(self, Vector3(0, 0, 118), Vector3(12, 1.2, 10), false)
+	Ruines.dalle(self, Vector3(0, 0.6, 104), Vector3(6.5, 1.0, 8.0), false, Vector3(0, 0, 0.08))
+	Ruines.dalle(self, Vector3(-4.2, 1.3, 94), Vector3(7.0, 1.0, 7.0), true)
 	_arche(Vector3(0, 0.5, 112), 0.0)
 	_ancre(Vector3(0, 6.2, 98))
 	# --- Zone 2 : Couloir des Murs Solaires (sauts muraux en chaîne, z = 90 -> 68) ---
-	_dalle(Vector3(0, 1.4, 88), Vector3(8.5, 1.0, 6.5), _mat_marbre)
+	Ruines.dalle(self, Vector3(0, 1.4, 88), Vector3(8.5, 1.0, 6.5), false)
 	# Murs jumeaux espacés de 6,4 m (parfait pour enchaîner SAUTS_MUR !)
-	_mur(Vector3(-3.4, 6.5, 78), Vector3(1.2, 11.5, 16.0), _mat_marbre)
-	_mur(Vector3(3.4, 6.5, 78), Vector3(1.2, 11.5, 16.0), _mat_obs)
-	_dalle(Vector3(0, 4.2, 66), Vector3(9.5, 1.0, 7.5), _mat_marbre)
+	Ruines.mur(self, Vector3(-3.4, 6.5, 78), Vector3(1.2, 11.5, 16.0), false)
+	Ruines.mur(self, Vector3(3.4, 6.5, 78), Vector3(1.2, 11.5, 16.0), true)
+	Ruines.dalle(self, Vector3(0, 4.2, 66), Vector3(9.5, 1.0, 7.5), false)
 	_ancre(Vector3(0, 9.8, 72))
 	# --- Zone 3 : Pont Éclaté (grappin + dash-sauts, z = 64 -> 44) ---
-	_dalle(Vector3(-6.0, 4.6, 56), Vector3(5.2, 1.0, 5.2), _mat_obs)
-	_dalle(Vector3(6.2, 5.0, 50), Vector3(5.2, 1.0, 5.2), _mat_marbre)
+	Ruines.dalle(self, Vector3(-6.0, 4.6, 56), Vector3(5.2, 1.0, 5.2), true)
+	Ruines.dalle(self, Vector3(6.2, 5.0, 50), Vector3(5.2, 1.0, 5.2), false)
 	_ancre(Vector3(-3.0, 10.5, 59))
 	_ancre(Vector3(3.0, 11.2, 52))
 	_ancre(Vector3(0.0, 11.6, 44))
 	_arche(Vector3(0, 4.6, 62), 0.12)
 	# --- Zone 4 : L'Arche du Dernier Jour (seuil du Panthéon, z = 44 -> 32) ---
-	_dalle(Vector3(0, 0.4, 37), Vector3(16.0, 1.2, 13.0), _mat_marbre)
-	_dalle(Vector3(0, 0.1, 31), Vector3(11.0, 1.0, 5.0), _mat_or)
+	Ruines.dalle(self, Vector3(0, 0.4, 37), Vector3(16.0, 1.2, 13.0), false)
+	Ruines.dalle(self, Vector3(0, 0.1, 31), Vector3(11.0, 1.0, 5.0), false)
 	_arche(Vector3(0, 0.8, 32.5), 0.0)
-
-
-func _dalle(p: Vector3, s: Vector3, m: Material, rot := Vector3.ZERO) -> void:
-	var sb := StaticBody3D.new()
-	sb.collision_layer = 1
-	sb.position = p
-	sb.rotation = rot
-	var mi := MeshInstance3D.new()
-	var bx := BoxMesh.new()
-	bx.size = s
-	mi.mesh = bx
-	mi.material_override = m
-	sb.add_child(mi)
-	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = s
-	cs.shape = sh
-	sb.add_child(cs)
-	# Bordure dorée fine
-	var b := MeshInstance3D.new()
-	var bxm := BoxMesh.new()
-	bxm.size = Vector3(s.x + 0.25, 0.18, s.z + 0.25)
-	b.mesh = bxm
-	b.position.y = s.y * 0.5 - 0.08
-	b.material_override = _mat_or
-	sb.add_child(b)
-	Toon.appliquer(sb, 0.015, false)
-	add_child(sb)
-
-
-func _mur(p: Vector3, s: Vector3, m: Material) -> void:
-	var sb := StaticBody3D.new()
-	sb.collision_layer = 1
-	sb.position = p
-	var mi := MeshInstance3D.new()
-	var bx := BoxMesh.new()
-	bx.size = s
-	mi.mesh = bx
-	mi.material_override = m
-	sb.add_child(mi)
-	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = s
-	cs.shape = sh
-	sb.add_child(cs)
-	Toon.appliquer(sb, 0.018, false)
-	add_child(sb)
+	# --- Décor : colonnes au bord des grandes dalles, pierres qui flottent au loin ---
+	for q in [[Vector3(-5.2, 0.6, 121.8), 5.5, false], [Vector3(5.2, 0.6, 121.8), 3.6, true], [Vector3(-7.0, 1.0, 42.6), 6.0, false], [Vector3(7.0, 1.0, 42.6), 4.0, true], [Vector3(-7.0, 1.0, 31.6), 3.4, true], [Vector3(7.0, 1.0, 31.6), 6.0, false]]:
+		Ruines.colonne(self, q[0], q[1], 0.5, q[2])
+	Ruines.eboulis(self, 28.0, 128.0, 34)
 
 
 func _arche(p: Vector3, rot_y: float) -> void:
@@ -154,7 +111,7 @@ func demarrer() -> void:
 	monde.heros.global_position = DEPART
 	monde.heros.velocity = Vector3.ZERO
 	monde.heros.regarder(ORIGINE + Vector3(0, 2, 30))
-	monde.ecran.message("★ PARADIS EN RUINE — Traversée vers le Panthéon ! (Grappin + Sauts muraux débloqués)", Color(0.65, 0.90, 1.0))
+	monde.ecran.message("PARADIS EN RUINE : traverse jusqu'au Panthéon (%s : grappin, saut contre les murs)" % Touches.nom("grappin"), Color(0.65, 0.90, 1.0))
 
 
 func arreter() -> void:
@@ -184,17 +141,20 @@ func _physics_process(dt: float) -> void:
 			_ancres[i].rotation.y += dt * 1.4
 	if not actif or monde == null or monde.heros == null or not is_instance_valid(monde.heros):
 		return
+	if monde.combat.pv <= 0.0 or monde.combat.mort != null:
+		arreter()                            # tombé : on se relève en ville, l'autel attend
+		return
 	var hp := monde.heros.global_position
 	# Checkpoints progressifs le long du parcours
 	if hp.z < 90.0 and hp.z > 68.0 and checkpoint.z > 88.0:
 		checkpoint = ORIGINE + Vector3(0, 2.8, 88)
-		monde.ecran.message("Checkpoint : Couloir des Murs Solaires", Color(1.0, 0.85, 0.35))
+		monde.ecran.message("Repère : le couloir des murs solaires", Color(1.0, 0.85, 0.35))
 	elif hp.z < 68.0 and hp.z > 44.0 and checkpoint.z > 66.0:
 		checkpoint = ORIGINE + Vector3(0, 5.5, 66)
-		monde.ecran.message("Checkpoint : Pont Éclaté (Grappin + Dash !)", Color(1.0, 0.85, 0.35))
+		monde.ecran.message("Repère : le pont éclaté", Color(1.0, 0.85, 0.35))
 	elif hp.z < 43.0 and checkpoint.z > 42.0:
 		checkpoint = ORIGINE + Vector3(0, 1.6, 40)
-		monde.ecran.message("★ L'ARCHE DU DERNIER JOUR — Garde-toi du Capitaine Spectral !", Color(1.0, 0.45, 0.35))
+		monde.ecran.message("L'arche du dernier jour : le Capitaine la garde", Color(1.0, 0.45, 0.35))
 	# Si le joueur tombe dans le vide -> retour instantané au dernier checkpoint (flow ULTRAKILL !)
 	if hp.y < ORIGINE.y - 16.0:
 		monde.heros.global_position = checkpoint
@@ -262,6 +222,29 @@ class GardeFantome extends Cible:
 		_creer_aura()
 		global_position = pos
 		add_to_group("cibles")
+		add_to_group("menace")
+
+	func origine() -> Vector3:
+		return milieu()
+
+	## [part, secondes] avant l'impact : l'anneau doré du jeu s'en sert (Alerte), du début de l'élan jusqu'au contact
+	func presse(h: Node3D) -> Array:
+		if mort or _frappe_faite or h != monde.heros or (_alerte_t <= 0.0 and _charge_t <= 0.0):
+			return []
+		var mult := 1.32 if enrage else 1.0
+		var vit := _vit_charge() * mult
+		var loin := maxf((h.global_position - global_position).slide(Vector3.UP).length() - _portee(), 0.0) / vit
+		var reste := 0.28 / mult if _alerte_t > 0.0 else _charge_t
+		if loin > reste:
+			return []                            # trop loin : sa fente ne l'atteindra pas
+		var t := maxf(_alerte_t, 0.0) + loin
+		return [1.0 - clampf(t / 0.95, 0.0, 1.0), t]
+
+	func _vit_charge() -> float:
+		return 18.0 if entrainement else (32.0 if capitaine else 27.0)
+
+	func _portee() -> float:
+		return 2.9 if capitaine else 2.5
 
 	func _construire_rig() -> void:
 		_rig = Node3D.new()
@@ -434,7 +417,7 @@ class GardeFantome extends Cible:
 				_mat_anneau.emission_energy_multiplier = 1.9
 			Vfx.onde(monde, global_position + Vector3.UP * 0.4, Color(1.0, 0.20, 0.06), 6.0, 0.35)
 			Bruits.jouer(monde.heros, "charge", milieu(), 1.55, 3.0)
-			monde.ecran.message("⚠ %s ENRAGÉ !" % nom.to_upper(), Color(1.0, 0.30, 0.14))
+			monde.ecran.message("%s enrage" % nom, Color(1.0, 0.30, 0.14))
 		Vfx.nombre(monde, (point if point != Vector3.INF else milieu()) + Vector3.UP * 0.6, degats)
 		Vfx.gerbe(monde, milieu(), "etincelles", 10, 0.65, Color(0.45, 0.88, 1.0))
 		projeter(impulsion)
@@ -444,9 +427,9 @@ class GardeFantome extends Cible:
 			Vfx.onde(monde, global_position + Vector3.UP * 0.3, Color(1.0, 0.82, 0.25), 5.5, 0.4)
 			Bruits.jouer(monde.heros, "victoire" if capitaine else "boum", milieu(), 1.15, 2.0)
 			if not entrainement:
-				monde.combat.gagner_xp(1200.0 if capitaine else 550.0)
+				monde.combat.gagner_xp(monde.evenements.part(0.09 if capitaine else 0.04))
 				monde.combat.soigner(monde.combat.pv_max * 0.3)
-				monde.ecran.message("★ %s vaincu ! (+30 %% PV)" % nom, Color(0.65, 0.94, 1.0))
+				monde.ecran.message("%s vaincu : +30 %% de vie" % nom, Color(0.65, 0.94, 1.0))
 			queue_free()
 
 	func _poser_anim(dt: float, vit_rel: float, etat_anim: String, u: float) -> void:
@@ -531,7 +514,6 @@ class GardeFantome extends Cible:
 			var dur_al := (0.62 if capitaine else 0.72) / mult
 			_alerte_t -= dt
 			var r_al := clampf(_alerte_t / dur_al, 0.0, 1.0)
-			monde.ecran.pressantes.append([global_position + Vector3.UP, global_position + Vector3.UP, r_al])
 			_poser_anim(dt, 0.0, "alerte", 1.0 - r_al)
 			if _alerte_t <= 0.0:
 				_charge_t = 0.28 / mult
@@ -551,13 +533,19 @@ class GardeFantome extends Cible:
 			if _rem_t <= 0.0:
 				_rem_t = 0.06
 				_lancer_remanence()
-			var vit_ch := (18.0 if entrainement else (32.0 if capitaine else 27.0)) * mult
+			var vit_ch := _vit_charge() * mult
 			global_position += _charge_dir * vit_ch * dt
 			_poser_anim(dt, 1.0, "charge", 1.0 - maxf(_charge_t, 0.0) / dur_ch)
-			if not _frappe_faite and dist < (2.9 if capitaine else 2.5):
+			if not _frappe_faite and dist < _portee():
 				_frappe_faite = true
 				var deg := (12.0 if entrainement else (26.0 if capitaine else 19.0)) * Difficulte.degats(monde.combat.niveau_heros())
+				var nettes: int = monde.combat.parades_nettes
 				monde.combat.subir(deg, _charge_dir * 8.5)
+				if monde.combat.parades_nettes > nettes:      # paré net : il chancelle, à toi de frapper
+					_charge_t = 0.0
+					_recup_t = 1.3
+					_ech_cur = Vector3(1.3, 0.7, 1.3)
+					return
 			if _charge_t <= 0.0:
 				_recup_t = 0.34 / mult
 				_ech_cur = Vector3(1.22, 0.78, 1.22)
@@ -581,5 +569,6 @@ class GardeFantome extends Cible:
 		if _cd_attaque <= 0.0 and dist < 15.0:
 			_cd_attaque = 1.85 if entrainement else (1.12 if capitaine else 1.55)
 			_alerte_t = (0.62 if capitaine else 0.72) / mult
+			_frappe_faite = false
 			Vfx.flash(monde, milieu(), Color(1.0, 0.32, 0.12) if enrage else Color(0.55, 0.90, 1.0), 8.0, 10.0, 0.25)
 			Bruits.jouer(monde.heros, "charge", global_position, 1.45, 0.0)

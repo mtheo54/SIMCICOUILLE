@@ -35,16 +35,19 @@ func preparer(m: Monde) -> void:
 
 func construire() -> void:
 	# Plateforme de réveil -> fossé (Saut) -> arche basse (Glissade/Dash) -> couloir mural (Saut mural) -> Garde Spectral (Parade) -> Portail Ville
-	_bloc(Vector3(0, 0, 42), Vector3(11, 1.2, 10), _mat_marbre)
-	_bloc(Vector3(0, 0.2, 29), Vector3(9, 1.2, 8), _mat_obs)
+	Ruines.dalle(self, Vector3(0, 0, 42), Vector3(11, 1.2, 10), false)
+	Ruines.dalle(self, Vector3(0, 0.2, 29), Vector3(9, 1.2, 8), true)
 	# Arche basse (apprend C / Glissade ou saut par-dessus !)
-	_bloc(Vector3(0, 2.5, 29), Vector3(9, 1.4, 2.2), _mat_marbre)
-	_bloc(Vector3(0, 0.6, 17), Vector3(9, 1.2, 8), _mat_obs)
+	Ruines.dalle(self, Vector3(0, 2.5, 29), Vector3(9, 1.4, 2.2), false, Vector3.ZERO, false)
+	Ruines.dalle(self, Vector3(0, 0.6, 17), Vector3(9, 1.2, 8), true)
 	# Couloir de saut mural (court & satisfaisant)
-	_bloc(Vector3(-3.3, 4.5, 8), Vector3(1.2, 8.0, 10.0), _mat_marbre)
-	_bloc(Vector3(3.3, 4.5, 8), Vector3(1.2, 8.0, 10.0), _mat_obs)
+	Ruines.mur(self, Vector3(-3.3, 4.5, 8), Vector3(1.2, 8.0, 10.0), false)
+	Ruines.mur(self, Vector3(3.3, 4.5, 8), Vector3(1.2, 8.0, 10.0), true)
 	# Salle du Premier Garde & Portail Doré vers la ville
-	_bloc(Vector3(0, 1.2, -5), Vector3(16, 1.2, 16), _mat_marbre)
+	Ruines.dalle(self, Vector3(0, 1.2, -5), Vector3(16, 1.2, 16), false)
+	for q in [[Vector3(-4.7, 0.6, 46.0), 5.0, false], [Vector3(4.7, 0.6, 46.0), 5.0, false], [Vector3(-4.7, 0.6, 38.0), 3.2, true], [Vector3(4.7, 0.6, 38.0), 5.0, false], [Vector3(-7.0, 1.8, 2.0), 6.0, false], [Vector3(7.0, 1.8, 2.0), 3.6, true], [Vector3(-7.0, 1.8, -12.0), 6.0, false], [Vector3(7.0, 1.8, -12.0), 6.0, false]]:
+		Ruines.colonne(self, q[0], q[1], 0.5, q[2])
+	Ruines.eboulis(self, -20.0, 52.0, 26)
 	var portail := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 2.1
@@ -54,25 +57,6 @@ func construire() -> void:
 	portail.rotation.x = PI * 0.5
 	portail.material_override = _mat_or
 	add_child(portail)
-
-
-func _bloc(p: Vector3, s: Vector3, mat: Material) -> void:
-	var sb := StaticBody3D.new()
-	sb.collision_layer = 1
-	sb.position = p
-	var mi := MeshInstance3D.new()
-	var bx := BoxMesh.new()
-	bx.size = s
-	mi.mesh = bx
-	mi.material_override = mat
-	sb.add_child(mi)
-	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = s
-	cs.shape = sh
-	sb.add_child(cs)
-	Toon.appliquer(sb, 0.015, false)
-	add_child(sb)
 
 
 func demarrer(m: Monde, retour_ville: Vector3) -> void:
@@ -87,7 +71,7 @@ func demarrer(m: Monde, retour_ville: Vector3) -> void:
 	_garde = ParadisRuine.GardeFantome.new()
 	add_child(_garde)
 	_garde.preparer(m, ORIGINE + Vector3(0, 2.0, -5), false, "Écho du Sanctuaire", true)
-	m.ecran.message("Chapelle de l'Éveil — Avance vers la lumière dorée (ESPACE : Sauter · MAJ : Dash)", Color(1.0, 0.86, 0.35))
+	m.ecran.message("Chapelle de l'Éveil : avance vers la lumière dorée (%s : sauter, %s : dash)" % [Touches.nom("saut"), Touches.nom("dash")], Color(1.0, 0.86, 0.35))
 
 
 func _physics_process(_dt: float) -> void:
@@ -101,13 +85,13 @@ func _physics_process(_dt: float) -> void:
 		return
 	if _etape == 0 and hp.z < 33.0:
 		_etape = 1
-		monde.ecran.message("C / CTRL : Glisser sous l'arche · MAJ : Dash au-dessus du vide", Color(1.0, 0.86, 0.35))
+		monde.ecran.message("%s : glisser sous l'arche     %s : dash au-dessus du vide" % [Touches.nom("glisse"), Touches.nom("dash")], Color(1.0, 0.86, 0.35))
 	elif _etape == 1 and hp.z < 14.0:
 		_etape = 2
-		monde.ecran.message("ESPACE contre les murs : Saut mural !", Color(0.65, 0.90, 1.0))
+		monde.ecran.message("%s contre un mur : rebondir de l'un à l'autre" % Touches.nom("saut"), Color(0.65, 0.90, 1.0))
 	elif _etape == 2 and hp.z < 2.0:
 		_etape = 3
-		monde.ecran.message("R (quand le cercle devient doré) : Parer l'Écho Spectral !", Color(1.0, 0.45, 0.35))
+		monde.ecran.message("%s quand l'anneau devient doré : parer" % Touches.nom("parade"), Color(1.0, 0.45, 0.35))
 	# Franchir le portail doré (avec ou sans tuer l'écho — liberté totale !)
 	if hp.z <= -10.5 and absf(hp.x) < 4.5:
 		actif = false
@@ -116,6 +100,6 @@ func _physics_process(_dt: float) -> void:
 		monde.heros.global_position = _retour_ville + Vector3.UP * 0.6
 		monde.heros.velocity = Vector3.ZERO
 		Vfx.onde(monde, _retour_ville + Vector3.UP * 0.4, Color(1.0, 0.85, 0.3), 7.0, 0.5)
-		monde.ecran.message("★ Tu entres dans la ville d'Onirique — suis le fil d'or !", Color(1.0, 0.88, 0.35))
+		monde.ecran.message("Te voilà en ville. Suis les balises de lumière.", Color(1.0, 0.88, 0.35))
 		PremiersPas.lancer(monde)
 		queue_free()

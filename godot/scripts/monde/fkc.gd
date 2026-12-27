@@ -4,7 +4,7 @@ extends Node3D
 ## - Un restaurant FKC près de la place de la ville, avec un employé en uniforme rouge & blanc.
 ## - Un PNJ paranoïaque en doudoune noire (« Gérard ») suit discrètement le héros de loin partout dans le monde
 ##   en répétant « Mais c'est pas vous… mais vous savez très bien. À minuit, quand les lumières s'éteignent… ».
-## - Quand l'employé FKC remet le « Seau Mystère » au héros (touche E), Gérard l'accuse et déclenche un
+## - Quand l'employé FKC remet le « Seau Mystère » au héros (bouton d'action), Gérard l'accuse et déclenche un
 ##   mini-combat de boss : il saute sur un skate avec une AK-47, poursuit le joueur et tire des rafales esquivables/parables !
 
 const REPLIQUES := [
@@ -18,14 +18,13 @@ var monde: Monde
 var etat := "suit"                       # suit, boss, fini
 var a_objet := false
 var pos_fkc := Vector3.ZERO
+var _vers_place := 0.0
 var _employe: Node3D
 var _gerard: Node3D
 var _boss: BossFKC
 var _t := 0.0
 var _t_replique := 8.0
 var _idx_replique := 0
-var _t_invite := 0.0
-var _e_tenu := false
 
 
 func preparer(m: Monde) -> void:
@@ -50,7 +49,8 @@ func _placer_stand() -> void:
 			break
 	pos_fkc = Vector3(p2.x, monde.gen.hauteur(p2.x, p2.y), p2.y)
 	var face := (place - p2).normalized()
-	var rot := atan2(face.x, face.y) + PI
+	_vers_place = atan2(face.x, face.y)
+	var rot := _vers_place                  # la façade du modèle regarde vers +Z : porte et enseigne côté place
 	var stand: Node3D = (load("res://assets/monde/fkc_stand.glb") as PackedScene).instantiate()
 	Toon.appliquer(stand, 0.012, false)
 	add_child(stand)
@@ -63,11 +63,11 @@ func _placer_stand() -> void:
 	var bx := BoxShape3D.new()
 	bx.size = Vector3(9.2, 5.2, 6.6)
 	cs.shape = bx
-	cs.position = Vector3(0, 2.6, 0.2)
+	cs.position = Vector3(0, 2.6, -0.2)
 	sb.add_child(cs)
 	stand.add_child(sb)
 	# repère au sol devant l'entrée
-	var av := Vector3(sin(rot + PI), 0, cos(rot + PI))
+	var av := Vector3(sin(rot), 0, cos(rot))
 	pos_fkc = stand.position + av * 5.2
 	pos_fkc.y = monde.gen.hauteur(pos_fkc.x, pos_fkc.z)
 
@@ -77,6 +77,7 @@ func _creer_employe() -> void:
 	Toon.appliquer(_employe, 0.012, false)
 	add_child(_employe)
 	_employe.position = pos_fkc
+	_employe.rotation.y = _vers_place
 
 
 func _creer_gerard() -> void:
@@ -88,46 +89,23 @@ func _creer_gerard() -> void:
 	_gerard.position = p
 
 
-## Petit personnage stylisé (employé FKC en uniforme rouge/blanc, ou Gérard en doudoune noire + barbe grise)
-static func _bonhomme(haut: Color, milieu: Color, bas: Color, casquette_fkc: bool) -> Node3D:
-	var n := Node3D.new()
-	var boite := func(taille: Vector3, pos: Vector3, col: Color) -> void:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = taille
-		mi.mesh = bm
-		mi.position = pos
-		var m := StandardMaterial3D.new()
-		m.albedo_color = col
-		mi.material_override = m
-		n.add_child(mi)
-	# jambes & chaussures
-	for sx in [-0.14, 0.14]:
-		boite.call(Vector3(0.16, 0.72, 0.18), Vector3(sx, 0.36, 0), bas)
-		boite.call(Vector3(0.18, 0.12, 0.28), Vector3(sx, 0.06, 0.05), Color(0.08, 0.08, 0.09))
-	# torse (doudoune noire matelassée ou veste FKC + tablier blanc)
-	boite.call(Vector3(0.54, 0.66, 0.34 if not casquette_fkc else 0.28), Vector3(0, 1.05, 0), haut)
-	if casquette_fkc:
-		boite.call(Vector3(0.46, 0.56, 0.30), Vector3(0, 0.92, 0.02), milieu)   # tablier blanc FKC
-	else:
-		# bourrelets de doudoune noire
-		for dy in [0.85, 1.02, 1.19]:
-			boite.call(Vector3(0.58, 0.12, 0.38), Vector3(0, dy, 0), Color(0.06, 0.06, 0.08))
-	# bras
-	for sx in [-0.36, 0.36]:
-		boite.call(Vector3(0.16, 0.58, 0.18), Vector3(sx, 1.02, 0), haut)
-	# tête
-	boite.call(Vector3(0.36, 0.38, 0.34), Vector3(0, 1.58, 0), Color(0.86, 0.68, 0.56))
-	for sx in [-0.08, 0.08]:
-		boite.call(Vector3(0.06, 0.06, 0.04), Vector3(sx, 1.62, 0.17), Color(0.06, 0.06, 0.08))
-	if casquette_fkc:
-		boite.call(Vector3(0.40, 0.14, 0.38), Vector3(0, 1.80, 0), Color(0.88, 0.12, 0.14))
-		boite.call(Vector3(0.38, 0.05, 0.22), Vector3(0, 1.74, 0.22), Color(0.88, 0.12, 0.14))
-	else:
-		# un peu chauve avec barbe grise (Gérard de la caravane)
-		boite.call(Vector3(0.32, 0.16, 0.14), Vector3(0, 1.46, 0.14), Color(0.62, 0.62, 0.64))
-		boite.call(Vector3(0.38, 0.10, 0.22), Vector3(0, 1.66, -0.08), Color(0.52, 0.52, 0.55))
-	return n
+## Ce que propose le bouton d'action, ici
+func invite() -> String:
+	if etat != "suit" or a_objet or not is_instance_valid(_employe) or monde.heros.global_position.distance_to(_employe.global_position) > 4.5:
+		return ""
+	return "%s : PARLER À L'EMPLOYÉ" % Touches.nom("agir")
+
+
+func agir() -> bool:
+	if invite() == "":
+		return false
+	_donner_objet()
+	return true
+
+
+## Gérard ne suit que dans le pays du dessus, et jamais pendant un combat important
+func _dehors() -> bool:
+	return Arene.dedans == null and not monde.en_bas and not monde.envers.occupe and monde.heros.actif and is_nan(Danger.suspendu) and monde.heros.global_position.y < monde.gen.hauteur(monde.heros.global_position.x, monde.heros.global_position.z) + 60.0
 
 
 func _physics_process(dt: float) -> void:
@@ -142,20 +120,25 @@ func _physics_process(dt: float) -> void:
 			var v := (hp - _employe.global_position).slide(Vector3.UP)
 			if v.length() > 0.2:
 				_employe.rotation.y = atan2(v.x, v.z)
-		var appui_e := Input.is_key_pressed(KEY_E)
-		if d_emp < 4.5 and etat == "suit" and not a_objet:
-			if appui_e and not _e_tenu:
-				_donner_objet()
-			elif _t_invite <= 0.0:
-				_t_invite = 5.0
-				monde.ecran.message("Appuie sur [E] pour parler à l'employé du FKC", Color(1.0, 0.9, 0.45))
-		_e_tenu = appui_e
-	_t_invite = maxf(_t_invite - dt, 0.0)
-	if etat == "suit" and is_instance_valid(_gerard):
-		_maj_gerard_filature(dt, hp)
+	if etat == "suit" and monde.trame and monde.trame.vus.has("fkc"):
+		etat = "fini"                        # déjà réglé dans cette partie
+		if is_instance_valid(_gerard):
+			_gerard.queue_free()
+	elif etat == "suit" and is_instance_valid(_gerard):
+		_gerard.visible = _dehors()
+		if _gerard.visible:
+			_maj_gerard_filature(dt, hp)
 	elif etat == "boss":
-		if _boss == null or not is_instance_valid(_boss) or _boss.mort:
+		if not is_instance_valid(_boss) or _boss.mort:
 			etat = "fini"
+			monde.trame.vus["fkc"] = true
+			monde.combat.sauver()
+		elif _boss.global_position.distance_to(hp) > 75.0 or monde.combat.mort != null or not _dehors():
+			_boss.queue_free()                 # on est tombé, ou on l'a semé : il reprend sa filature, la quête aussi
+			_boss = null
+			etat = "suit"
+			a_objet = false
+			_creer_gerard()
 
 
 func _donner_objet() -> void:
@@ -163,9 +146,13 @@ func _donner_objet() -> void:
 	Bruits.jouer(monde.heros, "gemme", monde.heros.global_position, 1.1, 2.0)
 	monde.ecran.message("Employé FKC : « Tiens, garde ce Seau Mystère… fais gaffe à Gérard en doudoune noire ! »", Color(1.0, 0.88, 0.4))
 	# Gérard surgit aussitôt et déclenche le mini-boss !
-	get_tree().create_timer(2.4).timeout.connect(func() -> void:
-		if is_instance_valid(self) and etat == "suit":
-			_lancer_mini_boss())
+	get_tree().create_timer(2.4, false).timeout.connect(func() -> void:
+		if not is_instance_valid(self) or etat != "suit":
+			return
+		if not _dehors():
+			a_objet = false                    # parti entre-temps : il faudra revenir le chercher
+			return
+		_lancer_mini_boss())
 
 
 func _maj_gerard_filature(dt: float, hp: Vector3) -> void:
@@ -195,7 +182,7 @@ func _maj_gerard_filature(dt: float, hp: Vector3) -> void:
 		_gerard.rotation.y = lerp_angle(_gerard.rotation.y, atan2(dir_vers_j.x, dir_vers_j.z), dt * 6.0)
 	_t_replique -= dt
 	if _t_replique <= 0.0 and dist < 28.0:
-		_t_replique = 42.0
+		_t_replique = 110.0
 		monde.ecran.message(REPLIQUES[_idx_replique % REPLIQUES.size()], Color(0.88, 0.82, 0.72))
 		_idx_replique += 1
 
@@ -214,28 +201,8 @@ func _lancer_mini_boss() -> void:
 	_boss = BossFKC.new()
 	add_child(_boss)
 	_boss.preparer(monde, p)
-	monde.ecran.message("★ MINI-BOSS : GÉRARD EN SKATE — « AH ! C'ÉTAIT BIEN VOUS ! RENDS-MOI MON TRUC DE CARAVANE ! »", Color(1.0, 0.35, 0.25))
+	monde.ecran.message("Gérard : « AH ! C'ÉTAIT BIEN VOUS ! RENDS-MOI MON TRUC DE CARAVANE ! »", Color(1.0, 0.35, 0.25))
 	Bruits.jouer(monde.heros, "rugit", p, 1.35, 4.0)
-
-
-class BalleFKC extends MeshInstance3D:
-	var monde: Monde
-	var dir := Vector3.FORWARD
-	var deg := 10.0
-	var vie := 1.4
-
-	func _physics_process(dt: float) -> void:
-		if not is_instance_valid(monde) or not is_instance_valid(monde.heros):
-			queue_free()
-			return
-		global_position += dir * 26.0 * dt
-		vie -= dt
-		if global_position.distance_to(monde.heros.global_position + Vector3.UP * 0.95) < 1.15:
-			monde.combat.subir(deg, dir * 5.0)
-			queue_free()
-			return
-		if vie <= 0.0:
-			queue_free()
 
 
 # ============================================================================== Mini-Boss : Gérard en skate + AK-47
@@ -284,6 +251,7 @@ class BossFKC extends Cible:
 		_visuel.add_child(_ak)
 		global_position = pos
 		add_to_group("cibles")
+		add_to_group("renvoi")                # ses balles parées lui reviennent
 
 	func milieu() -> Vector3:
 		return global_position + Vector3.UP * 1.15
@@ -313,8 +281,9 @@ class BossFKC extends Cible:
 			Vfx.gerbe(monde, milieu(), "etincelles", 45, 2.0, Color(1.0, 0.82, 0.25))
 			Vfx.onde(monde, global_position + Vector3.UP * 0.2, Color(1.0, 0.4, 0.2), 6.0, 0.45)
 			Bruits.jouer(monde.heros, "victoire", milieu(), 1.0, 3.0)
-			monde.combat.gagner_xp(1200.0)
-			monde.ecran.message("★ GÉRARD VAINCU ! (+1200 XP) — Finalement c'était juste un seau de tenders FKC.", Color(1.0, 0.88, 0.35))
+			var gain := monde.evenements.part(0.35)
+			monde.combat.gagner_xp(gain)
+			monde.ecran.message("GÉRARD VAINCU : +%d d'expérience. Finalement, c'était juste un seau de poulet." % int(gain), Color(1.0, 0.88, 0.35))
 			queue_free()
 
 	func _physics_process(dt: float) -> void:
@@ -332,6 +301,12 @@ class BossFKC extends Cible:
 		var tang := Vector3(-dir.z, 0, dir.x) * _sens
 		var cible_v := (dir * (1.0 if dist > 11.0 else (-0.4 if dist < 6.0 else 0.2)) + tang * 0.85).normalized() * 9.5
 		_vel = _vel.lerp(cible_v, 1.0 - exp(-dt * 4.5))
+		if _vel.length() > 0.5:                  # un mur : il glisse le long, sans jamais passer à travers
+			var o := global_position + Vector3.UP * 1.1
+			var m := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + _vel.normalized() * (0.9 + _vel.length() * dt), 1))
+			if not m.is_empty() and absf((m.normal as Vector3).y) < 0.5:
+				_vel = _vel.slide((m.normal as Vector3).slide(Vector3.UP).normalized())
+				_sens = -_sens
 		var np := global_position + _vel * dt
 		np.y = monde.gen.hauteur(np.x, np.z)
 		# Petit ollie de temps en temps sur son skate
@@ -348,13 +323,15 @@ class BossFKC extends Cible:
 		_t_tir -= dt
 		if _t_tir <= 0.0 and dist < 34.0 and _rafale <= 0:
 			_rafale = 3
-			_t_balle = 0.0
-			_t_tir = 2.2
+			_t_balle = 0.5                       # il épaule d'abord : un éclat, un cliquetis, puis les trois balles
+			_t_tir = 2.7
+			Bruits.jouer(monde.heros, "charge", global_position, 1.7, 0.0)
+			Vfx.flash(monde, global_position + Vector3.UP * 1.4, Color(1.0, 0.75, 0.2), 7.0, 6.0, 0.4)
 		if _rafale > 0:
 			_t_balle -= dt
 			if _t_balle <= 0.0:
 				_rafale -= 1
-				_t_balle = 0.14
+				_t_balle = 0.32
 				_tirer_balle(hp + Vector3.UP * 1.0)
 
 	func _tirer_balle(cible_p: Vector3) -> void:
@@ -364,15 +341,4 @@ class BossFKC extends Cible:
 			d = Vector3.FORWARD
 		Bruits.jouer(monde.heros, "tir", o, 1.15, 1.0)
 		Vfx.gerbe(monde, o, "etincelles", 6, 0.35, Color(1.0, 0.8, 0.25))
-		var proj := BalleFKC.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.10, 0.10, 0.65)
-		proj.mesh = bm
-		proj.material_override = Vfx.mat_lumiere(Color(1.0, 0.82, 0.22), 4.0)
-		proj.monde = monde
-		proj.dir = d
-		proj.deg = 11.0 * Difficulte.degats(monde.combat.niveau_heros())
-		monde.add_child(proj)
-		proj.global_position = o
-		if absf(d.y) < 0.98:
-			proj.look_at(o + d, Vector3.UP)
+		Danger.tir(monde, o, d * 19.0, 11.0 * Difficulte.degats(monde.combat.niveau_heros()), monde.heros, Color(1.0, 0.8, 0.22), {"vie": 2.2, "rayon": 0.75, "taille": 0.15})

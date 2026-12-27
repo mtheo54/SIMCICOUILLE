@@ -737,3 +737,11 @@ Essais : `maitre`, `mort` ; film : `filmduel`, `PART=maitre CLASSE=…`.
 ## La nuit des cauchemars
 `scripts/clans/cauchemars.gd` (`Cauchemars`), lancée depuis l'écran de guilde, au village. Vagues sans fin : elles visent la bannière (`Mat`), et le héros s'il est à moins de dix mètres ; une bête à son pied la ronge. Un gardien toutes les cinq vagues, un meneur les vagues paires, plus de bêtes par joueur présent. Remparts et portes : +4 de solidité chacun ; tours : un tir toutes les 2,2 s. Fin : bannière à zéro, village déserté 25 s, ou « Sonner le jour ». `Clans.finir_nuit` verse le butin (6 × v × (v + 1) pièces, un point de gloire toutes les trois vagues) et garde le record (`camp.nuit`). Rien n'est détruit.
 En ligne : l'hôte dirige et doit être en haut ; les bêtes passent par le chemin habituel (marque « mat » : `Reseau` ne change pas leur proie), l'état par `Clans._nuit_etat`. `Reseau.VERSION` 10. Pas essayé avec de vrais joueurs. Lumière : `EffetsEcran.nuit`. Essai : `cauchemars`.
+
+## Tenues, parures, ruines et équilibre (27/12/2026)
+- **Tenues** (`Partie.skin`) : `heros_skin_<nom>.glb`, fabriquées par `tools/blender/make_heros.py` (`SEUL=skin_banane`), sur le squelette commun. `Heros.modele_de(classe, tenue)` choisit le modèle ; `_skin_nom` vaut « * » pour la tenue du joueur, sinon celle reçue d'un ami.
+- **Parure des formes II à V** : `arene/parure.gd`. Une palette par forme, des cristaux plantés sur la surface de chaque pièce du corps (jamais sur le visage), des éclats en IV, une couronne de lames en V. Grosh et Basalte ont leurs propres formes. Kaitaï-09 garde ses couleurs, il ne reçoit que les cristaux.
+- **Ruines** : `monde/ruines.gd` (`dalle`, `mur`, `colonne`, `eboulis`). La collision reste un pavé aux dimensions demandées.
+- **`Danger.suspendu`** : hauteur du sol des attaques quand on se bat sur une arène dans le ciel ; `NAN` ailleurs. À remettre à `NAN` en sortant.
+- **Puissance** : coups de maître et fusions sont multipliés par `Maitres.puissance()`. Mesures par classe : banc `neuf`, `PART=chiffres NIV=5 CL=magicien`. Gains : `EvenementsMonde.part(k)`, une part du prochain niveau.
+- Contrôle : `neuf` (`PART=regles`). Photos : `lance.py --image neuf PART=formes QUI=yeti`, `tenues`, `lieux`, `parcours`, `ecrans`.

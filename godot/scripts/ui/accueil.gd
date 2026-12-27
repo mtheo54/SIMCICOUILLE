@@ -12,7 +12,7 @@ const HEROS := [
 	{"classe": "hors_la_loi", "nom": "HORS-LA-LOI", "role": "Revolvers jumeaux, moto chopper et chasse d'ombre", "saut": "Vrille", "texte": "25 % de critiques (×2) et coup de maître Dernière chasse."},
 	{"classe": "furry", "nom": "FURRY", "role": "Six griffes, bond félin et Fureur sauvage", "saut": "Bond félin", "texte": "Bondis dans la direction voulue en plein vol. Coup de maître : Fureur sauvage (10 s à quatre pattes)."},
 	{"classe": "conducteur", "nom": "CONDUCTEUR", "role": "Flash de phare aveuglant et BB-26000 Corail", "saut": "Vrille", "texte": "Talent T : Phare plein feu (lumière). Coup de maître W : balance un train BB-26000 Corail dans la face des boss !"},
-	{"classe": "floriste", "nom": "BLUMENMANN", "role": "Très lent, hyper tanky, frappe ×2 au frigo fleuri", "saut": "Vrille", "texte": "« Blumen für alle ! » Slide sur son frigo lourd (étincelles), fait pousser un champ de fleurs 3D qui soigne et blesse (T) et écrase un frigo géant fleuri (W)."},
+	{"classe": "floriste", "nom": "BLUMENMANN", "role": "Très lent, très solide, frappe lourd au frigo fleuri", "saut": "Vrille", "texte": "« Blumen für alle ! » Slide sur son frigo lourd (étincelles), fait pousser un champ de fleurs 3D qui soigne et blesse (T) et écrase un frigo géant fleuri (W)."},
 ]
 const TITRE := """shader_type canvas_item;
 void fragment() {
@@ -57,7 +57,7 @@ var _un := "combattant"
 var _deux := "magicien"
 ## classes que porte l'aventurier (les autres héros ont la leur)
 const METIERS := ["combattant", "ingenieur", "medecin"]
-const SKINS := [["defaut", "Classique"], ["fkc", "Employé FKC"], ["mcdon", "Employé McDon"], ["gigachad", "Giga Chad"], ["gigachat", "Giga Chat"], ["banane", "Homme-Banane"], ["cone", "Cône de chantier"], ["sus", "Sus (Astronaute)"]]
+const SKINS := [["defaut", "Classique"], ["fkc", "Employé FKC"], ["mcdon", "Chef Burger"], ["gigachad", "Le Musclé"], ["gigachat", "Le Chat musclé"], ["banane", "Homme-Banane"], ["cone", "Cône de chantier"], ["sus", "Cosmonaute"]]
 var _ligne_skin: LigneReglage
 var _graine: LineEdit
 var _noir: ColorRect
@@ -371,10 +371,10 @@ func _interface() -> void:
 		Partie.classe = _un
 		_maj_duo())
 	_bloc_etape1.add_child(_ligne_un)
-	_ligne_skin = LigneReglage.liste("Skin", SKINS.map(func(s): return s[1]), 0, func(i):
+	_ligne_skin = LigneReglage.liste("Tenue", SKINS.map(func(s): return s[1]), maxi(SKINS.map(func(s): return s[0]).find(Partie.skin), 0), func(i):
 		Partie.skin = String(SKINS[int(i)][0])
 		for hh in _heros:
-			hh._appliquer_skin(Partie.skin))
+			hh._appliquer_skin("*"))
 	_bloc_etape1.add_child(_ligne_skin)
 	var actions1 := HBoxContainer.new()
 	actions1.add_theme_constant_override("separation", 24)
@@ -536,8 +536,8 @@ func _aller(nom: String) -> void:
 		"principal":
 			_oeil = OEIL
 			_vise = VISE
-			for ch in e.get_children():
-				if ch is ItemMenu:
+			for ch in e.find_children("*", "Control", true, false):      # les boutons sont rangés par groupes
+				if ch is ItemMenu and (ch as Control).is_visible_in_tree():
 					(ch as Control).grab_focus()
 					break
 		"heros":

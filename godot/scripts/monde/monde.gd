@@ -121,9 +121,9 @@ var carnet: Carnet
 var trame: Trame                        # l'histoire principale et son fil d'or
 var surprises: Surprises                # coffres, colporteur, bête immense, étoile, arches
 var fkc: QueteFKC                       # stand FKC, employé et mini-boss Gérard en skate
-var emotes: Emotes                      # roue d'emotes (touche Y)
+var emotes: Emotes                      # roue d'emotes (Y)
 var familier: Familier                  # compagnon flottant
-var synergies: Synergies                # attaques combinées double classe (touche V)
+var synergies: Synergies                # attaques combinées double classe (Alt)
 var evenements: EvenementsMonde         # événements mondiaux aléatoires
 var pantheon_rush: PantheonRush         # mode Boss Rush / Panthéon (5 boss)
 var premiers_pas: PremiersPas          # la leçon des premières minutes, tant qu'elle dure
@@ -1746,6 +1746,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		pass
 	elif not libre and Touches.appui(e, "agir") and surprises.agir():
 		pass
+	elif not libre and Touches.appui(e, "agir") and pantheon_rush.agir():
+		pass
+	elif not libre and Touches.appui(e, "agir") and fkc.agir():
+		pass
 	elif not libre and Touches.appui(e, "agir") and trame.agir():
 		pass
 	elif not libre and Touches.appui(e, "agir") and envers.agir():
@@ -1844,6 +1848,10 @@ func _process(dt: float) -> void:
 					seuil = Reseau.clans.invite()
 				if seuil == "":
 					seuil = surprises.invite()       # même ordre que le bouton : une mine passe avant un coffre
+				if seuil == "":
+					seuil = pantheon_rush.invite()
+				if seuil == "":
+					seuil = fkc.invite()
 				if Reseau.duel.invite() != "":
 					seuil = Reseau.duel.invite()
 				interface.invite = seuil if seuil != "" else "%s : %s" % [Touches.nom("agir"), "SE RÉVEILLER" if envers.chez_soi() else "DESCENDRE"] if _poste.pret() else (tournee.invite() if tournee.invite() != "" else (trame.invite() if trame.invite() != "" else habitants.invite()))

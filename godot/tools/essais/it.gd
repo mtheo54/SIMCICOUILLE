@@ -7,7 +7,8 @@ func v(t, c):
 func att(s): await get_tree().create_timer(s).timeout
 func touche(k, p):
 	var e = InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = p; Input.parse_input_event(e)
-func boutons(n): return n.get_children().filter(func(x): return x is ItemMenu).map(func(x): return x.libelle)
+func premier(n): return n.find_children("*", "Control", true, false).filter(func(x): return x is ItemMenu and x.is_visible_in_tree())[0]
+func boutons(n): return n.find_children("*", "Control", true, false).filter(func(x): return x is ItemMenu).map(func(x): return x.libelle)
 func scene(): return get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -54,7 +55,7 @@ func accueil():
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partie.json")); Qualite.o.intro_vue = false
 	await ouvrir(Intro.ACCUEIL); var a = get_tree().current_scene; var P = a._ecrans.principal
 	v("premier lancement : JOUER, sans progression ni « revoir » %s" % str(boutons(P)), "JOUER" in boutons(P) and not "PROGRESSION" in boutons(P) and not "REVOIR L'INTRODUCTION" in boutons(P))
-	v("le premier choix a le focus", P.get_child(3).has_focus())
+	v("le premier choix a le focus", premier(P).has_focus())
 	a._jouer(); await att(1.0)
 	v("première partie : l'introduction d'abord, puis le monde", scene() == Intro.SCENE and Intro.suite == Intro.MONDE)
 	Qualite.o.intro_vue = true
@@ -65,9 +66,9 @@ func accueil():
 	a._aller("heros"); await att(0.8); var H = a._ecrans.heros; v("la page du héros tient (%d)" % (H.position.y + H.size.y), H.position.y + H.size.y <= 960)
 	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://tools/essais/captures/acc_heros.png"); a._aller("principal"); await att(0.9); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://tools/essais/captures/acc_menu.png")
 	a._aller("principal"); await att(0.7); v("tout tient en hauteur (%d)" % (P.position.y + P.size.y), P.position.y + P.size.y <= 890)
-	var f = P.get_child(3).get_child(0); v("niveau et pourcentage affichés (%s)" % f.text, "NIVEAU 7" in f.text and "%" in f.text)
+	var f = P.find_children("*", "Label", true, false).filter(func(x): return "NIVEAU" in x.text)[0]; v("niveau et pourcentage affichés (%s)" % f.text, "NIVEAU 7" in f.text and "%" in f.text)
 	a._progression(Partie.lire()); await att(0.4); v("la page s'ouvre", a._progres.visible and not P.visible)
 	touche(KEY_ESCAPE, true); await att(0.1); touche(KEY_ESCAPE, false); await att(0.4)
-	v("Échap revient au menu", not a._progres.visible and P.visible and a._ecran == "principal" and P.get_child(3).has_focus())
+	v("Échap revient au menu", not a._progres.visible and P.visible and a._ecran == "principal" and premier(P).has_focus())
 	a._revoir(); await att(1.0); v("revoir l'introduction, puis retour à l'accueil", scene() == Intro.SCENE and Intro.suite == Intro.ACCUEIL)
 	await ouvrir(Intro.ACCUEIL); a = get_tree().current_scene; a._jouer(); await att(0.1); v("les parties suivantes ne la relancent pas", a._charge.text == "Création du monde…")

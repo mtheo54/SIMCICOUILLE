@@ -94,12 +94,25 @@ func jouer(m: Node) -> void:
 	for x in m.repaires.lieux:
 		await _montrer(m.repaires.appeler(x), 60.0)
 	m.repaires.vivants.clear()
+	var divers := Node3D.new()             # le train, les familiers, les gardes, le stand et l'arène du ciel
+	m.add_child(divers)
+	divers.global_position = p
+	for f in ["bb26000_corail", "fkc_stand", "employe_fkc", "garde_corps", "garde_jambe_g", "garde_bras_d", "familier_chat", "familier_dragon_tete", "familier_drone", "arme_ak47", "arene_pantheon", "paradis_arche"]:
+		var chemin := "res://assets/monde/%s.glb" % f
+		if ResourceLoader.exists(chemin):
+			var x: Node3D = (load(chemin) as PackedScene).instantiate()
+			Toon.appliquer(x, 0.02, false)
+			_garder(x)
+			divers.add_child(x)
+	Ruines.dalle(divers, Vector3.ZERO, Vector3(4, 1, 4))
+	await _vitrine(divers, 0.86, 0.87)
+	divers.queue_free()
 	var camp := Node3D.new()               # un camp de clan : sa bannière et chacun de ses bâtiments
 	m.add_child(camp)
 	camp.global_position = p
 	for g in Clans.BATIS:
 		Camp.poser(m, camp, [g, 0.0, 0.0, 0.0], p, {"blason": "etoile", "teinte": 3})
-	await _vitrine(camp, 0.86, 0.88)
+	await _vitrine(camp, 0.87, 0.88)
 	camp.queue_free()
 	_etape("créatures")
 	voile.mot = "LES SORTS S'ÉCHAUFFENT"

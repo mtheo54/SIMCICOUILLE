@@ -368,11 +368,11 @@ func _recompenser_forme() -> void:
 		return
 	var c: Combat = monde.combat
 	var suite := Formes.battue(c, id, forme)
-	var r: String = Reliques.DE_FORME[id][forme - 1]
+	var r: String = Reliques.DE_FORME[id][forme - 1] if Reliques.DE_FORME.has(id) else ""
 	if r != "" and Reliques.gagner(c, r, int(Qualite.o.difficulte)):
 		monde.ecran.message("RELIQUE : %s. %s" % [Reliques.LISTE[r][0], Reliques.texte(r, int(Qualite.o.difficulte))], Color(1.0, 0.85, 0.4))
 	if suite != "":
-		get_tree().create_timer(1.6).timeout.connect(monde.ecran.message.bind(("%s Plus grand : %s t'attend sous l'arche." % ["Son tas remue encore." if id == "roi_gobelin" else "Les pierres se rassemblent.", suite]), Formes.fiche(id, forme + 1).couleur))
+		get_tree().create_timer(1.6).timeout.connect(monde.ecran.message.bind(("%s %s t'attend sous l'arche." % [{"roi_gobelin": "Son tas remue encore.", "titan": "Les pierres se rassemblent."}.get(id, "Ce n'est pas fini."), suite]), Formes.fiche(id, forme + 1).couleur))
 	c.sauver()
 
 

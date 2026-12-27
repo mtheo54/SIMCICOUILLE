@@ -154,7 +154,7 @@ func amplifie(c: Cible, d: float) -> float:
 	if combat.a("conducteur") and Sorts.element_courant == "lumiere":
 		d *= 1.25
 	if combat.a("floriste"):
-		d *= 2.0
+		d *= 1.35
 	return d
 
 
@@ -163,7 +163,7 @@ func encaisse(d: float) -> float:
 	if _dome > 0.0 and heros.global_position.distance_to(_dome_c) < 5.8:
 		d *= 0.55
 	if combat.a("floriste"):
-		d *= 0.65
+		d *= 0.75
 	return d * (0.7 if force > 0.0 else 1.0) * Serie.mult_recus() * Reliques.mult_recus(combat)
 
 
@@ -552,7 +552,7 @@ func _furry(p: float) -> bool:
 		for i in range(-1, 2):
 			var centre := point + cote * i * 0.24
 			magie.faisceau(centre - entaille_d, centre + entaille_d, 0.05, col if i == 0 else Color(1.0, 0.72, 0.35), 0.3, 4.0)
-		sorts.toucher(c, 44.0 * p, (point - o).normalized() * 4.0, point)
+		sorts.toucher(c, 24.0 * p, (point - o).normalized() * 4.0, point)
 	# 1er coup de griffe (diagonale droite) : 3 lames d'air ultra puissantes
 	var f_griffe := combat.arme().duplicate()
 	f_griffe.couleur = Color(1.0, 0.45, 0.25)
@@ -561,7 +561,7 @@ func _furry(p: float) -> bool:
 		d_base = heros.avant_monde()
 	for ang: float in [-0.24, 0.0, 0.24]:
 		var cible_p: Vector3 = o + d_base.rotated(Vector3.UP, ang) * 20.0
-		combat.maniement._lancer_croissant(f_griffe, 48.0 * p, cible_p, 0.95, 26.0, 1.85)
+		combat.maniement._lancer_croissant(f_griffe, 11.0 * p, cible_p, 0.95, 26.0, 1.85)
 	# 2e coup de griffe (diagonale gauche) 0,18 s plus tard : 3 lames d'air ultra puissantes
 	get_tree().create_timer(0.18, false, true).timeout.connect(func() -> void:
 		if not is_instance_valid(heros) or combat.pv <= 0.0:
@@ -572,7 +572,7 @@ func _furry(p: float) -> bool:
 		f2.couleur = col
 		for ang: float in [-0.24, 0.0, 0.24]:
 			var cible_p2: Vector3 = o2 + d_base.rotated(Vector3.UP, ang) * 20.0
-			combat.maniement._lancer_croissant(f2, 48.0 * p, cible_p2, -0.95, 26.0, 1.85)
+			combat.maniement._lancer_croissant(f2, 11.0 * p, cible_p2, -0.95, 26.0, 1.85)
 		for cible2 in _ennemis(o2, 8.5):
 			var c2 := cible2 as Cible
 			var pt2 := c2.point_proche(o2) if c2 is Boss else c2.milieu()
@@ -634,8 +634,8 @@ func _floriste(p: float) -> bool:
 	champ.talents = self
 	champ.rayon = 7.8
 	champ.duree = 6.5
-	champ.degats = 24.0 * p
-	champ.soin_pct = 0.038
+	champ.degats = 6.0 * p
+	champ.soin_pct = 0.012
 	champ.nb_touffes = 10
 	champ.nb_air = 12
 	sorts.add_child(champ)
@@ -643,7 +643,7 @@ func _floriste(p: float) -> bool:
 	for cible in _ennemis(centre, 8.2):
 		var c := cible as Cible
 		var pt := c.point_proche(o) if c is Boss else c.milieu()
-		sorts.toucher(c, 58.0 * p, (pt - centre).slide(Vector3.UP).normalized() * 6.0 + Vector3.UP * 2.8, pt)
+		sorts.toucher(c, 42.0 * p, (pt - centre).slide(Vector3.UP).normalized() * 6.0 + Vector3.UP * 2.8, pt)
 		c.geler(1.5)
 		Vfx.gerbe(sorts, pt, "magie", 14, 0.85, Color(1.0, 0.58, 0.78))
 	return true
@@ -1112,7 +1112,7 @@ class Leurre extends Node3D:
 	func peindre(h: Heros) -> void:
 		if _corps:
 			_corps.queue_free()
-		_corps = (load("res://assets/heros/heros_%s.glb" % h.classe) as PackedScene).instantiate()
+		_corps = (load(Heros.modele_de(h.classe, h.tenue_portee())) as PackedScene).instantiate()
 		add_child(_corps)
 		_corps.position.y = -0.85
 		rotation.y = atan2(h.avant_monde().x, h.avant_monde().z)
