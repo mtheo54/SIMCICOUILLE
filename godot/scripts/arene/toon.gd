@@ -115,7 +115,12 @@ static func _toon(m: Material, mesh: Mesh, epaisseur: float, radial: bool, ombre
 	t.set_shader_parameter("perce", 0.0 if pixels > 0.0 else 1.0)
 	t.set_shader_parameter("recoit_ombres", 1.0 if ombres else 0.0)
 	if s.albedo_texture:
-		t.set_shader_parameter("tex", s.albedo_texture)
+		if s.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST or s.uv1_triplanar:
+			t.set_shader_parameter("tex_px", s.albedo_texture)
+			t.set_shader_parameter("triplanar_px", true)
+			t.set_shader_parameter("echelle_px", s.uv1_scale.x)
+		else:
+			t.set_shader_parameter("tex", s.albedo_texture)
 		t.set_shader_parameter("a_texture", true)
 	if s.emission_enabled:
 		t.set_shader_parameter("lueur", s.emission)

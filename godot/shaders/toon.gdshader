@@ -8,7 +8,10 @@ uniform float perce = 1.0;          // 0 : les créatures restent pleines devant
 global uniform float cite_pluie;          // 1 dans la ville du dessous
 uniform vec4 couleur : source_color = vec4(1.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform sampler2D tex_px : source_color, filter_nearest;
 uniform bool a_texture = false;
+uniform bool triplanar_px = false;
+uniform float echelle_px = 0.7;
 uniform vec4 lueur : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float force_lueur = 0.0;
 uniform vec4 teinte_ombre : source_color = vec4(0.42, 0.32, 0.62, 1.0);
@@ -62,7 +65,13 @@ void fragment() {
 	if (perce > 0.5) { DEVANT }
 	vec3 c = couleur.rgb * v_teinte;
 	if (a_texture) {
-		c *= texture(tex, UV).rgb;
+		if (triplanar_px) {
+			vec3 an_t = abs(normalize(n_obj));
+			vec2 uv_t = an_t.x > an_t.y && an_t.x > an_t.z ? p_obj.zy : (an_t.y > an_t.z ? p_obj.xz : p_obj.xy);
+			c *= texture(tex_px, uv_t * echelle_px).rgb;
+		} else {
+			c *= texture(tex, UV).rgb;
+		}
 	}
 	// peinture : coups de pinceau (deux échelles de bruit) et petites taches
 	float n = bruit(p_obj * 11.0) * 0.6 + bruit(p_obj * 31.0) * 0.4;

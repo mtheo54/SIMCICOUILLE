@@ -275,10 +275,40 @@ class GardeFantome extends Cible:
 
 	func _charger_piece(id: String, pivot: Vector3) -> Node3D:
 		var n: Node3D = (load("res://assets/monde/%s.glb" % id) as PackedScene).instantiate()
-		Toon.appliquer(n, 0.012, false)
+		_texturer_armure(n)
+		# pixels = 0.032 active aussi la quantification pixel-art 3D / crasse native du shader toon !
+		Toon.appliquer(n, 0.012, false, true, 0.032, ["pr_obs", "pr_obs_c", "pr_acier", "pr_or", "pr_or_f"])
 		n.position = pivot
 		_rig.add_child(n)
 		return n
+
+	static func _texturer_armure(racine: Node) -> void:
+		var t_fer: Texture2D = load("res://assets/textures/pantheon/chevalier_fer_alb.png")
+		var t_or: Texture2D = load("res://assets/textures/pantheon/chevalier_or_alb.png")
+		var t_fer_n: Texture2D = load("res://assets/textures/pantheon/chevalier_fer_nrm.png")
+		for ch in racine.find_children("*", "MeshInstance3D", true, false):
+			var mi := ch as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for i in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(i)
+				if m is StandardMaterial3D:
+					var sm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+					if sm.resource_name in ["pr_obs", "pr_obs_c", "pr_acier"]:
+						sm.albedo_texture = t_fer
+						sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+						sm.uv1_triplanar = true
+						sm.uv1_scale = Vector3.ONE * 1.15
+						sm.normal_enabled = true
+						sm.normal_texture = t_fer_n
+						sm.normal_scale = 1.4
+						mi.set_surface_override_material(i, sm)
+					elif sm.resource_name in ["pr_or", "pr_or_f"]:
+						sm.albedo_texture = t_or
+						sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+						sm.uv1_triplanar = true
+						sm.uv1_scale = Vector3.ONE * 1.35
+						mi.set_surface_override_material(i, sm)
 
 	func _creer_aura() -> void:
 		# Aura vivante menaçante : sceau sombre + anneau runique saturé au sol + éclats en orbite large
