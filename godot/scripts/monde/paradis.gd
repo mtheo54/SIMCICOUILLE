@@ -215,6 +215,8 @@ class GardeFantome extends Cible:
 	var nom := "Garde Fantôme"
 	var entrainement := false            # version douce pour l'intro d'éveil
 	var _vis: Node3D
+	var _aura: Node3D
+	var _eclats: Array[MeshInstance3D] = []
 	var _t := 0.0
 	var _vel := Vector3.ZERO
 	var _cd_attaque := 1.6
@@ -247,8 +249,47 @@ class GardeFantome extends Cible:
 		_vis.scale = Vector3.ONE * (1.35 if capitaine else 1.0)
 		Toon.appliquer(_vis, 0.012, false)
 		add_child(_vis)
+		_creer_aura()
 		global_position = pos
 		add_to_group("cibles")
+
+	func _creer_aura() -> void:
+		# Aura vivante menaçante : sceau sombre + anneau runique saturé au sol + éclats en orbite large
+		var col_a := Color(0.95, 0.28, 0.04) if capitaine else Color(0.08, 0.62, 0.96)
+		_aura = Node3D.new()
+		add_child(_aura)
+		var sceau := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 1.48 if capitaine else 1.12
+		cm.bottom_radius = cm.top_radius
+		cm.height = 0.04
+		sceau.mesh = cm
+		sceau.position.y = 0.06
+		var m_sc := StandardMaterial3D.new()
+		m_sc.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m_sc.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m_sc.albedo_color = Color(0.06, 0.04, 0.12, 0.58)
+		sceau.material_override = m_sc
+		sceau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_aura.add_child(sceau)
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 1.24 if capitaine else 0.94
+		tm.outer_radius = 1.42 if capitaine else 1.10
+		ring.mesh = tm
+		ring.position.y = 0.12
+		ring.material_override = Vfx.mat_lumiere(col_a, 1.15)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_aura.add_child(ring)
+		for k in (5 if capitaine else 3):
+			var ec := MeshInstance3D.new()
+			var pm := PrismMesh.new()
+			pm.size = Vector3(0.20, 0.48, 0.20) * (1.2 if capitaine else 1.0)
+			ec.mesh = pm
+			ec.material_override = Vfx.mat_lumiere(Color(0.96, 0.62, 0.06) if k % 2 == 0 else col_a, 1.25)
+			ec.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_aura.add_child(ec)
+			_eclats.append(ec)
 
 	func milieu() -> Vector3:
 		return global_position + Vector3.UP * (1.8 if capitaine else 1.45)
@@ -287,6 +328,16 @@ class GardeFantome extends Cible:
 		_t += dt
 		if is_instance_valid(_vis):
 			_vis.position.y = sin(_t * 4.5) * 0.14
+		if is_instance_valid(_aura):
+			_aura.rotation.y += dt * (2.4 if capitaine else 1.7)
+			var r_ec := 1.65 if capitaine else 1.28
+			for i in _eclats.size():
+				var a := float(i) * TAU / float(_eclats.size())
+				_eclats[i].position = Vector3(cos(a) * r_ec, 1.5 + sin(_t * 3.5 + float(i)) * 0.35, sin(a) * r_ec)
+				_eclats[i].rotation.x += dt * 2.5
+		if fmod(_t, 0.22 if capitaine else 0.36) < dt:
+			var col_b := Color(1.0, 0.45, 0.15) if capitaine else Color(0.32, 0.85, 1.0)
+			Vfx.gerbe(monde, global_position + Vector3.UP * 0.3, "etincelles", 3, 0.55, col_b)
 		var hp := monde.heros.global_position
 		var vers := (hp - global_position).slide(Vector3.UP)
 		var dist := vers.length()
