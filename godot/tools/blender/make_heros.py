@@ -482,14 +482,16 @@ def floriste():
         # Cagoule noire tricotée (balaclava) couvrant toute la tête
         lp_boule("cagoule", (0, 0.0, 1.49), 0.222, "h_noir", sx=1.04, sy=1.02, sz=1.06, sub=2)
         lp_cone("cagoule_cou", (0, 0, 1.27), (0, 0, 1.41), 0.20, "h_noir", n=10, r2=0.20)
-        # Capuche du sweat portée par-dessus : bourrelet d'ouverture en fer à cheval + fond noir (vrai look capuche, pas un casque !)
-        lp_boule("capuche_ar", (0, 0.088, 1.525), 0.242, "h_noir", sx=1.06, sy=0.92, sz=1.06, sub=2)
-        for k in range(9):
-            ang = math.radians(-118 + k * (236.0 / 8.0))
-            px = math.sin(ang) * 0.232
-            pz = 1.505 + math.cos(ang) * 0.238
-            py = -0.055 + abs(math.sin(ang)) * 0.025
-            lp_boule("cap_bord", (px, py, pz), 0.056, "h_gris" if k in (0, 8) else "h_noir", sx=1.05, sy=1.25, sz=1.05, sub=1)
+        # Capuche du sweat portée par-dessus : arche lisse en tubes + fond noir (vrai bord de capuche propre, zéro bosses !)
+        lp_boule("capuche_ar", (0, 0.085, 1.525), 0.244, "h_noir", sx=1.06, sy=0.92, sz=1.06, sub=2)
+        pts_cap = []
+        for k in range(13):
+            ang = math.radians(-116 + k * (232.0 / 12.0))
+            pts_cap.append((math.sin(ang) * 0.236, -0.048 + abs(math.sin(ang)) * 0.032, 1.505 + math.cos(ang) * 0.242))
+        for k in range(len(pts_cap) - 1):
+            lp_tube("cap_arche", pts_cap[k], pts_cap[k + 1], 0.056, "h_noir", n=8)
+        for p_fin in (pts_cap[0], pts_cap[-1]):
+            lp_boule("cap_coin", p_fin, 0.054, "h_gris", sub=1)
         # Ouverture horizontale de la cagoule sur les yeux + grands yeux mignons style Onirique
         lp_boule("ouverture", (0, -0.204, 1.50), 0.106, "h_peau", sx=1.34, sy=0.33, sz=0.45, sub=2)
         for s in (-1, 1):

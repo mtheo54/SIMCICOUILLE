@@ -23,10 +23,10 @@ OUT = ARGS[0]
 SEUL = set(os.environ.get("SEUL", "").split(",")) - {""}
 
 EXTRA_MATS = {
-    "v_menthe": (0.34, 0.80, 0.68, 0.35, 0.12, (0, 0, 0), 0.0),
-    "v_menthe_f": (0.18, 0.52, 0.44, 0.45, 0.10, (0, 0, 0), 0.0),
-    "v_creme": (0.95, 0.92, 0.84, 0.42, 0.04, (0, 0, 0), 0.0),
-    "v_ivoire": (0.97, 0.95, 0.90, 0.32, 0.08, (0, 0, 0), 0.0),
+    "v_menthe": (0.24, 0.72, 0.60, 0.35, 0.12, (0, 0, 0), 0.0),
+    "v_menthe_f": (0.14, 0.44, 0.36, 0.45, 0.10, (0, 0, 0), 0.0),
+    "v_creme": (0.88, 0.84, 0.74, 0.42, 0.04, (0, 0, 0), 0.0),
+    "v_ivoire": (0.90, 0.87, 0.80, 0.32, 0.08, (0, 0, 0), 0.0),
     "v_givre": (0.68, 0.88, 0.98, 0.25, 0.12, (0.45, 0.78, 1.0), 0.45),
     "v_cuir": (0.42, 0.22, 0.10, 0.65, 0.04, (0, 0, 0), 0.0),
     "v_noir": (0.08, 0.08, 0.10, 0.55, 0.18, (0, 0, 0), 0.0),
@@ -339,13 +339,13 @@ def brancard():
     pave_biseaute("br_cadre", (0, 0, 0.25), (0.60, 1.38, 0.06), "v_metal_b", b=0.018)
     for sx in (-0.24, 0.24):
         lp_tube("br_croix_f", (sx, -0.50, 0.10), (sx, 0.50, 0.25), 0.018, "v_chrome", n=6)
-    # Matelas blanc épais + oreiller + sangle rouge
-    pave_biseaute("br_matelas", (0, 0.0, 0.32), (0.56, 1.30, 0.11), "v_blanc", b=0.04)
-    pave_biseaute("br_oreiller", (0, -0.44, 0.39), (0.44, 0.24, 0.08), "v_ivoire", b=0.03)
-    pave_biseaute("br_couv", (0, 0.24, 0.335), (0.58, 0.52, 0.10), "v_menthe", b=0.03)
+    # Matelas blanc cassé épais + oreiller + couverture menthe + croix rouge bien lisible
+    pave_biseaute("br_matelas", (0, 0.0, 0.32), (0.56, 1.30, 0.11), "v_creme", b=0.04)
+    pave_biseaute("br_oreiller", (0, -0.44, 0.39), (0.44, 0.24, 0.08), "v_blanc", b=0.03)
+    pave_biseaute("br_couv", (0, 0.30, 0.335), (0.58, 0.46, 0.10), "v_menthe", b=0.03)
     # Croix rouge bien nette sur la face avant du matelas & latérale
-    pave_biseaute("br_c1", (0, -0.10, 0.382), (0.24, 0.07, 0.018), "v_rouge_em", b=0.004)
-    pave_biseaute("br_c2", (0, -0.10, 0.382), (0.07, 0.24, 0.018), "v_rouge_em", b=0.004)
+    pave_biseaute("br_c1", (0, -0.10, 0.388), (0.28, 0.08, 0.022), "v_rouge", b=0.004)
+    pave_biseaute("br_c2", (0, -0.10, 0.388), (0.08, 0.28, 0.022), "v_rouge", b=0.004)
     # Barres latérales chromées + mini réacteurs arrière
     for sx in (-0.30, 0.30):
         lp_tube("br_barre", (sx, -0.50, 0.44), (sx, 0.50, 0.44), 0.018, "v_chrome", n=6)
@@ -447,12 +447,12 @@ def fkc_stand():
         lp_bloc("montant", (sx, -2.96, 2.15), (0.09, 0.14, 2.02), "v_noir")
     lp_bloc("traverse_g", (-2.6, -2.96, 2.75), (2.46, 0.14, 0.08), "v_noir")
     lp_bloc("traverse_d", (2.6, -2.96, 2.75), (2.46, 0.14, 0.08), "v_noir")
-    # Double porte d'entrée vitrée + poignées chromées
-    lp_bloc("porte_cadre", (0, -2.95, 1.72), (2.1, 0.16, 2.75), "v_noir")
-    lp_bloc("porte_vitre", (0, -2.97, 1.72), (1.86, 0.12, 2.46), "v_vitre")
-    lp_bloc("porte_mil", (0, -2.99, 1.72), (0.08, 0.12, 2.52), "v_noir")
-    for sx in (-0.12, 0.12):
-        lp_tube("poignee_p", (sx, -3.08, 1.40), (sx, -3.08, 1.85), 0.024, "v_chrome", n=6)
+    # Double porte d'entrée vitrée + poignées chromées (décalées pour zéro z-fighting !)
+    lp_bloc("porte_cadre", (0, -2.95, 1.72), (2.1, 0.14, 2.75), "v_noir")
+    lp_bloc("porte_vitre", (0, -3.025, 1.72), (1.84, 0.06, 2.46), "v_vitre")
+    lp_bloc("porte_mil", (0, -3.065, 1.72), (0.08, 0.06, 2.52), "v_noir")
+    for sx in (-0.14, 0.14):
+        lp_tube("poignee_p", (sx, -3.11, 1.40), (sx, -3.11, 1.85), 0.024, "v_chrome", n=6)
     # Baies latérales + guichet drive
     for sx in (-4.42, 4.42):
         lp_bloc("baie_lat", (sx, 0.2, 2.15), (0.12, 3.8, 1.85), "v_vitre")
@@ -474,8 +474,8 @@ def fkc_stand():
     lettre_bloc([(-0.22, 0.0, 0.14, 0.62, 0.0), (0.04, 0.24, 0.46, 0.14, 0.0), (0.0, 0.02, 0.36, 0.12, 0.0)], -1.02, -3.27, 4.55, "v_blanc")
     # K (barre verticale + 2 diagonales ouvertes vers la droite !)
     lettre_bloc([(-0.22, 0.0, 0.14, 0.62, 0.0), (0.04, 0.15, 0.13, 0.44, 0.78), (0.04, -0.15, 0.13, 0.44, -0.78)], 0.0, -3.27, 4.55, "v_blanc")
-    # C
-    lettre_bloc([(-0.22, 0.0, 0.14, 0.62, 0.0), (0.04, 0.24, 0.46, 0.14, 0.0), (0.04, -0.24, 0.46, 0.14, 0.0)], 1.02, -3.27, 4.55, "v_blanc")
+    # C (bien ouvert à droite pour rester net avec l'encre toon)
+    lettre_bloc([(-0.22, 0.0, 0.13, 0.62, 0.0), (0.05, 0.245, 0.44, 0.12, 0.0), (0.05, -0.245, 0.44, 0.12, 0.0)], 1.04, -3.28, 4.55, "v_blanc")
     # Seau iconique rayé rouge & blanc sur le toit
     lp_cone("socle_seau", (0, 0.2, 5.20), (0, 0.2, 5.55), 0.72, "v_acier", n=12, r2=0.62)
     lp_cone("seau_base", (0, 0.2, 5.50), (0, 0.2, 7.25), 0.92, "v_blanc", n=16, r2=1.24)

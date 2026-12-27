@@ -282,7 +282,7 @@ func physique(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu
 			var nb_et := int(clampf(3.0 + vit * 0.22, 3.0, 10.0))
 			for sx: float in [-0.36, 0.36]:
 				var pt_f: Vector3 = h.global_position + cote_f * sx - av_f * 0.45 + h.grav.y * 0.04
-				Vfx.gerbe(h.get_parent(), pt_f, "etincelles", nb_et, 0.48 + vit * 0.02, Color(1.0, 0.72, 0.24))
+				Vfx.gerbe(h.get_parent(), pt_f, "etincelles", nb_et, 0.48 + vit * 0.02, Color(1.0, 0.56, 0.10))
 			if fmod(_t, 0.24) < dt:
 				Vfx.gerbe(h.get_parent(), h.global_position - av_f * 0.85 + h.grav.y * 0.16, "fumee", 2, 0.45, Color(0.75, 0.90, 1.0))
 	match etat:
@@ -362,7 +362,7 @@ func _au_sol(dt: float, souhait: Vector3, brut: Vector2, appui_saut: bool, tenu_
 			var cote_d := Vector3.UP.cross(_av()).normalized()
 			for sx: float in [-0.4, 0.4]:
 				var pe: Vector3 = h.global_position + cote_d * sx - _av() * 0.55 + h.grav.y * 0.08
-				Vfx.gerbe(h.get_parent(), pe, "etincelles", 22, 0.95, Color(1.0, 0.72, 0.22))
+				Vfx.gerbe(h.get_parent(), pe, "etincelles", 22, 0.95, Color(1.0, 0.56, 0.10))
 			Vfx.gerbe(h.get_parent(), h.global_position + _av() * 0.4 + h.grav.y * 0.5, "magie", 18, 0.85, Color(1.0, 0.58, 0.78))
 			Bruits.jouer(h, "crisse", h.global_position, 0.95, 2.0)
 			if h.combat and h.combat.sorts:
@@ -628,7 +628,7 @@ func _reposer(avant: Vector3) -> void:
 		# Atterrissage ultra lourd du frigo en métal : pluie d'étincelles + onde !
 		h.secouer(0.28)
 		Bruits.jouer(h, "crisse", h.global_position, 0.85, 3.0)
-		Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.08, "etincelles", 32, 1.15, Color(1.0, 0.74, 0.24))
+		Vfx.gerbe(h.get_parent(), h.global_position + h.grav.y * 0.08, "etincelles", 32, 1.15, Color(1.0, 0.56, 0.10))
 		Vfx.onde(h.get_parent(), h.global_position + h.grav.y * 0.12, Color(1.0, 0.76, 0.35), 4.2, 0.35)
 	if not noms.is_empty():
 		combo_t = 0.9
