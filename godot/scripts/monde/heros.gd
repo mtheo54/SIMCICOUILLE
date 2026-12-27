@@ -766,7 +766,7 @@ func _utiliser_grappin() -> void:
 func arreter_tout() -> void:
 	if skate.sur:
 		skate.descendre()
-	grappin.lacher()
+	grappin.lacher(false, true)
 	_couper_reacteur()
 	_dash_t = 0.0
 	pique = false

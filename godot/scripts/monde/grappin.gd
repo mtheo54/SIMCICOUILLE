@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func debloque() -> bool:
-	return Partie.rapide or Arene.dedans != null and Arene.dedans.grappin_prete() or h.combat != null and (not h.combat.boss_vaincus.is_empty() or h.combat.maitrise.tout_debloque)
+	return Partie.rapide or Arene.dedans != null and Arene.dedans.grappin_prete() or h.combat != null and (not h.combat.boss_vaincus.is_empty() or not h.combat.formes.is_empty() or h.combat.maitrise.tout_debloque)
 
 
 func _viser() -> Dictionary:
@@ -93,14 +93,23 @@ func _main() -> Vector3:
 	return h.global_position + h.grav.y * 1.25 + h.avant_monde() * 0.3
 
 
-func lacher(elan := false) -> void:
+func lacher(elan := false, instant := false) -> void:
+	if etat == "":
+		visible = false
+		return
 	if etat == "tire":
 		h.velocity *= 0.85
 		h.velocity.y = maxf(h.velocity.y, 0.0) + (8.5 if elan else 4.0)
 		h._sauts_air = 1
 		h._dash_air = 1
-	etat = "retour"
+	_cible = null
 	_t = 0.0
+	if instant:
+		etat = ""
+		visible = false
+		_p = _main()
+		return
+	etat = "retour"
 
 
 ## Vrai tant que le grappin dirige le mouvement du héros
@@ -112,9 +121,10 @@ func physique(dt: float, appui_saut: bool) -> bool:
 			if is_instance_valid(_cible):
 				_but = (_cible as BossGeant).prise(h.global_position) if _cible is BossGeant else (_cible.point_proche(_p) if _cible is Boss else _cible.milieu())
 			_p = _p.move_toward(_but, 170.0 * dt)
-			if _p.distance_to(_but) < 0.3:
-				if not _touche:
+			if _p.distance_to(_but) < 0.3 or _t > 0.75:
+				if not _touche or _t > 0.75:
 					etat = "retour"
+					_t = 0.0
 				else:
 					_accrocher()
 		"tire":
@@ -134,8 +144,9 @@ func physique(dt: float, appui_saut: bool) -> bool:
 			else:
 				h.velocity = h.velocity.lerp(h.grav.transposed() * (d / l * VITESSE) + Vector3.UP * 1.5, 1.0 - exp(-dt * 9.0))
 		"retour":
-			_p = _p.move_toward(_main(), 120.0 * dt)
-			if _p.distance_to(_main()) < 0.6:
+			_t += dt
+			_p = _p.move_toward(_main(), 140.0 * dt)
+			if _p.distance_to(_main()) < 0.8 or _t > 0.45:
 				etat = ""
 				visible = false
 	return etat == "tire"
