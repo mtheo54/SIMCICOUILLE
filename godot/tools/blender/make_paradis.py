@@ -66,7 +66,7 @@ def mats_pr():
         M[k] = m
 
 
-def exporter_pr(nom):
+def exporter_pr(nom, pivot=(0.0, 0.0, 0.0)):
     bpy.ops.object.select_all(action="DESELECT")
     for o in PARTS:
         o.select_set(True)
@@ -74,6 +74,12 @@ def exporter_pr(nom):
     bpy.ops.object.join()
     obj = bpy.context.active_object
     obj.name = nom
+    if pivot != (0.0, 0.0, 0.0):
+        px, py, pz = pivot
+        for v in obj.data.vertices:
+            v.co.x -= px
+            v.co.y -= py
+            v.co.z -= pz
     bpy.ops.export_scene.gltf(
         filepath=os.path.join(OUT, nom + ".glb"),
         export_format="GLB",
@@ -103,118 +109,195 @@ def rivet(pos, r=0.022, mat="pr_or"):
     lp_boule("rivet", pos, r, mat, sub=0)
 
 
-# ============================================================================== 1. GARDE FANTÔME (Ultra-détaillé & menaçant !)
-def garde_fantome():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    mats_pr()
-    PARTS.clear()
-    # --- Voile spectral inférieur (double couche de lambeaux acérés + aura vide) ---
-    lp_cone("noyau_bas", (0, 0, 0.30), (0, 0, 1.38), 0.14, "pr_vide", n=8, r2=0.34)
-    for k in range(8):
-        a = k * math.tau / 8.0
-        r0 = 0.24 if k % 2 == 0 else 0.31
-        z_bas = 0.06 if k % 2 == 0 else 0.22
-        lp_cone("lambeau", (math.cos(a) * r0, math.sin(a) * r0 * 0.78, z_bas),
-                (math.cos(a) * 0.26, math.sin(a) * 0.20, 1.18), 0.025, "pr_spectre" if k % 3 == 0 else "pr_spectre_f", n=4, r2=0.14)
-    # --- Tassettes / plaques d'armure de hanche articulées avec rainures & rivets ---
-    lp_cone("ceinturon", (0, 0, 1.16), (0, 0, 1.30), 0.36, "pr_obs_c", n=8, r2=0.38)
-    lp_cone("ceint_or", (0, 0, 1.21), (0, 0, 1.26), 0.39, "pr_or_f", n=8, r2=0.39)
+# ============================================================================== 1. GARDE FANTÔME (Articulé, vraies jambes lourdes blindées !)
+def _construire_garde_corps():
+    # --- Voile spectral court à l'arrière (laisse les VRAIES jambes blindées 100 % visibles devant !) ---
+    for k in range(5):
+        a = math.radians(-68 + k * 34)
+        px, py = math.sin(a) * 0.28, 0.22 + math.cos(a) * 0.14
+        lp_cone("lambeau_ar", (px, py, 0.42 + (k % 2) * 0.14), (px * 0.9, py * 0.75, 1.24), 0.024,
+                "pr_spectre" if k % 2 == 0 else "pr_spectre_f", n=4, r2=0.11)
+    # --- Ceinturon blindé + tassettes articulées avec rainures & rivets ---
+    lp_cone("ceinturon", (0, 0, 1.18), (0, 0, 1.32), 0.36, "pr_obs_c", n=8, r2=0.39)
+    lp_cone("ceint_or", (0, 0, 1.23), (0, 0, 1.28), 0.40, "pr_or_f", n=8, r2=0.40)
+    lp_cone("pelvis", (0, 0, 1.00), (0, 0, 1.20), 0.22, "pr_obs", n=8, r2=0.35)
+    pave_b("boucle_c", (0, -0.37, 1.25), (0.16, 0.07, 0.12), "pr_or", b=0.015)
     for k in range(6):
         a = k * math.tau / 6.0
-        px, py = math.sin(a) * 0.38, -math.cos(a) * 0.30
-        pave_b("tas_1", (px, py, 1.04), (0.24, 0.055, 0.34), "pr_obs", b=0.015, rot=(0.16 * math.cos(a), 0.16 * math.sin(a), a))
-        pave_b("tas_trim", (px * 1.04, py * 1.04, 0.89), (0.25, 0.04, 0.045), "pr_or", b=0.008, rot=(0.16 * math.cos(a), 0.16 * math.sin(a), a))
-        rivet((px * 1.08, py * 1.08, 1.16), 0.022, "pr_or")
-    # Tabard impérial déchiré avant & arrière
-    pave_b("tabard", (0, -0.31, 0.92), (0.28, 0.04, 0.72), "pr_obs_c", b=0.012, rot=(0.06, 0, 0))
-    for k in range(3):
-        pave_b("tab_rain", (0, -0.335, 1.08 - k * 0.18), (0.18 - k * 0.04, 0.025, 0.035), "pr_or", b=0.006)
-    pave_b("tab_sig", (0, -0.342, 1.08), (0.06, 0.025, 0.34), "pr_spectre", b=0.006)
+        px, py = math.sin(a) * 0.40, -math.cos(a) * 0.31
+        pave_b("tas_1", (px, py, 1.08), (0.22, 0.052, 0.26), "pr_obs", b=0.014, rot=(0.18 * math.cos(a), 0.18 * math.sin(a), a))
+        pave_b("tas_trim", (px * 1.05, py * 1.05, 0.96), (0.23, 0.038, 0.040), "pr_or", b=0.008, rot=(0.18 * math.cos(a), 0.18 * math.sin(a), a))
+        rivet((px * 1.08, py * 1.08, 1.18), 0.020, "pr_or")
+    # Tabard impérial avant (court pour ne pas cacher les genouillères et bottes !)
+    pave_b("tabard", (0, -0.31, 0.96), (0.22, 0.038, 0.56), "pr_obs_c", b=0.010, rot=(0.08, 0, 0))
+    for k in range(2):
+        pave_b("tab_rain", (0, -0.335, 1.10 - k * 0.17), (0.15 - k * 0.03, 0.024, 0.032), "pr_or", b=0.005)
+    pave_b("tab_sig", (0, -0.340, 1.04), (0.052, 0.024, 0.28), "pr_spectre", b=0.005)
     # --- Cuirasse lourde rainurée en V avec fente spectrale, vis & gorgerin ---
-    pave_b("torse_base", (0, 0, 1.62), (0.76, 0.48, 0.72), "pr_obs", b=0.075)
-    pave_b("torse_plastron", (0, -0.10, 1.66), (0.64, 0.36, 0.54), "pr_obs_c", b=0.06)
-    # Rainures diagonales en chevrons + fente lumineuse centrale (cœur spectral)
+    pave_b("torse_base", (0, 0, 1.64), (0.76, 0.48, 0.72), "pr_obs", b=0.075)
+    pave_b("torse_plastron", (0, -0.10, 1.68), (0.64, 0.36, 0.54), "pr_obs_c", b=0.06)
     for sx in (-1.0, 1.0):
-        for z_r, w_r in ((1.78, 0.24), (1.64, 0.21), (1.50, 0.18)):
+        for z_r, w_r in ((1.80, 0.24), (1.66, 0.21), (1.52, 0.18)):
             pave_b("rainure", (sx * 0.16, -0.285, z_r), (w_r, 0.035, 0.042), "pr_or", b=0.006, rot=(0, sx * 0.28, 0))
             rivet((sx * (0.16 + w_r * 0.48), -0.298, z_r + 0.02), 0.022, "pr_acier")
             rivet((sx * 0.27, -0.27, z_r - 0.03), 0.018, "pr_or")
-    pave_b("fente_coeur", (0, -0.292, 1.66), (0.075, 0.04, 0.40), "pr_vide", b=0.008)
-    pave_b("coeur_lum", (0, -0.305, 1.66), (0.042, 0.028, 0.32), "pr_spectre", b=0.006)
-    # Gorgerin blindé à étages (protège le cou)
-    lp_cone("gorgerin_1", (0, 0, 1.94), (0, 0, 2.08), 0.34, "pr_obs_c", n=8, r2=0.29)
-    lp_cone("gorgerin_or", (0, 0, 2.04), (0, 0, 2.09), 0.31, "pr_or", n=8, r2=0.31)
+    pave_b("fente_coeur", (0, -0.292, 1.68), (0.075, 0.04, 0.40), "pr_vide", b=0.008)
+    pave_b("coeur_lum", (0, -0.305, 1.68), (0.042, 0.028, 0.32), "pr_spectre", b=0.006)
+    lp_cone("gorgerin_1", (0, 0, 1.96), (0, 0, 2.10), 0.34, "pr_obs_c", n=8, r2=0.29)
+    lp_cone("gorgerin_or", (0, 0, 2.06), (0, 0, 2.11), 0.31, "pr_or", n=8, r2=0.31)
     for k in range(6):
         a = k * math.tau / 6.0
-        rivet((math.sin(a) * 0.31, -math.cos(a) * 0.31, 2.06), 0.020, "pr_acier")
+        rivet((math.sin(a) * 0.31, -math.cos(a) * 0.31, 2.08), 0.020, "pr_acier")
     # --- Épaulières massives à triple lame superposée + pointes & rivets ---
     for sx in (-1.0, 1.0):
         for j in range(3):
-            pave_b("ep_lame", (sx * (0.48 + j * 0.08), 0.0, 1.96 - j * 0.14), (0.34, 0.44 - j * 0.04, 0.16),
+            pave_b("ep_lame", (sx * (0.48 + j * 0.08), 0.0, 1.98 - j * 0.14), (0.34, 0.44 - j * 0.04, 0.16),
                    "pr_obs_c" if j == 1 else "pr_obs", b=0.03, rot=(0, sx * (-0.32 - j * 0.18), 0))
-            pave_b("ep_bord", (sx * (0.50 + j * 0.09), -0.02, 1.90 - j * 0.14), (0.35, 0.46 - j * 0.04, 0.035),
+            pave_b("ep_bord", (sx * (0.50 + j * 0.09), -0.02, 1.92 - j * 0.14), (0.35, 0.46 - j * 0.04, 0.035),
                    "pr_or", b=0.008, rot=(0, sx * (-0.32 - j * 0.18), 0))
-            rivet((sx * (0.56 + j * 0.08), -0.22 + j * 0.02, 1.95 - j * 0.14), 0.022, "pr_acier")
-            rivet((sx * (0.56 + j * 0.08), 0.22 - j * 0.02, 1.95 - j * 0.14), 0.022, "pr_acier")
-        lp_cone("ep_corne", (sx * 0.52, 0.02, 2.04), (sx * 0.86, 0.16, 2.52), 0.09, "pr_or", n=4, r2=0.01)
-        # Bras segmentés + brassards rainurés + gantelets griffus
-        lp_cone("bras", (sx * 0.48, 0, 1.72), (sx * 0.62, -0.18, 1.38), 0.105, "pr_obs", n=8, r2=0.088)
-        lp_cone("coude", (sx * 0.62, -0.18, 1.38), (sx * 0.65, -0.20, 1.32), 0.115, "pr_or", n=6, r2=0.09)
-        lp_cone("avbras", (sx * 0.62, -0.18, 1.36), (sx * 0.68, -0.44, 1.06), 0.095, "pr_obs_c", n=8, r2=0.075)
-        for dy in (-0.26, -0.34):
-            rivet((sx * 0.66, dy, 1.24 + (dy + 0.26) * 0.9), 0.018, "pr_or")
-        lp_boule("gantelet", (sx * 0.69, -0.48, 1.02), 0.105, "pr_or_f", sub=1)
-        for f_i in (-1, 0, 1):
-            lp_cone("griffe", (sx * (0.69 + f_i * 0.04), -0.54, 0.98), (sx * (0.71 + f_i * 0.05), -0.62, 0.86), 0.024, "pr_acier", n=4, r2=0.005)
+            rivet((sx * (0.56 + j * 0.08), -0.22 + j * 0.02, 1.97 - j * 0.14), 0.022, "pr_acier")
+            rivet((sx * (0.56 + j * 0.08), 0.22 - j * 0.02, 1.97 - j * 0.14), 0.022, "pr_acier")
+        lp_cone("ep_corne", (sx * 0.52, 0.02, 2.06), (sx * 0.86, 0.16, 2.54), 0.09, "pr_or", n=4, r2=0.01)
     # --- Double cape déchirée tombante dans le dos ---
-    pave_b("cape_int", (0, 0.28, 1.36), (0.78, 0.07, 1.56), "pr_spectre_f", b=0.02, rot=(0.20, 0, 0))
+    pave_b("cape_int", (0, 0.29, 1.38), (0.78, 0.07, 1.56), "pr_spectre_f", b=0.02, rot=(0.24, 0, 0))
     for sx in (-0.28, 0.28):
-        pave_b("cape_ext", (sx, 0.34, 1.44), (0.34, 0.06, 1.38), "pr_obs", b=0.015, rot=(0.24, sx * 0.18, 0))
-        pave_b("cape_or", (sx, 0.37, 1.98), (0.36, 0.04, 0.06), "pr_or", b=0.008, rot=(0.24, sx * 0.18, 0))
-    # --- Grand Heaume impérial cornu + fente d'yeux menaçante + crête + halo brisé + éclats ---
-    lp_cone("heaume_b", (0, 0, 2.08), (0, -0.02, 2.58), 0.26, "pr_obs", n=8, r2=0.20)
-    lp_cone("heaume_c", (0, -0.02, 2.52), (0, -0.02, 2.74), 0.21, "pr_obs_c", n=8, r2=0.08)
-    # Visière biseautée en bec avec fentes de respiration verticales & rivets !
-    pave_b("vis_plaque", (0, -0.22, 2.26), (0.30, 0.11, 0.26), "pr_obs_c", b=0.022)
-    pave_b("vis_croix_v", (0, -0.278, 2.26), (0.045, 0.03, 0.28), "pr_or", b=0.006)
-    pave_b("vis_croix_h", (0, -0.278, 2.31), (0.32, 0.03, 0.042), "pr_or", b=0.006)
-    pave_b("vis_fente", (0, -0.268, 2.31), (0.28, 0.03, 0.07), "pr_vide", b=0.005)
+        pave_b("cape_ext", (sx, 0.35, 1.46), (0.34, 0.06, 1.38), "pr_obs", b=0.015, rot=(0.28, sx * 0.18, 0))
+        pave_b("cape_or", (sx, 0.38, 2.00), (0.36, 0.04, 0.06), "pr_or", b=0.008, rot=(0.28, sx * 0.18, 0))
+    # --- Grand Heaume impérial cornu + visière en croix + halo brisé ---
+    lp_cone("heaume_b", (0, 0, 2.10), (0, -0.02, 2.60), 0.26, "pr_obs", n=8, r2=0.20)
+    lp_cone("heaume_c", (0, -0.02, 2.54), (0, -0.02, 2.76), 0.21, "pr_obs_c", n=8, r2=0.08)
+    pave_b("vis_plaque", (0, -0.22, 2.28), (0.30, 0.11, 0.26), "pr_obs_c", b=0.022)
+    pave_b("vis_croix_v", (0, -0.278, 2.28), (0.045, 0.03, 0.28), "pr_or", b=0.006)
+    pave_b("vis_croix_h", (0, -0.278, 2.33), (0.32, 0.03, 0.042), "pr_or", b=0.006)
+    pave_b("vis_fente", (0, -0.268, 2.33), (0.28, 0.03, 0.07), "pr_vide", b=0.005)
     for sx in (-1.0, 1.0):
-        pave_b("oeil_g", (sx * 0.078, -0.284, 2.31), (0.072, 0.025, 0.030), "pr_spectre", b=0.004, rot=(0, sx * -0.22, 0))
+        pave_b("oeil_g", (sx * 0.078, -0.284, 2.33), (0.072, 0.025, 0.030), "pr_spectre", b=0.004, rot=(0, sx * -0.22, 0))
         for k in range(3):
-            pave_b("fente_resp", (sx * (0.055 + k * 0.036), -0.278, 2.18), (0.016, 0.025, 0.07), "pr_vide", b=0.002)
-        rivet((sx * 0.14, -0.268, 2.40), 0.016, "pr_acier")
-        # Cornes courbées royales sur le heaume
-        lp_cone("corne_1", (sx * 0.17, -0.02, 2.52), (sx * 0.34, 0.08, 2.86), 0.068, "pr_or_f", n=5, r2=0.042)
-        lp_cone("corne_2", (sx * 0.34, 0.08, 2.86), (sx * 0.42, 0.18, 3.22), 0.044, "pr_or", n=5, r2=0.008)
-    # Crête dorsale du heaume
-    pave_b("crete_h", (0, 0.04, 2.74), (0.06, 0.36, 0.24), "pr_or", b=0.012, rot=(-0.22, 0, 0))
-    # Grand Halo Solaire brisé flottant derrière le heaume + 6 pointes rayonnantes + éclats
+            pave_b("fente_resp", (sx * (0.055 + k * 0.036), -0.278, 2.20), (0.016, 0.025, 0.07), "pr_vide", b=0.002)
+        rivet((sx * 0.14, -0.268, 2.42), 0.016, "pr_acier")
+        lp_cone("corne_1", (sx * 0.17, -0.02, 2.54), (sx * 0.34, 0.08, 2.88), 0.068, "pr_or_f", n=5, r2=0.042)
+        lp_cone("corne_2", (sx * 0.34, 0.08, 2.88), (sx * 0.42, 0.18, 3.24), 0.044, "pr_or", n=5, r2=0.008)
+    pave_b("crete_h", (0, 0.04, 2.76), (0.06, 0.36, 0.24), "pr_or", b=0.012, rot=(-0.22, 0, 0))
     for k in range(12):
         if k in (2, 7):
-            continue  # brisé !
+            continue
         a = k * math.tau / 12.0
-        px, pz = math.sin(a) * 0.72, 2.44 + math.cos(a) * 0.72
+        px, pz = math.sin(a) * 0.72, 2.46 + math.cos(a) * 0.72
         pave_b("halo_arc", (px, 0.24, pz), (0.28, 0.07, 0.10), "pr_or", b=0.012, rot=(0, a, 0))
         if k % 2 == 0:
-            lp_cone("halo_pte", (math.sin(a) * 0.76, 0.24, 2.44 + math.cos(a) * 0.76),
-                    (math.sin(a) * 1.12, 0.24, 2.44 + math.cos(a) * 1.12), 0.068, "pr_soleil", n=4, r2=0.01)
-    # --- Grande Hallebarde Solaire gravée (tenue en main droite -X) ---
-    lp_tube("hampe", (-0.68, -0.46, 0.10), (-0.68, -0.62, 3.16), 0.040, "pr_obs_c", n=6)
-    for z_ring in (0.45, 1.05, 1.65, 2.28, 2.72):
-        yy = -0.46 - (z_ring - 0.10) / 3.06 * 0.16
-        lp_cone("bague", (-0.68, yy, z_ring - 0.04), (-0.68, yy, z_ring + 0.04), 0.060, "pr_or", n=6, r2=0.060)
-    lp_cone("pommeau", (-0.68, -0.46, 0.14), (-0.68, -0.44, -0.22), 0.065, "pr_or", n=4, r2=0.012)
-    # Collet orné + pointe spectrale longue + grande lame en croissant double + contre-pointe
-    pave_b("collet_h", (-0.68, -0.61, 2.94), (0.14, 0.22, 0.26), "pr_or", b=0.02)
-    rivet((-0.75, -0.62, 2.96), 0.020, "pr_acier")
-    rivet((-0.61, -0.62, 2.96), 0.020, "pr_acier")
-    lp_cone("pointe_h", (-0.68, -0.62, 3.06), (-0.68, -0.68, 3.88), 0.095, "pr_spectre", n=4, r2=0.008)
-    pave_b("lame_1", (-0.68, -0.84, 2.94), (0.045, 0.44, 0.48), "pr_acier", b=0.014, rot=(0.25, 0, 0))
-    pave_b("lame_tr", (-0.68, -1.04, 2.96), (0.030, 0.14, 0.72), "pr_spectre", b=0.008, rot=(0.15, 0, 0))
-    pave_b("lame_g", (-0.68, -0.80, 2.94), (0.062, 0.18, 0.16), "pr_or", b=0.01)
-    lp_cone("contre_p", (-0.68, -0.50, 2.96), (-0.68, -0.18, 3.04), 0.075, "pr_or", n=4, r2=0.008)
+            lp_cone("halo_pte", (math.sin(a) * 0.76, 0.24, 2.46 + math.cos(a) * 0.76),
+                    (math.sin(a) * 1.12, 0.24, 2.46 + math.cos(a) * 1.12), 0.068, "pr_soleil", n=4, r2=0.01)
+
+
+def _construire_garde_jambe(sx):
+    """Jambe blindée complète de Soldat du Panthéon (cuissard rainuré, genou spectral + pointe, grève cannelée, sabaton griffu) !"""
+    cx = sx * 0.24
+    # Articulation de hanche sombre + cuissard lourd à rainures diagonales & rivets
+    lp_boule("hanche", (cx, 0.0, 1.12), 0.13, "pr_vide", sub=1)
+    lp_cone("cuisse", (cx, 0.0, 1.12), (cx + sx * 0.03, -0.02, 0.68), 0.165, "pr_obs", n=8, r2=0.138)
+    pave_b("cuissard_av", (cx + sx * 0.015, -0.145, 0.90), (0.21, 0.055, 0.34), "pr_obs_c", b=0.018)
+    for k in range(2):
+        pave_b("cuis_rain", (cx + sx * 0.015, -0.175, 0.98 - k * 0.14), (0.17, 0.028, 0.032), "pr_or", b=0.005, rot=(0, sx * 0.18, 0))
+        rivet((cx + sx * 0.10, -0.165, 0.98 - k * 0.14), 0.016, "pr_acier")
+        rivet((cx - sx * 0.07, -0.165, 0.98 - k * 0.14), 0.016, "pr_acier")
+    # Lame latérale de cuisse
+    pave_b("cuis_flanc", (cx + sx * 0.165, -0.01, 0.90), (0.045, 0.20, 0.30), "pr_obs_c", b=0.012, rot=(0, sx * 0.15, 0))
+    # --- Articulation spectrale du genou + genouillère à éperon ! ---
+    lp_boule("genou_lum", (cx + sx * 0.03, -0.02, 0.64), 0.095, "pr_spectre", sub=1)
+    pave_b("genouillere", (cx + sx * 0.03, -0.15, 0.64), (0.22, 0.095, 0.22), "pr_obs_c", b=0.022)
+    pave_b("gen_or", (cx + sx * 0.03, -0.202, 0.64), (0.16, 0.032, 0.048), "pr_or", b=0.007)
+    lp_cone("gen_pic", (cx + sx * 0.03, -0.195, 0.66), (cx + sx * 0.04, -0.34, 0.72), 0.048, "pr_or", n=4, r2=0.008)
+    for ox in (-0.08, 0.08):
+        rivet((cx + sx * 0.03 + ox, -0.198, 0.69), 0.014, "pr_acier")
+    # --- Grève / tibia blindé cannelé + ailette latérale + cheville dorée ---
+    lp_cone("greve", (cx + sx * 0.03, -0.01, 0.58), (cx + sx * 0.04, 0.03, 0.16), 0.138, "pr_obs", n=8, r2=0.105)
+    pave_b("greve_av", (cx + sx * 0.035, -0.115, 0.38), (0.17, 0.055, 0.38), "pr_obs_c", b=0.015, rot=(-0.10, 0, 0))
+    pave_b("greve_ar", (cx + sx * 0.035, -0.145, 0.38), (0.042, 0.036, 0.34), "pr_or", b=0.006, rot=(-0.10, 0, 0))
+    # Ailette / garde-mollet en lame pointant vers l'extérieur
+    pave_b("greve_aile", (cx + sx * 0.155, 0.04, 0.44), (0.035, 0.16, 0.28), "pr_or_f", b=0.008, rot=(0.25, sx * 0.22, 0))
+    lp_cone("cheville_or", (cx + sx * 0.04, 0.02, 0.17), (cx + sx * 0.04, 0.03, 0.23), 0.120, "pr_or", n=8, r2=0.118)
+    # --- Sabaton (botte lourde blindée à 3 lames + griffes avant + éperon talon, posée à Z = 0,0 !) ---
+    pave_b("talon", (cx + sx * 0.04, 0.05, 0.085), (0.20, 0.24, 0.17), "pr_obs", b=0.022)
+    lp_cone("eperon", (cx + sx * 0.04, 0.17, 0.10), (cx + sx * 0.04, 0.32, 0.12), 0.034, "pr_or", n=4, r2=0.006)
+    for k in range(3):
+        yy = -0.07 - k * 0.085
+        zz = 0.082 - k * 0.012
+        pave_b("sab_lame", (cx + sx * 0.04, yy, zz), (0.22 - k * 0.015, 0.105, 0.125 - k * 0.016),
+               "pr_obs_c" if k % 2 == 0 else "pr_obs", b=0.016)
+        pave_b("sab_or", (cx + sx * 0.04, yy - 0.045, zz + 0.028), (0.21 - k * 0.015, 0.022, 0.022), "pr_or", b=0.004)
+    pave_b("semelle", (cx + sx * 0.04, -0.10, 0.018), (0.23, 0.42, 0.036), "pr_or_f", b=0.006)
+    for g_i in (-1, 0, 1):
+        lp_cone("sab_griffe", (cx + sx * 0.04 + g_i * 0.058, -0.27, 0.048),
+                (cx + sx * 0.04 + g_i * 0.068, -0.40, 0.015), 0.028, "pr_acier", n=4, r2=0.005)
+
+
+def _construire_garde_bras(sx, avec_hallebarde=False):
+    lp_cone("bras", (sx * 0.48, 0, 1.78), (sx * 0.62, -0.18, 1.42), 0.108, "pr_obs", n=8, r2=0.090)
+    lp_cone("coude", (sx * 0.62, -0.18, 1.42), (sx * 0.65, -0.20, 1.36), 0.118, "pr_or", n=6, r2=0.092)
+    lp_cone("avbras", (sx * 0.62, -0.18, 1.40), (sx * 0.68, -0.44, 1.10), 0.098, "pr_obs_c", n=8, r2=0.078)
+    for dy in (-0.26, -0.34):
+        rivet((sx * 0.66, dy, 1.28 + (dy + 0.26) * 0.9), 0.018, "pr_or")
+    lp_boule("gantelet", (sx * 0.69, -0.48, 1.06), 0.105, "pr_or_f", sub=1)
+    for f_i in (-1, 0, 1):
+        lp_cone("griffe", (sx * (0.69 + f_i * 0.04), -0.54, 1.02), (sx * (0.71 + f_i * 0.05), -0.62, 0.90), 0.024, "pr_acier", n=4, r2=0.005)
+    if avec_hallebarde:
+        lp_tube("hampe", (-0.68, -0.46, 0.12), (-0.68, -0.62, 3.20), 0.040, "pr_obs_c", n=6)
+        for z_ring in (0.48, 1.08, 1.68, 2.30, 2.74):
+            yy = -0.46 - (z_ring - 0.12) / 3.08 * 0.16
+            lp_cone("bague", (-0.68, yy, z_ring - 0.04), (-0.68, yy, z_ring + 0.04), 0.060, "pr_or", n=6, r2=0.060)
+        lp_cone("pommeau", (-0.68, -0.46, 0.16), (-0.68, -0.44, -0.20), 0.065, "pr_or", n=4, r2=0.012)
+        pave_b("collet_h", (-0.68, -0.61, 2.98), (0.14, 0.22, 0.26), "pr_or", b=0.02)
+        rivet((-0.75, -0.62, 3.00), 0.020, "pr_acier")
+        rivet((-0.61, -0.62, 3.00), 0.020, "pr_acier")
+        lp_cone("pointe_h", (-0.68, -0.62, 3.10), (-0.68, -0.68, 3.92), 0.095, "pr_spectre", n=4, r2=0.008)
+        pave_b("lame_1", (-0.68, -0.84, 2.98), (0.045, 0.44, 0.48), "pr_acier", b=0.014, rot=(0.25, 0, 0))
+        pave_b("lame_tr", (-0.68, -1.04, 3.00), (0.030, 0.14, 0.72), "pr_spectre", b=0.008, rot=(0.15, 0, 0))
+        pave_b("lame_g", (-0.68, -0.80, 2.98), (0.062, 0.18, 0.16), "pr_or", b=0.01)
+        lp_cone("contre_p", (-0.68, -0.50, 3.00), (-0.68, -0.18, 3.08), 0.075, "pr_or", n=4, r2=0.008)
+
+
+def garde_fantome():
+    # Version statique complète (aperçus/fallback)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats_pr()
+    PARTS.clear()
+    _construire_garde_corps()
+    _construire_garde_jambe(-1.0)
+    _construire_garde_jambe(1.0)
+    _construire_garde_bras(-1.0, True)
+    _construire_garde_bras(1.0, False)
     exporter_pr("garde_fantome")
+
+    # Pièces articulées séparées (pivots exacts : hanche (±0.24, 0, 1.18), épaule (±0.48, 0, 1.88))
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats_pr()
+    PARTS.clear()
+    _construire_garde_corps()
+    exporter_pr("garde_corps")
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats_pr()
+    PARTS.clear()
+    _construire_garde_jambe(1.0)
+    exporter_pr("garde_jambe_g", pivot=(0.24, 0.0, 1.18))
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats_pr()
+    PARTS.clear()
+    _construire_garde_jambe(-1.0)
+    exporter_pr("garde_jambe_d", pivot=(-0.24, 0.0, 1.18))
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats_pr()
+    PARTS.clear()
+    _construire_garde_bras(-1.0, True)
+    exporter_pr("garde_bras_d", pivot=(-0.48, 0.0, 1.88))
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats_pr()
+    PARTS.clear()
+    _construire_garde_bras(1.0, False)
+    exporter_pr("garde_bras_g", pivot=(0.48, 0.0, 1.88))
 
 
 # ============================================================================== 2. ARCHE DU PARADIS EN RUINE (ornée)

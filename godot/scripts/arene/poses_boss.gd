@@ -191,11 +191,16 @@ static func _titan(b: Boss, p: Pantin, vit: float) -> void:
 				ag.x -= 0.8 * gonfle + 0.5 * crache
 				ad.x -= 0.8 * gonfle + 0.7 * crache
 	if arme > 0.0 or frappe > 0.0:
-		cr = Vector3(-0.35 * arme + 0.55 * frappe, 0.35 * arme - 0.2 * frappe, 0)
-		cd = Vector3(0, 0.1 * arme - 0.25 * frappe, 0)
-		bd = Vector3(-3.0 * arme - 0.75 * frappe, 0, 0.15 * arme)
-		bg = Vector3(-0.5 * arme + 0.5 * frappe, 0, -0.5 * arme)
-		tete = Vector3(-0.1 * arme - 0.2 * frappe, 0, 0)
+		var boost := 1.24 if b.fureur else 1.0
+		cr = Vector3((-0.42 * arme + 0.68 * frappe) * boost, (0.42 * arme - 0.28 * frappe) * boost, 0)
+		cd = Vector3(0, 0.14 * arme - 0.34 * frappe, 0)
+		# Squash & Stretch façon Megabonk / ULTRAKILL : compressé en chargeant, écrasé large à l'impact !
+		ce = Vector3(1.0 + (0.14 * arme + 0.18 * frappe) * boost,
+				1.0 + (-0.16 * arme - 0.19 * frappe) * boost,
+				1.0 + (0.12 * arme + 0.22 * frappe) * boost)
+		bd = Vector3(-3.1 * arme - 0.72 * frappe, 0, 0.18 * arme)
+		bg = Vector3(-0.55 * arme + 0.58 * frappe, 0, -0.52 * arme)
+		tete = Vector3(-0.12 * arme - 0.26 * frappe, 0, 0)
 	if not tenus and b.action != "":
 		# bras levé : coude cassé, le poing derrière la tête ; il se détend en frappant
 		ag.x -= 1.15 * smoothstep(1.1, 2.6, -bg.x)
@@ -208,8 +213,12 @@ static func _titan(b: Boss, p: Pantin, vit: float) -> void:
 	p.poser("bras_g", bg, ep)
 	p.poser("bras_d", bd, ep)
 	p.poser("echarpe", Vector3(0.12 * marche + sin(t * 2.0) * 0.05 + cr.x * 0.5, 0, sin(t * 1.4) * 0.03), ep)
-	p.poser("pied_g", pg, Vector3(0, maxf(pas, 0.0) * 0.4 * marche, 0))
-	p.poser("pied_d", pd, Vector3(0, maxf(-pas, 0.0) * 0.4 * marche, 0))
+	var amp_j := 0.78 if b.fureur else 0.62
+	if b.etat != "dort" and b._cri <= 0.0 and b.action == "":
+		pg = Vector3(-pas * amp_j * marche, 0, 0)
+		pd = Vector3(pas * amp_j * marche, 0, 0)
+	p.poser("pied_g", pg, Vector3(0, maxf(pas, 0.0) * 0.45 * marche, 0))
+	p.poser("pied_d", pd, Vector3(0, maxf(-pas, 0.0) * 0.45 * marche, 0))
 
 
 static func _kitsune(b: Boss, p: Pantin, vit: float) -> void:
@@ -268,7 +277,16 @@ static func _kitsune(b: Boss, p: Pantin, vit: float) -> void:
 				cd = Vector3(0, -0.3 * k, 0)
 				p.tour.y = smoothstep(0.0, 0.35, a) * TAU
 				ouvre = -0.4 * k
-	p.poser("corps", cr, cd, Vector3.ONE)
+	var ce_k := Vector3.ONE
+	if b.action == "ruee":
+		var k_r := fmod(maxf(a - 0.1, 0.0), 0.62) / 0.62
+		var t_r := _c(0.0, 0.18, 0.48, 0.56, k_r)
+		var f_r := _c(0.54, 0.59, 0.92, 1.0, k_r)
+		ce_k = Vector3(1.0 + 0.16 * t_r - 0.22 * f_r, 1.0 - 0.20 * t_r - 0.06 * f_r, 1.0 + 0.10 * t_r + 0.34 * f_r)
+	elif b.action == "mirage":
+		var k_m := _c(0.0, 0.22, 0.36, 0.52, a)
+		ce_k = Vector3(1.0 + 0.14 * k_m, 1.0 - 0.16 * k_m, 1.0 + 0.14 * k_m)
+	p.poser("corps", cr, cd, ce_k)
 	p.poser("tete", tete, cd + Vector3(0, -sin(cr.x) * 1.4, 0))
 	# les trois éventails de queues ondulent l'un après l'autre
 	var qd := cd + Vector3(0, sin(cr.x) * 1.5, 0)

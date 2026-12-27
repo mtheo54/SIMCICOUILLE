@@ -35,12 +35,12 @@ func _modeler() -> void:
 	_coeur.emission = fiche.couleur
 	_coeur.emission_energy_multiplier = 3.0
 	# nom, place de l'articulation, [décalage, largeur, épaisseur, hauteur] de chaque pierre
-	for x in [["corps", Vector3(0, 2.5, 0), [[Vector3(0, 0.55, 0), 1.25, 0.95, 0.75], [Vector3(0, -0.45, 0), 0.8, 0.6, 0.6]]],
-			["tete", Vector3(0, 3.75, 0.2), [[Vector3(0, 0.3, 0), 0.52, 0.55, 0.6]]],
-			["bras_g", Vector3(1.45, 3.2, 0), [[Vector3(0.15, -0.1, 0), 0.55, 0.55, 0.7], [Vector3(0.3, -1.0, 0), 0.38, 0.38, 0.75]]],
-			["bras_d", Vector3(-1.45, 3.2, 0), [[Vector3(-0.15, -0.1, 0), 0.55, 0.55, 0.7], [Vector3(-0.3, -1.0, 0), 0.38, 0.38, 0.75]]],
-			["pied_g", Vector3(0.6, 1.1, 0), [[Vector3(0, -0.1, 0), 0.42, 0.42, 0.6], [Vector3(0, -0.8, 0.12), 0.55, 0.65, 0.5]]],
-			["pied_d", Vector3(-0.6, 1.1, 0), [[Vector3(0, -0.1, 0), 0.42, 0.42, 0.6], [Vector3(0, -0.8, 0.12), 0.55, 0.65, 0.5]]]]:
+	for x in [["corps", Vector3(0, 2.82, 0), [[Vector3(0, 0.55, 0), 1.25, 0.95, 0.75], [Vector3(0, -0.45, 0), 0.8, 0.6, 0.6]]],
+			["tete", Vector3(0, 4.07, 0.2), [[Vector3(0, 0.3, 0), 0.52, 0.55, 0.6]]],
+			["bras_g", Vector3(1.45, 3.52, 0), [[Vector3(0.15, -0.1, 0), 0.55, 0.55, 0.7], [Vector3(0.3, -1.0, 0), 0.38, 0.38, 0.75]]],
+			["bras_d", Vector3(-1.45, 3.52, 0), [[Vector3(-0.15, -0.1, 0), 0.55, 0.55, 0.7], [Vector3(-0.3, -1.0, 0), 0.38, 0.38, 0.75]]],
+			["pied_g", Vector3(0.68, 1.85, 0), []],
+			["pied_d", Vector3(-0.68, 1.85, 0), []]]:
 		var n := Node3D.new()
 		n.position = x[1]
 		for k in (x[2] as Array).size():
@@ -49,6 +49,22 @@ func _modeler() -> void:
 			if k == 0 and x[0] in ["corps", "bras_g", "bras_d"]:
 				_pierre(n, (q[0] as Vector3) + Vector3.UP * float(q[3]) * 0.52, float(q[1]) * 0.8, float(q[2]) * 0.8, 0.12, mousse, k + 31)
 		pantin.ajouter(x[0], n)
+	# Vraies jambes massives de Titan (cuissard + plaque de mousse/or + noyau d'orage au genou + genouillère à pic + grève cannelée + sabaton griffu !)
+	for c: float in [1.0, -1.0]:
+		var j: Node3D = pantin.pieces["pied_g" if c > 0.0 else "pied_d"]
+		var gr := 700 if c > 0.0 else 730
+		_pierre(j, Vector3(0, -0.32, 0), 0.54, 0.54, 0.72, roche, gr + 1)
+		_pierre(j, Vector3(0.32 * c, -0.06, 0.24), 0.34, 0.28, 0.24, mousse, gr + 2)
+		_boule(j, Vector3(0, -0.82, 0.02), 0.26)
+		_pierre(j, Vector3(0, -0.80, 0.36), 0.42, 0.24, 0.42, roche, gr + 3)
+		_pic(j, Vector3(0, -0.78, 0.54), Vector3(0, 0.22, 1.0), 0.16, 0.48, mousse, gr + 4)
+		_pierre(j, Vector3(0, -1.28, -0.02), 0.46, 0.48, 0.76, roche, gr + 5)
+		for rx in [-0.22, 0.0, 0.22]:
+			_pierre(j, Vector3(rx, -1.28, 0.32), 0.12, 0.15, 0.62, roche, gr + 6 + int(rx * 10))
+		_pierre(j, Vector3(0, -1.68, 0.16), 0.64, 0.84, 0.36, roche, gr + 12)
+		_pic(j, Vector3(0, -1.64, -0.36), Vector3(0, 0.2, -1.0), 0.14, 0.38, mousse, gr + 13)
+		for tx in [-0.28, 0.0, 0.28]:
+			_pic(j, Vector3(tx, -1.72, 0.66), Vector3(tx * 0.25, -0.08, 1.0), 0.13, 0.46, mousse, gr + 14 + int(tx * 10))
 	# les poings, plus gros que tout, au bout de bras que rien ne tient
 	for c: float in [1.0, -1.0]:
 		_pierre(pantin.pieces["bras_g" if c > 0.0 else "bras_d"], Vector3(0.35 * c, -1.95, 0.1), 0.72, 0.72, 0.85, roche, 60 + int(c))
@@ -238,21 +254,35 @@ func animer(vit: float) -> void:
 	var souffle := sin(_t * 1.3) * 0.06
 	var arme := 0.0
 	var leve := 0.0
+	var f_mult := 1.25 if fureur else 1.0
+	var frappe := 0.0
 	match action:
-		"poing": arme = PosesBoss._c(0.0, 0.7, 0.95, 1.05, a)
-		"eboulis": leve = PosesBoss._c(0.0, 0.5, 2.2, 2.8, a)
-		"failles": arme = PosesBoss._c(0.0, 0.5, 0.6, 0.72, a)
-		"orage": leve = PosesBoss._c(0.0, 0.6, 2.6, 3.2, a)
-		"avalanche": arme = PosesBoss._c(0.0, 0.5, 0.7, 0.9, a)
-		"martele": arme = maxf(sin(a * TAU / 0.7), 0.0) if a < 2.9 else 0.0
-		"coulee": leve = PosesBoss._c(0.0, 0.6, 2.8, 3.4, a)
-		"couronnement": leve = PosesBoss._c(0.0, 0.8, 3.4, 4.0, a)
-	p.poser("corps", Vector3(0.1 * marche - 0.25 * arme + 0.35 * dort, pas * 0.1 * marche, 0), bas + Vector3(0, souffle + 0.4 * leve, 0))
-	p.poser("tete", Vector3(0.5 * dort - 0.3 * leve, sin(_t * 0.6) * 0.2, 0), bas * 1.2 + Vector3(0, souffle * 1.8 + 0.6 * leve, 0))
-	p.poser("bras_g", Vector3(pas * 0.45 * marche - 2.5 * arme - 2.7 * leve, 0, 0.12 + 0.35 * leve), bas * 1.1 + Vector3(0.1 * leve, souffle * 1.4, 0))
-	p.poser("bras_d", Vector3(-pas * 0.45 * marche - 2.5 * arme - 2.7 * leve, 0, -0.12 - 0.35 * leve), bas * 1.1 + Vector3(-0.1 * leve, souffle * 1.4, 0))
-	p.poser("pied_g", Vector3(-pas * 0.5 * marche, 0, 0), Vector3(0, maxf(pas, 0.0) * 0.3 * marche, -pas * 0.35 * marche))
-	p.poser("pied_d", Vector3(pas * 0.5 * marche, 0, 0), Vector3(0, maxf(-pas, 0.0) * 0.3 * marche, pas * 0.35 * marche))
+		"poing":
+			arme = PosesBoss._c(0.0, 0.55, 0.88, 0.98, a)
+			frappe = PosesBoss._c(0.92, 1.0, 1.32, 1.75, a)
+		"eboulis": leve = PosesBoss._c(0.0, 0.45, 2.2, 2.8, a)
+		"failles":
+			arme = PosesBoss._c(0.0, 0.42, 0.55, 0.66, a)
+			frappe = PosesBoss._c(0.60, 0.68, 1.05, 1.4, a)
+		"orage": leve = PosesBoss._c(0.0, 0.52, 2.6, 3.2, a)
+		"avalanche":
+			arme = PosesBoss._c(0.0, 0.45, 0.66, 0.82, a)
+			frappe = PosesBoss._c(0.75, 0.84, 1.15, 1.5, a)
+		"martele":
+			arme = maxf(sin(a * TAU / 0.7), 0.0) if a < 2.9 else 0.0
+			frappe = maxf(-sin(a * TAU / 0.7), 0.0) if a < 2.9 else 0.0
+		"coulee": leve = PosesBoss._c(0.0, 0.5, 2.8, 3.4, a)
+		"couronnement": leve = PosesBoss._c(0.0, 0.68, 3.4, 4.0, a)
+	# Squash & Stretch façon Megabonk / ULTRAKILL : tassement à l'armement, étirement foudroyant à la frappe !
+	var ech_t := Vector3(1.0 + 0.16 * frappe - 0.09 * leve + 0.10 * arme,
+			1.0 - 0.18 * frappe + 0.14 * leve - 0.12 * arme,
+			1.0 + 0.18 * frappe - 0.08 * leve + 0.10 * arme)
+	p.poser("corps", Vector3(0.18 * marche * f_mult - 0.30 * arme + 0.44 * frappe + 0.35 * dort, pas * 0.12 * marche, 0), bas + Vector3(0, souffle + 0.4 * leve - 0.25 * frappe, 0), ech_t)
+	p.poser("tete", Vector3(0.5 * dort - 0.32 * leve + 0.22 * frappe, sin(_t * 0.6) * 0.2, 0), bas * 1.2 + Vector3(0, souffle * 1.8 + 0.6 * leve - 0.2 * frappe, 0))
+	p.poser("bras_g", Vector3(pas * 0.52 * marche * f_mult - 2.65 * arme + 0.55 * frappe - 2.7 * leve, 0, 0.12 + 0.35 * leve), bas * 1.1 + Vector3(0.1 * leve, souffle * 1.4, 0))
+	p.poser("bras_d", Vector3(-pas * 0.52 * marche * f_mult - 2.65 * arme + 0.55 * frappe - 2.7 * leve, 0, -0.12 - 0.35 * leve), bas * 1.1 + Vector3(-0.1 * leve, souffle * 1.4, 0))
+	p.poser("pied_g", Vector3(-pas * 0.68 * marche * f_mult - 0.22 * frappe, 0, 0), Vector3(0, maxf(pas, 0.0) * 0.38 * marche, -pas * 0.42 * marche))
+	p.poser("pied_d", Vector3(pas * 0.68 * marche * f_mult + 0.22 * frappe, 0, 0), Vector3(0, maxf(-pas, 0.0) * 0.38 * marche, pas * 0.42 * marche))
 	if forme >= 3:                           # les bras du bas frappent à contretemps de ceux du haut
 		var contre := maxf(-sin(a * TAU / 0.7), 0.0) if action == "martele" and a < 2.9 else arme * 0.5
 		p.poser("avant_g", Vector3(-pas * 0.35 * marche - 0.35 - 1.9 * contre - 1.2 * leve, 0, 0.1 + 0.5 * leve), bas * 1.1 + Vector3(0, souffle, 0))
