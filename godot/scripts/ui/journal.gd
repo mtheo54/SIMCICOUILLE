@@ -246,13 +246,15 @@ func _page_evenements(vp: Vector2) -> void:
 	var etat_fkc := "À DÉCOUVRIR (PLACE DU MARCHÉ)"
 	if monde.fkc:
 		etat_fkc = {"suit": "EN COURS — PARLE À L'EMPLOYÉ DU FKC", "boss": "EN COMBAT — GÉRARD EN SKATE !", "fini": "TERMINÉE (+1200 XP)"}.get(monde.fkc.etat, etat_fkc)
-	var etat_pan := "AUTEL DORÉ, PLACE DU MARCHÉ (E)"
+	var etat_pan := "EN LIGNE UNIQUEMENT · AUTEL DORÉ (E)"
+	if Reseau.actif:
+		etat_pan = "PRÊT — AUTEL DORÉ, PLACE DU MARCHÉ (E)"
 	if monde.pantheon_rush and monde.pantheon_rush.actif:
-		etat_pan = "EN COURS — MANCHE %d / 5" % [monde.pantheon_rush.manche + 1]
+		etat_pan = "ARÈNE CÉLESTE — GARDIEN %d / 5" % [monde.pantheon_rush.manche + 1]
 	var cartes := [
-		["ÉVÉNEMENTS MONDIAUX", "PROCHAIN DANS %d S" % maxi(prochain, 0), "Toutes les 3 minutes dans le monde ouvert : Pluie de météores dorés, Train fou BB-26000 dans la plaine ou Prime dorée (+200 à +250 XP par orbe).", Color(1.0, 0.65, 0.16)],
+		["CHAPITRE 2 · PANTHÉON DU ROI SOLEIL", etat_pan, "Bâti par le Roi Soleil pour prouver sa suprématie, ce sanctuaire céleste vit des héros plus puissants le détrôner et le reléguer à la 2e place. En mode EN LIGNE, l'autel t'envoie dans l'arène céleste dédiée (5 gardiens, +40 % PV/manche, +3000 XP).", Color(0.98, 0.76, 0.18)],
+		["ÉVÉNEMENTS MONDIAUX", "PROCHAIN DANS %d S" % maxi(prochain, 0), "Hors de la ville, toutes les 3 minutes : Pluie de météores dorés, Train fou BB-26000 dans la plaine ou Prime dorée (+200 à +250 XP par orbe).", Color(1.0, 0.56, 0.16)],
 		["L'AFFAIRE DU FKC", etat_fkc, "Passe devant le restaurant FKC près de la place du marché, parle à l'employé (E) et affronte Gérard en skate + AK-47.", Color(0.92, 0.22, 0.22)],
-		["PANTHÉON BOSS RUSH", etat_pan, "Enchaîne 5 boss d'affilée (Grosh, Vieux Chêne, Yéti, Kitsune, Basalte) avec +40 % de soin entre chaque manche et +3000 XP à la clé.", Color(0.45, 0.85, 1.0)],
 	]
 	for i in cartes.size():
 		var d: Array = cartes[i]

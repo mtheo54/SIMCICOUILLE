@@ -98,7 +98,7 @@ func _draw() -> void:
 		var dp := size.y * (0.36 if size.y > 180.0 else 0.37)
 		Picto.dessiner(self, picto, Vector2(size.x - dp * 1.05 - size.y * PENTE * 0.55, size.y * 0.44 - saute), dp * (1.0 + 0.1 * _k), teinte)
 	# nom : sur une bande blanche quand la tuile est choisie
-	var taille := 84 if grand else (52 if size.x > 500.0 else 38)
+	var taille := 78 if grand else (50 if size.x > 500.0 else (30 if (size.x < 220.0 and nom.length() >= 8) else 36))
 	var p := Vector2(20.0, size.y - 16.0)
 	draw_set_transform(o * (1.0 - ech) + venue * (1.0 - e) + p * ech, -0.03, Vector2(ech, ech))
 	if _k > 0.4:

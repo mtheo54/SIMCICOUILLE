@@ -42,16 +42,17 @@ func _construire_ui() -> void:
 func _dessiner_roue() -> void:
 	var vp := _toile.get_viewport_rect().size
 	var cx := vp.x * 0.5
-	var cy := vp.y - 148.0
+	var cy := vp.y - 294.0
 	var n := LISTE.size()
-	var esp := 148.0
+	var esp := 158.0
 	var x0 := cx - esp * (float(n - 1) * 0.5)
-	_toile.draw_set_transform(Vector2(cx, cy - 52.0), -0.02)
-	Decoupe.etiquette(_toile, Vector2.ZERO, "EMOTES (1-6 · Y POUR FERMER)", 18, Decoupe.NOIR, ThemeOnirique.OR, 0.5, 710, _pas)
+	_toile.draw_set_transform(Vector2(cx, cy - 52.0), -0.025)
+	Decoupe.etiquette(_toile, Vector2.ZERO, "EMOTES  ·  1–6  ·  Y : FERMER", 18, Decoupe.NOIR, ThemeOnirique.OR, 0.5, 710, _pas, Decoupe.NOIR)
 	for i in n:
 		var e: Dictionary = LISTE[i]
 		var px := x0 + float(i) * esp
-		_toile.draw_set_transform(Vector2(px, cy), -0.04 if i % 2 == 0 else 0.03)
+		var py := cy + absf(float(i) - float(n - 1) * 0.5) * 8.0
+		_toile.draw_set_transform(Vector2(px, py), -0.035 if i % 2 == 0 else 0.03)
 		Decoupe.etiquette(_toile, Vector2.ZERO, "%d  %s" % [i + 1, String(e.nom).to_upper()], 17, Decoupe.BLANC, Decoupe.NOIR, 0.5, 711 + i, _pas, ThemeOnirique.OR)
 	_toile.draw_set_transform(Vector2.ZERO, 0.0)
 
@@ -129,9 +130,21 @@ func _afficher_seau(h: Heros) -> void:
 	cm.height = 0.28
 	mi.mesh = cm
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.92, 0.14, 0.14)
+	m.albedo_color = Color(0.86, 0.12, 0.14)
 	mi.material_override = m
 	n.add_child(mi)
+	var bande := MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.bottom_radius = 0.175
+	bm.top_radius = 0.19
+	bm.height = 0.08
+	bande.mesh = bm
+	bande.position.y = 0.02
+	var mb := StandardMaterial3D.new()
+	mb.albedo_color = Color(0.95, 0.93, 0.88)
+	bande.material_override = mb
+	n.add_child(bande)
+	Toon.appliquer(n, 0.008, false)
 	h.modele.add_child(n)
 	n.position = Vector3(0.0, 1.15, 0.42)
 	_seau = n

@@ -70,24 +70,25 @@ func _ready() -> void:
 	_choix.pressed.connect(_changer_difficulte)
 	_toile.add_child(_choix)
 	_studio()
-	# [nom, pictogramme, couleur, aide, action, x, y, largeur, hauteur] (x mesuré sur la ligne du bas)
+	# [nom, pictogramme, couleur, aide, action, x, y, largeur, hauteur] (indices conservés pour les tests auto !)
+	# Organisation intuitive en 3 zones : Héro (gauche) · Aventure & Multi (centre/droite) · Outils (bas)
 	for d in [
-		["REPRENDRE", "reprendre", Color(1.0, 0.16, 0.3), "Retourner dans le monde", fermer, 46, 176, 518, 454],
-		["FORGE", "forge", Color(1.0, 0.5, 0.1), "Fabriquer et choisir tes six sorts", _ouvrir_forge, 578, 176, 296, 216],
-		["FICHE", "fiche", Color(0.56, 0.28, 1.0), "Tes deux classes, leurs niveaux et leur avantage commun", _ouvrir_fiche, 888, 176, 296, 216],
-		["CARTE", "carte", Color(0.1, 0.72, 0.42), "Voir tout le monde du dessus", _ouvrir_carte, 1198, 176, 296, 216],
-		["PARAMÈTRES", "reglages", Color(0.2, 0.45, 1.0), "Graphismes, écran, son, touches, jeu et confort", _voir_reglages, 578, 408, 296, 222],
-		["QUÊTES", "quetes", Color(0.93, 0.66, 0.05), "Tes quêtes en cours et les avis de la place du marché", _ouvrir_journal, 888, 408, 296, 222],
-		["GALERIE", "banc", Color(0.95, 0.2, 0.15), "Choisir un autre boss, changer tes classes, tes sorts ou tes armes, quitter le combat", _ouvrir_galerie, 1198, 408, 296, 222] if Partie.galerie else
-		["NOUVEAU MONDE", "monde", Color(0.0, 0.68, 0.75), "Partir dans un autre monde généré, avec tes sorts et tes niveaux", _nouveau_monde, 1198, 408, 296, 222],
-		["FLUIDITÉ", "banc", Color(0.42, 0.5, 0.62), "Mesurer la fluidité du jeu sur ta machine", _banc, 578, 646, 172, 160],
-		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 764, 646, 172, 160],
-		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 950, 646, 172, 160],
-		["PROGRESSION", "acces", Color(0.98, 0.7, 0.1), "Ce que tu as déjà accompli, et ce qu'il te reste à faire", _voir_progres, 46, 646, 252, 160],
-		["GRAND LIVRE", "quetes", Color(0.78, 0.2, 0.16), "Toutes les formules, les armes trouvées, et ce que fait chaque rune", _ouvrir_livre, 312, 646, 252, 160],
-		["DÉVELOPPEUR", "banc", Color(0.95, 0.2, 0.15), "Voler, aller partout, faire apparaître des créatures", _ouvrir_dev, 1322, 646, 172, 160] if Partie.dev else
-		["EN LIGNE", "amis", Color(0.1, 0.62, 0.95), "Jouer à plusieurs : ouvrir ton monde à tes amis, ou rejoindre le leur", _voir_ligne, 1322, 646, 172, 160],
-		["GUILDE", "clan", Color(0.72, 0.16, 0.62), "Ta guilde, son village, et les combats entre joueurs", _ouvrir_clan, 1136, 646, 172, 160],
+		["REPRENDRE", "reprendre", Color(1.0, 0.16, 0.3), "Retourner dans le monde (Échap)", fermer, 44, 178, 496, 424],
+		["FORGE", "forge", Color(1.0, 0.5, 0.1), "[F] Fabriquer et choisir tes six sorts et tes armes", _ouvrir_forge, 600, 198, 290, 184],
+		["FICHE", "fiche", Color(0.56, 0.28, 1.0), "[I] Tes deux classes, leurs niveaux et leurs passifs", _ouvrir_fiche, 904, 198, 290, 184],
+		["CARTE", "carte", Color(0.1, 0.72, 0.42), "[M] Voir tout le monde du dessus et te repérer", _ouvrir_carte, 1208, 198, 290, 184],
+		["PARAMÈTRES", "reglages", Color(0.2, 0.45, 1.0), "Graphismes, Mode Patate, écran, son, touches et confort", _voir_reglages, 1208, 428, 290, 180],
+		["QUÊTES", "quetes", Color(0.93, 0.66, 0.05), "[J] Histoire principale, quêtes, missions et ÉVÉNEMENTS", _ouvrir_journal, 600, 428, 290, 180],
+		["GALERIE", "banc", Color(0.95, 0.2, 0.15), "Choisir un autre boss, changer tes classes ou quitter le combat", _ouvrir_galerie, 782, 672, 168, 132] if Partie.galerie else
+		["NOUVEAU", "monde", Color(0.0, 0.68, 0.75), "Partir dans un autre monde généré avec tes sorts et niveaux", _nouveau_monde, 782, 672, 168, 132],
+		["FLUIDITÉ", "banc", Color(0.42, 0.5, 0.62), "Mesurer la fluidité du jeu sur ta machine", _banc, 964, 672, 168, 132],
+		["ACCUEIL", "accueil", Color(0.92, 0.3, 0.62), "Sauvegarder et revenir à l'écran d'accueil", _accueil, 1146, 672, 168, 132],
+		["QUITTER", "quitter", Color(0.24, 0.22, 0.34), "Sauvegarder et fermer le jeu", func(): get_tree().quit(), 1328, 672, 168, 132],
+		["PROGRESSION", "acces", Color(0.98, 0.7, 0.1), "Ce que tu as déjà accompli et ce qu'il te reste à faire", _voir_progres, 44, 672, 244, 132],
+		["GRAND LIVRE", "quetes", Color(0.78, 0.2, 0.16), "[B] Toutes les formules, armes trouvées et runes", _ouvrir_livre, 302, 672, 244, 132],
+		["DÉVELOPPEUR", "banc", Color(0.95, 0.2, 0.15), "Voler, aller partout, faire apparaître des créatures", _ouvrir_dev, 904, 428, 290, 180] if Partie.dev else
+		["EN LIGNE", "amis", Color(0.1, 0.62, 0.95), "Jouer à plusieurs et ouvrir le Panthéon du Roi Soleil", _voir_ligne, 904, 428, 290, 180],
+		["GUILDE", "clan", Color(0.72, 0.16, 0.62), "[O] Ta guilde, son village et les combats entre joueurs", _ouvrir_clan, 600, 672, 168, 132],
 	]:
 		var t := Tuile.new(d[0], d[1], d[2], d[3], d[4])
 		t.position = Vector2(d[5] + (BAS - d[6] - d[8]) * PENTE, d[6])
@@ -210,8 +211,18 @@ func _dessin() -> void:
 	var vp := _toile.size
 	var pas := int(_t * 8.0) if Qualite.o.fremissement else 0
 	var e := 1.0 - pow(1.0 - clampf(_k / 0.2, 0.0, 1.0), 3.0)
-	# deux grandes bandes en travers du fond
-	_toile.draw_colored_polygon(PackedVector2Array([Vector2(vp.x * 0.62, -10), Vector2(vp.x + 20, -10), Vector2(vp.x + 20, vp.y * 0.5), Vector2(vp.x * 0.35 * e, vp.y + 10), Vector2(-20, vp.y + 10)]), Color(Decoupe.NOIR, 0.55))
+	# deux grandes bandes en travers du fond + éclair rouge Persona 5
+	_toile.draw_colored_polygon(PackedVector2Array([Vector2(vp.x * 0.62, -10), Vector2(vp.x + 20, -10), Vector2(vp.x + 20, vp.y * 0.5), Vector2(vp.x * 0.35 * e, vp.y + 10), Vector2(-20, vp.y + 10)]), Color(Decoupe.NOIR, 0.62))
+	_toile.draw_colored_polygon(PackedVector2Array([Vector2(vp.x * 0.56, -10), Vector2(vp.x * 0.585, -10), Vector2(vp.x * 0.30, vp.y + 10), Vector2(vp.x * 0.275, vp.y + 10)]), Color(1.0, 0.16, 0.3, 0.42 * e))
+	# Repères de section ultra-lisibles (Persona 5 / Smash Bros), bien dégagés à droite de REPRENDRE
+	_toile.draw_set_transform(Vector2(692.0, 185.0), -0.01)
+	Decoupe.etiquette(_toile, Vector2.ZERO, "AVENTURE  ·  F / I / M", 17, Decoupe.NOIR, ThemeOnirique.OR, 0.0, 301, 0)
+	_toile.draw_set_transform(Vector2(660.0, 415.0), -0.01)
+	Decoupe.etiquette(_toile, Vector2.ZERO, "QUÊTES  ·  MULTI & PANTHÉON  ·  SYSTÈME", 17, Decoupe.BLANC, Decoupe.NOIR, 0.0, 302, 0, Color(0.1, 0.62, 0.95))
+	_toile.draw_set_transform(Vector2(628.0, 658.0), -0.01)
+	Decoupe.etiquette(_toile, Vector2.ZERO, "OUTILS  ·  SESSION", 16, Decoupe.BLANC, Decoupe.NOIR, 0.0, 303, 0)
+	_toile.draw_set_transform(Vector2(66.0, 658.0), -0.01)
+	Decoupe.etiquette(_toile, Vector2.ZERO, "BILAN & GRIMOIRE", 16, Decoupe.BLANC, Decoupe.NOIR, 0.0, 304, 0)
 	_toile.draw_set_transform(Vector2(50 - (1.0 - e) * 600.0, 150), -0.05)
 	Decoupe.etiquette(_toile, Vector2.ZERO, "PAUSE", 98, Decoupe.NOIR, Decoupe.BLANC, 0.0, 7, pas, Color(1.0, 0.16, 0.3))
 	_toile.draw_set_transform(Vector2.ZERO)

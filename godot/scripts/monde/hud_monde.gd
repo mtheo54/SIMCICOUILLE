@@ -361,6 +361,10 @@ func _jauge(l: float, h: float, k: float, c: Color, graine: int, retard := -1.0)
 func _etat_heros(vp: Vector2) -> void:
 	var o := Vector2(34, vp.y - 34)
 	var cl: Color = Specialites.LISTE[combat.duo[0]].couleur
+	# Plaque diagonale style Persona 5 / Smash Bros derrière l'ensemble portrait + PV + Mana
+	_repere(Vector2(24, vp.y - 178), -0.045)
+	Decoupe.piece(self, Decoupe.froisser(Decoupe.biais(Vector2(182, 22), 372, 134, 22), 2, 3.0, _pas), Color(NOIR, 0.86), cl, 3.5, Color(1.0, 0.16, 0.3, 0.35), Vector2(8, 8))
+	_droit()
 	# portrait : la tête du héros sort du cadre
 	_repere(o)
 	var cadre := Decoupe.froisser(PackedVector2Array([Vector2(26, -172), Vector2(172, -196), Vector2(190, -22), Vector2(2, 0)]), 3, 3.0, _pas)
@@ -405,9 +409,15 @@ func _etat_heros(vp: Vector2) -> void:
 		var l := Decoupe.etiquette(self, Vector2(x, 0), "%s %d" % [String(s.nom).to_upper(), int(combat.niveaux_spe[i])], 19, BLANC if i == 0 else Color(BLANC, 0.75), NOIR, 0.0, 13 + i, 0)
 		draw_colored_polygon(Decoupe.biais(Vector2(x + 2, 3), maxf((l - 4) * part, 1.0), 4, 1), Color(s.couleur).lightened(0.15))
 		x += l + 8
+	# raccourcis rapides intuitifs (Synergie Alt + Emotes Y) posés au-dessus du bloc PV
+	_repere(Vector2(236, vp.y - 166), -0.05)
+	var syn_cd: float = monde.synergies.cd if monde.synergies else 0.0
+	var syn_pret := syn_cd <= 0.0
+	var syn_w := Decoupe.etiquette(self, Vector2(0, 0), ("ALT  SYNERGIE" if syn_pret else "ALT  %d S" % ceili(syn_cd)), 17, NOIR if syn_pret else Color(BLANC, 0.72), OR if syn_pret else Color(NOIR, 0.88), 0.0, 18, 0)
+	Decoupe.etiquette(self, Vector2(syn_w + 8.0, 0), "Y  EMOTES", 17, BLANC, Color(NOIR, 0.88), 0.0, 19, 0)
 	# réacteur du scientifique
 	if heros.classe == "scientifique":
-		_repere(Vector2(236, vp.y - 176), -0.05)
+		_repere(Vector2(236, vp.y - 202), -0.05)
 		_jauge(150, 10, heros.carburant / (Heros.CARBURANT * heros.mult_saut), Color(0.45, 0.95, 1.0), 17)
 	_droit()
 	# surcharge : elle monte avec les grands sorts ; pleine, elle bloque tout
@@ -487,9 +497,11 @@ func _nom_arme(vp: Vector2) -> void:
 	_droit()
 
 
-## Les talents des deux classes : deux éclats de papier au-dessus du nom du sort, qui se remplissent en se rechargeant
+## Les talents des deux classes : deux éclats de papier alignés sur un rail diagonal avec W (Coup de maître)
 func _talents(vp: Vector2) -> void:
 	var t := combat.talents
+	# Rail graphique discret reliant W, T et G
+	draw_colored_polygon(Decoupe.biais(Vector2(vp.x - 314, vp.y - 360), 278, 58, 12), Color(NOIR, 0.55))
 	for i in 2:
 		var id: String = combat.duo[i]
 		var col: Color = Color(Specialites.LISTE[id].couleur).lightened(0.12)
@@ -497,7 +509,7 @@ func _talents(vp: Vector2) -> void:
 		var pret := int(j[0]) > 0
 		var f: float = t.eclat.get(id, 0.0)
 		var actif: bool = {"combattant": t.force, "magicien": float(t.concentre), "hors_la_loi": t.triple, "scientifique": t._bobine, "medecin": t._dome, "artiste": t._double}.get(id, 0.0) > 0.0
-		draw_set_transform(Vector2(vp.x - 158 + i * 92, vp.y - 322 + i * -3), 0.04 - 0.1 * i, Vector2.ONE * (1.0 + 0.25 * f * f))
+		draw_set_transform(Vector2(vp.x - 166 + i * 94, vp.y - 332), 0.04 - 0.08 * i, Vector2.ONE * (1.0 + 0.25 * f * f))
 		if f > 0.0 or actif:
 			Decoupe.piece(self, Decoupe.eclat(Vector2.ZERO, 12, 52.0 + 10.0 * maxf(f, 0.3 if actif else 0.0), 38.0, 61 + i, _pas), BLANC, NOIR, 3.0)
 		var pts := Decoupe.froisser(Decoupe.eclat(Vector2.ZERO, 8, 38.0, 34.0, 51 + i), 71 + i, 2.0, _pas if pret else 0)
@@ -532,7 +544,7 @@ func _maitre(vp: Vector2) -> void:
 		return
 	var pret := x.pret()
 	var bat := 0.5 + 0.5 * sin(_t * 7.0) if pret else 0.0
-	draw_set_transform(Vector2(vp.x - 256, vp.y - 326), -0.05, Vector2.ONE * (1.0 + 0.09 * bat))
+	draw_set_transform(Vector2(vp.x - 266, vp.y - 332), -0.05, Vector2.ONE * (1.0 + 0.09 * bat))
 	if pret:
 		Decoupe.piece(self, Decoupe.eclat(Vector2.ZERO, 14, 58.0 + 6.0 * bat, 40.0, 675, _pas), OR, NOIR, 3.0)
 	draw_circle(Vector2.ZERO, 37.0, NOIR)
