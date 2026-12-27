@@ -454,8 +454,8 @@ def conducteur():
 
 
 def floriste():
-    # Grand gabarit rond et cute, cagoule fleurie, tablier de fleuriste — 100% DA Onirique
-    corps("h_vert", "h_foret", "h_cuir", "h_cheveux")
+    # Grand gabarit rond et cute, sweat à capuche sombre + cagoule noire brodée de fleurs rose pastel — 100% DA Onirique
+    corps("h_gris", "h_noir", "h_noir", "h_cheveux")
     # Retirer les mèches/cheveux/écharpe rouge de base pour qu'aucun bout ne dépasse de la cagoule
     for o in list(PARTS):
         if any(o.name.startswith(p) for p in ("cheveux", "meche", "oreille", "sourcil", "nez", "bouche", "oeil", "pupille", "reflet", "joue", "echarpe", "frange")):
@@ -463,76 +463,73 @@ def floriste():
             ATTACHES.pop(o.name, None)
             bpy.data.objects.remove(o, do_unlink=True)
     with Os("hanches"):
-        lp_boule("ventre_bas", (0, -0.03, 0.88), 0.25, "h_vert", sx=1.22, sy=1.15, sz=0.82, sub=2)
-        lp_cone("ceinture_f", (0, -0.03, 0.90), (0, -0.03, 0.96), 0.315, "h_cuir", n=10, r2=0.315)
-        lp_bloc("boucle_f", (0, -0.345, 0.93), (0.09, 0.03, 0.065), "h_or")
+        lp_boule("ventre_bas", (0, -0.03, 0.88), 0.25, "h_noir", sx=1.22, sy=1.15, sz=0.82, sub=2)
     with Os("torse"):
-        lp_boule("gros_ventre", (0, -0.04, 1.07), 0.295, "h_vert", sx=1.22, sy=1.12, sz=0.92, sub=2)
-        lp_boule("epaules_f", (0, 0, 1.24), 0.255, "h_vert", sx=1.24, sy=0.92, sz=0.52, sub=1)
-        # tablier de fleuriste crème bien posé sur le devant + bretelles cuir + fleur poitrine
-        lp_boule("tablier", (0, -0.26, 1.04), 0.16, "lp_creme", sx=1.1, sy=0.82, sz=1.18, sub=2)
-        for s in (-1, 1):
-            lp_tube("bretelle", (s * 0.11, -0.31, 1.15), (s * 0.11, -0.17, 1.32), 0.024, "h_cuir", n=5)
-        lp_boule("fleur_coeur", (0.09, -0.39, 1.11), 0.030, "h_or", sub=1)
+        lp_boule("gros_ventre", (0, -0.04, 1.07), 0.30, "h_noir", sx=1.24, sy=1.14, sz=0.94, sub=2)
+        lp_boule("epaules_f", (0, 0, 1.24), 0.26, "h_noir", sx=1.25, sy=0.95, sz=0.54, sub=1)
+        # col intérieur gris clair ouvert + fermeture éclair du sweat polaire
+        lp_cone("col_interieur", (0, -0.05, 1.24), (0, -0.07, 1.33), 0.23, "h_metal", n=10, r2=0.25)
+        lp_bloc("zip_sweat", (0, -0.375, 1.07), (0.022, 0.025, 0.34), "h_metal")
+        # petite fleur rose pastel brodée sur la poitrine
+        lp_boule("fleur_coeur", (0.14, -0.365, 1.15), 0.018, "h_or", sub=1)
         for k in range(5):
             a = k * math.tau / 5.0
-            lp_boule("petale_c", (0.09 + math.cos(a) * 0.042, -0.392, 1.11 + math.sin(a) * 0.042), 0.022, "h_rose", sub=1)
+            lp_boule("petale_c", (0.14 + math.cos(a) * 0.028, -0.360, 1.15 + math.sin(a) * 0.028), 0.018, "lp_rose", sub=1)
     with Os("echarpe"):
-        # petite écharpe pastel rose/crème dans le dos (style Onirique)
-        lp_bloc("echarpe_f", (0.02, 0.24, 1.21), (0.13, 0.28, 0.035), "h_rose", rot=(0.45, 0, 0.05))
-        lp_bloc("frange_f", (0.03, 0.38, 1.14), (0.13, 0.05, 0.02), "h_or", rot=(0.45, 0, 0.05))
+        # cordons / ruban discret du sweat dans le dos
+        lp_bloc("capuche_dos", (0.0, 0.20, 1.26), (0.24, 0.16, 0.14), "h_gris", rot=(0.35, 0, 0.0))
     with Os("tete"):
-        # Cagoule tricotée (balaclava) couvrant toute la tête avec ouverture douce sur les yeux
-        lp_boule("cagoule", (0, 0.0, 1.49), 0.228, "h_marine_f", sx=1.06, sy=1.02, sz=1.06, sub=2)
-        lp_cone("cagoule_cou", (0, 0, 1.27), (0, 0, 1.41), 0.205, "h_marine_f", n=10, r2=0.205)
-        # Ouverture ovale de la cagoule bien visible + grands yeux mignons style Onirique
-        lp_boule("ouverture", (0, -0.205, 1.50), 0.112, "h_peau", sx=1.35, sy=0.35, sz=0.58, sub=2)
+        # Cagoule noire tricotée (balaclava) couvrant toute la tête
+        lp_boule("cagoule", (0, 0.0, 1.49), 0.222, "h_noir", sx=1.04, sy=1.02, sz=1.06, sub=2)
+        lp_cone("cagoule_cou", (0, 0, 1.27), (0, 0, 1.41), 0.20, "h_noir", n=10, r2=0.20)
+        # Capuche du sweat portée par-dessus la cagoule (sombre comme sur la photo, encadre bien le visage)
+        lp_boule("capuche_ext", (0, 0.072, 1.52), 0.268, "h_encre", sx=1.08, sy=0.98, sz=1.12, sub=2)
+        # Ouverture horizontale de la cagoule sur les yeux + grands yeux mignons style Onirique
+        lp_boule("ouverture", (0, -0.202, 1.50), 0.108, "h_peau", sx=1.35, sy=0.34, sz=0.46, sub=2)
         for s in (-1, 1):
-            lp_boule("oeil_f", (s * 0.068, -0.236, 1.508), 0.045, "lp_blanc", sy=0.45, sub=1)
-            lp_boule("pupille_f", (s * 0.066, -0.254, 1.508), 0.028, "lp_noir", sy=0.4, sub=1)
-            lp_boule("reflet_f", (s * 0.056, -0.266, 1.520), 0.011, "lp_blanc", sub=1)
-            lp_boule("joue_f", (s * 0.105, -0.228, 1.468), 0.026, "h_rose", sy=0.35, sub=1)
-        # Petites fleurs 3D brodées en relief sur toute la cagoule : un petit "+" rose + un point jaune légèrement surélevé
+            lp_boule("oeil_f", (s * 0.066, -0.232, 1.504), 0.042, "lp_blanc", sy=0.45, sub=1)
+            lp_boule("pupille_f", (s * 0.064, -0.248, 1.504), 0.026, "lp_noir", sy=0.4, sub=1)
+            lp_boule("reflet_f", (s * 0.055, -0.259, 1.515), 0.010, "lp_blanc", sub=1)
+        # Petites fleurs rose pastel brodées en 3D sur la cagoule noire (exactement comme la photo !)
         cx, cy, cz = 0.0, 0.0, 1.49
-        rx, ry, rz = 0.228 * 1.06, 0.228 * 1.02, 0.228 * 1.06
-        # (azimut en degrés autour de Z où 0 = devant -Y, élévation en degrés depuis l'équateur, couleur pétales)
+        rx, ry, rz = 0.222 * 1.04, 0.222 * 1.02, 0.222 * 1.06
         motifs = [
-            (0, 44, "h_rose"), (-38, 38, "h_rose"), (38, 38, "h_rose"),
-            (-78, 22, "h_rose"), (78, 22, "h_rose"), (-115, 28, "h_rose"), (115, 28, "h_rose"),
-            (180, 34, "h_rose"), (-145, 52, "h_rose"), (145, 52, "h_rose"),
-            (0, 74, "h_rose"), (-65, 62, "h_rose"), (65, 62, "h_rose"),
-            (0, -34, "h_rose"), (-46, -26, "h_rose"), (46, -26, "h_rose"),
-            (-98, -14, "h_rose"), (98, -14, "h_rose"), (180, -10, "h_rose"),
+            # Front (au-dessus des yeux)
+            (-18, 36), (12, 42), (38, 32),
+            # Côté droit / tempe / joue en cascade comme sur la photo
+            (48, 14), (54, -4), (42, -22), (48, -38),
+            # Dessous des yeux (nez / menton)
+            (-6, -22), (24, -42), (-36, -24),
+            # Côté gauche
+            (-48, 14), (-52, -8),
         ]
-        for az_d, el_d, fcol in motifs:
+        for az_d, el_d in motifs:
             az = math.radians(az_d)
             el = math.radians(el_d)
-            # direction unitaire depuis le centre de la cagoule (az=0 => devant -Y)
             nx = math.sin(az) * math.cos(el)
             ny = -math.cos(az) * math.cos(el)
             nz = math.sin(el)
-            # position sur la surface de la cagoule
             px = cx + nx * rx
             py = cy + ny * ry
             pz = cz + nz * rz
-            # repère local (u, v tangents à la surface, n normale sortante)
             n_vec = V((nx, ny, nz)).normalized()
             up_ref = V((0, 0, 1)) if abs(nz) < 0.92 else V((0, 1, 0))
             u_vec = up_ref.cross(n_vec).normalized()
             v_vec = n_vec.cross(u_vec).normalized()
-            # petit "+" en relief (2 branches croisées) posé juste sur la cagoule
-            base = V((px, py, pz)) + n_vec * 0.004
-            for d_vec in (u_vec, v_vec):
-                lp_tube("fl_plus", tuple(base - d_vec * 0.022), tuple(base + d_vec * 0.022), 0.0085, fcol, n=4)
-            # petit point jaune légèrement plus haut pour l'effet 3D
-            centre_j = base + n_vec * 0.009
-            lp_boule("fl_dot", tuple(centre_j), 0.011, "h_or", sub=1)
+            base = V((px, py, pz)) + n_vec * 0.005
+            # 5 petits pétales rose pastel en relief (effet crochet 3D)
+            for k in range(5):
+                a = k * math.tau / 5.0
+                pet = base + (u_vec * math.cos(a) + v_vec * math.sin(a)) * 0.017
+                lp_boule("fl_pet", tuple(pet), 0.0135, "lp_rose", sub=1)
+            # petit point jaune légèrement surélevé au centre
+            lp_boule("fl_dot", tuple(base + n_vec * 0.010), 0.0095, "h_or", sub=1)
     for s, c in ((1, "g"), (-1, "d")):
         with Os("bras_" + c):
-            lp_boule("bras_gros", (s * 0.30, 0, 1.13), 0.115, "h_vert", sx=0.95, sy=0.95, sz=1.35, sub=1)
+            lp_boule("bras_gros", (s * 0.30, 0, 1.13), 0.118, "h_noir", sx=0.95, sy=0.95, sz=1.35, sub=1)
         with Os("cuisse_" + c):
-            lp_boule("cuisse_gros", (s * 0.13, 0, 0.65), 0.128, "h_foret", sx=1.05, sy=1.05, sz=1.55, sub=1)
-    gants("h_cuir")
+            lp_boule("cuisse_gros", (s * 0.13, 0, 0.65), 0.128, "h_noir", sx=1.05, sy=1.05, sz=1.55, sub=1)
+    gants("h_noir")
 
 
 VARIANTES = {"heros_" + f.__name__: f for f in (aventurier, magicien, athlete, scientifique, combattant, policier, medecin, ingenieur, batisseur, pilote,
