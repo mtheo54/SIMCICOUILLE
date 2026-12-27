@@ -249,10 +249,46 @@ static func echelle() -> Array:
 	var m: String = o.methode
 	if m == "auto":
 		var e: float = VALEURS.echelle_rendu[niveau] * (finesse if niveau == 0 else 1.0)
+		if niveau == 0 and Materiel.puissance(Materiel.info().carte) == 0:
+			e = maxf(e * part_1080(Vector2(DisplayServer.window_get_size())), 0.33)
 		return ["fsr1" if e < 1.0 and Materiel.verdict("fsr1")[0] else "natif", e]
 	if m == "natif" or not Materiel.verdict(m)[0]:
 		return ["natif", 1.0]
 	return [m, TAILLES[o.taille_rendu]]
+
+
+## Les petites cartes ne calculent jamais plus de points qu'en 1080p : sur l'écran 2,5K d'un portable, il y en aurait deux fois plus
+static func part_1080(ecran: Vector2) -> float:
+	return minf(1.0, sqrt(1920.0 * 1080.0 / maxf(ecran.x * ecran.y, 1.0)))
+
+
+## Toutes les quinze secondes, une ligne dans le journal du jeu (user://logs) : de quoi comprendre une machine lente ou un plantage
+## qu'on n'a pas sous la main. Rien ne part sur internet.
+static var _note_t := 5.0
+static var _note_pire := 0.0
+static var _note_mesure := false
+
+static func noter(vp: Viewport, dt: float, ou: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_note_t += dt
+	_note_pire = maxf(_note_pire, dt)
+	var id := vp.get_viewport_rid()
+	if _note_t >= 14.0 and not _note_mesure:      # on ne chronomètre la carte que la dernière seconde
+		_note_mesure = true
+		RenderingServer.viewport_set_measure_render_time(id, true)
+	if _note_t < 15.0:
+		return
+	var me := OS.get_memory_info()
+	print("suivi %s : %d img/s, pire image %d ms | carte %.1f ms, rendu %.1f ms, jeu %.1f ms, physique %.1f ms | %s, 3D à %d %%, %s | jeu %d Mo, vidéo %d Mo, RAM libre %d Mo sur %d" % [ou, Engine.get_frames_per_second(), int(_note_pire * 1000.0),
+		RenderingServer.viewport_get_measured_render_time_gpu(id), RenderingServer.viewport_get_measured_render_time_cpu(id) + RenderingServer.get_frame_setup_time_cpu(),
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		DisplayServer.window_get_size(), int(vp.scaling_3d_scale * 100.0), nom_niveau(), OS.get_static_memory_usage() / 1048576,
+		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576, int(me.free) / 1048576, int(me.physical) / 1048576])
+	_note_mesure = false
+	RenderingServer.viewport_set_measure_render_time(id, false)
+	_note_t = 0.0
+	_note_pire = 0.0
 
 
 ## En « Bas » ou « Patate » et en automatique, la finesse du rendu suit la carte : si une image lui prend trop longtemps, on dessine

@@ -747,3 +747,12 @@ En ligne : l'hôte dirige et doit être en haut ; les bêtes passent par le chem
 - **`Danger.suspendu`** : hauteur du sol des attaques quand on se bat sur une arène dans le ciel ; `NAN` ailleurs. À remettre à `NAN` en sortant.
 - **Puissance** : coups de maître et fusions sont multipliés par `Maitres.puissance()`. Mesures par classe : banc `neuf`, `PART=chiffres NIV=5 CL=magicien`. Gains : `EvenementsMonde.part(k)`, une part du prochain niveau.
 - Contrôle : `neuf` (`PART=regles`). Photos : `lance.py --image neuf PART=formes QUI=yeti`, `tenues`, `lieux`, `parcours`, `ecrans`.
+
+## Arrivées, bête, manies (27/12/2026)
+- `scripts/monde/arrivee.gd` : l'entrée du héros dans une arène, une fonction par classe (`_floriste`, `_conducteur`…), jouée à la fin de `Arene._ouvrir`. Repère : origine au point de départ, +Z vers le boss. `_a(temps)` est vrai une seule fois ; `pose` est lue par `Heros._animer` (`Heros.arrivee`). On la passe avec « agir » ou « saut ». Pas chez les dragons, ni à l'Olympia, ni au palais, ni dans les mines, ni en ligne (jamais essayé à plusieurs), ni quand on se relève.
+- Attention : `Trame.scene` rend la main au héros en finissant (`occupe`, `fige`) ; `Arrivee` la reprend aussitôt.
+- `Arene._au_calme` : boss endormi à 14 m au moins, 3 s sans dégâts ; `Morceaux.garde` : le morceau de sol sous le départ ne tombe pas tant que le combat n'a pas commencé.
+- `scripts/monde/bete.gd` et `shaders/criniere.gdshader` : la forme de bête de FURRY. Les mèches sont fabriquées une fois (`_meches`), « pousse » les fait grandir. Tant qu'elle dure, l'état du corps est « bete » : ni pose ordinaire, ni mouvement capturé.
+- `scripts/monde/manies.gd` : les gestes de chaque habitant (`DE` : ses gestes, son salut). `Habitant._choisir_manie` les lance quand il ne fait rien ; les gens de la ville du dessous s'en servent aussi. Gérard et l'employé du FKC sont des `Habitant` menés par `fkc.gd` (`animer_seul`).
+- Contrôles : `entrees` (toutes les classes ; avec `QUI=` et `--image`, des photos), `arrivee` (`QUI=` boss), `petite`. Images : `bete`, `manies`, `hud_lanterne`.
+- `Qualite.noter` : une ligne « suivi » toutes les 15 s dans le journal. `Qualite.part_1080` : sur une petite carte, en Bas automatique, jamais plus de points qu'en 1080p.

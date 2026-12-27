@@ -19,12 +19,13 @@ var etat := "suit"                       # suit, boss, fini
 var a_objet := false
 var pos_fkc := Vector3.ZERO
 var _vers_place := 0.0
-var _employe: Node3D
-var _gerard: Node3D
+var _employe: Habitant
+var _gerard: Habitant
 var _boss: BossFKC
 var _t := 0.0
 var _t_replique := 8.0
 var _idx_replique := 0
+var _pas_gerard := 0.0
 
 
 func preparer(m: Monde) -> void:
@@ -73,16 +74,16 @@ func _placer_stand() -> void:
 
 
 func _creer_employe() -> void:
-	_employe = (load("res://assets/monde/employe_fkc.glb") as PackedScene).instantiate()
-	Toon.appliquer(_employe, 0.012, false)
+	_employe = Habitant.new().preparer("employe_fkc", {"nom": "Employé du FKC", "modele": "employe_fkc", "fichier": "res://assets/monde/employe_fkc.glb",
+		"couleur": Color(0.9, 0.2, 0.2), "posture": "seau_en_main"}, monde.gen)
 	add_child(_employe)
 	_employe.position = pos_fkc
 	_employe.rotation.y = _vers_place
 
 
 func _creer_gerard() -> void:
-	_gerard = (load("res://assets/monde/gerard.glb") as PackedScene).instantiate()
-	Toon.appliquer(_gerard, 0.012, false)
+	_gerard = Habitant.new().preparer("gerard", {"nom": "Gérard", "modele": "gerard", "fichier": "res://assets/monde/gerard.glb",
+		"couleur": Color(0.88, 0.82, 0.72), "posture": "mefiant"}, monde.gen)
 	add_child(_gerard)
 	var p := pos_fkc + Vector3(14.0, 0, 12.0)
 	p.y = monde.gen.hauteur(p.x, p.z)
@@ -119,7 +120,10 @@ func _physics_process(dt: float) -> void:
 		if d_emp < 14.0:
 			var v := (hp - _employe.global_position).slide(Vector3.UP)
 			if v.length() > 0.2:
-				_employe.rotation.y = atan2(v.x, v.z)
+				_employe.rotation.y = lerp_angle(_employe.rotation.y, atan2(v.x, v.z), 1.0 - exp(-dt * 4.0))
+		_employe.visible = d_emp < 95.0
+		if _employe.visible:
+			_employe.animer_seul(dt, 0.0, d_emp)
 	if etat == "suit" and monde.trame and monde.trame.vus.has("fkc"):
 		etat = "fini"                        # déjà réglé dans cette partie
 		if is_instance_valid(_gerard):
@@ -166,6 +170,8 @@ func _maj_gerard_filature(dt: float, hp: Vector3) -> void:
 		p.y = monde.gen.hauteur(p.x, p.z)
 		_gerard.global_position = p
 		return
+	_gerard.animer_seul(dt, _pas_gerard, dist)
+	var avant := gp
 	var dir_vers_j := diff.slide(Vector3.UP).normalized()
 	var regarde_gerard := monde.heros.avant_monde().dot(-dir_vers_j) > 0.65
 	# Il suit discrètement tant qu'il est à plus de 16 m et que le joueur ne le fixe pas droit dans les yeux
@@ -180,6 +186,7 @@ func _maj_gerard_filature(dt: float, hp: Vector3) -> void:
 		_gerard.global_position = pas
 	if dir_vers_j.length() > 0.01:
 		_gerard.rotation.y = lerp_angle(_gerard.rotation.y, atan2(dir_vers_j.x, dir_vers_j.z), dt * 6.0)
+	_pas_gerard = lerpf(_pas_gerard, (_gerard.global_position - avant).slide(Vector3.UP).length() / maxf(dt, 0.001), 1.0 - exp(-dt * 10.0))
 	_t_replique -= dt
 	if _t_replique <= 0.0 and dist < 28.0:
 		_t_replique = 110.0
@@ -209,7 +216,7 @@ func _lancer_mini_boss() -> void:
 
 class BossFKC extends Cible:
 	var monde: Monde
-	var _visuel: Node3D
+	var _visuel: Habitant
 	var _skate: Node3D
 	var _ak: Node3D
 	var _t := 0.0
@@ -235,8 +242,8 @@ class BossFKC extends Cible:
 		cs.shape = cap
 		cs.position.y = 1.0
 		add_child(cs)
-		_visuel = (load("res://assets/monde/gerard.glb") as PackedScene).instantiate()
-		Toon.appliquer(_visuel, 0.012, false)
+		_visuel = Habitant.new().preparer("gerard", {"nom": "Gérard", "modele": "gerard", "fichier": "res://assets/monde/gerard.glb", "couleur": Color.WHITE, "posture": "skate_tire"}, m.gen)
+		_visuel._manies = [[], ""]
 		_visuel.position.y = 0.20
 		add_child(_visuel)
 		# Son skate sous les pieds
@@ -247,7 +254,7 @@ class BossFKC extends Cible:
 		# Son AK-47 Blender dans les mains
 		_ak = (load("res://assets/monde/arme_ak47.glb") as PackedScene).instantiate()
 		Toon.appliquer(_ak, 0.008, false)
-		_ak.position = Vector3(0.26, 1.02, 0.34)
+		_ak.position = Vector3(-0.12, 0.98, 0.42)
 		_visuel.add_child(_ak)
 		global_position = pos
 		add_to_group("cibles")
@@ -290,6 +297,8 @@ class BossFKC extends Cible:
 		if mort or monde == null or monde.heros == null or not is_instance_valid(monde.heros):
 			return
 		_t += dt
+		_visuel.animer_seul(dt, 0.0, 99.0)
+		_visuel.rotation.z = lerpf(_visuel.rotation.z, clampf(_vel.dot(global_basis.x) * -0.03, -0.3, 0.3), 1.0 - exp(-dt * 5.0))
 		_t_chiffre = maxf(_t_chiffre - dt, 0.0)
 		var hp := monde.heros.global_position
 		var vers := (hp - global_position).slide(Vector3.UP)

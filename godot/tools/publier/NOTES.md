@@ -1,5 +1,12 @@
 ## Nouveau dans cette version
 
+- **Chaque classe fait son entrée dans l'arène** : le Blumenmann sort de son frigo et claque la porte, le Conducteur plante son train dans le sol, l'Ingénieur arrive en vespa, le Samouraï fend l'air, FURRY déboule à quatre pattes… Trois à quatre secondes, qu'on passe avec E ou saut. En solo pour l'instant.
+- **FURRY, la bête** : vraie transformation. Il se plie, hurle, sa crinière pousse mèche après mèche, puis il court, saute et griffe à quatre pattes.
+- **Les habitants vivent** : une trentaine de gestes. Maud pétrit, Isaure taille la pierre, Zélie cherche une étoile, l'employé du FKC fait la danse du poulet, Gérard se croit suivi. Chacun te salue à sa façon.
+- **Arrivée face à un boss** : il est toujours à bonne distance, le sol tient, et rien ne te blesse avant que tu sortes du cercle.
+- **Interface allégée** : plus de cadre autour de la vie, moins d'étiquettes.
+- **Petites cartes et écrans 2,5K** : en qualité « Bas » automatique, le jeu ne calcule plus qu'une image de taille 1080p. Une ligne de suivi est écrite toutes les 15 secondes dans le journal, sur ton ordinateur seulement : si ça rame ou si ça plante, envoie-nous le dernier fichier de `%APPDATA%\Godot\app_userdata\Onirique\logs`.
+
 - **Plus d'images par seconde, même image** : environ 17 % de mieux sur notre ordinateur, en Haut comme en Bas. L'interface ne se redessine plus pour rien, le décor se dessine en moins de fois.
 - **Images générées**, dans PARAMÈTRES, Écran : prépare le jeu pour « AMD Fluid Motion Frames » (Radeon RX 6000 et plus) ou « Smooth Motion » (GeForce RTX 40 et 50), à allumer aussi dans le logiciel de ta carte. À essayer chez vous : dites-nous !
 - **Le Panthéon a fermé ses portes.**

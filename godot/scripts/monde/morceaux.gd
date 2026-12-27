@@ -33,6 +33,7 @@ var vite := 3.0                          # à quelle allure ils rejoignent leur 
 var agite := 0.0                         # tremblement de tout le sol
 var etale := 0.0                         # les morceaux partent l'un après l'autre : secondes entre deux
 var arrive := 30.0                       # d'où ils arrivent : de la brume, dessous (négatif : du ciel)
+var garde := Vector3.INF                 # le héros attend là : le morceau qui le porte ne bouge pas et ne tombe pas
 var _rouge: StandardMaterial3D
 
 
@@ -274,6 +275,13 @@ func poser() -> void:
 		_placer(m, Vector3.ZERO)
 
 
+func _gardien() -> Morceau:
+	for m in l:
+		if dedans(m, garde):
+			return m
+	return null
+
+
 func _placer(m: Morceau, dec: Vector3) -> void:
 	var loin := m.etat == "loin"
 	m.n.visible = not loin
@@ -286,7 +294,16 @@ func _physics_process(dt: float) -> void:
 	if not forme.is_valid():
 		return
 	t += dt
+	var tenu: Morceau = _gardien() if garde.is_finite() else null
 	for m in l:
+		if m == tenu:
+			m.etat = "la"
+			m.la = true
+			m.chute = 0.0
+			m.pos.y = move_toward(m.pos.y, 0.0, dt * 2.0)
+			m.lueurs[0].visible = false
+			_placer(m, Vector3.ZERO)
+			continue
 		var f: Array = forme.call(m, t)
 		var la: bool = f[2]
 		var parti := t - m.i * etale          # son tour n'est pas venu : il ne bouge pas encore

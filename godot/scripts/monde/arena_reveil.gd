@@ -19,7 +19,7 @@ const R2 := 25.6
 
 
 func depart() -> Vector3:
-	return centre() + Vector3(0, 0.3, 22.0 if num < 2 else 6.6)      # le bord est tombé : on repart du moyeu
+	return centre() + Vector3(0, 0.3, 22.0 if num < 2 else 14.6)      # le bord est tombé : on repart de la couronne du milieu
 
 
 func sol(x: float, z: float) -> float:

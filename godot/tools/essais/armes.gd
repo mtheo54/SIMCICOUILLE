@@ -91,6 +91,7 @@ func _coups():
 				var t := 0.0
 				while t < 2.0 and is_instance_valid(x) and x.pv >= pv: await att(0.1); t += 0.1
 				if is_instance_valid(x) and x.pv >= pv: rate.append(a + "/" + co)
+				if is_instance_valid(x) and x.pv >= pv: print("  manqué : lui ", x.global_position.snapped(Vector3.ONE * 0.1), " ", x.etat if "etat" in x else "", " moi ", h.global_position.snapped(Vector3.ONE * 0.1), " fige ", h.fige, " actif ", h.actif_combat(), " skate ", h.skate.sur, " coup ", h._coup, " attente ", c.attente(c.cle_technique()), " arme ", h.arme_cle, " pv ", c.pv)
 				if is_instance_valid(x): x.queue_free()
 				await att(0.5)
 		v("%s : ses coups et ses techniques portent %s" % [f, rate], rate.is_empty())

@@ -140,7 +140,8 @@ var mult_saut := 1.0
 var pesanteur := 1.0                    # moins de 1 sur la face cachée de la Lune
 var mult_ecrasement := 1.0
 var loup_garou_t := 0.0                  # transformation Loup-garou (FURRY) : 20 s, plus gros, ×2 dégâts, sauts géants, lames d'air
-var _loup_visuels: Array[Node3D] = []
+var arrivee: Arrivee                     # il fait son entrée dans une arène : c'est elle qui le pose
+var bete: Bete                           # sa forme de bête, le temps qu'elle dure
 var nage := false
 var human: Node3D:                         # attendu par la magie : ce qui porte la direction du regard
 	get:
@@ -874,116 +875,23 @@ func _franchir(haut: float) -> void:
 		global_position += grav.y * (monte + 0.02) + pas.normalized() * 0.06
 
 
-## Transformation en énorme bête (FURRY) : ×1,5 taille, à quatre pattes, grosse crinière, yeux rouge feu, ×1,5 vitesse/dégâts/parade pendant 10 s
+## Transformation en énorme bête à quatre pattes (FURRY) : ×1,5 taille, vitesse, dégâts et parade pendant 10 s (Bete)
 func activer_loup_garou(duree := 10.0) -> void:
 	loup_garou_t = duree
 	_sauts_air = 2
-	modele.scale = Vector3.ONE * 1.5
-	_nettoyer_loup_visuels()
-	if squelette:
-		var fourrure := StandardMaterial3D.new()
-		fourrure.albedo_color = Color(0.14, 0.09, 0.16)
-		fourrure.roughness = 0.85
-		var criniere_mat := StandardMaterial3D.new()
-		criniere_mat.albedo_color = Color(0.22, 0.08, 0.14)
-		criniere_mat.emission_enabled = true
-		criniere_mat.emission = Color(0.85, 0.15, 0.08)
-		criniere_mat.emission_energy_multiplier = 0.55
-		criniere_mat.roughness = 0.7
-		var oeil_coeur := Vfx.mat_lumiere(Color(3.2, 0.25, 0.05), 1.0)
-		var oeil_halo := Vfx.mat_lumiere(Color(2.4, 0.18, 0.02), 0.45)
-		var griffe_mat := Vfx.mat_lumiere(Color(1.0, 0.32, 0.18), 0.95)
-		if _idx.has("tete"):
-			var ba := BoneAttachment3D.new()
-			squelette.add_child(ba)
-			ba.bone_name = "tete"
-			var t := Node3D.new()
-			ba.add_child(t)
-			# museau + grandes oreilles pointues
-			for spec in [[BoxMesh.new(), Vector3(0.26, 0.18, 0.36), Vector3(0, 0.03, 0.22), Vector3.ZERO, fourrure],
-				[PrismMesh.new(), Vector3(0.16, 0.36, 0.13), Vector3(-0.16, 0.3, 0.0), Vector3(0, 0, 0.24), fourrure],
-				[PrismMesh.new(), Vector3(0.16, 0.36, 0.13), Vector3(0.16, 0.3, 0.0), Vector3(0, 0, -0.24), fourrure]]:
-				var mi := MeshInstance3D.new()
-				mi.mesh = spec[0]
-				mi.scale = spec[1]
-				mi.position = spec[2]
-				mi.rotation = spec[3]
-				mi.material_override = spec[4]
-				t.add_child(mi)
-			# yeux ROUGE FEU bien visibles (cœur incandescent + halo + petite lumière rouge)
-			for side: float in [-1.0, 1.0]:
-				for eye_s in [[0.068, oeil_coeur], [0.115, oeil_halo]]:
-					var em := MeshInstance3D.new()
-					var es := SphereMesh.new()
-					es.radius = float(eye_s[0])
-					es.height = float(eye_s[0]) * 1.4
-					em.mesh = es
-					em.position = Vector3(side * 0.095, 0.12, 0.23)
-					em.material_override = eye_s[1]
-					t.add_child(em)
-			var l_yeux := OmniLight3D.new()
-			l_yeux.light_color = Color(1.0, 0.18, 0.04)
-			l_yeux.light_energy = 2.8
-			l_yeux.omni_range = 3.5
-			l_yeux.position = Vector3(0, 0.12, 0.34)
-			t.add_child(l_yeux)
-			# grosse crinière qui pousse autour de la tête et de la nuque
-			var criniere := Node3D.new()
-			criniere.scale = Vector3.ONE * 0.15
-			t.add_child(criniere)
-			for k in 14:
-				var a := k * TAU / 14.0
-				var touffe := MeshInstance3D.new()
-				var pr := PrismMesh.new()
-				pr.size = Vector3(0.24, 0.52, 0.2)
-				touffe.mesh = pr
-				touffe.position = Vector3(cos(a) * 0.22, 0.02 + sin(a) * 0.22, -0.05)
-				touffe.rotation = Vector3(-0.35, 0.0, a - PI * 0.5)
-				touffe.material_override = criniere_mat if k % 2 == 0 else fourrure
-				criniere.add_child(touffe)
-			for k in 10:
-				var a := k * TAU / 10.0 + 0.2
-				var touffe2 := MeshInstance3D.new()
-				var pr2 := PrismMesh.new()
-				pr2.size = Vector3(0.28, 0.62, 0.22)
-				touffe2.mesh = pr2
-				touffe2.position = Vector3(cos(a) * 0.28, -0.08 + sin(a) * 0.25, -0.18)
-				touffe2.rotation = Vector3(-0.55, 0.0, a - PI * 0.5)
-				touffe2.material_override = fourrure if k % 2 == 0 else criniere_mat
-				criniere.add_child(touffe2)
-			criniere.create_tween().tween_property(criniere, "scale", Vector3.ONE * 1.25, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			_loup_visuels.append(ba)
-		for os in ["main_d", "main_g"]:
-			if _idx.has(os):
-				var ba := BoneAttachment3D.new()
-				squelette.add_child(ba)
-				ba.bone_name = os
-				for k in [-1, 0, 1]:
-					var mi := MeshInstance3D.new()
-					var pr := PrismMesh.new()
-					pr.size = Vector3(0.045, 0.46, 0.045)
-					mi.mesh = pr
-					mi.position = Vector3(k * 0.06, -0.26, 0.12)
-					mi.rotation = Vector3(0.6, 0, 0)
-					mi.material_override = griffe_mat
-					ba.add_child(mi)
-				_loup_visuels.append(ba)
+	if bete:
+		bete.effacer()
+	bete = Bete.new().preparer(self) if squelette else null
 	Bruits.jouer(self, "hurle", global_position, 0.72, 6.0)
-	Vfx.onde(get_parent(), global_position + Vector3.UP * 0.4, Color(1.0, 0.22, 0.08), 7.5, 0.5)
-	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 1.1, "feu", 45, 1.5, Color(1.0, 0.28, 0.08))
-
-
-func _nettoyer_loup_visuels() -> void:
-	for n in _loup_visuels:
-		if is_instance_valid(n):
-			n.queue_free()
-	_loup_visuels.clear()
+	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 1.1, "magie", 34, 1.3, Specialites.LISTE.furry.couleur)
 
 
 func _fin_loup_garou() -> void:
 	loup_garou_t = 0.0
-	modele.scale = Vector3.ONE
-	_nettoyer_loup_visuels()
+	if bete:
+		bete.ranger()
+	else:
+		modele.scale = Vector3.ONE
 	Vfx.gerbe(get_parent(), global_position + Vector3.UP * 1.0, "fumee", 24, 1.0)
 
 
@@ -1800,24 +1708,16 @@ func _animer(dt: float, souhait: Vector3) -> void:
 			etat = "repos"
 	for n in _etat:
 		_etat[n].c = Vector3.ZERO
-	if loup_garou_t > 0.0 and _art == "" and _coup < 0 and not nage and not mort:
-		# posture quadrupède nette : hanches et buste à l'horizontale, 4 pattes au sol qui galopent
-		var galop := _t * (10.0 + vit * 0.7)
-		var g1 := sin(galop)
-		var g2 := sin(galop + PI)
-		var amp := clampf(vit / MARCHE, 0.0, 1.35)
-		_bassin_cible = -0.44 + absf(g1) * 0.08 * amp
-		_p("hanches", Vector3(0.55 + g1 * 0.08 * amp, 0, 0))
-		_p("torse", Vector3(0.85 + g1 * 0.12 * amp, 0, 0))
-		_p("tete", Vector3(-1.15 - g1 * 0.08 * amp, 0, 0))
-		_p("bras_d", Vector3(-1.45 + g1 * 0.8 * amp, 0, -0.15))
-		_p("avbras_d", Vector3(-0.2 - maxf(0.0, -g1) * 0.55 * amp, 0, 0))
-		_p("bras_g", Vector3(-1.45 + g2 * 0.8 * amp, 0, 0.15))
-		_p("avbras_g", Vector3(-0.2 - maxf(0.0, -g2) * 0.55 * amp, 0, 0))
-		_p("cuisse_d", Vector3(-0.55 + g2 * 0.9 * amp, 0, -0.12))
-		_p("jambe_d", Vector3(0.85 + maxf(0.0, g2) * 0.65 * amp, 0, 0))
-		_p("cuisse_g", Vector3(-0.55 + g1 * 0.9 * amp, 0, 0.12))
-		_p("jambe_g", Vector3(0.85 + maxf(0.0, g1) * 0.65 * amp, 0, 0))
+	if bete and not bete.avancer(dt):
+		modele.scale = Vector3.ONE
+		bete.effacer()
+		bete = null
+	var bestial := bete != null and not nage and not mort and not skate.sur and grappin.etat != "tire" and etat not in ["roulade", "tapis", "couche"]
+	if arrivee:
+		bestial = false
+		etat = "arrivee"
+	if bestial:
+		etat = "bete"                         # ni pose ordinaire, ni mouvement capturé
 	# os des bras : z positif écarte le gauche, z négatif écarte le droit ; toujours un coude cassé et rien de
 	# symétrique, sinon le corps se fige en croix
 	match etat:
@@ -2021,6 +1921,10 @@ func _animer(dt: float, souhait: Vector3) -> void:
 	_poser_geste(dt)
 	_poser_art(dt)
 	_poser_parade(dt)
+	if bestial:
+		_bassin_cible = bete.poser(vit, dt)
+	elif arrivee:
+		arrivee.poser(dt)
 	_capturer(etat, vit, dt)
 	# inclinaison du corps dans les virages et l'accélération
 	var lat := 0.0

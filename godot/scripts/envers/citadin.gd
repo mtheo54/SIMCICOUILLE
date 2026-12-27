@@ -20,6 +20,7 @@ static var _plans := {}                  # sexe -> [ordre des os, corrections, r
 
 var humain: Human
 var pose_tenue := "droit"
+var manie := []                          # [geste, où il en est (0 à 1), part] : Manies
 var k := 0.3
 var vit := 0.0
 var u := 0.0
@@ -143,6 +144,8 @@ func animer(dt: float) -> void:
 	_t += dt
 	u += vit * dt
 	var but := Postures.pose(pose_tenue, _t, k)
+	if not manie.is_empty():
+		but = Mouvements.meler(but, Manies.poser(manie[0], manie[1], _t, but.duplicate()), manie[2])
 	if vit > 0.03:
 		but = Mouvements.meler(but, Postures.marche(u, _t, k), clampf(vit / 0.7, 0.0, 1.0))
 	_pose = but if _pose.is_empty() else Mouvements.meler(_pose, but, 1.0 - exp(-dt * 10.0))

@@ -5,6 +5,7 @@ extends Node3D
 ## le combat ne commence qu'en franchissant le cercle. À l'entrée, on peut aussi renoncer.
 ## Chaque arène (sous-classe) bâtit son décor, donne son sol, sa lumière et son boss.
 
+const ECART_BOSS := 14.0                      # le boss n'est jamais plus près que ça quand on arrive
 const CHUTE := 0.5                       # part de la vie perdue en tombant de l'arène
 
 static var dedans: Arene = null          # l'arène où se trouve le héros
@@ -30,6 +31,7 @@ var _yaw := 0.0
 var _etait_bas := false
 var _so := []
 var _fermee := false
+var _en_cours := false                   # il reprend au milieu du combat : ni réveil, ni première phrase
 
 
 ## forme : Formes ; diff : difficulté de ce combat seulement (−1 : celle du joueur)
@@ -266,6 +268,10 @@ func _ouvrir() -> void:
 	await _decouvrir()
 	if not Partie.galerie:
 		await _presenter()
+		_placer()                            # la scène a pu durer : on repart d'un sol sûr, loin de lui
+	if Arrivee.possible(self):
+		await Arrivee.jouer(self)
+	_au_calme()
 	heros.fige = false
 	heros.cam.make_current()
 	e.occupe = false
@@ -349,7 +355,24 @@ func recommencer() -> void:
 	_poser_boss()
 	_reprendre(n)
 	_placer()
+	_au_calme()
 	monde.ecran.flash_ecran(0.5)
+
+
+## On arrive, ou on se relève : le sol sous nos pieds tient bon, le boss est à bonne distance et ne nous a pas encore vus,
+## et rien ne peut nous blesser. Le combat ne part que lorsqu'on sort du cercle.
+func _au_calme() -> void:
+	monde.combat._invuln = maxf(monde.combat._invuln, 3.0)
+	if etat != "attente" or not is_instance_valid(boss) or boss is BossGeant or boss is BossChaine:
+		return
+	if boss.etat == "combat":                # repris en pleine partie : il attend, lui aussi
+		boss.etat = "dort"
+		_en_cours = true
+	var e := (boss.global_position - depart()).slide(Vector3.UP)
+	if e.length() < ECART_BOSS:
+		var v := (centre() - depart()).slide(Vector3.UP).normalized()
+		var p := depart() + v * maxf(ECART_BOSS, (centre() - depart()).slide(Vector3.UP).length())
+		boss.global_position = Vector3(p.x, boss.global_position.y, p.z)
 
 
 func _gagne() -> void:
@@ -492,6 +515,8 @@ func _physics_process(dt: float) -> void:
 		boss = null
 	if dedans != self or _fermee:
 		return
+	if sol_:
+		sol_.garde = depart() if etat == "attente" else Vector3.INF
 	_vivre(dt)
 	var h := heros.global_position
 	var e := (h - centre()).slide(Vector3.UP)
@@ -514,11 +539,19 @@ func _physics_process(dt: float) -> void:
 		monde.interface.invite = Reseau.salle.attente()
 	if ensemble and Reseau.salle._attend:
 		return
+	if etat == "attente" and sol_ and h.y < depart().y - 4.0:
+		_placer()                            # il n'y avait plus rien dessous : ça ne coûte rien
+		return
 	if etat == "attente" and is_instance_valid(boss) and (boss.etat == "combat" or (Reseau.salle.commence(not pres) if ensemble else not pres)):
 		etat = "combat"
 		boss.attend = false
-		if boss.etat == "dort":
+		monde.combat._invuln = maxf(monde.combat._invuln, 1.2)
+		if _en_cours:
+			boss.etat = "combat"
+			boss._attente = maxf(boss._attente, 1.4)
+		elif boss.etat == "dort":
 			boss._reveil()
+		_en_cours = false
 		monde.interface.annoncer(String(boss.fiche.nom).to_upper(), boss.fiche.couleur, String(boss.fiche.titre).to_upper())
 
 

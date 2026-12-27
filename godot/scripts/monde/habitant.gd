@@ -43,6 +43,11 @@ var _pause := 0.0
 var _tete := 0.0
 var _pose := {}
 var _dt := 0.0
+var _manies: Array = [[], ""]            # ses gestes à lui, et comment il salue (Manies)
+var _manie := ""
+var _manie_t := 0.0
+var _manie_dans := randf_range(1.0, 7.0)  # avant le prochain geste
+var _salue_t := 0.0                      # il ne salue pas deux fois de suite
 var _lampe: StandardMaterial3D
 
 
@@ -62,6 +67,7 @@ func preparer(nom: String, f: Dictionary, g: GenMonde, dessous := false) -> Habi
 	add_child(_corps)
 	_k = float(absi(hash(nom)) % 1000) / 1000.0
 	posture = f.get("posture", "droit" if f.has("droit") else ["droit", "hanche", "dos", "croises", "droit", "hanche"][absi(hash(nom + "p")) % 6])
+	_manies = Manies.des(f.get("modele", nom), bas)
 	if f.get("modele", nom) in ["maud", "odilon", "passante", "paysanne", "marchande", "fillette", "zelie"]:
 		allure = 0.62
 	if bas and f.has("citadin"):
@@ -81,7 +87,7 @@ func preparer(nom: String, f: Dictionary, g: GenMonde, dessous := false) -> Habi
 		_lanterne(f.couleur)
 		add_to_group("gens_du_bas")
 	else:
-		var m: Node3D = (load("res://assets/habitants/%s.glb" % f.get("modele", nom)) as PackedScene).instantiate()
+		var m: Node3D = (load(f.get("fichier", "res://assets/habitants/%s.glb" % f.get("modele", nom))) as PackedScene).instantiate()
 		_corps.add_child(m)
 		Toon.appliquer(m, 0.012, false)
 		_sq = m.find_children("*", "Skeleton3D", true, false)[0]
@@ -174,8 +180,10 @@ func vivre(dt: float, heros: Node3D, d: float) -> void:
 		if cam and (global_position - cam.global_position).normalized().dot(-cam.global_basis.z) < 0.2:
 			_u += _vit * dt / allure
 			return
+	_choisir_manie(dt, d)
 	if _cit:
 		_cit.pose_tenue = "parle" if parle or bulle_t > 0.0 else posture
+		_cit.manie = [_manie, _manie_t / Manies.duree(_manie), _part_manie()] if _manie != "" else []
 		_cit.vit = _vit
 		_cit.animer(dt)
 		return
@@ -188,12 +196,66 @@ func vivre(dt: float, heros: Node3D, d: float) -> void:
 		return
 	_u += _vit * dt / allure
 	var but := _mouv.pose(geste, _t).duplicate() if geste != "" else Postures.pose("porte" if charge else ("parle" if (parle or bulle_t > 0.0) and outil == "" else posture), _t, _k)
+	but = _avec_manie(but)
 	if _vit > 0.05:
 		but = Mouvements.meler(but, Postures.marche(_u, _t, _k, charge, allure), clampf(_vit / 0.8, 0.0, 1.0))
 	_pose = but if _pose.is_empty() else Mouvements.meler(_pose, but, 1.0 - exp(-dt * 9.0))
 	_poser(_pose)
 	if _outil and d < 45.0:
 		_tenir()
+
+
+## De temps en temps, un geste à lui ; et quand le héros arrive, son salut. Jamais en marchant, en parlant ou un outil à la main.
+func _choisir_manie(dt: float, d: float) -> void:
+	_salue_t = maxf(_salue_t - dt, 0.0)
+	var libre := _vit < 0.05 and not parle and bulle_t <= 0.0 and outil == "" and not charge and geste == "" and duo == 0 and not posture.begins_with("peche") \
+		and posture not in ["assis", "adosse", "balaie", "bine"]
+	if _manie != "":
+		_manie_t += dt * (1.0 if libre else 4.0)
+		if _manie_t >= Manies.duree(_manie):
+			_manie = ""
+			_manie_dans = randf_range(2.5, 8.0)
+		return
+	if not libre:
+		return
+	if d < 7.0 and _salue_t <= 0.0 and String(_manies[1]) != "":
+		_manie = _manies[1]
+		_manie_t = 0.0
+		_salue_t = 45.0
+		return
+	_manie_dans -= dt
+	if _manie_dans <= 0.0 and not (_manies[0] as Array).is_empty() and d < 60.0:
+		_manie = (_manies[0] as Array).pick_random()
+		_manie_t = 0.0
+
+
+func _part_manie() -> float:
+	return smoothstep(0.0, 0.3, _manie_t) * (1.0 - smoothstep(Manies.duree(_manie) - 0.35, Manies.duree(_manie), _manie_t))
+
+
+func _avec_manie(but: Dictionary) -> Dictionary:
+	if _manie == "":
+		return but
+	return Mouvements.meler(but, Manies.poser(_manie, _manie_t / Manies.duree(_manie), _t, but.duplicate()), _part_manie())
+
+
+## Mené par quelqu'un d'autre (Gérard, l'employé du FKC) : il a déjà sa place et son cap, il ne reste que le corps
+func animer_seul(dt: float, vit: float, d: float) -> void:
+	_t += dt
+	_vit = move_toward(_vit, vit, dt * 14.0)
+	_u += _vit * dt / allure
+	_choisir_manie(dt, d)
+	var but := _avec_manie(Postures.pose(posture, _t, _k))
+	if _vit > 0.05:
+		var pas := Postures.marche(_u, _t, _k, false, allure)
+		if posture == "mefiant":              # sur la pointe des pieds, plié en avant
+			pas.torse = but.torse
+			pas.tete = but.tete
+			for o in ["bras_g", "avbras_g", "bras_d", "avbras_d"]:
+				pas[o] = but[o]
+		but = Mouvements.meler(but, pas, clampf(_vit / 0.8, 0.0, 1.0))
+	_pose = but if _pose.is_empty() else Mouvements.meler(_pose, but, 1.0 - exp(-dt * 10.0))
+	_poser(_pose)
 
 
 func _poser(p: Dictionary) -> void:

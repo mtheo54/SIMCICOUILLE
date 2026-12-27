@@ -13,7 +13,7 @@ func entrer(id):
 		if Arene.dedans and not m.envers.occupe and not h.fige: break
 	return Arene.dedans
 func combattre(a):
-	h.global_position = a.centre() + Vector3(0, 0.3, 13); await att(0.3)
+	h.global_position = a.centre() + Vector3(0, 0.3, minf(13.0, (a.depart() - a.centre()).z - 5.0)); await att(0.3)      # hors du cercle
 	return a.boss
 func scenario():
 	var part = OS.get_environment("PART"); monter()

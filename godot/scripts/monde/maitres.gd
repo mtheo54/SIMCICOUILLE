@@ -15,7 +15,7 @@ const LISTE := {
 	"athlete": ["Record battu", "Coup de genou, dix coups de pied en l'air, puis le talon qui ramène tout le monde au sol.", 2.1, 14.0],
 	"scientifique": ["Surtension", "Trois bobines tournent autour de l'ennemi et s'y déchargent ; tu diriges, puis tout saute.", 2.6, 26.0],
 	"hors_la_loi": ["Dernière chasse", "Esquive d'ombre, rafale de balles d'argent autour de la cible, puis coup de grâce à bout portant.", 2.15, 24.0],
-	"furry": ["Fureur sauvage", "Transformation en énorme bête à quatre pattes pendant 10 s : ×1,5 taille, ×1,5 vitesse, ×1,5 dégâts et parades renvoyées ×1,5.", 1.25, 18.0],
+	"furry": ["Fureur sauvage", "Transformation en énorme bête à quatre pattes pendant 10 s : ×1,5 taille, ×1,5 vitesse, ×1,5 dégâts et parades renvoyées ×1,5.", 1.95, 18.0],
 	"conducteur": ["BB-26000 Corail", "Invoque une locomotive BB-26000 Sybic et ses voitures Corail lancées à pleine vitesse dans la face des ennemis.", 2.35, 38.0],
 	"floriste": ["Frühlingskühlschrank", "Invoque un frigo géant qui s'ouvre dans un déluge explosif de fleurs ! « Frisch aus dem Kühlschrank ! »", 2.1, 24.0],
 }
@@ -572,7 +572,7 @@ func _furry() -> Array:
 		[0.05, func() -> void:
 			combat.arene.assombrir(0.5, 0.12, 1.0)
 			Vfx.gerbe(sorts, heros.global_position + Vector3.UP * 0.9, "magie", 30, 1.2, col)],
-		[0.45, func() -> void:
+		[0.3, func() -> void:
 			heros.activer_loup_garou(10.0)
 			magie.etoile(heros.global_position + Vector3.UP * 1.4, col, 3.4, 0.55)
 			combat.arene.flash_ecran(0.35)
@@ -580,7 +580,7 @@ func _furry() -> Array:
 			var p := _sol(heros.global_position)
 			_choc(p, 7.5, col, 1.5)
 			_zone(p, 7.5, 90.0, 5.0)],
-		[0.9, func() -> void:
+		[1.55, func() -> void:
 			var c := _point()
 			heros.regarder(c)
 			var f_loup := combat.arme().duplicate()

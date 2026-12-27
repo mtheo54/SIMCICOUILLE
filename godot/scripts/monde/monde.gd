@@ -1832,6 +1832,7 @@ func _pietineurs() -> Array:
 func _process(dt: float) -> void:
 	_t += dt
 	Qualite.adapter(get_viewport(), dt)
+	Qualite.noter(get_viewport(), dt, "arène" if Arene.dedans else ("en bas" if en_bas else "en haut"))
 	for il in _iles:
 		var n: Node3D = il[0]
 		if is_instance_valid(n):

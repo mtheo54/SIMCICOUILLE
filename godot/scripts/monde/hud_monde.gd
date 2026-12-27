@@ -443,10 +443,6 @@ func _jauge(l: float, h: float, k: float, c: Color, graine: int, retard := -1.0)
 func _etat_heros(vp: Vector2) -> void:
 	var o := Vector2(34, vp.y - 34)
 	var cl: Color = Specialites.LISTE[combat.duo[0]].couleur
-	# Plaque diagonale style Persona 5 / Smash Bros derrière l'ensemble portrait + PV + Mana
-	_repere(Vector2(24, vp.y - 178), -0.045)
-	Decoupe.piece(self, Decoupe.froisser(Decoupe.biais(Vector2(182, 22), 372, 134, 22), 2, 3.0, _pas), Color(NOIR, 0.86), cl, 3.5, Color(1.0, 0.16, 0.3, 0.35), Vector2(8, 8))
-	_droit()
 	# portrait : la tête du héros sort du cadre
 	_repere(o)
 	var cadre := Decoupe.froisser(PackedVector2Array([Vector2(26, -172), Vector2(172, -196), Vector2(190, -22), Vector2(2, 0)]), 3, 3.0, _pas)
@@ -491,15 +487,12 @@ func _etat_heros(vp: Vector2) -> void:
 		var l := Decoupe.etiquette(self, Vector2(x, 0), "%s %d" % [String(s.nom).to_upper(), int(combat.niveaux_spe[i])], 19, BLANC if i == 0 else Color(BLANC, 0.75), NOIR, 0.0, 13 + i, 0)
 		draw_colored_polygon(Decoupe.biais(Vector2(x + 2, 3), maxf((l - 4) * part, 1.0), 4, 1), Color(s.couleur).lightened(0.15))
 		x += l + 8
-	# raccourcis rapides intuitifs (Synergie Alt + Emotes Y) posés au-dessus du bloc PV
-	_repere(Vector2(236, vp.y - 166), -0.05)
+	# la fusion des deux classes : sa touche, ou l'attente
 	var syn_cd: float = monde.synergies.cd if monde.synergies else 0.0
-	var syn_pret := syn_cd <= 0.0
-	var syn_w := Decoupe.etiquette(self, Vector2(0, 0), ("%s  FUSION" % Touches.nom("synergie") if syn_pret else "%s  %d S" % [Touches.nom("synergie"), ceili(syn_cd)]), 17, NOIR if syn_pret else Color(BLANC, 0.72), OR if syn_pret else Color(NOIR, 0.88), 0.0, 18, 0)
-	Decoupe.etiquette(self, Vector2(syn_w + 8.0, 0), "%s  EMOTES" % Touches.nom("emotes"), 17, BLANC, Color(NOIR, 0.88), 0.0, 19, 0)
+	Decoupe.etiquette(self, Vector2(x + 4, 0), "%s  FUSION" % Touches.nom("synergie") if syn_cd <= 0.0 else "FUSION %d S" % ceili(syn_cd), 17, NOIR if syn_cd <= 0.0 else Color(BLANC, 0.6), OR if syn_cd <= 0.0 else Color(NOIR, 0.8), 0.0, 18, 0)
 	# réacteur du scientifique
 	if heros.classe == "scientifique":
-		_repere(Vector2(236, vp.y - 202), -0.05)
+		_repere(Vector2(236, vp.y - 176), -0.05)
 		_jauge(150, 10, heros.carburant / (Heros.CARBURANT * heros.mult_saut), Color(0.45, 0.95, 1.0), 17)
 	_droit()
 	# surcharge : elle monte avec les grands sorts ; pleine, elle bloque tout
@@ -582,8 +575,6 @@ func _nom_arme(vp: Vector2) -> void:
 ## Les talents des deux classes : deux éclats de papier alignés sur un rail diagonal avec W (Coup de maître)
 func _talents(vp: Vector2) -> void:
 	var t := combat.talents
-	# Rail graphique discret reliant W, T et G
-	draw_colored_polygon(Decoupe.biais(Vector2(vp.x - 314, vp.y - 360), 278, 58, 12), Color(NOIR, 0.55))
 	for i in 2:
 		var id: String = combat.duo[i]
 		var col: Color = Color(Specialites.LISTE[id].couleur).lightened(0.12)

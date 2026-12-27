@@ -31,7 +31,7 @@ func sol(x: float, z: float) -> float:
 
 
 func depart() -> Vector3:
-	return centre() + Vector3(0, 0.3, 19.0)
+	return centre() + Vector3(0, 0.3, 15.5)      # sur la couronne du milieu : le bord, lui, s’en va par morceaux
 
 
 func _recul() -> float:

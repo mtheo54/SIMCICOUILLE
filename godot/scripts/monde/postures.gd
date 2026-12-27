@@ -138,6 +138,33 @@ static func pose(nom: String, t: float, k := 0.3) -> Dictionary:
 			for c in ["g", "d"]:
 				_bras(p, c, -0.55, -0.12, 0.06, -0.95, -0.12)
 			p.torse = _q(-0.09)
+		"mefiant":                            # Gérard : voûté, les mains dans la doudoune, l'œil partout
+			for c in ["g", "d"]:
+				_bras(p, c, -0.12, -0.1, 0.1, -1.05, -0.8, 0.2)
+			p.torse = _q(0.2 + souffle * 0.02)
+			p.tete = _q(-0.02, 0.55 * sin(t * 0.9) * smoothstep(-0.2, 0.5, sin(t * 0.37)), 0)
+		"seau_en_main":                       # l'employé du FKC : le seau contre le ventre, il se dandine
+			var a := sin(t * 2.6)
+			for c in ["g", "d"]:
+				_bras(p, c, -0.42, 0.0, 0.06, -1.15, -0.45)
+			p.bassin = Vector3(0.025 * a, -0.008 * absf(a), 0)
+			p.hanches = _q(0, 0, 0.045 * a)
+			p.torse = _q(-0.04 + souffle * 0.012, 0, -0.06 * a)
+			p.tete = _q(0.0, 0.1 * sin(t * 0.8), 0.05 * a)
+		"skate_tire":                         # Gérard en skate, l'arme à la hanche
+			var a := sin(t * 3.1)
+			p.bassin = Vector3(0, -0.16 + 0.02 * a, 0)
+			p.hanches = _q(0.05, 0.35, 0.05 * a)
+			p.torse = _q(0.2, -0.3, 0.05 * a)
+			p.tete = _q(-0.12, -0.05, 0)
+			p.cuisse_g = _q(-0.75, 0.1, 0.22)
+			p.jambe_g = _q(1.15)
+			p.pied_g = _q(-0.4)
+			p.cuisse_d = _q(-0.55, -0.1, -0.24)
+			p.jambe_d = _q(1.1)
+			p.pied_d = _q(-0.5)
+			_bras(p, "d", -0.25, -0.1, 0.08, -1.25, -0.35)
+			_bras(p, "g", -0.75, -0.2, 0.02, -0.75, -0.75)
 		"adosse":
 			p.bassin = Vector3(0, -0.03, -0.05)
 			p.hanches = _q(-0.13)

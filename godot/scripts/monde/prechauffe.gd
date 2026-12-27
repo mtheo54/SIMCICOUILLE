@@ -97,7 +97,8 @@ func jouer(m: Node) -> void:
 	var divers := Node3D.new()             # le train, les familiers, les gardes, le stand et l'arène du ciel
 	m.add_child(divers)
 	divers.global_position = p
-	for f in ["bb26000_corail", "fkc_stand", "employe_fkc", "familier_chat", "familier_dragon_tete", "familier_drone", "arme_ak47"]:
+	for f in ["bb26000_corail", "fkc_stand", "employe_fkc", "familier_chat", "familier_dragon_tete", "familier_drone", "arme_ak47",
+			"vehicule_vespa", "vehicule_gyropode", "vehicule_jet", "vehicule_brancard", "buisson"]:      # et les engins des arrivées dans l'arène
 		var chemin := "res://assets/monde/%s.glb" % f
 		if ResourceLoader.exists(chemin):
 			var x: Node3D = (load(chemin) as PackedScene).instantiate()

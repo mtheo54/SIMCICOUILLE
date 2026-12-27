@@ -58,6 +58,12 @@ Images par seconde. D'un essai à l'autre, un même lieu varie d'environ 10 à 1
 7. **Rendu « Mobile » pour les puces intégrées** : la documentation le dit parfois plus rapide sur scènes simples. Perd le brouillard en volume. À essayer sur la 860M avant tout.
 8. Ranger le code et retirer l'ancienne ville : environ 200 Mo de moins à télécharger, pas d'images par seconde en plus.
 
+## Mémoire et Radeon 860M (27/12/2026)
+- Chez l'ami du créateur : 4 à 15 images par seconde et des plantages, écran 2,5K, 16 Go partagés entre le jeu, Windows et la carte. Rien n'a pu être mesuré sur sa machine.
+- Ici, dans la ville en « Bas » : 6,3 Go réservés, 4,8 Go en mémoire vive ; sans l'affichage, 1,5 Go. Piste la plus probable, **pas prouvée** : la mémoire partagée se remplit.
+- La taille de l'image seule n'explique pas la lenteur : sur la RX 9060 XT, passer de 1280 × 800 à 2560 × 1600 en Bas ne coûte que 0,3 à 0,8 ms.
+- Il faut son journal (lignes « suivi ») pour savoir si c'est la carte, le processeur ou la mémoire qui bloque.
+
 ## Sources
 - https://docs.godotengine.org/en/4.8/tutorials/performance/optimizing_3d_performance.html
 - https://docs.godotengine.org/en/4.8/tutorials/performance/gpu_optimization.html
