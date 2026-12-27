@@ -18,9 +18,10 @@ var temps := 0.0
 var duree := 0.0
 var ouverte := false
 var _cd_fkc := 0.0
-var _panneau: PanelContainer
+var _toile: Control
 var _seau: Node3D
 var _y_tenu := false
+var _pas := 0
 
 
 func preparer(m: Monde) -> void:
@@ -30,30 +31,29 @@ func preparer(m: Monde) -> void:
 
 
 func _construire_ui() -> void:
-	_panneau = PanelContainer.new()
-	_panneau.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_panneau.offset_left = -360
-	_panneau.offset_right = 360
-	_panneau.offset_top = -175
-	_panneau.offset_bottom = -115
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.06, 0.12, 0.88)
-	sb.border_color = Color(1.0, 0.82, 0.28, 0.9)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	_panneau.add_theme_stylebox_override("panel", sb)
-	var hb := HBoxContainer.new()
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 8)
-	for i in LISTE.size():
+	_toile = Control.new()
+	_toile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_toile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toile.draw.connect(_dessiner_roue)
+	_toile.visible = false
+	add_child(_toile)
+
+
+func _dessiner_roue() -> void:
+	var vp := _toile.get_viewport_rect().size
+	var cx := vp.x * 0.5
+	var cy := vp.y - 148.0
+	var n := LISTE.size()
+	var esp := 148.0
+	var x0 := cx - esp * (float(n - 1) * 0.5)
+	_toile.draw_set_transform(Vector2(cx, cy - 52.0), -0.02)
+	Decoupe.etiquette(_toile, Vector2.ZERO, "EMOTES (1-6 · Y POUR FERMER)", 18, Decoupe.NOIR, ThemeOnirique.OR, 0.5, 710, _pas)
+	for i in n:
 		var e: Dictionary = LISTE[i]
-		var btn := Button.new()
-		btn.text = "[%d] %s" % [i + 1, e.nom]
-		btn.pressed.connect(lancer.bind(i))
-		hb.add_child(btn)
-	_panneau.add_child(hb)
-	_panneau.visible = false
-	add_child(_panneau)
+		var px := x0 + float(i) * esp
+		_toile.draw_set_transform(Vector2(px, cy), -0.04 if i % 2 == 0 else 0.03)
+		Decoupe.etiquette(_toile, Vector2.ZERO, "%d  %s" % [i + 1, String(e.nom).to_upper()], 17, Decoupe.BLANC, Decoupe.NOIR, 0.5, 711 + i, _pas, ThemeOnirique.OR)
+	_toile.draw_set_transform(Vector2.ZERO, 0.0)
 
 
 func _physics_process(dt: float) -> void:
@@ -63,9 +63,10 @@ func _physics_process(dt: float) -> void:
 	var y_now := Input.is_key_pressed(KEY_Y)
 	if y_now and not _y_tenu and not get_tree().paused and monde.heros.actif:
 		ouverte = not ouverte
-		_panneau.visible = ouverte
+		_toile.visible = ouverte
 		if ouverte:
-			monde.ecran.message("Emotes : appuie sur 1-6 (ou Y pour fermer)", Color(1.0, 0.9, 0.45))
+			_pas += 1
+			_toile.queue_redraw()
 	_y_tenu = y_now
 	if ouverte:
 		for i in LISTE.size():
@@ -84,7 +85,7 @@ func lancer(idx: int) -> void:
 		return
 	var e: Dictionary = LISTE[idx]
 	ouverte = false
-	_panneau.visible = false
+	_toile.visible = false
 	arreter()
 	active = String(e.id)
 	temps = 0.0

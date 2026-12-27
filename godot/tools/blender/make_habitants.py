@@ -346,5 +346,34 @@ def fillette():      # deux couettes, robe jaune
             lp_boule("ruban", (s * 0.2, 0.03, 1.57), 0.035, "p_rouge", sub=1)
 
 
-VARIANTES = {f.__name__: f for f in (maud, anselme, isaure, odilon, zelie, berthe, pip, colin, ysolde, passante, passant, pecheur, pecheuse, paysan, paysanne, marchande, vieil, fillette)}
+def gerard():        # doudoune noire matelassée, un peu dégarni, barbe grise — même style que les habitants
+    corps("p_noir", "p_ardoise", "p_noir", "p_gris")
+    sans(["echarpe", "meche", "frange", "cheveux"])
+    col("p_noir")
+    ventre("p_noir", 0.24)
+    moustache("p_gris")
+    with Os("torse"):
+        for z in (0.98, 1.09, 1.20):
+            lp_boule("doudoune", (0, -0.01, z), 0.23, "p_noir", sx=1.12, sy=0.88, sz=0.42, sub=1)
+    with Os("tete"):
+        lp_boule("cheveux_cotes", (0, 0.06, 1.53), 0.19, "p_gris", sx=1.06, sy=0.78, sz=0.52, sub=1)
+        lp_cone("barbe_g", (0, -0.14, 1.41), (0, -0.18, 1.22), 0.13, "p_gris", n=7)
+
+
+def employe_fkc():   # uniforme rouge FKC, tablier blanc, casquette rouge à visière — même style que les habitants
+    corps("p_rouge", "p_noir", "p_noir", "h_cheveux")
+    sans(["echarpe", "meche"])
+    col("p_creme")
+    tablier("p_creme", -0.22, -0.08)
+    with Os("torse"):
+        lp_bloc("noeud_fkc", (0, -0.20, 1.26), (0.09, 0.03, 0.045), "p_noir")
+    with Os("tete"):
+        lp_cone("casq_fkc", (0, 0.01, 1.58), (0, 0.01, 1.69), 0.215, "p_rouge", n=10, r2=0.185)
+        lp_bloc("vis_fkc", (0, -0.20, 1.59), (0.26, 0.16, 0.022), "p_creme", rot=(0.16, 0, 0), effile=0.76)
+
+
+VARIANTES = {f.__name__: f for f in (maud, anselme, isaure, odilon, zelie, berthe, pip, colin, ysolde, passante, passant, pecheur, pecheuse, paysan, paysanne, marchande, vieil, fillette, gerard, employe_fkc)}
+SEUL_H = os.environ.get("SEUL", "")
+if SEUL_H:
+    VARIANTES = {k: f for k, f in VARIANTES.items() if k in SEUL_H.split(",")}
 exec(compile("os.makedirs(OUT, exist_ok=True)" + open(os.path.join(_ici, "make_heros.py"), encoding="utf-8").read().split("os.makedirs(OUT, exist_ok=True)")[1], "make_heros.py", "exec"))

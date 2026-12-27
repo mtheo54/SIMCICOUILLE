@@ -166,7 +166,10 @@ func _draw() -> void:
 
 func _cartes_dessin(vp: Vector2) -> void:
 	_cartes.clear()
-	var ids := Specialites.LISTE.keys()
+	var ids := Specialites.jouables()
+	for d_id in joueur.duo:
+		if not d_id in ids and Specialites.LISTE.has(d_id):
+			ids.append(d_id)
 	var cols := 5
 	var w := 192.0
 	var h := 128.0

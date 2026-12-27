@@ -49,14 +49,6 @@ func _creer_autel() -> void:
 	cristal.position.y = 2.15
 	cristal.material_override = Vfx.mat_lumiere(Color(1.0, 0.85, 0.3), 3.0)
 	_autel.add_child(cristal)
-	var lbl := Label3D.new()
-	lbl.text = "PANTHÉON BOSS RUSH — [E] 5 Boss"
-	lbl.font_size = 44
-	lbl.modulate = Color(1.0, 0.9, 0.38)
-	lbl.outline_size = 10
-	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.position.y = 3.6
-	_autel.add_child(lbl)
 
 
 func _physics_process(dt: float) -> void:

@@ -137,31 +137,53 @@ def lettre_bloc(pts_blocs, x0, y0, z0, mat):
 
 
 def faire_fkc():
+    """Vrai restaurant fast-food low-poly façon KFC (façade brique/vitrée, toit mansardé rayé rouge & blanc, seau sur le toit)."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     creer_mats()
     PARTS.clear()
-    lp_bloc("sol_fkc", (0, 0, 0.12), (7.6, 5.8, 0.24), "v_noir")
-    lp_bloc("corps_fkc", (0, 0.2, 2.0), (7.0, 5.0, 3.6), "v_blanc")
-    for sx in (-3.2, -1.8, 1.8, 3.2):
-        lp_bloc("bande_r", (sx, -2.32, 2.0), (0.55, 0.08, 3.55), "v_rouge")
-    lp_bloc("bandeau_fkc", (0, 0.2, 3.85), (7.4, 5.4, 0.65), "v_rouge")
-    lp_bloc("toit_fkc", (0, 0.2, 4.25), (7.2, 5.2, 0.22), "v_noir")
-    lp_bloc("comptoir", (0, -2.55, 0.72), (3.6, 0.75, 1.15), "v_rouge")
-    lp_bloc("comptoir_top", (0, -2.55, 1.32), (3.8, 0.85, 0.10), "v_blanc")
-    lp_bloc("vitrine", (0, -2.32, 2.25), (3.2, 0.12, 1.65), "v_vitre")
-    for i in range(7):
-        col = "v_rouge" if i % 2 == 0 else "v_blanc"
-        lp_bloc("auvent", (-2.7 + i * 0.9, -2.85, 3.25), (0.9, 1.2, 0.16), col, rot=(0.25, 0, 0))
-    lp_cone("seau_base", (0, 0.0, 4.35), (0, 0.0, 6.45), 1.05, "v_blanc", n=16, r2=1.42)
+    # Trottoir béton + marches d'entrée
+    lp_bloc("trottoir", (0, -0.3, 0.12), (10.6, 8.2, 0.24), "v_creme")
+    lp_bloc("bordure", (0, -4.4, 0.08), (10.8, 0.25, 0.16), "v_acier")
+    # Soubassement brique/bois sombre + murs blancs propres
+    lp_bloc("soubassement", (0, 0.2, 0.70), (9.0, 6.4, 0.95), "v_cuir")
+    lp_bloc("murs_fkc", (0, 0.2, 2.55), (8.8, 6.2, 2.85), "v_blanc")
+    # Grandes baies vitrées panoramiques sur la façade (-Y) et les côtés avec montants noirs
+    lp_bloc("baie_av_g", (-2.6, -2.92, 2.15), (2.4, 0.12, 1.95), "v_vitre")
+    lp_bloc("baie_av_d", (2.6, -2.92, 2.15), (2.4, 0.12, 1.95), "v_vitre")
+    for sx in (-3.8, -2.6, -1.4, 1.4, 2.6, 3.8):
+        lp_bloc("montant", (sx, -2.96, 2.15), (0.10, 0.14, 2.05), "v_noir")
+    # Double porte d'entrée vitrée au centre + poignées chrome + comptoir intérieur visible
+    lp_bloc("porte_cadre", (0, -2.95, 1.72), (2.1, 0.16, 2.75), "v_noir")
+    lp_bloc("porte_vitre", (0, -2.97, 1.72), (1.85, 0.12, 2.45), "v_vitre")
+    for sx in (-0.12, 0.12):
+        lp_tube("poignee_p", (sx, -3.08, 1.40), (sx, -3.08, 1.85), 0.025, "v_chrome", n=6)
+    # Baies latérales + guichet drive sur le côté droit
+    for sx in (-4.42, 4.42):
+        lp_bloc("baie_lat", (sx, 0.2, 2.15), (0.12, 3.8, 1.85), "v_vitre")
+    lp_bloc("auvent_drive", (4.95, 0.2, 3.15), (1.4, 3.2, 0.16), "v_rouge", rot=(0, 0.12, 0))
+    # Bandeau supérieur rouge + auvent d'entrée
+    lp_bloc("corniche_bas", (0, 0.2, 3.92), (9.4, 6.8, 0.22), "v_blanc")
+    lp_bloc("auvent_av", (0, -3.55, 3.35), (4.6, 1.35, 0.18), "v_rouge", rot=(0.14, 0, 0))
+    # Toit mansardé incliné emblématique rayé rouge & blanc !
+    lp_bloc("toit_mansard", (0, 0.2, 4.55), (9.0, 6.4, 1.15), "v_blanc", effile=0.80)
+    for i in range(9):
+        if i % 2 == 0:
+            x_b = -3.8 + i * 0.95
+            lp_bloc("rayure_av", (x_b, -2.72, 4.55), (0.48, 0.14, 1.12), "v_rouge", rot=(-0.22, 0, 0))
+            lp_bloc("rayure_ar", (x_b, 3.12, 4.55), (0.48, 0.14, 1.12), "v_rouge", rot=(0.22, 0, 0))
+    lp_bloc("toit_plat", (0, 0.2, 5.16), (7.4, 5.2, 0.16), "v_acier")
+    # Enseigne frontale rouge propre + lettres 3D blanches "F K C"
+    lp_bloc("panneau_fkc", (0, -3.12, 4.55), (3.4, 0.22, 0.95), "v_rouge")
+    lettre_bloc([(-0.22, 0.0, 0.14, 0.62), (0.04, 0.24, 0.46, 0.14), (0.0, 0.02, 0.38, 0.12)], -0.95, -3.26, 4.55, "v_blanc")
+    lettre_bloc([(-0.22, 0.0, 0.14, 0.62), (0.05, 0.14, 0.36, 0.14), (0.08, -0.14, 0.38, 0.14)], 0.0, -3.26, 4.55, "v_blanc")
+    lettre_bloc([(-0.22, 0.0, 0.14, 0.62), (0.04, 0.24, 0.46, 0.14), (0.04, -0.24, 0.46, 0.14)], 0.95, -3.26, 4.55, "v_blanc")
+    # Seau iconique sur le toit (proportions propres, style enseigne KFC classique)
+    lp_cone("socle_seau", (0, 0.2, 5.20), (0, 0.2, 5.55), 0.72, "v_acier", n=12, r2=0.62)
+    lp_cone("seau_base", (0, 0.2, 5.50), (0, 0.2, 7.25), 0.92, "v_blanc", n=16, r2=1.24)
     for k in range(6):
         a = k * math.pi / 3.0
-        lp_bloc("seau_bande", (math.cos(a) * 1.24, math.sin(a) * 1.24, 5.4), (0.36, 0.12, 2.02), "v_rouge", rot=(0, 0, a + math.pi * 0.5))
-    lp_cone("seau_bord", (0, 0.0, 6.38), (0, 0.0, 6.56), 1.48, "v_rouge", n=16, r2=1.50)
-    for pos_p in [(-0.5, 0.2, 6.65), (0.45, -0.2, 6.72), (0.0, 0.35, 6.82), (-0.25, -0.4, 6.62), (0.55, 0.35, 6.58)]:
-        lp_boule("poulet", pos_p, 0.42, "v_or", sx=1.2, sy=0.9, sz=0.75, sub=2)
-    lettre_bloc([(-0.22, 0.0, 0.14, 0.62), (0.04, 0.24, 0.46, 0.14), (0.0, 0.02, 0.38, 0.12)], -1.15, -2.55, 3.85, "v_or")
-    lettre_bloc([(-0.22, 0.0, 0.14, 0.62), (0.05, 0.14, 0.36, 0.14), (0.08, -0.14, 0.38, 0.14)], 0.0, -2.55, 3.85, "v_or")
-    lettre_bloc([(-0.22, 0.0, 0.14, 0.62), (0.04, 0.24, 0.46, 0.14), (0.04, -0.24, 0.46, 0.14)], 1.15, -2.55, 3.85, "v_or")
+        lp_bloc("seau_bande", (math.cos(a) * 1.09, 0.2 + math.sin(a) * 1.09, 6.38), (0.30, 0.10, 1.72), "v_rouge", rot=(0, 0, a + math.pi * 0.5))
+    lp_cone("seau_bord", (0, 0.2, 7.18), (0, 0.2, 7.36), 1.30, "v_rouge", n=16, r2=1.32)
     exporter("fkc_stand")
 
 

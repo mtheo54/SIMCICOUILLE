@@ -52,6 +52,7 @@ func _placer_stand() -> void:
 	var face := (place - p2).normalized()
 	var rot := atan2(face.x, face.y) + PI
 	var stand: Node3D = (load("res://assets/monde/fkc_stand.glb") as PackedScene).instantiate()
+	Toon.appliquer(stand, 0.012, false)
 	add_child(stand)
 	stand.position = pos_fkc
 	stand.rotation.y = rot
@@ -60,35 +61,27 @@ func _placer_stand() -> void:
 	sb.collision_layer = 1
 	var cs := CollisionShape3D.new()
 	var bx := BoxShape3D.new()
-	bx.size = Vector3(7.2, 4.4, 5.2)
+	bx.size = Vector3(9.2, 5.2, 6.6)
 	cs.shape = bx
-	cs.position = Vector3(0, 2.2, 0.2)
+	cs.position = Vector3(0, 2.6, 0.2)
 	sb.add_child(cs)
 	stand.add_child(sb)
-	# repère au sol devant le comptoir
+	# repère au sol devant l'entrée
 	var av := Vector3(sin(rot + PI), 0, cos(rot + PI))
-	pos_fkc = stand.position + av * 4.2
+	pos_fkc = stand.position + av * 5.2
 	pos_fkc.y = monde.gen.hauteur(pos_fkc.x, pos_fkc.z)
 
 
 func _creer_employe() -> void:
-	_employe = (load("res://assets/monde/pnj_fkc.glb") as PackedScene).instantiate()
-	Toon.appliquer(_employe, 0.01, false)
+	_employe = (load("res://assets/monde/employe_fkc.glb") as PackedScene).instantiate()
+	Toon.appliquer(_employe, 0.012, false)
 	add_child(_employe)
 	_employe.position = pos_fkc
-	var lbl := Label3D.new()
-	lbl.text = "FKC — [E] Parler"
-	lbl.font_size = 42
-	lbl.modulate = Color(1.0, 0.9, 0.45)
-	lbl.outline_size = 8
-	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.position = Vector3(0, 2.25, 0)
-	_employe.add_child(lbl)
 
 
 func _creer_gerard() -> void:
-	_gerard = (load("res://assets/monde/pnj_gerard.glb") as PackedScene).instantiate()
-	Toon.appliquer(_gerard, 0.01, false)
+	_gerard = (load("res://assets/monde/gerard.glb") as PackedScene).instantiate()
+	Toon.appliquer(_gerard, 0.012, false)
 	add_child(_gerard)
 	var p := pos_fkc + Vector3(14.0, 0, 12.0)
 	p.y = monde.gen.hauteur(p.x, p.z)
@@ -276,8 +269,8 @@ class BossFKC extends Cible:
 		cs.shape = cap
 		cs.position.y = 1.0
 		add_child(cs)
-		_visuel = (load("res://assets/monde/pnj_gerard.glb") as PackedScene).instantiate()
-		Toon.appliquer(_visuel, 0.01, false)
+		_visuel = (load("res://assets/monde/gerard.glb") as PackedScene).instantiate()
+		Toon.appliquer(_visuel, 0.012, false)
 		_visuel.position.y = 0.20
 		add_child(_visuel)
 		# Son skate sous les pieds
@@ -290,14 +283,6 @@ class BossFKC extends Cible:
 		Toon.appliquer(_ak, 0.008, false)
 		_ak.position = Vector3(0.26, 1.02, 0.34)
 		_visuel.add_child(_ak)
-		_lbl = Label3D.new()
-		_lbl.text = "GÉRARD (SKATE + AK-47)"
-		_lbl.font_size = 44
-		_lbl.modulate = Color(1.0, 0.35, 0.25)
-		_lbl.outline_size = 10
-		_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_lbl.position = Vector3(0, 2.55, 0)
-		add_child(_lbl)
 		global_position = pos
 		add_to_group("cibles")
 
