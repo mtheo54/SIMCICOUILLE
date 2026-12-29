@@ -1,0 +1,79 @@
+SAKASA Arena : modeles 3D, version allegee et usee (28 decembre 2026)
+Remplace les zips precedents : memes objets, memes tailles, memes noms.
+
+.glb : prets a importer dans Unreal (Interchange). Unite : le metre.
+Un noeud = un morceau separe. Ne pas combiner les maillages a l'import.
+
+LES DETAILS SONT RANGES A PART
+Dans chaque morceau, les etiquettes et petits volumes forment un maillage "..._details".
+Tous utilisent la MEME image (details_partages.png) : garder une seule matiere "details" pour les 15 objets.
+Matiere en mode "Masked" (decoupe), seuil 0.5.
+Pour alleger : cacher les maillages "_details" au-dela d'une distance ou on ne les voit plus.
+A regler a l'oeil, pour que rien ne disparaisse sous les yeux du joueur.
+Leur couper les collisions : on ne doit pas buter sur un escargot.
+
+ATTENTION
+Un secret pose dix fois n'est plus un secret. Pour les copies d'un meme objet, cacher certains "_details".
+Rien n'a encore ete essaye dans Unreal ni sur la Radeon 860M.
+
+OU REGARDER
+
+KATANA
+  - Gravé à l’envers
+  - Fourreau réparé à l’or
+  - Porte-bonheur de temple
+
+MARTEAU SIGNAL
+  - « Ne pas frapper »
+  - La lampe fêlée
+
+BATON GRAVITE
+  - Ce qui tourne autour du vide
+
+MINI FRIGO
+  - La porte du frigo de Blumenmann
+  - Moka a griffé
+
+GANTELETS
+  - La pression est dans le rouge
+
+CABINE
+  - Le mot sur Moka
+
+DISTRIBUTEUR
+  - Les canettes
+  - La fiche d’entretien
+
+FOURGONNETTE
+  - Amende, et traces de Moka sur le capot
+  - L’arrière : « Lave-moi »
+  - Le chargement
+  - Lévite & Fils, une jante de travers
+
+ENSEIGNE
+  - La plaque du fabricant
+
+PILIER
+  - Ils ont grandi contre ce pilier
+  - Ce qu’on trouve en le cassant
+
+BENNE
+  - La benne
+  - Le règlement
+
+BARRIERE
+  - Moka a marché dans le béton frais
+
+LAMPADAIRE
+  - L’affiche de Moka
+  - La paire de baskets
+
+CAISSE
+  - Un colis pour Blumenmann
+  - « Haut », posé à l’envers
+  - Sous le couvercle
+
+LOCOMOTIVE
+  - Moka. Elle dormait au chaud.
+  - Son palmarès, peint sous la vitre
+  - Un STOP. Il n’a pas marqué l’arrêt.

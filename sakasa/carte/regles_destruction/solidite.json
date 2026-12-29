@@ -1,0 +1,590 @@
+{
+ "niveaux": {
+  "1": [
+   "Petit",
+   1
+  ],
+  "2": [
+   "Gros petit",
+   6
+  ],
+  "3": [
+   "Moyen",
+   16
+  ],
+  "4": [
+   "Moyen gros",
+   44
+  ],
+  "5": [
+   "Gros",
+   95
+  ]
+ },
+ "explication": "nom et points de vie de chaque niveau ; les degats s ajoutent d un coup a l autre",
+ "murs": {
+  "cloison interieure": 3,
+  "mur et facade": 4,
+  "dalle et toit": 5
+ },
+ "coups": {
+  "poing": {
+   "force": 12,
+   "niveau_max": 4
+  },
+  "boule_de_feu": {
+   "force": 54,
+   "par_niveau_du_sort": 6,
+   "niveau_max": 5
+  },
+  "trou_noir": {
+   "force": 30,
+   "niveau_max": 5,
+   "renvoie_jusqu_au_niveau": 4
+  }
+ },
+ "attenuation": "force * (1 - 0.5 * distance / rayon), zero au-dela du rayon",
+ "immeuble_cede": "quand un etage garde moins de 50 % de ses murs porteurs (niveau 4)",
+ "objets": {
+  "SM_abri": {
+   "niveau": 4,
+   "nombre": 2
+  },
+  "SM_abri_vitre": {
+   "niveau": 4,
+   "nombre": 2
+  },
+  "SM_ampoules": {
+   "niveau": 1,
+   "nombre": 8
+  },
+  "SM_applique": {
+   "niveau": 1,
+   "nombre": 40
+  },
+  "SM_arbre2": {
+   "niveau": 4,
+   "nombre": 5
+  },
+  "SM_arbuste1": {
+   "niveau": 1,
+   "nombre": 5
+  },
+  "SM_arbuste2": {
+   "niveau": 1,
+   "nombre": 5
+  },
+  "SM_arbuste4": {
+   "niveau": 1,
+   "nombre": 1
+  },
+  "SM_arceau": {
+   "niveau": 3,
+   "nombre": 42
+  },
+  "SM_ardoise": {
+   "niveau": 2,
+   "nombre": 4
+  },
+  "SM_armoire_rue2": {
+   "niveau": 3,
+   "nombre": 12
+  },
+  "SM_bac_fleur1": {
+   "niveau": 2,
+   "nombre": 4
+  },
+  "SM_bac_g": {
+   "niveau": 2,
+   "nombre": 20
+  },
+  "SM_bac_v": {
+   "niveau": 2,
+   "nombre": 20
+  },
+  "SM_balcon_tech": {
+   "niveau": 3,
+   "nombre": 36
+  },
+  "SM_banc": {
+   "niveau": 2,
+   "nombre": 11
+  },
+  "SM_barnum0": {
+   "niveau": 3,
+   "nombre": 2
+  },
+  "SM_barnum1": {
+   "niveau": 3,
+   "nombre": 4
+  },
+  "SM_barnum2": {
+   "niveau": 3,
+   "nombre": 2
+  },
+  "SM_barr_trav": {
+   "niveau": 3,
+   "nombre": 6
+  },
+  "SM_benne": {
+   "niveau": 4,
+   "nombre": 14
+  },
+  "SM_benne2": {
+   "niveau": 4,
+   "nombre": 2
+  },
+  "SM_biere": {
+   "niveau": 1,
+   "nombre": 32
+  },
+  "SM_bloc0": {
+   "niveau": 5,
+   "nombre": 4
+  },
+  "SM_bloc1": {
+   "niveau": 5,
+   "nombre": 6
+  },
+  "SM_boite_let": {
+   "niveau": 3,
+   "nombre": 4
+  },
+  "SM_boite_rouille": {
+   "niveau": 1,
+   "nombre": 38
+  },
+  "SM_bol": {
+   "niveau": 1,
+   "nombre": 2
+  },
+  "SM_borne_feu": {
+   "niveau": 3,
+   "nombre": 18
+  },
+  "SM_cable": {
+   "niveau": 1,
+   "nombre": 64
+  },
+  "SM_cag_avocat": {
+   "niveau": 1,
+   "nombre": 24
+  },
+  "SM_cag_banane": {
+   "niveau": 1,
+   "nombre": 2
+  },
+  "SM_cag_citron": {
+   "niveau": 1,
+   "nombre": 34
+  },
+  "SM_cag_ging": {
+   "niveau": 1,
+   "nombre": 2
+  },
+  "SM_cag_kiwi": {
+   "niveau": 1,
+   "nombre": 36
+  },
+  "SM_cag_poire": {
+   "niveau": 1,
+   "nombre": 22
+  },
+  "SM_cag_pomme": {
+   "niveau": 1,
+   "nombre": 28
+  },
+  "SM_caisse_bois": {
+   "niveau": 2,
+   "nombre": 10
+  },
+  "SM_caisse_bois2": {
+   "niveau": 2,
+   "nombre": 40
+  },
+  "SM_cam_secu": {
+   "niveau": 1,
+   "nombre": 30
+  },
+  "SM_carton": {
+   "niveau": 1,
+   "nombre": 52
+  },
+  "SM_casier2": {
+   "niveau": 2,
+   "nombre": 118
+  },
+  "SM_chaise_ecole": {
+   "niveau": 2,
+   "nombre": 2
+  },
+  "SM_chaise_terr": {
+   "niveau": 2,
+   "nombre": 20
+  },
+  "SM_cigarettes": {
+   "niveau": 1,
+   "nombre": 24
+  },
+  "SM_ciment": {
+   "niveau": 2,
+   "nombre": 24
+  },
+  "SM_clim": {
+   "niveau": 3,
+   "nombre": 122
+  },
+  "SM_cloture": {
+   "niveau": 3,
+   "nombre": 122
+  },
+  "SM_cloture_plot": {
+   "niveau": 3,
+   "nombre": 18
+  },
+  "SM_cloture_porte": {
+   "niveau": 4,
+   "nombre": 16
+  },
+  "SM_compteurs": {
+   "niveau": 3,
+   "nombre": 8
+  },
+  "SM_cone": {
+   "niveau": 1,
+   "nombre": 16
+  },
+  "SM_diable": {
+   "niveau": 2,
+   "nombre": 12
+  },
+  "SM_distrib0": {
+   "niveau": 4,
+   "nombre": 4
+  },
+  "SM_distrib1": {
+   "niveau": 4,
+   "nombre": 6
+  },
+  "SM_distrib2": {
+   "niveau": 4,
+   "nombre": 4
+  },
+  "SM_distrib3": {
+   "niveau": 4,
+   "nombre": 6
+  },
+  "SM_drapeau0": {
+   "niveau": 3,
+   "nombre": 8
+  },
+  "SM_drapeau1": {
+   "niveau": 3,
+   "nombre": 12
+  },
+  "SM_drapeau2": {
+   "niveau": 3,
+   "nombre": 14
+  },
+  "SM_drapeau3": {
+   "niveau": 3,
+   "nombre": 30
+  },
+  "SM_drapeau4": {
+   "niveau": 3,
+   "nombre": 16
+  },
+  "SM_drapeau5": {
+   "niveau": 3,
+   "nombre": 14
+  },
+  "SM_drapeau6": {
+   "niveau": 3,
+   "nombre": 2
+  },
+  "SM_drapeau7": {
+   "niveau": 3,
+   "nombre": 8
+  },
+  "SM_ech_fer": {
+   "niveau": 4,
+   "nombre": 68
+  },
+  "SM_echoppe1": {
+   "niveau": 4,
+   "nombre": 2
+  },
+  "SM_echoppe2": {
+   "niveau": 4,
+   "nombre": 2
+  },
+  "SM_echoppe3": {
+   "niveau": 4,
+   "nombre": 4
+  },
+  "SM_echoppe4": {
+   "niveau": 4,
+   "nombre": 4
+  },
+  "SM_equerres": {
+   "niveau": 1,
+   "nombre": 122
+  },
+  "SM_esc_beton": {
+   "niveau": 5,
+   "nombre": 10
+  },
+  "SM_esc_fer": {
+   "niveau": 4,
+   "nombre": 2
+  },
+  "SM_etal": {
+   "niveau": 2,
+   "nombre": 18
+  },
+  "SM_extracteur": {
+   "niveau": 3,
+   "nombre": 64
+  },
+  "SM_feu": {
+   "niveau": 4,
+   "nombre": 8
+  },
+  "SM_fil_linge": {
+   "niveau": 1,
+   "nombre": 70
+  },
+  "SM_fontaine": {
+   "niveau": 5,
+   "nombre": 1
+  },
+  "SM_fut_bleu": {
+   "niveau": 2,
+   "nombre": 10
+  },
+  "SM_fut_rouge": {
+   "niveau": 2,
+   "nombre": 8
+  },
+  "SM_gaz2": {
+   "niveau": 2,
+   "nombre": 36
+  },
+  "SM_generateur": {
+   "niveau": 4,
+   "nombre": 10
+  },
+  "SM_grillage_poteau": {
+   "niveau": 3,
+   "nombre": 12
+  },
+  "SM_guirlande": {
+   "niveau": 1,
+   "nombre": 18
+  },
+  "SM_halle": {
+   "niveau": 5,
+   "nombre": 1
+  },
+  "SM_herbe": {
+   "niveau": 1,
+   "nombre": 62
+  },
+  "SM_horodateur": {
+   "niveau": 3,
+   "nombre": 20
+  },
+  "SM_ilot": {
+   "niveau": 5,
+   "nombre": 1
+  },
+  "SM_jardiniere": {
+   "niveau": 2,
+   "nombre": 58
+  },
+  "SM_kiosque": {
+   "niveau": 5,
+   "nombre": 2
+  },
+  "SM_lampadaire": {
+   "niveau": 4,
+   "nombre": 34
+  },
+  "SM_lanterne": {
+   "niveau": 1,
+   "nombre": 68
+  },
+  "SM_ortie": {
+   "niveau": 1,
+   "nombre": 3
+  },
+  "SM_palette_mur": {
+   "niveau": 2,
+   "nombre": 20
+  },
+  "SM_palettes": {
+   "niveau": 2,
+   "nombre": 12
+  },
+  "SM_panneau0": {
+   "niveau": 3,
+   "nombre": 2
+  },
+  "SM_panneau1": {
+   "niveau": 3,
+   "nombre": 12
+  },
+  "SM_panneau2": {
+   "niveau": 3,
+   "nombre": 2
+  },
+  "SM_panneau3": {
+   "niveau": 3,
+   "nombre": 2
+  },
+  "SM_panneau4": {
+   "niveau": 3,
+   "nombre": 6
+  },
+  "SM_papiers": {
+   "niveau": 1,
+   "nombre": 48
+  },
+  "SM_passerelle": {
+   "niveau": 4,
+   "nombre": 2
+  },
+  "SM_peinture0": {
+   "niveau": 3,
+   "nombre": 4
+  },
+  "SM_peinture1": {
+   "niveau": 3,
+   "nombre": 4
+  },
+  "SM_peinture2": {
+   "niveau": 3,
+   "nombre": 2
+  },
+  "SM_plan_q": {
+   "niveau": 3,
+   "nombre": 6
+  },
+  "SM_plaque_egout": {
+   "niveau": 1,
+   "nombre": 32
+  },
+  "SM_pneu": {
+   "niveau": 2,
+   "nombre": 36
+  },
+  "SM_poteau_elec": {
+   "niveau": 4,
+   "nombre": 4
+  },
+  "SM_poteau_elec2": {
+   "niveau": 4,
+   "nombre": 2
+  },
+  "SM_potelet": {
+   "niveau": 3,
+   "nombre": 110
+  },
+  "SM_poubelle2": {
+   "niveau": 2,
+   "nombre": 27
+  },
+  "SM_pub0": {
+   "niveau": 4,
+   "nombre": 1
+  },
+  "SM_pub1": {
+   "niveau": 4,
+   "nombre": 1
+  },
+  "SM_pub2": {
+   "niveau": 4,
+   "nombre": 1
+  },
+  "SM_pub3": {
+   "niveau": 4,
+   "nombre": 1
+  },
+  "SM_robinet": {
+   "niveau": 1,
+   "nombre": 24
+  },
+  "SM_sacp0": {
+   "niveau": 1,
+   "nombre": 8
+  },
+  "SM_sacp1": {
+   "niveau": 1,
+   "nombre": 4
+  },
+  "SM_spot": {
+   "niveau": 1,
+   "nombre": 152
+  },
+  "SM_table_bistro": {
+   "niveau": 2,
+   "nombre": 4
+  },
+  "SM_table_piquenique": {
+   "niveau": 2,
+   "nombre": 2
+  },
+  "SM_table_terr": {
+   "niveau": 2,
+   "nombre": 10
+  },
+  "SM_theiere": {
+   "niveau": 1,
+   "nombre": 8
+  },
+  "SM_tranchee": {
+   "niveau": 3,
+   "nombre": 4
+  },
+  "SM_tube": {
+   "niveau": 1,
+   "nombre": 50
+  },
+  "SM_tuyau_arr": {
+   "niveau": 1,
+   "nombre": 60
+  },
+  "SM_tuyaux": {
+   "niveau": 2,
+   "nombre": 78
+  },
+  "SM_velo1": {
+   "niveau": 2,
+   "nombre": 6
+  },
+  "SM_velo2": {
+   "niveau": 2,
+   "nombre": 3
+  },
+  "SM_velo3": {
+   "niveau": 2,
+   "nombre": 8
+  },
+  "SM_voiture_bachee": {
+   "niveau": 5,
+   "nombre": 6
+  },
+  "SM_voiture_bachee_n": {
+   "niveau": 5,
+   "nombre": 6
+  },
+  "SM_voiture_bachee_o": {
+   "niveau": 5,
+   "nombre": 6
+  },
+  "SM_yatai": {
+   "niveau": 4,
+   "nombre": 2
+  }
+ }
+}
