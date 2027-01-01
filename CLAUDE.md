@@ -27,6 +27,7 @@ Ce fichier permet à une nouvelle session (sur l'ordinateur du créateur ou aill
 
 ## Où tout se trouve
 - `docs/PORTAGE_GODOT.md` : fonctionnement de chaque système, fichier par fichier. À lire avant de modifier.
+- `roblox/README.md` : passage du jeu sur Roblox, demandé le 01/01/2027, pas commencé. À lire en premier si la session porte sur Roblox.
 - `docs/HISTOIRE.md`, `BOSS.md`, `MAGIE.md`, `EQUILIBRAGE.md` : contenu du jeu. `docs/PROMPTS_INTRO.md` : prompts vidéo (abandonnés).
 - `godot/tools/essais/lance.py` : tous les contrôles automatiques et les bancs de capture (mode d'emploi en tête du fichier).
 - `godot/scripts/reseau/` : le jeu en ligne.

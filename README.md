@@ -15,6 +15,7 @@ de quartiers (un par membre), des forêts, une montagne, un lac, un quartier d'a
 | Dossier / fichier | Contenu |
 |---|---|
 | [`godot/`](godot/) | **le jeu** (Godot 4.8, Forward+, Jolt, Terrain3D) : code, shaders, modèles, textures, outils Blender |
+| [`roblox/`](roblox/README.md) | **guide du passage sur Roblox** (projet à venir, rien de fabriqué) : quoi refaire, dans quel ordre, funnels, achats |
 | [`docs/`](docs/) | documents de conception : monde, spécialités, magie, équilibrage, mouvements, boss, réputation ([sommaire](docs/LISEZMOI.md)) |
 | `index.html`, `js/`, `assets/`, `vendor/` | **l'Arène** (navigateur, Three.js + Rapier) : bac à sable de combat pour tester les sorts, les fusions du grimoire, les armes enchantées et la physique. Voir plus bas. |
 | [`ASSETS-LICENCE.md`](ASSETS-LICENCE.md) | licences des ressources de l'Arène (celles de Godot sont dans `godot/README.md`) |
